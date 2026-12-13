@@ -23,7 +23,7 @@ The harness must be running first, or the page reports `no database`.
 - Threads: one row per person or group, the current episode. Each row shows the
   lane, AI state, goal state, last text, and age. Threads with no message in 72
   hours collapse behind `show old threads`.
-- Lane goals: one row per lane. Click a row to edit only that lane's goal. A
+- Goals: one row per lane in a right rail on wide screens. Click a row to edit only that lane's goal. A
   done goal shows a green banner and a `done` mark.
 - Decisions: the full log, collapsed. Open it for filters, search, and the
   reason behind every reply or skip. Rows open their conversation.

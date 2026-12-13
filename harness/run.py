@@ -548,8 +548,12 @@ def send_proactive(source, send):
     if not source or not send or paused() or quiet_now():
         return 0
     for row in store.queued_proactive(2):
-        if store.thread_paused(row["episode_id"]):
+        if store.thread_paused(row["episode_id"]) or store.thread_paused(row["thread_id"]):
             store.set_proactive_status(row["id"], "cancelled", error="thread stopped")
+            continue
+        goal = store.standing_goal(row["thread_id"])
+        if not goal or goal.get("status") != "active" or not goal.get("enabled"):
+            store.set_proactive_status(row["id"], "cancelled", error="goal cleared")
             continue
         created = parse_time(row["created_at"])
         if created and time.time() - created > 86400:
@@ -584,6 +588,14 @@ def send_proactive(source, send):
         store.save_reply(f"proactive:{row['id']}", row["thread_id"], row["message"], "sent", sent_id)
         log.info("PROACTIVE SENT %s: %s", row["thread_name"], row["message"])
         logsetup.event("proactive_sent", id=row["id"], thread=row["thread_name"], text=row["message"])
+        if setting("HARNESS_GOAL_HYPER", "1") not in ("0", "false", "no"):
+            goal = store.standing_goal(row["thread_id"])
+            if goal and goal.get("status") == "active" and goal.get("enabled"):
+                store.set_thread_hyper(row["thread_id"], True, 24, 30, 6, 60)
+                store.set_hot(row["thread_id"])
+                log.info("HYPER START %s after goal opener", row["thread_name"])
+                logsetup.event("hyper_started", thread_id=row["thread_id"],
+                               thread=row["thread_name"], reason="goal opener")
         return 1
     return 0
 

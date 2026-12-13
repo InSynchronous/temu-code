@@ -290,28 +290,27 @@ conversation scrolls.
 
 ### Proactive Opener
 
-A `Lane goals` panel sits above the thread list, one row per lane: name,
-message count, a single-line goal input, `set goal`, and `clear`. The intro
-gives the register: `convince him to come over today at 5`. The goal is stored
-per lane, not per episode. A conversation shows it as a read-only `goal:
-<text>` line under the title; clicking it returns to the lane row and focuses
-the input.
+A `Goals` panel sits in a right rail on wide screens. Each row is a lane name,
+goal text, and status. Opening a row shows a full-width goal input, then an
+action row: `set goal`, `clear`, `draft now`, `done`, `open`. A second line
+takes persistent advice and `save advice`. The example register is
+`convince him to come over today at 5`.
 
-Setting a goal drafts immediately and replaces the line with a bordered draft
-card: the plan in 11px mono, the message in 14px body, then `send opener` and a
-quiet `discard`. Sending queues the opener for the harness; it does not send
-from the page. A queued draft shows `queued` disabled until the harness sends
-it. Groups, stopped conversations, and history do not show the form.
+Setting a goal creates three concrete plan steps and a short opener draft. A
+conversation shows the goal and current step under the title. The draft card
+shows the plan, the current step, the message, and `queue` or `discard`.
+Queueing is blocked for 60 minutes after the last message; the card then shows
+`queue anyway`. A one-off advice field and `regenerate` rewrite the same draft,
+with an optional `remember` checkbox. A queued draft shows `queued` until the
+harness sends it.
 
-An active goal row carries `draft now` beside `clear` and `done`. It forces a
-new opener draft even when the thread is not quiet yet; the draft still needs
-`queue DM` before anything sends. A completed goal is cleared. The lane row
-returns to `set`, the banner disappears, and the conversation goal line is
-removed. The audit keeps the `done_reason`; the UI does not.
+A goal only steers replies after an opener has been sent. A refusal clears the
+goal before the model runs. A completed goal is cleared; the audit keeps the
+`done_reason` and the UI does not.
 
 `Lane settings` is a tab next to `Board`. It is an editorial settings surface:
 a serif page title, a lane profile card, and tagged fields for traits,
-interests, and keywords. `Lane onboarding` opens a thread picker and creates a
+interests, and keywords. `Add a lane` opens a thread picker and creates a
 lane, then scans the conversation into a profile. The scan is a thin animated
 rust line. The scan returns 2 to 4 questions, each with an answer field that is
 folded into notes on save. A new lane appears in the rail with its switch off,
@@ -348,7 +347,7 @@ carries a small `hyper` badge. Starting another session stops the first. A human
 message, pause, closer, lane off, or limit ends it. `stop hyper` is always one
 click.
 
-`Personas` is the third tab. It leads with a bordered Active Voice card, then a
+`Voices` is the third tab. The URL still uses `view=personas`. It leads with a bordered Active Voice card, then a
 two-column layout: a narrow voice list and a profile. Each clone shows its
 sample count, source, and an `active` badge. A clone profile carries the same
 tagged fields as a lane, plus measurement chips (median words, lowercase rate,

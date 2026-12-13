@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import mimetypes
+import re
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +15,7 @@ from store import ai_ids, complete_goal, get_state, hot_thread, paused_source, s
 
 log = logging.getLogger("harness.discord")
 MEDIA = Path(__file__).resolve().parent.parent / "media"
+CALL_GOAL_RE = re.compile(r"\b(call|phone|facetime|ring|dial|pick up)\b", re.I)
 
 
 def cache_image(item):
@@ -131,9 +133,28 @@ async (args) => {
 
 def parse_ts(value):
     try:
-        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.timestamp()
     except ValueError:
         return 0.0
+
+
+def should_complete_on_call(goal, rows, since_ts):
+    """Only a new call can complete a goal that asks for a call."""
+    if not goal or goal.get("status") != "active" or not goal.get("enabled"):
+        return False
+    if not CALL_GOAL_RE.search(goal.get("goal") or ""):
+        return False
+    created = parse_ts(goal.get("created_at")) or 0.0
+    for item in rows:
+        if not (item.get("type") == 3 or item.get("call")):
+            continue
+        when = parse_ts(item.get("ts"))
+        if when > since_ts and when > created:
+            return True
+    return False
 
 
 SEND_JS = """
@@ -405,7 +426,8 @@ class DiscordSource:
                 if not thread_paused(key) or paused_source(key) != "human":
                     set_thread_paused(key, True, "human")
                     log.info("human message: paused AI in %s", key)
-            if any(m.get("type") == 3 or m.get("call") for m in rows):
+            goal = standing_goal(key)
+            if should_complete_on_call(goal, rows, since_ts):
                 if complete_goal(key, "call"):
                     row = standing_goal(key)
                     label = channel.get("name") or "DM"

@@ -48,29 +48,29 @@
       <h2 class="label">Lanes</h2>
       <nav id="lane-list" class="lane-list"></nav>
       <p class="lane-note" id="lane-note"></p>
-      <button id="lane-add-shortcut" class="quiet-link lane-add-shortcut" type="button">lane onboarding</button>
+      <button id="lane-add-shortcut" class="quiet-link lane-add-shortcut" type="button">add a lane</button>
     </aside>
 
     <section class="workarea">
       <nav class="viewbar" id="viewbar" aria-label="View">
         <button class="viewtab" data-view="board" aria-pressed="true" type="button">Board</button>
         <button class="viewtab" data-view="lanes" aria-pressed="false" type="button">Lane settings</button>
-        <button class="viewtab" data-view="personas" aria-pressed="false" type="button">Personas</button>
+        <button class="viewtab" data-view="personas" aria-pressed="false" type="button">Voices</button>
       </nav>
 
       <section class="board" id="board">
         <p class="error" id="error" hidden role="alert"></p>
         <button class="voice-banner" id="voice-banner" type="button" hidden></button>
 
-        <section class="automation" id="automation" aria-label="Automation status">
+        <section class="automation" id="automation" aria-label="Harness status">
           <div class="auto-main">
-            <span class="label">Automation</span>
+            <span class="label">Harness</span>
             <strong id="auto-state">paused</strong>
             <span id="auto-detail">checking…</span>
           </div>
           <div class="auto-stats" id="auto-stats"></div>
           <div class="auto-actions">
-            <button id="auto-clear" class="quiet-link" type="button" hidden>clear thread pauses</button>
+            <button id="auto-clear" class="quiet-link" type="button" hidden>clear pauses</button>
           </div>
         </section>
 
@@ -94,10 +94,9 @@
 
         <section class="panel" id="goals">
           <div class="panel-head">
-            <h2>Lane goals</h2>
+            <h2>Goals</h2>
             <div class="panel-tools">
               <span class="count" id="goals-count"></span>
-              <button id="lane-new-toggle" class="quiet-link" type="button">lane onboarding</button>
             </div>
           </div>
           <p id="goal-done" class="goal-done" hidden></p>
@@ -113,21 +112,21 @@
             <div class="feed-head">
               <div class="filters" role="group" aria-label="Filter by outcome">
                 <button class="filter" data-kind="" aria-pressed="true">All</button>
-                <button class="filter" data-kind="held" aria-pressed="false">Held</button>
+                <button class="filter" data-kind="held" aria-pressed="false">Important</button>
                 <button class="filter" data-kind="replied" aria-pressed="false">Replied</button>
                 <button class="filter" data-kind="skipped" aria-pressed="false">Skipped</button>
               </div>
               <label class="search">
                 <span class="visually-hidden">Search messages</span>
-                <input id="search" type="search" placeholder="search text or friend" autocomplete="off" spellcheck="false">
+                <input id="search" type="search" placeholder="search messages" autocomplete="off" spellcheck="false">
               </label>
             </div>
             <div class="newbar" id="newbar" hidden>
-              <button id="newbutton" class="button" type="button">new activity</button>
+              <button id="newbutton" class="button" type="button">new messages</button>
             </div>
             <div id="feed" class="feed" aria-busy="true"></div>
             <p class="empty" id="empty" hidden></p>
-            <button id="feed-more" class="quiet-link feed-more" type="button" hidden>show more</button>
+            <button id="feed-more" class="quiet-link feed-more" type="button" hidden>more</button>
           </div>
         </details>
       </section>
@@ -136,15 +135,15 @@
         <div class="settings-head">
           <div>
             <h2>Lane settings</h2>
-            <p>Behavior, interests, and voice for each person.</p>
+            <p>How each lane sounds and what it knows.</p>
           </div>
-          <button id="onboard-toggle" class="button" type="button">Lane onboarding</button>
+          <button id="onboard-toggle" class="button" type="button">Add a lane</button>
         </div>
 
         <form id="onboard-form" class="onboard-form" hidden>
           <div class="onboard-head">
-            <h3>Lane onboarding</h3>
-            <p>Pick a thread. The scan reads the conversation and fills the profile.</p>
+            <h3>Add a lane</h3>
+            <p>Pick a thread. The scan fills the rest.</p>
           </div>
           <div class="onboard-grid">
             <label>Thread
@@ -161,7 +160,7 @@
             </label>
           </div>
           <div class="onboard-actions">
-            <button class="button" type="submit">onboard lane</button>
+            <button class="button" type="submit">add lane</button>
             <button id="onboard-cancel" class="quiet-link" type="button">cancel</button>
             <span id="onboard-status"></span>
           </div>
@@ -170,10 +169,10 @@
         <div class="profile-card" id="profile-card">
           <div class="profile-head">
             <div>
-              <p class="label">Profile</p>
+              <p class="label">Lane</p>
               <h3 id="profile-name">—</h3>
               <div class="profile-status-row">
-                <p id="profile-status">Select a lane.</p>
+                <p id="profile-status">Pick a lane.</p>
                 <button id="profile-switch" class="lane-switch" type="button" role="switch" aria-checked="false">off</button>
               </div>
             </div>
@@ -191,46 +190,46 @@
             </div>
             <div class="profile-grid">
               <label>Tone
-                <textarea name="tone" rows="2" placeholder="e.g. casual, short, warm"></textarea>
+                <textarea name="tone" rows="2" placeholder="dry, fast, lowercase"></textarea>
               </label>
               <label>Avoid
-                <textarea name="avoid" rows="2" placeholder="e.g. formal tone, long replies"></textarea>
+                <textarea name="avoid" rows="2" placeholder="essay voice, long explanations"></textarea>
               </label>
             </div>
 
             <div class="tag-block">
               <label class="tag-field">Traits
-                <input name="traits" placeholder="e.g. curious, direct, dry">
+                <input name="traits" placeholder="blunt, funny, competitive">
                 <span class="tag-preview" data-preview="traits"></span>
               </label>
               <label class="tag-field">Interests
-                <input name="interests" placeholder="e.g. robotics, cad models, essay writing">
+                <input name="interests" placeholder="FRC, LeetCode, lab hardware">
                 <span class="tag-preview" data-preview="interests"></span>
               </label>
               <label class="tag-field">Keywords
-                <input name="keywords" placeholder="e.g. phrases they use">
+                <input name="keywords" placeholder="bro, yea, rn, idk">
                 <span class="tag-preview" data-preview="keywords"></span>
               </label>
             </div>
 
             <div class="profile-grid">
               <label>Style card
-                <textarea name="card" rows="4" placeholder="How this person texts, what to talk about, what to avoid."></textarea>
+                <textarea name="card" rows="4" placeholder="How they text and what to avoid."></textarea>
               </label>
               <label>Notes
-                <textarea name="notes" rows="3" placeholder="Anything the scan should not infer."></textarea>
+                <textarea name="notes" rows="3" placeholder="Facts the scan should not invent."></textarea>
               </label>
             </div>
 
             <div class="profile-actions">
-              <button class="button" type="submit">save profile</button>
-              <button id="profile-scan" class="button" type="button">scan conversation</button>
+              <button class="button" type="submit">save lane</button>
+              <button id="profile-scan" class="button" type="button">scan thread</button>
               <span id="profile-message" class="proactive-note"></span>
             </div>
           </form>
 
           <div id="scan-questions" class="scan-questions" hidden>
-            <h4>Questions to fill gaps</h4>
+            <h4>What the scan couldn't tell</h4>
             <div id="scan-question-list"></div>
           </div>
         </div>
@@ -239,27 +238,27 @@
       <section class="persona-settings" id="persona-settings" hidden>
         <div class="settings-head">
           <div>
-            <h2>Personality clones</h2>
-            <p>Build a voice from someone's real messages, then switch who the harness writes as.</p>
+            <h2>Voices</h2>
+            <p>Clone how someone texts. Switch which voice replies.</p>
           </div>
-          <button id="persona-new" class="button" type="button">Clone someone</button>
+          <button id="persona-new" class="button" type="button">Clone a voice</button>
         </div>
 
         <div class="voice-card" id="voice-card">
           <div>
             <p class="label">Active voice</p>
             <h3 id="voice-name">Ahsan</h3>
-            <p id="voice-meta">the original clone</p>
+            <p id="voice-meta">default voice</p>
           </div>
           <button id="voice-default" class="button" type="button">back to Ahsan</button>
         </div>
-        <p class="persona-hint">Picking a voice opens its profile. Press <strong>make active</strong> to use it for replies.</p>
+        <p class="persona-hint">Selecting a voice only opens it. Press <strong>use this voice</strong> to switch.</p>
 
         <form id="clone-form" class="clone-form" hidden>
           <div class="onboard-head clone-head">
             <div>
-              <h3>Clone onboarding</h3>
-              <p>Pick a source, read the messages, edit the voice card, then test it before saving.</p>
+              <h3>Clone a voice</h3>
+              <p>Pick a source, scan the messages, then fix the card and test one reply.</p>
             </div>
             <button id="clone-cancel" class="quiet-link" type="button">cancel</button>
           </div>
@@ -283,7 +282,7 @@
               <textarea name="text" rows="6" autocomplete="off" spellcheck="false"></textarea>
             </label>
             <div class="onboard-actions">
-              <button id="clone-scan" class="button" type="button">scan &amp; draft voice</button>
+              <button id="clone-scan" class="button" type="button">scan + draft</button>
               <span id="clone-status" class="proactive-note"></span>
             </div>
             <div id="clone-scanline" class="profile-scanline" hidden></div>
@@ -293,80 +292,80 @@
           <div class="clone-step" data-step="2" hidden>
             <div class="profile-grid wide">
               <label>Voice card
-                <textarea name="card" rows="7" placeholder="How they text, what they talk about, what to avoid."></textarea>
+                <textarea name="card" rows="7" placeholder="How they text and what to avoid."></textarea>
               </label>
             </div>
             <div class="profile-grid">
               <label>Tone
-                <input name="tone" autocomplete="off" placeholder="e.g. dry, fast, lowercase">
+                <input name="tone" autocomplete="off" placeholder="dry, fast, lowercase">
               </label>
               <label>Avoid
-                <input name="avoid" autocomplete="off" placeholder="e.g. formal phrasing, long explanations">
+                <input name="avoid" autocomplete="off" placeholder="essay voice, long explanations">
               </label>
             </div>
             <div class="tag-block">
               <label class="tag-field">Traits
-                <input name="traits" autocomplete="off" placeholder="e.g. blunt, funny, competitive">
+                <input name="traits" autocomplete="off" placeholder="blunt, funny, competitive">
                 <span class="tag-preview" data-preview="clone-traits"></span>
               </label>
               <label class="tag-field">Interests
-                <input name="interests" autocomplete="off" placeholder="e.g. competitive programming, robotics">
+                <input name="interests" autocomplete="off" placeholder="LeetCode, FRC, lab hardware">
                 <span class="tag-preview" data-preview="clone-interests"></span>
               </label>
               <label class="tag-field">Keywords
-                <input name="keywords" autocomplete="off" placeholder="e.g. phrases they actually use">
+                <input name="keywords" autocomplete="off" placeholder="bro, yea, rn, idk">
                 <span class="tag-preview" data-preview="clone-keywords"></span>
               </label>
             </div>
             <div id="clone-questions" class="scan-questions" hidden>
-              <h4>Questions to fill gaps</h4>
+              <h4>What the scan couldn't tell</h4>
               <div id="clone-question-list"></div>
             </div>
 
             <div class="clone-samples">
-              <p class="label">Real messages</p>
+              <p class="label">Their messages</p>
               <div id="clone-samples" class="sample-lines"></div>
             </div>
             <div class="onboard-actions">
               <button id="clone-back" class="quiet-link" type="button">back to source</button>
-              <button id="clone-to-test" class="button" type="button">continue to test</button>
+              <button id="clone-to-test" class="button" type="button">test it</button>
               <span id="clone-voice-message" class="proactive-note"></span>
             </div>
           </div>
 
           <div class="clone-step" data-step="3" hidden>
             <div class="clone-test">
-              <label>What would you say to them?
+              <label>Their message
                 <input id="clone-test-text" placeholder="did you finish the problem set" autocomplete="off">
               </label>
-              <button id="clone-preview" class="button" type="button">try a reply</button>
+              <button id="clone-preview" class="button" type="button">test reply</button>
             </div>
             <div id="clone-preview-lines" class="clone-preview" hidden></div>
             <div class="onboard-actions clone-save">
-              <label class="clone-check"><input type="checkbox" id="clone-activate" checked> make this the active voice</label>
-              <button class="button" type="submit">save persona</button>
+              <label class="clone-check"><input type="checkbox" id="clone-activate" checked> use this voice for replies</label>
+              <button class="button" type="submit">save voice</button>
               <span id="clone-save-status" class="proactive-note"></span>
             </div>
           </div>
         </form>
 
         <div class="persona-layout">
-          <div class="persona-list" id="persona-list" aria-label="Personas"></div>
+          <div class="persona-list" id="persona-list" aria-label="Voices"></div>
 
           <div class="persona-detail" id="persona-detail">
             <div class="persona-detail-head">
               <div>
                 <p class="label">Voice</p>
                 <h3 id="persona-name">—</h3>
-                <p id="persona-meta">Select a persona.</p>
+                <p id="persona-meta">Pick a voice.</p>
               </div>
               <div class="persona-actions">
-                <button id="persona-active" class="button" type="button">make active</button>
-                <button id="persona-delete" class="quiet-link danger" type="button">delete</button>
+                <button id="persona-active" class="button" type="button">use this voice</button>
+                <button id="persona-delete" class="quiet-link danger" type="button">delete voice</button>
               </div>
             </div>
             <div id="persona-stats" class="clone-stats"></div>
-            <p id="persona-self-note" class="proactive-note" hidden>The default Ahsan voice uses <code>eval/style/chat.md</code> and the per-lane cards. Switch to a clone to edit its card.</p>
+            <p id="persona-self-note" class="proactive-note" hidden>Ahsan's voice comes from <code>eval/style/chat.md</code> and the lane cards. Clone someone to edit a separate card.</p>
             <form id="persona-form">
               <div class="profile-grid">
                 <label>Name
@@ -378,7 +377,7 @@
               </div>
               <div class="profile-grid wide">
                 <label>Voice card
-                  <textarea name="card" rows="6" placeholder="How this person texts."></textarea>
+                  <textarea name="card" rows="6" placeholder="How they text and what to avoid."></textarea>
                 </label>
               </div>
               <div class="profile-grid">
@@ -405,25 +404,25 @@
               </div>
               <div class="profile-grid wide">
                 <label>Notes
-                  <textarea name="notes" rows="3" autocomplete="off" placeholder="Anything the scan should not infer."></textarea>
+                  <textarea name="notes" rows="3" autocomplete="off" placeholder="Facts the scan should not invent."></textarea>
                 </label>
               </div>
               <div class="profile-actions">
-                <button class="button" type="submit">save changes</button>
+                <button class="button" type="submit">save voice</button>
                 <span id="persona-message" class="proactive-note"></span>
               </div>
             </form>
             <div class="persona-test" id="persona-test-block" hidden>
-              <p class="label">Test this voice</p>
+              <p class="label">Test the saved voice</p>
               <div class="clone-test">
                 <input id="persona-test-text" placeholder="did you finish the problem set" autocomplete="off">
-                <button id="persona-test" class="button" type="button">try a reply</button>
+                <button id="persona-test" class="button" type="button">test reply</button>
               </div>
               <div id="persona-test-lines" class="clone-preview" hidden></div>
             </div>
 
             <div class="clone-samples" id="persona-samples-block">
-              <p class="label">Real messages</p>
+              <p class="label">Their messages</p>
               <div id="persona-samples" class="sample-lines"></div>
             </div>
           </div>
@@ -439,9 +438,9 @@
             <button id="conv-goal" class="conv-goal" type="button" hidden></button>
           </div>
           <div class="conv-actions">
-            <button id="conv-ai" class="button" type="button">let AI take over</button>
-            <button id="conv-takeover" class="quiet-link" type="button" hidden>force AI takeover</button>
-            <button id="conv-stop" class="button" type="button">pause AI here</button>
+            <button id="conv-ai" class="button" type="button">AI take over</button>
+            <button id="conv-takeover" class="quiet-link" type="button" hidden>force takeover</button>
+            <button id="conv-stop" class="button" type="button">pause AI</button>
           </div>
         </header>
 
@@ -463,8 +462,9 @@
           <p class="proactive-step" id="proactive-step" hidden></p>
           <p class="proactive-message" id="proactive-message"></p>
           <div class="proactive-actions" id="proactive-actions"></div>
+          <p class="proactive-hyper-hint" id="proactive-hyper-hint" hidden></p>
           <div class="proactive-regen" id="proactive-regen" hidden>
-            <input id="proactive-advice" placeholder="one-off advice for the rewrite" autocomplete="off">
+            <input id="proactive-advice" placeholder="one-off advice" autocomplete="off">
             <label class="remember"><input type="checkbox" id="proactive-remember"> remember</label>
             <button id="proactive-regen-button" class="quiet-link" type="button">regenerate</button>
           </div>
@@ -481,7 +481,7 @@
       <summary>Harness log</summary>
       <pre id="logtail" tabindex="0"></pre>
     </details>
-    <p class="foot-note">The dashboard queues DMs; the harness sends them. Pause stops polling. There is no login on the LAN.</p>
+    <p class="foot-note">The dashboard queues DMs and the harness sends them. Pause stops polling; the LAN has no login.</p>
   </footer>
 
   <script src="/app.js?v=settings1"></script>

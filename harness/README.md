@@ -160,6 +160,10 @@ the newer message is handled instead.
 Hyper mode is an explicit per-thread switch, off by default. It is for one
 person and one conversation, not a lane.
 
+Sending a goal opener starts hyper automatically (`HARNESS_GOAL_HYPER=1`), so a
+queued goal does not need a second manual switch. The hyper bar shows the
+session and `stop hyper` ends it.
+
 - Fast poll: every 2-4 seconds while the session is active.
 - Reply delay: 0.8-1.8 seconds, then 0.45-1.1 seconds between lines.
 - One short message per turn, no line breaks.

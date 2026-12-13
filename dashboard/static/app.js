@@ -52,23 +52,23 @@ function laneName(key) {
 }
 
 const SKIP_TEXT = {
-  "user replied": "you already replied",
-  superseded: "a newer message replaced this one",
-  stale: "too old to answer",
-  "thread gap": "answered too recently in this thread",
-  "hourly cap": "hourly reply limit reached",
-  "links disabled": "links are turned off",
-  paused: "paused while answering",
-  "reply to you": "a direct reply to you",
-  "human active": "you sent a message here",
-  "you're in the thread": "you're already in the thread",
+  "user replied": "you answered first",
+  superseded: "a newer message replaced it",
+  stale: "too old",
+  "thread gap": "answered too recently",
+  "hourly cap": "hourly limit",
+  "links disabled": "links are off",
+  paused: "harness paused",
+  "reply to you": "a reply to you",
+  "human active": "you sent something here",
+  "you're in the thread": "you were in the thread",
   "question for you": "a question for you",
-  "thread stopped": "this thread is stopped",
-  "lane off": "the AI is off for this lane",
-  "group thread": "group threads are read-only",
-  closer: "the conversation was closed",
+  "thread stopped": "thread paused",
+  "lane off": "lane off",
+  "group thread": "group thread",
+  closer: "it was a closer",
   "already replied": "already answered",
-  "not discord": "not a Discord message",
+  "not discord": "not Discord",
   handled: "you marked it handled",
 };
 
@@ -202,7 +202,7 @@ function renderStatus() {
 
   $("#last-poll").textContent = status.last_poll ? `last poll ${ago(status.last_poll)}` : "last poll —";
   $("#platforms").textContent = (status.platforms || []).join(", ") || "—";
-  $("#mode").textContent = status.missing ? "—" : status.send ? "send: on" : "dry run";
+  $("#mode").textContent = status.missing ? "—" : status.send ? "send ready" : "dry run";
   const enabled = (status.reply_lanes || []).map((key) => LANE_NAMES[key]).filter(Boolean);
   $("#lane-note").textContent = enabled.length
     ? `Armed for ${enabled.join(", ")}${status.paused ? " · harness paused" : ""}.`
@@ -251,7 +251,7 @@ function renderLanes() {
         <span class="lane-count">${lane.count}</span>
       </button>`;
       if (!lane.key || lane.key === "group" || lane.key === "other") return button;
-      return `<div class="lane-row">${button}<button class="lane-switch" type="button" data-toggle="${esc(lane.key)}" role="switch" aria-checked="${!off}" aria-label="Arm auto-replies for ${esc(lane.name)}">${off ? "off" : "arm"}</button></div>`;
+      return `<div class="lane-row">${button}<button class="lane-switch" type="button" data-toggle="${esc(lane.key)}" role="switch" aria-checked="${!off}" aria-label="Arm AI for ${esc(lane.name)}">${off ? "off" : "arm"}</button></div>`;
     })
     .join("");
 }
@@ -266,7 +266,7 @@ function entryFor(item) {
     verdict = `<span class="chip" data-kind="replied">replied</span>
       <span class="verdict-text">${esc(item.reply)}</span>`;
   } else if (kind === "held") {
-    verdict = `<span class="chip" data-kind="held">held</span>
+    verdict = `<span class="chip" data-kind="held">needs you</span>
       <span class="verdict-text quiet">no reply sent</span>`;
   } else if (kind === "error") {
     verdict = `<span class="chip" data-kind="error">send failed</span>
@@ -314,8 +314,7 @@ function renderFeed() {
     } else if (state.q || state.lane || state.kind) {
       empty.textContent = "Nothing matches. Clear the search or pick another lane.";
     } else if (state.status && state.status.counts && state.status.counts.messages === 0) {
-      empty.textContent =
-        "No messages yet. The harness polls every 75 to 210 seconds; new DMs land here after the next poll.";
+      empty.textContent = "No messages yet. The next poll lands new DMs here.";
     } else {
       empty.textContent = "No entries yet.";
     }
@@ -401,7 +400,7 @@ function renderNeeds() {
   </div>`).join("");
   const more = $("#needs-more");
   more.hidden = all.length <= 3;
-  more.textContent = state.needsAll ? "show fewer" : `show ${all.length - 3} more`;
+  more.textContent = state.needsAll ? "fewer" : `${all.length - 3} more`;
 }
 
 function renderThreads() {
@@ -417,7 +416,7 @@ function renderThreads() {
     ? "hide old threads"
     : `show ${old.length} old thread${old.length === 1 ? "" : "s"}`;
   if (!rows.length) {
-    $("#thread-list").innerHTML = '<p class="empty">No threads for this lane yet.</p>';
+    $("#thread-list").innerHTML = '<p class="empty">No thread for this lane.</p>';
     return;
   }
   $("#thread-list").innerHTML = rows.map(threadRow).join("");
@@ -492,7 +491,7 @@ function renderConversation(options = {}) {
     latest.who === "them" &&
     latestAge > maxAge
   ) {
-    bits.push("last message too old for auto-reply");
+    bits.push("last message too old to answer");
   }
   $("#conv-meta").textContent = bits.join(" · ");
 
@@ -506,7 +505,7 @@ function renderConversation(options = {}) {
     const nudges = `${hyper.followups || 0}/${hyper.max_followups || 6} nudges`;
     $("#hyper-meta").textContent = `${hyper.turns || 0}/${hyper.max_turns || 24} turns · ${left}m left · ${nudges}`;
   } else {
-    $("#hyper-meta").textContent = "fast replies until you message or the limit hits";
+    $("#hyper-meta").textContent = "fast replies until you message or hit a limit";
   }
   $("#hyper-setup").hidden = true;
 
@@ -519,22 +518,22 @@ function renderConversation(options = {}) {
     pause.hidden = true;
   } else if (conv.paused) {
     ai.hidden = false;
-    ai.textContent = "resume & reply";
+    ai.textContent = "resume + reply";
     takeover.hidden = true;
     pause.hidden = true;
   } else if (conv.ai || hyper.enabled) {
     ai.hidden = true;
     takeover.hidden = true;
     pause.hidden = false;
-    pause.textContent = "pause AI here";
+    pause.textContent = "pause AI";
   } else if (laneOn) {
     ai.hidden = true;
     takeover.hidden = false;
     pause.hidden = false;
-    pause.textContent = "pause AI here";
+    pause.textContent = "pause AI";
   } else {
     ai.hidden = false;
-    ai.textContent = "let AI take over";
+    ai.textContent = "AI take over";
     takeover.hidden = true;
     pause.hidden = true;
   }
@@ -585,17 +584,20 @@ function renderProactive(conv, { isGroup, current }) {
       stepEl.textContent = "";
     }
     $("#proactive-regen").hidden = item.status !== "draft";
+    const hyperHint = $("#proactive-hyper-hint");
+    hyperHint.hidden = item.status !== "draft";
+    hyperHint.textContent = item.status === "draft" ? "queue starts a hyper session" : "";
     if (item.status === "draft") {
       if (state.needsForce) {
         actions.innerHTML = `<span class="confirm-text">thread active ${esc(state.needsForce.last_age_minutes)}m ago. queue anyway?</span>
           <button class="button" type="button" data-act="send-force">send anyway</button>
           <button class="quiet-link" type="button" data-act="back">back</button>`;
       } else if (state.confirmSend) {
-        actions.innerHTML = `<span class="confirm-text">queue this DM to ${esc(conv.name)}?</span>
+        actions.innerHTML = `<span class="confirm-text">queue this for ${esc(conv.name)}?</span>
           <button class="button" type="button" data-act="send">queue</button>
           <button class="quiet-link" type="button" data-act="back">back</button>`;
       } else {
-        actions.innerHTML = `<button class="button" type="button" data-act="ask">queue DM</button>
+        actions.innerHTML = `<button class="button" type="button" data-act="ask">queue</button>
           <button class="quiet-link" type="button" data-act="discard">discard</button>`;
       }
     } else if (item.status === "queued") {
@@ -726,7 +728,7 @@ function renderGoals() {
           ${thread ? `<button class="quiet-link goal-open" type="button" data-open="${esc(thread.thread_id)}" data-start="${esc(thread.start)}">open</button>` : ""}
         </div>
         <div class="goal-advice-row">
-          <input name="advice" placeholder="advice for this goal (optional)" autocomplete="off"${canSet ? "" : " disabled"}>
+          <input name="advice" placeholder="advice (optional)" autocomplete="off"${canSet ? "" : " disabled"}>
           <button class="quiet-link" type="button" data-advice-save${canSet ? "" : " disabled"}>save advice</button>
         </div>
         ${advice.length ? `<div class="advice-chips">${advice.map((item) => `<span class="advice-chip">${esc(item.text)}<button type="button" data-remove-advice="${item.id}" aria-label="forget this advice">×</button></span>`).join("")}</div>` : ""}
@@ -867,23 +869,23 @@ function renderAutomation() {
   const stateEl = $("#auto-state");
   stateEl.textContent = status.paused ? "paused" : "live";
   stateEl.dataset.state = status.paused ? "paused" : "live";
-  let detail = "ready";
+  let detail = "polling live";
   if (compact) {
     detail = `${lanes} lane${lanes === 1 ? "" : "s"} armed · ${goals} goal${goals === 1 ? "" : "s"}`;
   } else if (status.paused) {
-    detail = "waiting for you";
+    detail = "polling stopped";
   }
   if (pausedThreads) {
-    detail = `${pausedThreads} thread${pausedThreads === 1 ? "" : "s"} paused by you`;
+    detail = `${pausedThreads} thread${pausedThreads === 1 ? "" : "s"} paused`;
   }
   $("#auto-detail").textContent = detail;
   $("#auto-stats").innerHTML = [
     `${lanes} lane${lanes === 1 ? "" : "s"} armed`,
-    `${goals} active goal${goals === 1 ? "" : "s"}`,
+    `${goals} goal${goals === 1 ? "" : "s"}`,
     hyper ? `hyper · ${hyper.turns || 0}/${hyper.max_turns || 24}` : "no hyper",
   ].map((text) => `<span>${esc(text)}</span>`).join("");
   $("#auto-clear").hidden = !pausedThreads;
-  $("#auto-clear").textContent = `clear ${pausedThreads} thread pause${pausedThreads === 1 ? "" : "s"}`;
+  $("#auto-clear").textContent = `clear ${pausedThreads} pause${pausedThreads === 1 ? "" : "s"}`;
 }
 
 function renderAll() {
@@ -1190,7 +1192,7 @@ async function setLaneEnabled(laneKey, enabled, button = null) {
       const sw = $("#profile-switch");
       sw.setAttribute("aria-checked", String(enabled));
       sw.textContent = enabled ? "arm" : "off";
-      $("#profile-status").textContent = `${lane && lane.onboarded ? "profile saved · " : ""}${enabled ? "lane armed" : "lane off"}`;
+      $("#profile-status").textContent = `${lane && lane.onboarded ? "lane saved · " : ""}${enabled ? "lane armed" : "lane off"}`;
     }
     load();
   } catch (error) {
@@ -1247,7 +1249,7 @@ function renderSampleLines(target, lines, limit = 18) {
   const picked = (lines || []).filter(Boolean).slice(0, limit);
   box.innerHTML = picked.length
     ? picked.map((line) => `<p class="sample-line">${esc(line)}</p>`).join("")
-    : '<p class="empty">No samples yet.</p>';
+    : '<p class="empty">No samples.</p>';
 }
 
 function sourceText(item) {
@@ -1272,7 +1274,7 @@ function renderVoice() {
 function renderPersonaList() {
   const list = $("#persona-list");
   if (!state.personas.length) {
-    list.innerHTML = '<p class="empty">No personas yet.</p>';
+    list.innerHTML = '<p class="empty">No voices yet.</p>';
     return;
   }
   list.innerHTML = state.personas.map((item) => {
@@ -1297,7 +1299,7 @@ function renderPersonaDetail(force = false) {
   const note = $("#persona-self-note");
   if (!item) {
     $("#persona-name").textContent = "—";
-    $("#persona-meta").textContent = "Select a persona.";
+    $("#persona-meta").textContent = "Pick a voice.";
     form.hidden = true;
     note.hidden = true;
     $("#persona-stats").innerHTML = "";
@@ -1308,10 +1310,10 @@ function renderPersonaDetail(force = false) {
   }
   $("#persona-name").textContent = item.name;
   $("#persona-meta").textContent = item.kind === "self"
-    ? "default voice · the original Ahsan clone"
+    ? "default voice · Ahsan"
     : `${(item.stats && item.stats.messages) || 0} messages · ${sourceText(item)}`;
   $("#persona-active").disabled = Boolean(item.active);
-  $("#persona-active").textContent = item.active ? "active voice" : "make active";
+  $("#persona-active").textContent = item.active ? "in use" : "use this voice";
   $("#persona-delete").hidden = item.kind === "self";
   $("#persona-stats").innerHTML = statChips(item.stats);
   $("#persona-stats").hidden = !item.stats || !item.stats.messages;
@@ -1401,7 +1403,7 @@ async function activatePersona(key, button = null) {
 async function deletePersona(key) {
   const item = personaByKey(key);
   if (!item || item.kind === "self") return;
-  if (!window.confirm(`Delete the ${item.name} persona? The messages it was built from stay put.`)) return;
+  if (!window.confirm(`Delete ${item.name}? The messages stay.`)) return;
   try {
     const data = await api("/api/personas/delete", {
       method: "POST",
@@ -1550,7 +1552,7 @@ async function scanClone() {
   const started = cloneSource();
   const values = cloneFormValues();
   if (!values.name) {
-    $("#clone-status").textContent = "name the persona first";
+    $("#clone-status").textContent = "Name the voice first.";
     $("#clone-form").elements.name.focus();
     return;
   }
@@ -1591,7 +1593,7 @@ async function scanClone() {
     }
   } finally {
     button.disabled = false;
-    button.textContent = "scan & draft voice";
+    button.textContent = "scan + draft";
     scanline.hidden = true;
   }
 }
@@ -1626,12 +1628,12 @@ async function previewClone() {
     box.innerHTML = lines.length
       ? `<p class="clone-preview-label">${esc(values.name)} would say</p>` +
         lines.map((line) => `<p class="clone-line">${esc(line)}</p>`).join("")
-      : '<p class="empty">No reply. The model considered that a closed conversation.</p>';
+      : '<p class="empty">No reply. It read that as a closed thread.</p>';
   } catch (error) {
     box.innerHTML = `<p class="empty">${esc(error.message)}</p>`;
   } finally {
     button.disabled = false;
-    button.textContent = "try a reply";
+    button.textContent = "test reply";
   }
 }
 
@@ -1641,11 +1643,11 @@ async function saveClone(event) {
   const status = $("#clone-save-status");
   const button = $("#clone-form").querySelector('button[type="submit"]');
   if (!values.name) {
-    status.textContent = "name required";
+    status.textContent = "Name required.";
     return;
   }
   if (!values.card) {
-    status.textContent = "the voice card is empty";
+    status.textContent = "The voice card is empty.";
     return;
   }
   button.disabled = true;
@@ -1705,7 +1707,7 @@ async function saveClone(event) {
 
 $("#auto-clear").addEventListener("click", async () => {
   const button = $("#auto-clear");
-  if (!window.confirm("Clear every thread pause? The AI will be allowed to answer in those threads again.")) {
+  if (!window.confirm("Clear all thread pauses? The AI can answer in those threads again.")) {
     return;
   }
   button.disabled = true;
@@ -1797,12 +1799,12 @@ $("#persona-test").addEventListener("click", async () => {
     box.innerHTML = lines.length
       ? `<p class="clone-preview-label">${esc(item.name)} would say</p>` +
         lines.map((line) => `<p class="clone-line">${esc(line)}</p>`).join("")
-      : '<p class="empty">No reply. The model considered that a closed conversation.</p>';
+      : '<p class="empty">No reply. It read that as a closed thread.</p>';
   } catch (error) {
     box.innerHTML = `<p class="empty">${esc(error.message)}</p>`;
   } finally {
     button.disabled = false;
-    button.textContent = "try a reply";
+    button.textContent = "test reply";
   }
 });
 $("#persona-test-text").addEventListener("keydown", (event) => {
@@ -1866,7 +1868,7 @@ function renderSettings(force = false) {
   const form = $("#profile-form");
   if (!lane) {
     $("#profile-name").textContent = "—";
-    $("#profile-status").textContent = "Select a lane.";
+    $("#profile-status").textContent = "Pick a lane.";
     form.hidden = true;
     return;
   }
@@ -1874,7 +1876,7 @@ function renderSettings(force = false) {
   if (state.profileKey === lane.key && !force) return;
   state.profileKey = lane.key;
   $("#profile-name").textContent = lane.name;
-  $("#profile-status").textContent = `${lane.onboarded ? "profile saved · " : ""}${lane.replies ? "lane armed" : "lane off"}`;
+  $("#profile-status").textContent = `${lane.onboarded ? "lane saved · " : ""}${lane.replies ? "lane armed" : "lane off"}`;
   const sw = $("#profile-switch");
   sw.setAttribute("aria-checked", String(Boolean(lane.replies)));
   sw.textContent = lane.replies ? "arm" : "off";
@@ -1895,7 +1897,7 @@ async function scanLane(threadId, name) {
   const line = $("#profile-scanline");
   const message = $("#profile-message");
   if (!threadId) {
-    message.textContent = "no current conversation to scan";
+    message.textContent = "no thread to scan";
     return;
   }
   button.disabled = true;
@@ -1923,7 +1925,7 @@ async function scanLane(threadId, name) {
     message.textContent = error.message;
   } finally {
     button.disabled = false;
-    button.textContent = "scan conversation";
+    button.textContent = "scan thread";
     line.hidden = true;
   }
 }
@@ -1956,10 +1958,6 @@ $("#viewbar").addEventListener("click", (event) => {
   if (tab) switchView(tab.dataset.view);
 });
 
-$("#lane-new-toggle").addEventListener("click", () => {
-  switchView("lanes");
-  openOnboard();
-});
 $("#lane-add-shortcut").addEventListener("click", () => {
   switchView("lanes");
   openOnboard();
@@ -2007,7 +2005,7 @@ $("#onboard-form").addEventListener("submit", async (event) => {
     if (threadId) {
       await scanLane(threadId, item.name);
     } else {
-      $("#profile-message").textContent = "lane created. add a style card or scan later.";
+      $("#profile-message").textContent = "Lane added. Add a style card or scan later.";
     }
   } catch (error) {
     status.textContent = error.message;

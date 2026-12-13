@@ -385,7 +385,7 @@ Every five seconds it fetches:
   counts, last poll.
 - `/api/lanes`: per-lane message counts and whether replies are enabled.
 - `/api/personas`: persona cards, measurements, samples, active voice, and the
-  export catalog. The Personas tab fetches it on open, not on the five-second
+  export catalog. The Voices tab fetches it on open, not on the five-second
   poll.
 - `POST /api/personas/scan` reads a source and returns stats and samples.
   `POST /api/personas/draft` asks the model for a voice card and tags.

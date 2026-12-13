@@ -66,6 +66,8 @@ documents the harness. `eval/practice/` carries the existing visual language.
 - Lanes are a registry, not a hardcoded list. New people are onboarded from the
   Lane settings tab and start with auto-replies off. A scan of the conversation
   proposes traits, interests, keywords, tone, avoid notes, and questions.
+- Sending a goal opener starts a hyper session automatically. The switch is
+  still explicit for any other thread.
 - Hyper mode is an explicit per-thread fast reply mode. It is capped by turns
   and minutes, answers one short message per turn, reads the last 20 messages,
   nudges up to six times with backoff after silence, and stops the moment Ahsan
