@@ -1604,6 +1604,7 @@ class Handler(SimpleHTTPRequestHandler):
                     store.stop_hyper(thread_id, "paused")
                 else:
                     store.clear_episode_controls(thread_id)
+                    store.set_thread_ai(thread_id, True)
                 changed = True
             if "ai" in body:
                 if not isinstance(body["ai"], bool):

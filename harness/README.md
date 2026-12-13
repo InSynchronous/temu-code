@@ -115,6 +115,9 @@ Even with `--send`, the harness only replies when all of these hold:
 - The message is not a question or an invitation ("how's it going?", "you
   coming tmr", "can you send that"). Set `HARNESS_REPLY_SKIP_QUESTIONS=0` to
   allow those.
+- The thread has not been explicitly taken over. `take over thread`, `let AI
+  take over`, `resume AI here`, or starting hyper bypasses the direct-reply,
+  hands-off, and question guards. A new human message still pauses the thread.
 - Ahsan has not already replied after it.
 - The message is under 15 minutes old.
 - The thread has not had a reply in the last 2 minutes.
@@ -128,6 +131,11 @@ first, then 0.9-2.2 seconds between a burst. Important messages never get an
 auto-reply. They are notified and left alone.
 
 ### Hyperconvo mode
+
+Explicit takeover is per thread and survives across messages. It is a stronger
+statement than a lane switch: the AI may answer a direct reply to Ahsan, answer
+a question, and answer inside the 10-minute hands-off window. The clear stop is
+`pause AI here`, which also ends hyper.
 
 Hyper mode is an explicit per-thread switch, off by default. It is for one
 person and one conversation, not a lane.

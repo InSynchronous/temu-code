@@ -327,6 +327,10 @@ appears as small chips with an `×`; the planner receives every chip on the next
 draft. The opener draft card has its own advice field and `regenerate`, which
 rewrites the same draft and bumps its revision without sending.
 
+When a lane is on but the thread is not explicitly taken over, the header shows
+`take over thread` beside `pause AI here`. Takeover is the override for the
+direct-reply, hands-off, and question guards.
+
 The conversation header has a Hyper bar. `start hyper` opens two fields, turns
 and minutes, and the bar then shows `3/24 turns · 18m left`. The thread row
 carries a small `hyper` badge. Starting another session stops the first. A human
