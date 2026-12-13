@@ -88,6 +88,102 @@ def list_lanes() -> dict:
 
 
 @mcp.tool()
+def list_personas() -> dict:
+    """List switchable voices. Ahsan is the default; clones are built from history.
+
+    Each item carries its style card, measurements, source, and active flag.
+    """
+    data = _get("/api/personas")
+    items = []
+    for item in data.get("items", []):
+        items.append({key: value for key, value in item.items() if key != "samples"})
+    active = data.get("active") or {}
+    active = {key: value for key, value in active.items() if key != "samples"}
+    return {
+        "active": active,
+        "items": items,
+        "sources": data.get("sources", []),
+    }
+
+
+@mcp.tool()
+def clone_persona(name: str, source: str = "export", ref: str = "",
+                  text: str = "", activate: bool = False) -> dict:
+    """Build a voice clone from someone's own messages.
+
+    name: display name, also used for the slug.
+    source: export, thread, or text.
+    ref: export filename (dm-friend5.json) or thread id. If empty, match the name
+    against the available Discord exports.
+    text: pasted messages, one per line, when source is text.
+    activate: switch the harness to this voice after saving.
+
+    The card is drafted by the model from up to 70 real messages and saved with
+    measurements and verbatim samples. Nothing is sent.
+    """
+    data = _get("/api/personas")
+    sources = data.get("sources", [])
+    if source == "export" and not ref:
+        wanted = name.strip().lower()
+        match = next(
+            (item for item in sources if item.get("name", "").lower() == wanted),
+            None,
+        ) or next(
+            (item for item in sources if wanted and wanted in item.get("name", "").lower()),
+            None,
+        )
+        if not match:
+            raise ToolError(
+                "no export matches that name; pass ref, for example dm-friend5.json"
+            )
+        ref = match["ref"]
+    draft = _post("/api/personas/draft", {
+        "name": name, "source": source, "ref": ref, "text": text,
+    })
+    existing = next(
+        (item for item in data.get("items", [])
+         if item.get("name", "").lower() == name.strip().lower()),
+        None,
+    )
+    payload = {
+        "key": (existing or {}).get("key", ""),
+        "name": name,
+        "card": draft["card"],
+        "traits": ", ".join(draft.get("traits") or []),
+        "interests": ", ".join(draft.get("interests") or []),
+        "keywords": ", ".join(draft.get("keywords") or []),
+        "tone": draft.get("tone") or "",
+        "avoid": draft.get("avoid") or "",
+        "source": source,
+        "ref": ref,
+        "stats": draft.get("stats") or {},
+        "samples": draft.get("samples") or [],
+        "activate": bool(activate),
+    }
+    saved = _post("/api/personas/save", payload)
+    item = dict(saved.get("item") or {})
+    item.pop("samples", None)
+    return {"item": item, "active": saved.get("active"), "messages": draft.get("stats", {}).get("messages")}
+
+
+@mcp.tool()
+def activate_persona(key: str) -> dict:
+    """Switch the active voice by persona key. Use "ahsan" for the default."""
+    data = _post("/api/personas/activate", {"key": key})
+    item = dict(data.get("item") or {})
+    item.pop("samples", None)
+    return {"item": item, "active": data.get("active")}
+
+
+@mcp.tool()
+def preview_persona(key: str, message: str, recipient: str = "someone") -> dict:
+    """Generate a sample reply in a persona's voice without sending anything."""
+    return _post("/api/personas/preview", {
+        "key": key, "message": message, "recipient": recipient,
+    })
+
+
+@mcp.tool()
 def list_threads(lane: str = "", include_old: bool = False) -> dict:
     """List one row per person or group, current episode only.
 
@@ -275,6 +371,17 @@ def read_log(lines: int = 120) -> dict:
 def status_resource() -> str:
     """Current harness state as JSON."""
     return json.dumps(_get("/api/status"), indent=2)
+
+
+@mcp.resource("dispatch://personas")
+def personas_resource() -> str:
+    """Switchable voices and the active one."""
+    data = _get("/api/personas")
+    items = [
+        {key: value for key, value in item.items() if key != "samples"}
+        for item in data.get("items", [])
+    ]
+    return json.dumps({"active": data.get("active"), "items": items}, indent=2)
 
 
 @mcp.resource("dispatch://threads")

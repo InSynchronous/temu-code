@@ -42,6 +42,7 @@ HARNESS_LOG = LOGS / "harness.log"
 
 sys.path.insert(0, str(ROOT / "harness"))
 
+import persona as personas  # noqa: E402
 import reply as replygen  # noqa: E402
 import store  # noqa: E402
 import triage  # noqa: E402
@@ -100,6 +101,38 @@ def lane_public(row):
 
 
 _TOUCH_AT = 0.0
+
+
+def persona_public(row, include_samples=True):
+    if not row:
+        return None
+    def load(value, fallback):
+        try:
+            return json.loads(value or "")
+        except ValueError:
+            return fallback
+    item = {
+        "key": row["key"],
+        "name": row["name"],
+        "kind": row.get("kind") or "friend",
+        "source": row.get("source") or "manual",
+        "source_ref": row.get("source_ref") or "",
+        "card": row.get("card") or "",
+        "traits": row.get("traits") or "",
+        "interests": row.get("interests") or "",
+        "keywords": row.get("keywords") or "",
+        "tone": row.get("tone") or "",
+        "avoid": row.get("avoid") or "",
+        "notes": row.get("notes") or "",
+        "stats": load(row.get("stats"), {}),
+        "active": bool(row.get("active")),
+        "onboarded": bool(row.get("onboarded")),
+        "created_at": row.get("created_at"),
+        "updated_at": row.get("updated_at"),
+    }
+    if include_samples:
+        item["samples"] = load(row.get("samples"), [])
+    return item
 
 
 def touch_dashboard(thread_id=None):
@@ -227,6 +260,7 @@ def status():
         "platforms": (startup or {}).get("platforms") or [],
         "last_poll": (last_poll or {}).get("time"),
         "last_message": iso(last_message),
+        "persona": persona_public(store.active_persona(), include_samples=False),
         "counts": counts,
     }
 
@@ -676,6 +710,8 @@ def plan_proactive(thread_id, start, goal, force=False):
     friend = replygen.friend_for(conv.get("name")) or "generic"
     lane, examples, bursts = replygen.load(friend)
     display = replygen.display_for(friend) or conv.get("name") or "them"
+    active = store.active_persona()
+    cloned = bool(active and active.get("kind") != "self")
     context = "\n".join(
         f"{'them' if m.get('who') == 'them' else 'me'}: "
         f"{((m.get('text') or '') + (' [media]' if m.get('has_media') else '')).strip()[:300]}"
@@ -691,28 +727,50 @@ def plan_proactive(thread_id, start, goal, force=False):
                 link_block = "\n" + replygen.format_links(links) + "\n"
     style_path = ROOT / "eval" / "style" / "proactive.md"
     proactive_style = style_path.read_text().strip() if style_path.exists() else ""
-    prompt = (
-        f"You are writing the first message as Ahsan in a Discord DM with {display}.\n"
-        f"The goal for the whole conversation is: {goal}\n"
-        "You are writing ONLY the opening ping. The goal is not this message.\n"
-        "A ping gets a reply. It does not invite anyone anywhere.\n\n"
-        f"{lane}\n\n"
-        f"{replygen.profile_block(friend)}\n\n"
-        f"{proactive_style}\n\n"
-        "Examples of Ahsan opening a conversation:\n"
-        "wyd rn\nu around today\nyo u free later\nu busy today or nah\nwhat u on rn\n\n"
-        f"The last message was {hours:.1f} hours ago.\n"
-        f"Recent conversation, oldest first:\n{context}\n"
-        f"{link_block}\n"
-        "Return one JSON object and nothing else:\n"
-        '{"plan":"the first step and the next step","message":"the opening ping"}\n\n'
-        "FAIL CONDITIONS for message:\n"
-        "- It contains a time, a place, or an invitation.\n"
-        "- It contains a reason to meet, or any part of the goal.\n"
-        "- It is longer than 6 words.\n"
-        "- It continues an old topic after hours of silence.\n"
-        "If the message fails, rewrite it before returning."
-    )
+    if cloned:
+        voice_name = active.get("name") or "this person"
+        prompt = (
+            f"You are writing the first message as {voice_name} in a Discord DM with {display}.\n"
+            f"The goal for the whole conversation is: {goal}\n"
+            "You are writing ONLY the opening ping. The goal is not this message.\n"
+            "A ping gets a reply. It does not invite anyone anywhere.\n\n"
+            f"{personas.profile_block(active)}\n\n"
+            f"{replygen.profile_block(friend)}\n\n"
+            f"The last message was {hours:.1f} hours ago.\n"
+            f"Recent conversation, oldest first:\n{context}\n"
+            f"{link_block}\n"
+            "Return one JSON object and nothing else:\n"
+            '{"plan":"the first step and the next step","message":"the opening ping"}\n\n'
+            "FAIL CONDITIONS for message:\n"
+            "- It contains a time, a place, or an invitation.\n"
+            "- It contains a reason to meet, or any part of the goal.\n"
+            "- It is longer than 6 words.\n"
+            "- It continues an old topic after hours of silence.\n"
+            "If the message fails, rewrite it before returning."
+        )
+    else:
+        prompt = (
+            f"You are writing the first message as Ahsan in a Discord DM with {display}.\n"
+            f"The goal for the whole conversation is: {goal}\n"
+            "You are writing ONLY the opening ping. The goal is not this message.\n"
+            "A ping gets a reply. It does not invite anyone anywhere.\n\n"
+            f"{lane}\n\n"
+            f"{replygen.profile_block(friend)}\n\n"
+            f"{proactive_style}\n\n"
+            "Examples of Ahsan opening a conversation:\n"
+            "wyd rn\nu around today\nyo u free later\nu busy today or nah\nwhat u on rn\n\n"
+            f"The last message was {hours:.1f} hours ago.\n"
+            f"Recent conversation, oldest first:\n{context}\n"
+            f"{link_block}\n"
+            "Return one JSON object and nothing else:\n"
+            '{"plan":"the first step and the next step","message":"the opening ping"}\n\n'
+            "FAIL CONDITIONS for message:\n"
+            "- It contains a time, a place, or an invitation.\n"
+            "- It contains a reason to meet, or any part of the goal.\n"
+            "- It is longer than 6 words.\n"
+            "- It continues an old topic after hours of silence.\n"
+            "If the message fails, rewrite it before returning."
+        )
     parts = [{"type": "text", "text": prompt}]
     if hours < 2:
         for url in replygen.image_urls(last):
@@ -981,6 +1039,14 @@ class Handler(SimpleHTTPRequestHandler):
                     self.send_json({"items": exceptions(activity())})
                 elif parsed.path == "/api/lanes":
                     self.send_json({"items": lanes(activity())})
+                elif parsed.path == "/api/personas":
+                    items = [persona_public(row) for row in store.personas()]
+                    active = next((item for item in items if item["active"]), None)
+                    self.send_json({
+                        "items": items,
+                        "active": active,
+                        "sources": personas.catalog(),
+                    })
                 elif parsed.path == "/api/threads":
                     self.send_json({"items": thread_summaries()})
                 elif parsed.path.startswith("/api/thread/"):
@@ -1024,17 +1090,185 @@ class Handler(SimpleHTTPRequestHandler):
         if parsed.path not in ("/api/pause", "/api/thread", "/api/proactive/plan",
                                "/api/proactive/send", "/api/proactive/cancel",
                                "/api/standing", "/api/lane", "/api/lane/new",
-                               "/api/lane/update", "/api/lane/analyze"):
+                               "/api/lane/update", "/api/lane/analyze",
+                               "/api/personas/scan", "/api/personas/draft",
+                               "/api/personas/preview", "/api/personas/save",
+                               "/api/personas/activate", "/api/personas/delete"):
             self.send_json({"error": "not found"}, 404)
             return
         if not self.origin_ok():
             self.send_json({"error": "origin mismatch"}, 403)
             return
         try:
-            length = min(int(self.headers.get("Content-Length") or 0), 1024)
+            length = min(int(self.headers.get("Content-Length") or 0), 512000)
             body = json.loads(self.rfile.read(length) or b"{}")
         except (ValueError, OSError):
             self.send_json({"error": "bad json"}, 400)
+            return
+        if parsed.path == "/api/personas/scan":
+            try:
+                bundle = personas.collect(
+                    str(body.get("source") or "text"),
+                    str(body.get("ref") or ""),
+                    str(body.get("text") or ""),
+                )
+                measured = personas.stats(bundle["messages"])
+                picked = personas.samples(bundle["messages"], 24)
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, 400)
+                return
+            self.send_json({
+                "name": str(body.get("name") or "").strip() or bundle["suggested_name"],
+                "source": bundle["source"],
+                "ref": bundle["ref"],
+                "lane": bundle["lane"],
+                "messages": measured["messages"],
+                "stats": measured,
+                "samples": picked,
+            })
+            return
+        if parsed.path == "/api/personas/draft":
+            try:
+                bundle = personas.collect(
+                    str(body.get("source") or "text"),
+                    str(body.get("ref") or ""),
+                    str(body.get("text") or ""),
+                )
+                name = str(body.get("name") or "").strip() or bundle["suggested_name"]
+                result = personas.draft(name, bundle["messages"])
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, 400)
+                return
+            except Exception as exc:  # noqa: BLE001
+                self.send_json({"error": f"draft failed: {exc}"}, 502)
+                return
+            self.send_json({
+                "name": name,
+                "source": bundle["source"],
+                "ref": bundle["ref"],
+                **result,
+            })
+            return
+        if parsed.path == "/api/personas/preview":
+            key = str(body.get("key") or "").strip().lower()
+            row = store.persona(key) if key else None
+            if key and not row:
+                self.send_json({"error": "unknown persona"}, 400)
+                return
+            if not row:
+                row = {
+                    "key": "draft",
+                    "name": str(body.get("name") or "this person").strip()[:80],
+                    "kind": "friend",
+                    "card": str(body.get("card") or ""),
+                    "traits": str(body.get("traits") or ""),
+                    "interests": str(body.get("interests") or ""),
+                    "keywords": str(body.get("keywords") or ""),
+                    "tone": str(body.get("tone") or ""),
+                    "avoid": str(body.get("avoid") or ""),
+                    "notes": str(body.get("notes") or ""),
+                    "stats": json.dumps(body.get("stats") or {}),
+                    "samples": json.dumps(body.get("samples") or []),
+                }
+            text = str(body.get("message") or "").strip()
+            if not text:
+                self.send_json({"error": "write something for them to reply to"}, 400)
+                return
+            recipient = str(body.get("recipient") or "someone").strip()[:80] or "someone"
+            sample = {
+                "thread_name": recipient,
+                "text": text[:1500],
+                "recent": json.dumps([{"who": "them", "text": text[:1500]}]),
+            }
+            try:
+                lines = replygen.generate(sample, voice=row)
+            except Exception as exc:  # noqa: BLE001
+                self.send_json({"error": f"preview failed: {exc}"}, 502)
+                return
+            self.send_json({"lines": lines, "name": row.get("name")})
+            return
+        if parsed.path == "/api/personas/save":
+            name = str(body.get("name") or "").strip()
+            if not name:
+                self.send_json({"error": "name required"}, 400)
+                return
+            key = str(body.get("key") or "").strip().lower()
+            if key == "ahsan":
+                self.send_json({"error": "the default voice cannot be replaced"}, 400)
+                return
+            fields = {
+                "name": name,
+                "card": str(body.get("card") or ""),
+                "traits": str(body.get("traits") or ""),
+                "interests": str(body.get("interests") or ""),
+                "keywords": str(body.get("keywords") or ""),
+                "tone": str(body.get("tone") or ""),
+                "avoid": str(body.get("avoid") or ""),
+                "onboarded": True,
+            }
+            if "notes" in body:
+                fields["notes"] = str(body.get("notes") or "")
+            if body.get("source"):
+                fields["source"] = str(body["source"])
+            if body.get("ref") or body.get("source_ref"):
+                fields["source_ref"] = str(body.get("ref") or body.get("source_ref"))
+            if "stats" in body:
+                fields["stats"] = body.get("stats") or {}
+            if "samples" in body:
+                fields["samples"] = body.get("samples") or []
+            try:
+                existing = store.persona(key) if key else None
+                if existing:
+                    if existing["kind"] == "self":
+                        self.send_json({"error": "the default voice cannot be replaced"}, 400)
+                        return
+                    row = store.update_persona(existing["key"], fields)
+                else:
+                    row = store.add_persona(
+                        key, name, card=fields["card"],
+                        source=fields.get("source", "manual"),
+                        source_ref=fields.get("source_ref", ""), traits=fields["traits"],
+                        interests=fields["interests"], keywords=fields["keywords"],
+                        tone=fields["tone"], avoid=fields["avoid"],
+                        notes=fields.get("notes", ""), stats=fields.get("stats", {}),
+                        samples=fields.get("samples", []), onboarded=1,
+                    )
+                if body.get("activate"):
+                    row = store.set_active_persona(row["key"])
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, 400)
+                return
+            items = [persona_public(item) for item in store.personas()]
+            self.send_json({
+                "item": persona_public(row),
+                "items": items,
+                "active": next((item for item in items if item["active"]), None),
+            })
+            return
+        if parsed.path == "/api/personas/activate":
+            try:
+                row = store.set_active_persona(str(body.get("key") or ""))
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, 400)
+                return
+            items = [persona_public(item) for item in store.personas()]
+            self.send_json({
+                "item": persona_public(row),
+                "items": items,
+                "active": next((item for item in items if item["active"]), None),
+            })
+            return
+        if parsed.path == "/api/personas/delete":
+            try:
+                store.delete_persona(str(body.get("key") or ""))
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, 400)
+                return
+            items = [persona_public(item) for item in store.personas()]
+            self.send_json({
+                "items": items,
+                "active": next((item for item in items if item["active"]), None),
+            })
             return
         if parsed.path == "/api/lane/new":
             try:

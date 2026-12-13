@@ -36,6 +36,7 @@
         <span class="meta" id="last-poll">last poll &mdash;</span>
         <span class="meta" id="platforms">&mdash;</span>
         <span class="meta" id="mode">&mdash;</span>
+        <button id="voice-pill" class="button voice-pill" type="button" aria-label="Change active voice">voice: Ahsan</button>
         <button id="theme" class="button" type="button" aria-label="Switch to dark theme">dark</button>
         <button id="pause" class="button" type="button" disabled>pause</button>
       </div>
@@ -54,10 +55,12 @@
       <nav class="viewbar" id="viewbar" aria-label="View">
         <button class="viewtab" data-view="board" aria-pressed="true" type="button">Board</button>
         <button class="viewtab" data-view="lanes" aria-pressed="false" type="button">Lane settings</button>
+        <button class="viewtab" data-view="personas" aria-pressed="false" type="button">Personas</button>
       </nav>
 
       <section class="board" id="board">
         <p class="error" id="error" hidden role="alert"></p>
+        <button class="voice-banner" id="voice-banner" type="button" hidden></button>
 
         <section class="panel needs" id="needs" hidden>
           <div class="panel-head">
@@ -215,6 +218,199 @@
           <div id="scan-questions" class="scan-questions" hidden>
             <h4>Questions to fill gaps</h4>
             <div id="scan-question-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="persona-settings" id="persona-settings" hidden>
+        <div class="settings-head">
+          <div>
+            <h2>Personality clones</h2>
+            <p>Build a voice from someone's real messages, then switch who the harness writes as.</p>
+          </div>
+          <button id="persona-new" class="button" type="button">Clone someone</button>
+        </div>
+
+        <div class="voice-card" id="voice-card">
+          <div>
+            <p class="label">Active voice</p>
+            <h3 id="voice-name">Ahsan</h3>
+            <p id="voice-meta">the original clone</p>
+          </div>
+          <button id="voice-default" class="button" type="button">back to Ahsan</button>
+        </div>
+
+        <form id="clone-form" class="clone-form" hidden>
+          <div class="onboard-head clone-head">
+            <div>
+              <h3>Clone onboarding</h3>
+              <p>Pick a source, read the messages, edit the voice card, then test it before saving.</p>
+            </div>
+            <button id="clone-cancel" class="quiet-link" type="button">cancel</button>
+          </div>
+
+          <ol class="clone-steps" id="clone-steps">
+            <li data-step="1" aria-current="step">1 · source</li>
+            <li data-step="2">2 · voice</li>
+            <li data-step="3">3 · test</li>
+          </ol>
+
+          <div class="clone-step" data-step="1">
+            <div class="onboard-grid">
+              <label>Source
+                <select id="clone-source"></select>
+              </label>
+              <label>Name
+                <input name="name" placeholder="Friend5" required autocomplete="off">
+              </label>
+            </div>
+            <label class="clone-paste" id="clone-paste" hidden>Paste their messages, one per line
+              <textarea name="text" rows="6" autocomplete="off" spellcheck="false"></textarea>
+            </label>
+            <div class="onboard-actions">
+              <button id="clone-scan" class="button" type="button">scan &amp; draft voice</button>
+              <span id="clone-status" class="proactive-note"></span>
+            </div>
+            <div id="clone-scanline" class="profile-scanline" hidden></div>
+            <div id="clone-stats" class="clone-stats" hidden></div>
+          </div>
+
+          <div class="clone-step" data-step="2" hidden>
+            <div class="profile-grid wide">
+              <label>Voice card
+                <textarea name="card" rows="7" placeholder="How they text, what they talk about, what to avoid."></textarea>
+              </label>
+            </div>
+            <div class="profile-grid">
+              <label>Tone
+                <input name="tone" autocomplete="off" placeholder="e.g. dry, fast, lowercase">
+              </label>
+              <label>Avoid
+                <input name="avoid" autocomplete="off" placeholder="e.g. formal phrasing, long explanations">
+              </label>
+            </div>
+            <div class="tag-block">
+              <label class="tag-field">Traits
+                <input name="traits" autocomplete="off" placeholder="e.g. blunt, funny, competitive">
+                <span class="tag-preview" data-preview="clone-traits"></span>
+              </label>
+              <label class="tag-field">Interests
+                <input name="interests" autocomplete="off" placeholder="e.g. competitive programming, robotics">
+                <span class="tag-preview" data-preview="clone-interests"></span>
+              </label>
+              <label class="tag-field">Keywords
+                <input name="keywords" autocomplete="off" placeholder="e.g. phrases they actually use">
+                <span class="tag-preview" data-preview="clone-keywords"></span>
+              </label>
+            </div>
+            <div id="clone-questions" class="scan-questions" hidden>
+              <h4>Questions to fill gaps</h4>
+              <div id="clone-question-list"></div>
+            </div>
+
+            <div class="clone-samples">
+              <p class="label">Real messages</p>
+              <div id="clone-samples" class="sample-lines"></div>
+            </div>
+            <div class="onboard-actions">
+              <button id="clone-back" class="quiet-link" type="button">back to source</button>
+              <button id="clone-to-test" class="button" type="button">continue to test</button>
+              <span id="clone-voice-message" class="proactive-note"></span>
+            </div>
+          </div>
+
+          <div class="clone-step" data-step="3" hidden>
+            <div class="clone-test">
+              <label>What would you say to them?
+                <input id="clone-test-text" placeholder="did you finish the problem set" autocomplete="off">
+              </label>
+              <button id="clone-preview" class="button" type="button">try a reply</button>
+            </div>
+            <div id="clone-preview-lines" class="clone-preview" hidden></div>
+            <div class="onboard-actions clone-save">
+              <label class="clone-check"><input type="checkbox" id="clone-activate" checked> make this the active voice</label>
+              <button class="button" type="submit">save persona</button>
+              <span id="clone-save-status" class="proactive-note"></span>
+            </div>
+          </div>
+        </form>
+
+        <div class="persona-layout">
+          <div class="persona-list" id="persona-list" aria-label="Personas"></div>
+
+          <div class="persona-detail" id="persona-detail">
+            <div class="persona-detail-head">
+              <div>
+                <p class="label">Voice</p>
+                <h3 id="persona-name">—</h3>
+                <p id="persona-meta">Select a persona.</p>
+              </div>
+              <div class="persona-actions">
+                <button id="persona-active" class="button" type="button">make active</button>
+                <button id="persona-delete" class="quiet-link danger" type="button">delete</button>
+              </div>
+            </div>
+            <div id="persona-stats" class="clone-stats"></div>
+            <p id="persona-self-note" class="proactive-note" hidden>The default Ahsan voice uses <code>eval/style/chat.md</code> and the per-lane cards. Switch to a clone to edit its card.</p>
+            <form id="persona-form">
+              <div class="profile-grid">
+                <label>Name
+                  <input name="name" autocomplete="off">
+                </label>
+                <label>Source
+                  <input name="source" disabled>
+                </label>
+              </div>
+              <div class="profile-grid wide">
+                <label>Voice card
+                  <textarea name="card" rows="6" placeholder="How this person texts."></textarea>
+                </label>
+              </div>
+              <div class="profile-grid">
+                <label>Tone
+                  <input name="tone" autocomplete="off">
+                </label>
+                <label>Avoid
+                  <input name="avoid" autocomplete="off">
+                </label>
+              </div>
+              <div class="tag-block">
+                <label class="tag-field">Traits
+                  <input name="traits" autocomplete="off">
+                  <span class="tag-preview" data-preview="persona-traits"></span>
+                </label>
+                <label class="tag-field">Interests
+                  <input name="interests" autocomplete="off">
+                  <span class="tag-preview" data-preview="persona-interests"></span>
+                </label>
+                <label class="tag-field">Keywords
+                  <input name="keywords" autocomplete="off">
+                  <span class="tag-preview" data-preview="persona-keywords"></span>
+                </label>
+              </div>
+              <div class="profile-grid wide">
+                <label>Notes
+                  <textarea name="notes" rows="3" autocomplete="off" placeholder="Anything the scan should not infer."></textarea>
+                </label>
+              </div>
+              <div class="profile-actions">
+                <button class="button" type="submit">save changes</button>
+                <span id="persona-message" class="proactive-note"></span>
+              </div>
+            </form>
+            <div class="persona-test" id="persona-test-block" hidden>
+              <p class="label">Test this voice</p>
+              <div class="clone-test">
+                <input id="persona-test-text" placeholder="did you finish the problem set" autocomplete="off">
+                <button id="persona-test" class="button" type="button">try a reply</button>
+              </div>
+              <div id="persona-test-lines" class="clone-preview" hidden></div>
+            </div>
+
+            <div class="clone-samples" id="persona-samples-block">
+              <p class="label">Real messages</p>
+              <div id="persona-samples" class="sample-lines"></div>
+            </div>
           </div>
         </div>
       </section>
