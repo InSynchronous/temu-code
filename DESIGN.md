@@ -315,6 +315,22 @@ rust line. The scan returns 2 to 4 questions, each with an answer field that is
 folded into notes on save. A new lane appears in the rail with its switch off,
 so onboarding never starts replies.
 
+`Personas` is the third tab. It leads with a bordered Active Voice card, then a
+two-column layout: a narrow voice list and a profile. Each clone shows its
+sample count, source, and an `active` badge. A clone profile carries the same
+tagged fields as a lane, plus measurement chips (median words, lowercase rate,
+question rate, emoji rate) and a column of verbatim messages. Ahsan's profile
+is read-only and points at `eval/style/chat.md`.
+
+`Clone onboarding` is a three-step form. Step one picks a Discord export, a
+live thread, or pasted lines, and names the persona. The scan prints the
+measurement chips and a rust scanline, then drafts the voice card. Step two
+edits the card, tone, avoid, traits, interests, and keywords next to the real
+messages. Step three sends a test line, shows the clone's reply in a rust-edged
+block, and saves with an optional `make this the active voice` switch. This is
+the only place a voice changes. The header pill always names the active voice
+and opens this tab.
+
 The thread list shows one row per lane, not one row per episode. Threads with
 no message in 72 hours collapse behind `show old threads`. The Dispatch
 wordmark is a button that returns to all lanes and clears filters.

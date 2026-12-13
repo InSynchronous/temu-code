@@ -13,6 +13,7 @@ Orientation:
 - `data/discord/corpus/pairs.jsonl` — 2,832 replies, each with up to 6 previous messages in `context`.
 - `data/instagram/tamim-reels.jsonl` — 27 Tamim reels from a 359-message window; see `eval/instagram-analysis.md`.
 - `eval/` — prompt-only baseline, per-friend lane cards, practice chat, held-out split, and blind grading site. Read `eval/README.md`, `eval/personality-analysis.md`, and `eval/research-similar-products.md`.
+- `harness/persona.py` — switchable voice clones. The Personas tab builds one from a Discord export, a live thread, or pasted lines; the active row drives replies and proactive openers. The default is `ahsan`.
 
 MCP: `mcp_server/README.md` and `.mcp.json`. The server needs the dashboard at
 `http://127.0.0.1:8789` and `mcp>=2` in `harness/.venv`.

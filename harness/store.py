@@ -121,6 +121,28 @@ def init():
               position integer not null default 100,
               created_at text default current_timestamp
             );
+            create table if not exists personas (
+              key text primary key,
+              name text not null,
+              kind text not null default 'friend',
+              source text not null default 'manual',
+              source_ref text not null default '',
+              card text not null default '',
+              traits text not null default '',
+              interests text not null default '',
+              keywords text not null default '',
+              tone text not null default '',
+              avoid text not null default '',
+              notes text not null default '',
+              stats text not null default '{}',
+              samples text not null default '[]',
+              active integer not null default 0,
+              onboarded integer not null default 0,
+              created_at text default current_timestamp,
+              updated_at text default current_timestamp
+            );
+            create unique index if not exists idx_personas_active
+              on personas(active) where active = 1;
             """
         )
         columns = {row[1] for row in db.execute("pragma table_info(messages)")}
@@ -188,6 +210,22 @@ def init():
             db.execute("alter table thread_controls add column ai integer not null default 0")
         if "source" not in ccols:
             db.execute("alter table thread_controls add column source text not null default 'manual'")
+        pcols = {row[1] for row in db.execute("pragma table_info(personas)")}
+        for name, decl in (
+            ("stats", "text not null default '{}'"),
+            ("samples", "text not null default '[]'"),
+            ("active", "integer not null default 0"),
+            ("onboarded", "integer not null default 0"),
+            ("source_ref", "text not null default ''"),
+            ("updated_at", "text default current_timestamp"),
+        ):
+            if name not in pcols:
+                db.execute(f"alter table personas add column {name} {decl}")
+        db.execute(
+            """insert or ignore into personas
+               (key, name, kind, source, card, active, onboarded)
+               values ('ahsan', 'Ahsan', 'self', 'manual', '', 1, 1)"""
+        )
 
 
 def add_message(msg):
@@ -884,6 +922,145 @@ def update_lane(key, fields):
     with conn() as db:
         db.execute(f"update lanes set {sets} where key = ?", (*values, key))
     return lane(key)
+
+
+def _persona_row(row):
+    return dict(row) if row else None
+
+
+def personas():
+    with conn() as db:
+        return [
+            dict(row)
+            for row in db.execute(
+                """select * from personas
+                   order by case when kind = 'self' then 0 else 1 end, created_at, key"""
+            )
+        ]
+
+
+def persona(key):
+    with conn() as db:
+        row = db.execute(
+            "select * from personas where key = ?", (str(key or "").lower(),)
+        ).fetchone()
+        return _persona_row(row)
+
+
+def active_persona():
+    with conn() as db:
+        row = db.execute("select * from personas where active = 1 limit 1").fetchone()
+        if row:
+            return dict(row)
+        row = db.execute("select * from personas where key = 'ahsan'").fetchone()
+        return dict(row) if row else None
+
+
+def _persona_json(value, fallback):
+    if value is None or value == "":
+        return json.dumps(fallback, ensure_ascii=False)
+    if isinstance(value, str):
+        try:
+            json.loads(value)
+            return value
+        except ValueError:
+            return json.dumps(fallback, ensure_ascii=False)
+    return json.dumps(value, ensure_ascii=False)
+
+
+def add_persona(key, name, card="", kind="friend", source="manual",
+                source_ref="", traits="", interests="", keywords="", tone="",
+                avoid="", notes="", stats=None, samples=None, onboarded=0):
+    name = " ".join((name or "").split())[:80]
+    if not name:
+        raise ValueError("name required")
+    slug = re.sub(r"[^a-z0-9_]+", "_", (key or name).strip().lower()).strip("_")
+    if not slug:
+        raise ValueError("key required")
+    kind = "self" if kind == "self" else "friend"
+    with conn() as db:
+        try:
+            db.execute(
+                """insert into personas
+                   (key, name, kind, source, source_ref, card, traits, interests,
+                    keywords, tone, avoid, notes, stats, samples, onboarded)
+                   values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    slug, name, kind, (source or "manual")[:30],
+                    (source_ref or "")[:300], (card or "").strip()[:4000],
+                    (traits or "").strip()[:600],
+                    (interests or "").strip()[:600],
+                    (keywords or "").strip()[:600],
+                    (tone or "").strip()[:300],
+                    (avoid or "").strip()[:300],
+                    (notes or "").strip()[:4000],
+                    _persona_json(stats, {}),
+                    _persona_json(samples, []),
+                    1 if onboarded else 0,
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(f"persona {slug} already exists") from exc
+    return persona(slug)
+
+
+def update_persona(key, fields):
+    allowed = {
+        "name", "card", "kind", "source", "source_ref", "traits", "interests",
+        "keywords", "tone", "avoid", "notes", "stats", "samples", "onboarded",
+    }
+    clean = {k: v for k, v in fields.items() if k in allowed}
+    if "name" in clean:
+        clean["name"] = " ".join((clean["name"] or "").split())[:80]
+        if not clean["name"]:
+            raise ValueError("name required")
+    if clean.get("kind") not in (None, "self", "friend"):
+        raise ValueError("bad kind")
+    if not clean:
+        raise ValueError("nothing to update")
+    if not persona(key):
+        raise ValueError("unknown persona")
+    values = []
+    for k, v in clean.items():
+        if k in ("stats", "samples"):
+            values.append(_persona_json(v, {} if k == "stats" else []))
+        elif k == "onboarded":
+            values.append(1 if v else 0)
+        else:
+            values.append((v or "").strip())
+    sets = ", ".join(f"{k} = ?" for k in clean)
+    with conn() as db:
+        db.execute(
+            f"update personas set {sets}, updated_at = current_timestamp where key = ?",
+            (*values, key),
+        )
+    return persona(key)
+
+
+def set_active_persona(key):
+    row = persona(key)
+    if not row:
+        raise ValueError("unknown persona")
+    with conn() as db:
+        db.execute("update personas set active = 0 where active = 1")
+        db.execute(
+            "update personas set active = 1, updated_at = current_timestamp where key = ?",
+            (row["key"],),
+        )
+    return persona(row["key"])
+
+
+def delete_persona(key):
+    row = persona(key)
+    if not row:
+        raise ValueError("unknown persona")
+    if row["kind"] == "self" or row["key"] == "ahsan":
+        raise ValueError("the default voice cannot be deleted")
+    if row["active"]:
+        set_active_persona("ahsan")
+    with conn() as db:
+        db.execute("delete from personas where key = ?", (row["key"],))
+    return True
 
 
 def lane_for_name(name):

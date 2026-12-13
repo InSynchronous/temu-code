@@ -12,6 +12,7 @@ import re
 import sys
 from pathlib import Path
 
+import persona as personas
 import store
 import triage
 
@@ -255,11 +256,12 @@ def bursts_block(bursts):
     return "\n\n".join(blocks)
 
 
-def clean(text):
+def clean(text, name="Ahsan"):
     messages = []
+    label = re.escape((name or "Ahsan").strip()) or "Ahsan"
     for line in (text or "").splitlines():
         line = re.sub(r"^(?:[-*•]|\d+[.)])\s*", "", line.strip())
-        line = re.sub(r"^(Ahsan|me)\s*:\s*", "", line, flags=re.I)
+        line = re.sub(rf"^({label}|me)\s*:\s*", "", line, flags=re.I)
         line = line.strip().strip('"').strip("'")
         line = re.sub(r"\s+", " ", line).strip()
         if line and line.lower() not in ("[end]", "[no reply]", "no reply"):
@@ -267,7 +269,7 @@ def clean(text):
     return messages[:3]
 
 
-def generate(message, goal=None):
+def generate(message, goal=None, voice=None):
     if is_closer(message.get("text")):
         return []
     friend = friend_for(message.get("thread_name")) or "generic"
@@ -290,31 +292,67 @@ def generate(message, goal=None):
         link_block = "\n" + format_links(links) + "\n"
 
     audio_block = media_block(message)
-    goal_block = ""
-    if goal:
-        goal_block = (
-            f"Ahsan's goal in this conversation: {goal}\n"
-            "You already sent the opening message. Move the goal one step forward. "
-            "If they gave you an opening, make the concrete ask now. Do not repeat the opener. "
-            "Do not explain the plan. If the goal is already handled, just reply normally.\n\n"
-        )
-
     display = display_for(friend) or message.get("thread_name") or "them"
-    prompt = (
-        f"You are texting {display}. Write the next Discord message as Ahsan.\n\n"
-        f"{GLOBAL}\n\n"
-        f"{lane}\n\n"
-        f"{profile_block(friend)}\n\n"
-        f"{goal_block}"
-        f"Examples of Ahsan replying to {display}:\n{examples_block(examples)}\n\n"
-        f"Examples of Ahsan sending two or three messages in a row:\n{bursts_block(bursts)}\n\n"
-        f"Conversation:\n{conversation}\n"
-        f"{link_block}"
-        f"{audio_block}\n"
-        "Write only Ahsan's next message. Most of the time one message. "
-        "If you send more than one, put each on its own line, up to 3. "
-        "No quotes, labels, or explanation."
-    )
+    if display == "generic":
+        display = message.get("thread_name") or "them"
+    try:
+        active = voice or store.active_persona()
+    except Exception:  # noqa: BLE001
+        log.warning("persona lookup failed; using the default voice")
+        active = None
+    cloned = bool(active and active.get("kind") != "self")
+
+    if cloned:
+        profile = profile_block(friend)
+        known = f"What you know about {display}:\n{profile}\n\n" if profile else ""
+        goal_block = ""
+        if goal:
+            goal_block = (
+                f"Goal in this conversation: {goal}\n"
+                "You already sent the opening message. Move the goal one step forward. "
+                "If they gave you an opening, make the concrete ask now. Do not repeat the opener. "
+                "Do not explain the plan. If the goal is already handled, just reply normally.\n\n"
+            )
+        prompt = (
+            f"You are texting {display}. Write the next Discord message as "
+            f"{active.get('name') or 'this person'}.\n\n"
+            f"{personas.profile_block(active)}\n\n"
+            f"{known}"
+            f"{goal_block}"
+            f"Conversation:\n{conversation}\n"
+            f"{link_block}"
+            f"{audio_block}\n"
+            f"Write only {active.get('name') or 'their'} next message. "
+            "Most of the time one message. If you send more than one, put each "
+            "on its own line, up to 3. No quotes, labels, or explanation."
+        )
+        name = active.get("name") or "Ahsan"
+    else:
+        goal_block = ""
+        if goal:
+            goal_block = (
+                f"Ahsan's goal in this conversation: {goal}\n"
+                "You already sent the opening message. Move the goal one step forward. "
+                "If they gave you an opening, make the concrete ask now. Do not repeat the opener. "
+                "Do not explain the plan. If the goal is already handled, just reply normally.\n\n"
+            )
+        prompt = (
+            f"You are texting {display}. Write the next Discord message as Ahsan.\n\n"
+            f"{GLOBAL}\n\n"
+            f"{lane}\n\n"
+            f"{profile_block(friend)}\n\n"
+            f"{goal_block}"
+            f"Examples of Ahsan replying to {display}:\n{examples_block(examples)}\n\n"
+            f"Examples of Ahsan sending two or three messages in a row:\n{bursts_block(bursts)}\n\n"
+            f"Conversation:\n{conversation}\n"
+            f"{link_block}"
+            f"{audio_block}\n"
+            "Write only Ahsan's next message. Most of the time one message. "
+            "If you send more than one, put each on its own line, up to 3. "
+            "No quotes, labels, or explanation."
+        )
+        name = "Ahsan"
+
     parts = [{"type": "text", "text": prompt}]
     for url in image_urls(message):
         data = read_image_data(url)
@@ -333,7 +371,7 @@ def generate(message, goal=None):
     try:
         data = triage.post(body)
         content = (data.get("choices") or [{}])[0].get("message", {}).get("content")
-        return clean(content)
+        return clean(content, name)
     except Exception as exc:  # noqa: BLE001
         log.warning("reply generation failed: %s", str(exc)[:160])
         return []

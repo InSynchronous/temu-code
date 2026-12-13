@@ -36,6 +36,10 @@ The server uses stdio. `DISPATCH_URL` defaults to `http://127.0.0.1:8789`.
 | --- | --- |
 | `dispatch_status` | running, paused, send mode, lanes, last poll |
 | `list_lanes` | lane counts and auto-reply state |
+| `list_personas` | switchable voices, active voice, available sources |
+| `clone_persona` | measure, draft, and save a voice from an export, thread, or text |
+| `activate_persona` | switch the active voice (`ahsan` restores the default) |
+| `preview_persona` | generate a sample reply without sending |
 | `list_threads` | one row per person or group |
 | `get_conversation` | messages, controls, goal, latest draft |
 | `list_needs` | held messages that need a human |
@@ -57,12 +61,17 @@ The server uses stdio. `DISPATCH_URL` defaults to `http://127.0.0.1:8789`.
 Tool results are JSON. List tools return `{"items": [...]}`; `read_log` returns
 `{"lines": [...]}`.
 
+Voice cloning runs through the same dashboard API as the Personas tab. It
+never trains and never sends; `activate_persona` changes the voice used by the
+next generated reply or opener.
+
 ## Resources
 
 - `dispatch://status`
 - `dispatch://threads`
 - `dispatch://goals`
 - `dispatch://needs`
+- `dispatch://personas`
 - `dispatch://conversation/{thread_id}`
 
 ## Connect

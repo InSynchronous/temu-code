@@ -133,6 +133,14 @@ Lane switches write `state:reply:lanes` through `POST /api/lane`. The harness
 reads that state before every reply, so a switch takes effect on the next
 message without a restart. `.env` only seeds the first set.
 
+The active voice is read from `personas` by `harness/reply.py` for every
+generated reply. When the row is `ahsan` (kind `self`) the existing per-lane
+prompt runs unchanged. When it is a clone, the prompt swaps the Ahsan style
+card and lane examples for the persona card, measurements, tags, and verbatim
+samples; the lane profile still supplies facts about the recipient. The
+proactive planner makes the same swap. `harness/persona.py` owns extraction,
+measurement, sampling, and model-assisted card drafting.
+
 `/api/threads` returns one row per lane, the current episode, sorted by last
 message. `/api/thread/<id>?at=<ts>` returns the episode that contains that
 timestamp, which is how held log rows open their context. Per-chat AI controls
@@ -164,6 +172,13 @@ the same image path when the last message is under two hours old.
   `POST /api/lane/analyze` reads up to 30 thread messages and returns tags,
   tone, avoid, and questions. The reply and proactive prompts include the
   saved profile block.
+- `personas`: switchable voices. key, name, kind (`self` or `friend`), source
+  (`export`, `thread`, `text`, `manual`), source_ref, card, traits, interests,
+  keywords, tone, avoid, notes, stats JSON, samples JSON, active, onboarded.
+  Exactly one row is active; a partial unique index enforces it. `ahsan` is
+  seeded as the default. `POST /api/personas/save` creates or updates a clone,
+  `POST /api/personas/activate` switches the voice, and
+  `POST /api/personas/delete` removes one without touching the message history.
 - `standing_goals`: one standing goal per lane, keyed by the lane's DM
   thread_id. goal, enabled, status (`active`, `done`, or `cleared`), done_at,
   done_reason, timestamps. Cleared rows are tombstones: the UI omits them and
@@ -285,10 +300,12 @@ agent, no tools, no browser.
 
 `harness/reply.py` loads:
 
-- the global chat style card `eval/style/chat.md`;
-- the friend lane card `eval/style/people/<friend>.md`;
-- six real examples from `eval/data/chat_fewshot_<friend>.json`;
-- two real bursts from `eval/data/chat_bursts_<friend>.json`;
+- the active persona from `personas`;
+- the global chat style card `eval/style/chat.md` when the persona is `ahsan`;
+- the friend lane card `eval/style/people/<friend>.md` when the persona is
+  `ahsan`;
+- six real examples and two bursts when the persona is `ahsan`;
+- the persona card, measurements, tags, and samples when it is a clone;
 - the recent thread from the message's `recent` JSON;
 - link text, if the message contains a URL and links are on.
 
@@ -330,9 +347,15 @@ Browser loads `dashboard/static/index.html`, `style.css`, `app.js`.
 
 Every five seconds it fetches:
 
-- `/api/status`: running, pid, paused, send mode, reply lanes, counts, last
-  poll.
+- `/api/status`: running, pid, paused, send mode, reply lanes, active persona,
+  counts, last poll.
 - `/api/lanes`: per-lane message counts and whether replies are enabled.
+- `/api/personas`: persona cards, measurements, samples, active voice, and the
+  export catalog. The Personas tab fetches it on open, not on the five-second
+  poll.
+- `POST /api/personas/scan` reads a source and returns stats and samples.
+  `POST /api/personas/draft` asks the model for a voice card and tags.
+  `POST /api/personas/preview` writes one sample reply without saving.
 - `/api/activity`: the log, joined with decision, reply, skip, notification.
 - `/api/threads`: latest 30 conversation episodes with start/end, count, AI
   count, active, paused, ai takeover, current flag.

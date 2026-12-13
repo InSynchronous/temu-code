@@ -65,6 +65,10 @@ documents the harness. `eval/practice/` carries the existing visual language.
 - Lanes are a registry, not a hardcoded list. New people are onboarded from the
   Lane settings tab and start with auto-replies off. A scan of the conversation
   proposes traits, interests, keywords, tone, avoid notes, and questions.
+- Voices are switchable. Ahsan is the default; clones of other people are built
+  from their own messages, measured, drafted, edited, and tested before they
+  are saved. The active voice is visible in the header and applies to replies
+  and proactive openers. Cloning never trains and never sends.
 - State must be honest: live, paused, offline, stale.
 
 ## Accessibility & Inclusion

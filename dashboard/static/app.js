@@ -25,6 +25,13 @@ const state = {
   settingsLane: null,
   profileKey: null,
   scanQuestions: [],
+  personas: [],
+  personaActive: null,
+  personaSources: [],
+  personaLoaded: false,
+  personaKey: null,
+  clone: null,
+  cloneStep: 1,
 };
 
 const LANE_NAMES = {
@@ -193,6 +200,17 @@ function renderStatus() {
   $("#lane-note").textContent = enabled.length
     ? `Auto-replies on for ${enabled.join(", ")} only.`
     : "Auto-replies are off.";
+
+  const activeVoice = status.persona || null;
+  const pill = $("#voice-pill");
+  if (pill) pill.textContent = `voice: ${activeVoice ? activeVoice.name : "Ahsan"}`;
+  pill.dataset.kind = activeVoice ? activeVoice.kind : "self";
+  const banner = $("#voice-banner");
+  const cloned = Boolean(activeVoice && activeVoice.kind !== "self");
+  banner.hidden = !cloned;
+  if (cloned) {
+    banner.innerHTML = `Replying as <strong>${esc(activeVoice.name)}</strong> <span>·</span> switch back to Ahsan`;
+  }
 
   const pause = $("#pause");
   pause.disabled = !status.running;
@@ -600,6 +618,9 @@ function syncUrl(push = true) {
   } else if (state.view === "lanes") {
     params.set("view", "lanes");
     if (state.settingsLane) params.set("lane", state.settingsLane);
+  } else if (state.view === "personas") {
+    params.set("view", "personas");
+    if (state.personaKey) params.set("persona", state.personaKey);
   } else if (state.lane) {
     params.set("lane", state.lane);
   }
@@ -620,6 +641,7 @@ async function openConversation(threadId, start, at, push = true) {
   state.followOpen = false;
   $("#board").hidden = true;
   $("#lane-settings").hidden = true;
+  $("#persona-settings").hidden = true;
   $("#viewbar").hidden = true;
   $("#conversation").hidden = false;
   $("#conv-title").textContent = "Thread";
@@ -670,9 +692,14 @@ function closeConversation(refresh = true, push = true) {
   $("#viewbar").hidden = false;
   $("#board").hidden = state.view !== "board";
   $("#lane-settings").hidden = state.view !== "lanes";
+  $("#persona-settings").hidden = state.view !== "personas";
   if (state.view === "lanes") {
     state.profileKey = null;
     renderSettings(true);
+  }
+  if (state.view === "personas") {
+    renderPersonaList();
+    renderPersonaDetail(true);
   }
   syncUrl(push);
   if (refresh) load();
@@ -712,9 +739,12 @@ async function load() {
   try {
     if (!state.booted) {
       const boot = new URLSearchParams(location.search);
-      state.view = boot.get("view") === "lanes" ? "lanes" : "board";
+      const view = boot.get("view");
+      state.view = ["board", "lanes", "personas"].includes(view) ? view : "board";
       if (state.view === "lanes") {
         state.settingsLane = boot.get("lane") || null;
+      } else if (state.view === "personas") {
+        state.personaKey = boot.get("persona") || null;
       } else {
         state.lane = boot.get("lane") || "";
         state.goalEdit = state.lane || null;
@@ -739,6 +769,15 @@ async function load() {
     state.lanes = lanes.items || [];
     state.threads = threads.items || [];
     state.standingItems = standing.items || [];
+    if (
+      state.view === "personas" &&
+      state.personaLoaded &&
+      state.personaActive &&
+      status.persona &&
+      status.persona.key !== state.personaActive.key
+    ) {
+      loadPersonas();
+    }
 
     const firstId = (activity.items && activity.items[0] && activity.items[0].id) || null;
     const changed = firstId && firstId !== state.firstId;
@@ -757,6 +796,10 @@ async function load() {
     if (state.view === "lanes" && state.settingsLane && state.profileKey !== state.settingsLane) {
       state.profileKey = state.settingsLane;
       renderSettings(true);
+    }
+
+    if (state.view === "personas" && !state.personaLoaded) {
+      loadPersonas();
     }
 
     if (!state.deepLinkDone) {
@@ -930,6 +973,7 @@ function renderView() {
   $("#viewbar").hidden = false;
   $("#board").hidden = state.view !== "board";
   $("#lane-settings").hidden = state.view !== "lanes";
+  $("#persona-settings").hidden = state.view !== "personas";
   document.querySelectorAll(".viewtab").forEach((tab) => {
     tab.setAttribute("aria-pressed", String(tab.dataset.view === state.view));
   });
@@ -945,6 +989,14 @@ function switchView(view) {
     state.profileKey = null;
     renderLanes();
     renderSettings(true);
+  } else if (view === "personas") {
+    if (!state.personaLoaded) {
+      loadPersonas();
+    } else {
+      renderPersonaList();
+      renderPersonaDetail(true);
+      renderVoice();
+    }
   }
   renderView();
   syncUrl();
@@ -999,6 +1051,629 @@ function renderQuestions(questions) {
     <input data-q="${index}" placeholder="your answer" autocomplete="off">
   </label>`).join("");
 }
+
+
+function personaByKey(key) {
+  return (state.personas || []).find((item) => item.key === key) || null;
+}
+
+function slugify(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+function statChips(stats) {
+  if (!stats || !stats.messages) return "";
+  return [
+    `${stats.messages} messages`,
+    `${stats.words_median} word median`,
+    `${stats.under6}% under 6`,
+    `${stats.lowercase_start}% lowercase`,
+    `${stats.question}% questions`,
+    `${stats.emoji}% emoji`,
+  ].map((text) => `<span class="stat-chip">${esc(text)}</span>`).join("");
+}
+
+function renderSampleLines(target, lines, limit = 18) {
+  const box = document.querySelector(target);
+  if (!box) return;
+  const picked = (lines || []).filter(Boolean).slice(0, limit);
+  box.innerHTML = picked.length
+    ? picked.map((line) => `<p class="sample-line">${esc(line)}</p>`).join("")
+    : '<p class="empty">No samples yet.</p>';
+}
+
+function sourceText(item) {
+  if (!item || item.kind === "self") return "the original clone";
+  if (item.source === "export") return "from a Discord export";
+  if (item.source === "thread") return "from a live thread";
+  if (item.source === "text") return "from pasted messages";
+  return "built by hand";
+}
+
+function renderVoice() {
+  const active = state.personaActive || { name: "Ahsan", kind: "self", key: "ahsan" };
+  $("#voice-name").textContent = active.name;
+  $("#voice-meta").textContent = active.kind === "self"
+    ? "the original clone"
+    : `${(active.stats && active.stats.messages) || 0} messages · ${sourceText(active)}`;
+  const reset = $("#voice-default");
+  reset.disabled = active.kind === "self";
+  reset.textContent = active.kind === "self" ? "using Ahsan" : "back to Ahsan";
+}
+
+function renderPersonaList() {
+  const list = $("#persona-list");
+  if (!state.personas.length) {
+    list.innerHTML = '<p class="empty">No personas yet.</p>';
+    return;
+  }
+  list.innerHTML = state.personas.map((item) => {
+    const count = item.kind === "self"
+      ? "default voice"
+      : `${(item.stats && item.stats.messages) || 0} messages · ${sourceText(item)}`;
+    return `<button class="persona-row" type="button" data-persona="${esc(item.key)}" aria-pressed="${item.key === state.personaKey}">
+      <span class="persona-row-main">
+        <span class="persona-row-name">${esc(item.name)}</span>
+        <span class="persona-row-meta">${esc(count)}</span>
+      </span>
+      ${item.active ? '<span class="persona-badge">active</span>' : ""}
+    </button>`;
+  }).join("");
+}
+
+function renderPersonaDetail(force = false) {
+  let item = personaByKey(state.personaKey);
+  if (!item) item = state.personaActive || state.personas[0] || null;
+  state.personaKey = item ? item.key : null;
+  const form = $("#persona-form");
+  const note = $("#persona-self-note");
+  if (!item) {
+    $("#persona-name").textContent = "—";
+    $("#persona-meta").textContent = "Select a persona.";
+    form.hidden = true;
+    note.hidden = true;
+    $("#persona-stats").innerHTML = "";
+    renderSampleLines("#persona-samples", []);
+    $("#persona-active").disabled = true;
+    $("#persona-delete").hidden = true;
+    return;
+  }
+  $("#persona-name").textContent = item.name;
+  $("#persona-meta").textContent = item.kind === "self"
+    ? "default voice · the original Ahsan clone"
+    : `${(item.stats && item.stats.messages) || 0} messages · ${sourceText(item)}`;
+  $("#persona-active").disabled = Boolean(item.active);
+  $("#persona-active").textContent = item.active ? "active voice" : "make active";
+  $("#persona-delete").hidden = item.kind === "self";
+  $("#persona-stats").innerHTML = statChips(item.stats);
+  $("#persona-stats").hidden = !item.stats || !item.stats.messages;
+  renderSampleLines("#persona-samples", item.samples || []);
+  note.hidden = item.kind !== "self";
+  $("#persona-samples-block").hidden = item.kind === "self";
+  $("#persona-test-block").hidden = item.kind === "self";
+  $("#persona-test-lines").hidden = true;
+  $("#persona-test-lines").innerHTML = "";
+  form.hidden = item.kind === "self";
+  if (item.kind === "self") return;
+  if (state.profileKey === `persona:${item.key}` && !force) return;
+  state.profileKey = `persona:${item.key}`;
+  form.elements.name.value = item.name || "";
+  form.elements.source.value = item.source_ref || item.source || "";
+  form.elements.card.value = item.card || "";
+  form.elements.tone.value = item.tone || "";
+  form.elements.avoid.value = item.avoid || "";
+  form.elements.traits.value = item.traits || "";
+  form.elements.interests.value = item.interests || "";
+  form.elements.keywords.value = item.keywords || "";
+  form.elements.notes.value = item.notes || "";
+  renderTagPreview("persona-traits", item.traits || "");
+  renderTagPreview("persona-interests", item.interests || "");
+  renderTagPreview("persona-keywords", item.keywords || "");
+  $("#persona-message").textContent = "";
+}
+
+async function loadPersonas() {
+  try {
+    const data = await api("/api/personas");
+    state.personas = data.items || [];
+    state.personaActive = data.active || state.personas[0] || null;
+    state.personaSources = data.sources || [];
+    state.personaLoaded = true;
+    if (!state.personaKey && state.personaActive) state.personaKey = state.personaActive.key;
+    if (!personaByKey(state.personaKey)) {
+      state.personaKey = state.personaActive ? state.personaActive.key : (state.personas[0] || {}).key || null;
+    }
+    renderVoice();
+    renderPersonaList();
+    renderPersonaDetail(true);
+    renderCloneSources();
+    if (state.status && state.personaActive) {
+      state.status.persona = {
+        key: state.personaActive.key,
+        name: state.personaActive.name,
+        kind: state.personaActive.kind,
+      };
+      renderStatus();
+    }
+    syncUrl(false);
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function activatePersona(key, button = null) {
+  if (!key) return;
+  if (button) button.disabled = true;
+  try {
+    const data = await api("/api/personas/activate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key }),
+    });
+    state.personas = data.items || state.personas;
+    state.personaActive = data.active || null;
+    if (state.status && state.personaActive) {
+      state.status.persona = {
+        key: state.personaActive.key,
+        name: state.personaActive.name,
+        kind: state.personaActive.kind,
+      };
+    }
+    renderVoice();
+    renderPersonaList();
+    renderPersonaDetail(true);
+    renderStatus();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function deletePersona(key) {
+  const item = personaByKey(key);
+  if (!item || item.kind === "self") return;
+  if (!window.confirm(`Delete the ${item.name} persona? The messages it was built from stay put.`)) return;
+  try {
+    const data = await api("/api/personas/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key }),
+    });
+    state.personas = data.items || [];
+    state.personaActive = data.active || null;
+    state.personaKey = state.personaActive ? state.personaActive.key : null;
+    state.profileKey = null;
+    if (state.status && state.personaActive) {
+      state.status.persona = {
+        key: state.personaActive.key,
+        name: state.personaActive.name,
+        kind: state.personaActive.kind,
+      };
+      renderStatus();
+    }
+    renderVoice();
+    renderPersonaList();
+    renderPersonaDetail(true);
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+/* clone onboarding */
+
+function cloneSource() {
+  const value = $("#clone-source").value || "";
+  const index = value.indexOf(":");
+  return {
+    source: index > 0 ? value.slice(0, index) : "text",
+    ref: index > 0 ? value.slice(index + 1) : "",
+    value,
+  };
+}
+
+function renderCloneSources() {
+  const select = $("#clone-source");
+  const current = select.value;
+  let html = '<optgroup label="Discord exports">';
+  for (const item of state.personaSources || []) {
+    html += `<option value="export:${esc(item.ref)}" data-name="${esc(item.name)}">${esc(item.name)} · ${item.messages} messages</option>`;
+  }
+  html += '</optgroup><optgroup label="Live threads">';
+  const seen = new Set();
+  for (const thread of state.threads || []) {
+    if (!thread.lane || thread.lane === "group" || thread.lane === "other") continue;
+    if (seen.has(thread.lane)) continue;
+    seen.add(thread.lane);
+    html += `<option value="thread:${esc(thread.thread_id)}" data-name="${esc(thread.name)}">${esc(thread.name)} · ${thread.count} recent</option>`;
+  }
+  html += '</optgroup><option value="text:" data-name="">Paste messages</option>';
+  select.innerHTML = html;
+  if ([...select.options].some((option) => option.value === current)) select.value = current;
+  const picked = select.selectedOptions[0];
+  const paste = $("#clone-paste");
+  paste.hidden = cloneSource().source !== "text";
+  const name = $("#clone-form").elements.name;
+  if (!name.value && picked && picked.dataset.name) name.value = picked.dataset.name;
+}
+
+function setCloneStep(step) {
+  state.cloneStep = step;
+  document.querySelectorAll(".clone-step").forEach((node) => {
+    node.hidden = Number(node.dataset.step) !== step;
+  });
+  document.querySelectorAll("#clone-steps li").forEach((node) => {
+    if (Number(node.dataset.step) === step) node.setAttribute("aria-current", "step");
+    else node.removeAttribute("aria-current");
+  });
+}
+
+function openClone() {
+  const form = $("#clone-form");
+  form.hidden = false;
+  form.reset();
+  state.clone = null;
+  state.cloneStep = 1;
+  $("#clone-status").textContent = "";
+  $("#clone-voice-message").textContent = "";
+  $("#clone-save-status").textContent = "";
+  $("#clone-stats").hidden = true;
+  $("#clone-preview-lines").hidden = true;
+  $("#clone-scanline").hidden = true;
+  $("#clone-questions").hidden = true;
+  $("#clone-question-list").innerHTML = "";
+  renderCloneSources();
+  setCloneStep(1);
+  form.scrollIntoView({ behavior: "smooth", block: "start" });
+  form.elements.name.focus();
+}
+
+function closeClone() {
+  $("#clone-form").hidden = true;
+  $("#clone-status").textContent = "";
+  $("#clone-save-status").textContent = "";
+  state.clone = null;
+}
+
+function cloneFormValues() {
+  const form = $("#clone-form");
+  return {
+    name: form.elements.name.value.trim(),
+    text: form.elements.text.value,
+    card: form.elements.card.value.trim(),
+    traits: form.elements.traits.value.trim(),
+    interests: form.elements.interests.value.trim(),
+    keywords: form.elements.keywords.value.trim(),
+    tone: form.elements.tone.value.trim(),
+    avoid: form.elements.avoid.value.trim(),
+  };
+}
+
+function renderCloneQuestions(questions) {
+  const box = $("#clone-questions");
+  const list = $("#clone-question-list");
+  const rows = (questions || []).filter(Boolean).slice(0, 4);
+  box.hidden = !rows.length;
+  list.innerHTML = rows.map((question, index) => `<label class="scan-question">
+    <span>${esc(question)}</span>
+    <input data-q="${index}" placeholder="your answer" autocomplete="off">
+  </label>`).join("");
+}
+
+function fillClone(result) {
+  const form = $("#clone-form");
+  form.elements.name.value = result.name || form.elements.name.value;
+  form.elements.card.value = result.card || "";
+  form.elements.tone.value = result.tone || "";
+  form.elements.avoid.value = result.avoid || "";
+  form.elements.traits.value = (result.traits || []).join(", ");
+  form.elements.interests.value = (result.interests || []).join(", ");
+  form.elements.keywords.value = (result.keywords || []).join(", ");
+  renderTagPreview("clone-traits", form.elements.traits.value);
+  renderTagPreview("clone-interests", form.elements.interests.value);
+  renderTagPreview("clone-keywords", form.elements.keywords.value);
+  $("#clone-stats").innerHTML = statChips(result.stats);
+  $("#clone-stats").hidden = !result.stats;
+  renderCloneQuestions(result.questions || []);
+  renderSampleLines("#clone-samples", result.samples || [], 20);
+}
+
+async function scanClone() {
+  const started = cloneSource();
+  const values = cloneFormValues();
+  if (!values.name) {
+    $("#clone-status").textContent = "name the persona first";
+    $("#clone-form").elements.name.focus();
+    return;
+  }
+  const button = $("#clone-scan");
+  const status = $("#clone-status");
+  const scanline = $("#clone-scanline");
+  button.disabled = true;
+  button.textContent = "reading…";
+  status.textContent = "";
+  $("#clone-save-status").textContent = "";
+  scanline.hidden = false;
+  try {
+    const scan = await api("/api/personas/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...started, name: values.name, text: values.text }),
+    });
+    state.clone = { ...scan };
+    $("#clone-stats").innerHTML = statChips(scan.stats);
+    $("#clone-stats").hidden = false;
+    renderSampleLines("#clone-samples", scan.samples || [], 20);
+    status.textContent = `read ${scan.messages} messages · drafting the voice card…`;
+    button.textContent = "drafting…";
+    const draft = await api("/api/personas/draft", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...started, name: values.name, text: values.text }),
+    });
+    state.clone = { ...scan, ...draft };
+    fillClone(state.clone);
+    setCloneStep(2);
+    status.textContent = `read ${scan.messages} messages · card drafted`;
+  } catch (error) {
+    status.textContent = error.message;
+    if (state.clone) {
+      fillClone(state.clone);
+      setCloneStep(2);
+    }
+  } finally {
+    button.disabled = false;
+    button.textContent = "scan & draft voice";
+    scanline.hidden = true;
+  }
+}
+
+async function previewClone() {
+  const values = cloneFormValues();
+  const message = $("#clone-test-text").value.trim();
+  const box = $("#clone-preview-lines");
+  const button = $("#clone-preview");
+  if (!message) {
+    box.hidden = false;
+    box.innerHTML = '<p class="empty">Write something first.</p>';
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "writing…";
+  box.hidden = false;
+  box.innerHTML = '<p class="empty">thinking…</p>';
+  try {
+    const data = await api("/api/personas/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...values,
+        stats: (state.clone && state.clone.stats) || {},
+        samples: (state.clone && state.clone.samples) || [],
+        message,
+        recipient: "you",
+      }),
+    });
+    const lines = data.lines || [];
+    box.innerHTML = lines.length
+      ? `<p class="clone-preview-label">${esc(values.name)} would say</p>` +
+        lines.map((line) => `<p class="clone-line">${esc(line)}</p>`).join("")
+      : '<p class="empty">No reply. The model considered that a closed conversation.</p>';
+  } catch (error) {
+    box.innerHTML = `<p class="empty">${esc(error.message)}</p>`;
+  } finally {
+    button.disabled = false;
+    button.textContent = "try a reply";
+  }
+}
+
+async function saveClone(event) {
+  event.preventDefault();
+  const values = cloneFormValues();
+  const status = $("#clone-save-status");
+  const button = $("#clone-form").querySelector('button[type="submit"]');
+  if (!values.name) {
+    status.textContent = "name required";
+    return;
+  }
+  if (!values.card) {
+    status.textContent = "the voice card is empty";
+    return;
+  }
+  button.disabled = true;
+  status.textContent = "saving…";
+  const existing = personaByKey(slugify(values.name));
+  const answers = [...document.querySelectorAll("#clone-question-list input")]
+    .map((input, index) => {
+      const answer = input.value.trim();
+      const question = (state.clone && state.clone.questions && state.clone.questions[index]) || "";
+      return answer ? `Q: ${question}\nA: ${answer}` : "";
+    })
+    .filter(Boolean);
+  try {
+    const payload = {
+      key: existing && existing.kind !== "self" ? existing.key : "",
+      name: values.name,
+      card: values.card,
+      traits: values.traits,
+      interests: values.interests,
+      keywords: values.keywords,
+      tone: values.tone,
+      avoid: values.avoid,
+      source: (state.clone && state.clone.source) || cloneSource().source,
+      ref: (state.clone && state.clone.ref) || cloneSource().ref,
+      stats: (state.clone && state.clone.stats) || {},
+      samples: (state.clone && state.clone.samples) || [],
+      activate: $("#clone-activate").checked,
+    };
+    if (answers.length) payload.notes = answers.join("\n\n");
+    const data = await api("/api/personas/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    state.personas = data.items || state.personas;
+    state.personaActive = data.active || state.personaActive;
+    state.personaKey = data.item ? data.item.key : state.personaKey;
+    if (state.status && state.personaActive) {
+      state.status.persona = {
+        key: state.personaActive.key,
+        name: state.personaActive.name,
+        kind: state.personaActive.kind,
+      };
+    }
+    closeClone();
+    renderVoice();
+    renderPersonaList();
+    renderPersonaDetail(true);
+    renderStatus();
+    switchView("personas");
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$("#voice-pill").addEventListener("click", () => switchView("personas"));
+$("#voice-banner").addEventListener("click", () => switchView("personas"));
+$("#voice-default").addEventListener("click", () => activatePersona("ahsan", $("#voice-default")));
+$("#persona-new").addEventListener("click", openClone);
+$("#clone-cancel").addEventListener("click", closeClone);
+$("#clone-source").addEventListener("change", () => {
+  const picked = $("#clone-source").selectedOptions[0];
+  const name = $("#clone-form").elements.name;
+  if (picked && picked.dataset.name) name.value = picked.dataset.name;
+  $("#clone-paste").hidden = cloneSource().source !== "text";
+});
+$("#clone-scan").addEventListener("click", scanClone);
+$("#clone-back").addEventListener("click", () => setCloneStep(1));
+$("#clone-to-test").addEventListener("click", () => {
+  setCloneStep(3);
+  $("#clone-test-text").focus();
+});
+$("#clone-preview").addEventListener("click", previewClone);
+$("#clone-test-text").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    previewClone();
+  }
+});
+$("#clone-form").addEventListener("submit", saveClone);
+
+$("#persona-list").addEventListener("click", (event) => {
+  const row = event.target.closest("[data-persona]");
+  if (!row) return;
+  state.personaKey = row.dataset.persona;
+  renderPersonaList();
+  renderPersonaDetail(true);
+  syncUrl();
+});
+$("#persona-active").addEventListener("click", () => activatePersona(state.personaKey, $("#persona-active")));
+$("#persona-test").addEventListener("click", async () => {
+  const item = personaByKey(state.personaKey);
+  if (!item) return;
+  const form = $("#persona-form");
+  const message = $("#persona-test-text").value.trim();
+  const box = $("#persona-test-lines");
+  const button = $("#persona-test");
+  if (!message) {
+    box.hidden = false;
+    box.innerHTML = '<p class="empty">Write something first.</p>';
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "writing…";
+  box.hidden = false;
+  box.innerHTML = '<p class="empty">thinking…</p>';
+  try {
+    const data = await api("/api/personas/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: form.elements.name.value.trim() || item.name,
+        card: form.elements.card.value.trim(),
+        tone: form.elements.tone.value.trim(),
+        avoid: form.elements.avoid.value.trim(),
+        traits: form.elements.traits.value.trim(),
+        interests: form.elements.interests.value.trim(),
+        keywords: form.elements.keywords.value.trim(),
+        stats: item.stats || {},
+        samples: item.samples || [],
+        message,
+        recipient: "you",
+      }),
+    });
+    const lines = data.lines || [];
+    box.innerHTML = lines.length
+      ? `<p class="clone-preview-label">${esc(item.name)} would say</p>` +
+        lines.map((line) => `<p class="clone-line">${esc(line)}</p>`).join("")
+      : '<p class="empty">No reply. The model considered that a closed conversation.</p>';
+  } catch (error) {
+    box.innerHTML = `<p class="empty">${esc(error.message)}</p>`;
+  } finally {
+    button.disabled = false;
+    button.textContent = "try a reply";
+  }
+});
+$("#persona-test-text").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    $("#persona-test").click();
+  }
+});
+$("#persona-delete").addEventListener("click", () => deletePersona(state.personaKey));
+$("#persona-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const item = personaByKey(state.personaKey);
+  if (!item || item.kind === "self") return;
+  const form = event.target;
+  const button = form.querySelector('button[type="submit"]');
+  const message = $("#persona-message");
+  const payload = { key: item.key };
+  for (const field of ["name", "card", "tone", "avoid", "traits", "interests", "keywords", "notes"]) {
+    payload[field] = form.elements[field].value.trim();
+  }
+  button.disabled = true;
+  message.textContent = "saving…";
+  try {
+    const data = await api("/api/personas/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    state.personas = data.items || state.personas;
+    state.personaActive = data.active || state.personaActive;
+    state.profileKey = null;
+    if (state.status && state.personaActive) {
+      state.status.persona = {
+        key: state.personaActive.key,
+        name: state.personaActive.name,
+        kind: state.personaActive.kind,
+      };
+      renderStatus();
+    }
+    renderVoice();
+    renderPersonaList();
+    renderPersonaDetail(true);
+    $("#persona-message").textContent = "saved";
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+[["clone-traits", "clone-form", "traits"], ["clone-interests", "clone-form", "interests"],
+ ["clone-keywords", "clone-form", "keywords"], ["persona-traits", "persona-form", "traits"],
+ ["persona-interests", "persona-form", "interests"], ["persona-keywords", "persona-form", "keywords"]]
+  .forEach(([preview, formId, field]) => {
+    const input = document.querySelector(`#${formId} input[name="${field}"]`);
+    if (input) input.addEventListener("input", () => renderTagPreview(preview, input.value));
+  });
 
 function renderSettings(force = false) {
   const lane = laneByKey(state.settingsLane);
@@ -1411,6 +2086,7 @@ $("#show-old").addEventListener("click", () => {
 function goHome() {
   state.view = "board";
   state.lane = "";
+  state.personaKey = null;
   state.goalEdit = null;
   state.kind = "";
   state.q = "";
