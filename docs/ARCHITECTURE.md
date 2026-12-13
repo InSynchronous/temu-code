@@ -116,7 +116,9 @@ One SQLite database: `harness/harness.db`.
   lanes.
 - `thread_controls`: per-episode controls, keyed by episode ID. Columns are
   paused, ai, source, and the hyper session fields (`hyper`, `hyper_turns`,
-  `hyper_max_turns`, `hyper_max_minutes`, `hyper_started_at`).
+  `hyper_max_turns`, `hyper_max_minutes`, `hyper_followups`,
+  `hyper_max_followups`, `hyper_followup_seconds`, `hyper_last_ai_at`,
+  `hyper_started_at`).
 
 The poll turns Discord call messages (type 3) into `[call]` rows and clears the
 active standing goal with reason `call`. Images are downloaded once into
@@ -141,6 +143,9 @@ and direct replies to the AI once the AI has spoken recently, use a 2 second
 per-thread gap, and replace the global 6/hour cap with a 60/hour per-thread cap.
 Each sent turn increments `hyper_turns`; the session stops at the configured
 turn or time limit, on a closer, or when a human message pauses the thread.
+When the last thread message is from the AI and no reply has arrived for
+`hyper_followup_seconds`, the loop sends a short follow-up, up to
+`hyper_max_followups`. A normal reply resets the follow-up count.
 
 The active voice is read from `personas` by `harness/reply.py` for every
 generated reply. When the row is `ahsan` (kind `self`) the existing per-lane
@@ -181,6 +186,10 @@ the same image path when the last message is under two hours old.
   `POST /api/lane/analyze` reads up to 30 thread messages and returns tags,
   tone, avoid, and questions. The reply and proactive prompts include the
   saved profile block.
+- `forced_replies`: one row per thread with a pending explicit resume. Holds the
+  target message id. `process_forced_replies` answers it before normal pending
+  processing, bypasses the stale, superseded, gap, cap, hands-off, direct-reply,
+  and question gates, and clears the row. A harness restart keeps the row.
 - `advice`: persistent notes for goal planning. lane, thread_id, text, source,
   active, created_at. The planner includes all matching notes in its prompt.
   A note added during goal creation or draft regeneration is saved here.

@@ -329,10 +329,10 @@ rewrites the same draft and bumps its revision without sending.
 
 When a lane is on but the thread is not explicitly taken over, the header shows
 `take over thread` beside `pause AI here`. Takeover is the override for the
-direct-reply, hands-off, and question guards.
+direct-reply, hands-off, and question guards, and it forces one reply to the
+newest incoming message. A paused thread shows `resume & reply` instead.
 
-The conversation header has a Hyper bar. `start hyper` opens two fields, turns
-and minutes, and the bar then shows `3/24 turns · 18m left`. The thread row
+The conversation header has a Hyper bar. `start hyper` opens three fields, turns, minutes, and nudge delay, and the bar then shows `3/24 turns · 18m left · 1/2 nudges`. The thread row
 carries a small `hyper` badge. Starting another session stops the first. A human
 message, pause, closer, lane off, or limit ends it. `stop hyper` is always one
 click.

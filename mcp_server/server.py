@@ -289,18 +289,23 @@ def regenerate_opener(draft_id: int, advice: str = "") -> dict:
 
 @mcp.tool()
 def set_hyper(thread_id: str, enabled: bool, max_turns: int = 24,
-              max_minutes: int = 30) -> dict:
+              max_minutes: int = 30, max_followups: int = 2,
+              followup_seconds: int = 75) -> dict:
     """Start or stop fast back-and-forth mode for one conversation.
 
     Hyper mode polls every 2-4 seconds, sends one short message per turn,
     allows replies to questions and direct replies to the AI, and stops on a
-    human message, timeout, or turn limit. Only one hyper session runs at once.
+    human message, timeout, or turn limit. If the other person goes quiet, it
+    sends up to max_followups short nudges, spaced by followup_seconds. Only
+    one hyper session runs at once.
     """
     return _post("/api/hyper", {
         "thread_id": thread_id,
         "enabled": enabled,
         "max_turns": max_turns,
         "max_minutes": max_minutes,
+        "max_followups": max_followups,
+        "followup_seconds": followup_seconds,
     })
 
 

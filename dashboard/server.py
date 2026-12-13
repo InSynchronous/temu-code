@@ -1384,6 +1384,8 @@ class Handler(SimpleHTTPRequestHandler):
                     body["enabled"],
                     body.get("max_turns") or 24,
                     body.get("max_minutes") or 30,
+                    body.get("max_followups", 2),
+                    body.get("followup_seconds", 75),
                 )
             except (TypeError, ValueError) as exc:
                 self.send_json({"error": str(exc)}, 400)
@@ -1595,6 +1597,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json({"error": "thread_id required"}, 400)
                 return
             changed = False
+            forced = None
             if "paused" in body:
                 if not isinstance(body["paused"], bool):
                     self.send_json({"error": "paused must be true or false"}, 400)
@@ -1605,6 +1608,8 @@ class Handler(SimpleHTTPRequestHandler):
                 else:
                     store.clear_episode_controls(thread_id)
                     store.set_thread_ai(thread_id, True)
+                    forced = store.queue_forced_reply(thread_id)
+                    store.set_hot(thread_id)
                 changed = True
             if "ai" in body:
                 if not isinstance(body["ai"], bool):
@@ -1613,6 +1618,8 @@ class Handler(SimpleHTTPRequestHandler):
                 store.set_thread_ai(thread_id, body["ai"])
                 if body["ai"]:
                     store.clear_episode_controls(thread_id)
+                    forced = store.queue_forced_reply(thread_id)
+                    store.set_hot(thread_id)
                 else:
                     store.stop_hyper(thread_id, "ai off")
                 changed = True
@@ -1623,6 +1630,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "thread_id": thread_id,
                 "paused": store.thread_paused(thread_id),
                 "ai": store.thread_ai_enabled(thread_id),
+                "forced": forced,
             })
             return
         if not isinstance(body.get("paused"), bool):

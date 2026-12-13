@@ -50,7 +50,7 @@ The server uses stdio. `DISPATCH_URL` defaults to `http://127.0.0.1:8789`.
 | `add_advice` | save a lasting goal note |
 | `delete_advice` | forget an advice note |
 | `regenerate_opener` | rewrite a draft, optionally with advice |
-| `set_hyper` | start or stop fast back-and-forth mode on one thread |
+| `set_hyper` | start or stop fast back-and-forth mode on one thread; silence nudges supported |
 | `complete_goal` | clear a finished lane goal |
 | `clear_goal` | clear a lane goal |
 | `queue_opener` | queue a draft (requires `confirm: true`) |
@@ -58,7 +58,7 @@ The server uses stdio. `DISPATCH_URL` defaults to `http://127.0.0.1:8789`.
 | `add_lane` | add a lane/person; auto-replies start off |
 | `set_lane_enabled` | auto-replies on or off for one lane |
 | `set_harness_paused` | pause or resume the whole harness |
-| `set_chat_paused` | pause or resume AI in one DM |
+| `set_chat_paused` | pause or resume AI in one DM; resume forces one reply |
 | `set_chat_ai` | AI takeover on or off in one DM |
 | `get_proactive` | latest draft, queued, or sent opener |
 | `read_log` | tail the harness log |

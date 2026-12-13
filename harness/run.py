@@ -193,7 +193,7 @@ def skip_reply(row, reason, note=""):
     store.save_skip(row["id"], row.get("thread_id"), reason)
 
 
-def maybe_reply(row, source, send):
+def maybe_reply(row, source, send, force=False):
     if not source or row.get("platform") != "discord":
         return
     if paused():
@@ -225,14 +225,18 @@ def maybe_reply(row, source, send):
         recent = json.loads(row.get("recent") or "[]")
     except ValueError:
         recent = []
-    if recent and recent[-1].get("who") == "me" and not recent[-1].get("ai"):
+    if recent and recent[-1].get("who") == "me" and not recent[-1].get("ai") and not force:
         skip_reply(row, "user replied")
         return
-    reason = block_reason(row, recent, hyper=hyper_on, override=explicit)
+    reason = block_reason(row, recent, hyper=hyper_on, override=explicit or force)
     if reason:
         skip_reply(row, reason)
         return
-    if recent and (recent[-1].get("text") or "").strip() != (row.get("text") or "").strip():
+    if (
+        recent
+        and (recent[-1].get("text") or "").strip() != (row.get("text") or "").strip()
+        and not force
+    ):
         skip_reply(row, "superseded")
         return
     text = row.get("text") or ""
@@ -241,23 +245,23 @@ def maybe_reply(row, source, send):
             skip_reply(row, "links disabled")
             return
     age = time.time() - parse_time(row.get("ts"))
-    if age > float(setting("HARNESS_REPLY_MAX_AGE", "300")):
+    if age > float(setting("HARNESS_REPLY_MAX_AGE", "300")) and not force:
         skip_reply(row, "stale", f"{age:.0f}s")
         return
     last = store.last_reply(row["thread_id"])
     gap = float(setting("HARNESS_HYPER_MIN_GAP", "2")) if hyper_on else float(
         setting("HARNESS_REPLY_MIN_GAP", "20")
     )
-    if last and time.time() - parse_time(last) < gap:
+    if last and time.time() - parse_time(last) < gap and not force:
         skip_reply(row, "thread gap")
         return
     if hyper_on:
         if store.replies_last_hour(row["thread_id"]) >= int(
             setting("HARNESS_HYPER_MAX_HOUR", "60")
-        ):
+        ) and not force:
             skip_reply(row, "hyper cap")
             return
-    elif store.replies_last_hour() >= int(setting("HARNESS_REPLY_MAX_HOUR", "6")):
+    elif store.replies_last_hour() >= int(setting("HARNESS_REPLY_MAX_HOUR", "6")) and not force:
         skip_reply(row, "hourly cap")
         return
 
@@ -338,6 +342,32 @@ def maybe_reply(row, source, send):
         )
         if turn["ended"]:
             log.info("HYPER ENDED %s at %s turns", row["thread_name"], turn["turns"])
+
+
+def process_forced_replies(source, send):
+    """Answer the newest incoming message after an explicit resume."""
+    if not source or not send or paused():
+        return 0
+    sent = 0
+    for item in store.pending_forced_replies():
+        thread_id = item["thread_id"]
+        row = store.message_by_id(item["message_id"])
+        latest = store.latest_incoming_message(thread_id)
+        if latest and (not row or parse_time(latest.get("ts")) > parse_time(row.get("ts"))):
+            row = latest
+        if not row:
+            store.clear_forced_reply(thread_id)
+            continue
+        if store.already_replied(row["id"]):
+            store.clear_forced_reply(thread_id)
+            continue
+        log.info("FORCED REPLY %s: %s", row.get("thread_name"), (row.get("text") or "")[:70])
+        logsetup.event("forced_reply", thread_id=thread_id,
+                       thread=row.get("thread_name"), text=(row.get("text") or "")[:200])
+        maybe_reply(row, source, send, force=True)
+        store.clear_forced_reply(thread_id)
+        sent += 1
+    return sent
 
 
 def preflight(row):
@@ -467,6 +497,82 @@ def send_proactive(source, send):
     return 0
 
 
+def hyper_followup(source, send):
+    """Send one short nudge when the other person goes quiet in hyper."""
+    if not source or not send or paused():
+        return 0
+    thread = store.hyper_thread()
+    if not thread:
+        return 0
+    hyper = store.thread_hyper(thread)
+    if not hyper.get("enabled") or hyper.get("turns", 0) <= 0:
+        return 0
+    if hyper.get("followups", 0) >= hyper.get("max_followups", 2):
+        return 0
+    last = store.latest_thread_message(thread)
+    if not last or not last.get("is_ai"):
+        return 0
+    last_ai = hyper.get("last_ai_at") or store.last_reply(thread)
+    last_ai_ts = parse_time(last_ai)
+    if not last_ai_ts:
+        return 0
+    idle = time.time() - last_ai_ts
+    if idle < float(hyper.get("followup_seconds", 75)):
+        return 0
+
+    recent = [
+        {
+            "who": "me" if row.get("is_me") else "them",
+            "ai": bool(row.get("is_ai")),
+            "text": row.get("text") or "",
+            "ts": row.get("ts") or "",
+        }
+        for row in store.recent_thread_messages(thread, 12)
+        if (row.get("text") or "").strip()
+    ]
+    name = last.get("thread_name") or ""
+    row = {
+        "thread_name": name,
+        "text": "",
+        "recent": json.dumps(recent),
+    }
+    try:
+        messages = replygen.generate(
+            row, goal=store.active_goal(thread), hyper=True, followup=True
+        )
+    except Exception as exc:  # noqa: BLE001
+        log.warning("hyper follow-up generation failed: %s", str(exc)[:160])
+        return 0
+    text = (messages or [""])[0].strip()
+    if not text:
+        return 0
+
+    try:
+        source.typing(thread)
+    except Exception:  # noqa: BLE001
+        pass
+    time.sleep(random.uniform(0.6, 1.4))
+    result = source.send(thread, text)
+    if not result.get("ok"):
+        log.error("hyper follow-up send failed: %s %s",
+                  result.get("status"), result.get("error"))
+        logsetup.event("hyper_followup_failed", thread_id=thread,
+                       thread=name, error=str(result.get("error") or "send failed"))
+        return 0
+    store.add_sent_message(thread, name, result.get("id"), text)
+    marker = f"hyper-followup:{thread}:{int(time.time())}"
+    store.save_reply(marker, thread, text, "sent", str(result.get("id") or ""))
+    turn = store.increment_hyper_followup(thread)
+    log.info("HYPER FOLLOW-UP %s: %s", name, text)
+    logsetup.event(
+        "hyper_followup", thread_id=thread, thread=name, text=text,
+        turns=turn["turns"], followups=turn["followups"], ended=turn["ended"],
+    )
+    if turn["ended"]:
+        log.info("HYPER ENDED %s at %s turns", name, turn["turns"])
+    return 1
+
+
 def active_conversation():
     try:
         if store.hyper_thread():
@@ -555,6 +661,10 @@ def main():
                         store.add_message(message)
                     log.info("%s: %s new", source.name, len(result.get("messages", [])))
                     logsetup.event("poll", source=source.name, new=len(result.get("messages", [])), mode="once")
+                process_forced_replies(
+                    next((source for source in sources if source.name == "discord"), None),
+                    args.send,
+                )
                 process_pending(args.no_notify, args.send, sources)
                 send_proactive(next((source for source in sources if source.name == "discord"), None), args.send)
                 log.info("stats %s", json.dumps(store.stats()))
@@ -595,8 +705,16 @@ def main():
                     if new:
                         log.info("%s: %s new", source.name, len(new))
                     logsetup.event("poll", source=source.name, new=len(new))
+                    process_forced_replies(
+                        next((s for s in sources if s.name == "discord"), None),
+                        args.send,
+                    )
                     process_pending(args.no_notify, args.send, sources)
                     send_proactive(source if source.name == "discord" else None, args.send)
+                    hyper_followup(
+                        next((s for s in sources if s.name == "discord"), None),
+                        args.send,
+                    )
                 except Exception as exc:  # noqa: BLE001
                     text = str(exc)
                     log.exception("%s: error %s", source.name, text[:180])

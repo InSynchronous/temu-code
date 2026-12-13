@@ -470,7 +470,8 @@ function renderConversation(options = {}) {
   hyperButton.dataset.on = hyper.enabled ? "true" : "false";
   if (hyper.enabled) {
     const left = Math.max(0, Math.ceil((hyper.remaining_seconds || 0) / 60));
-    $("#hyper-meta").textContent = `${hyper.turns || 0}/${hyper.max_turns || 24} turns · ${left}m left`;
+    const nudges = `${hyper.followups || 0}/${hyper.max_followups || 2} nudges`;
+    $("#hyper-meta").textContent = `${hyper.turns || 0}/${hyper.max_turns || 24} turns · ${left}m left · ${nudges}`;
   } else {
     $("#hyper-meta").textContent = "fast replies until you message or the limit hits";
   }
@@ -485,7 +486,7 @@ function renderConversation(options = {}) {
     pause.hidden = true;
   } else if (conv.paused) {
     ai.hidden = false;
-    ai.textContent = "resume AI here";
+    ai.textContent = "resume & reply";
     takeover.hidden = true;
     pause.hidden = true;
   } else if (conv.ai || hyper.enabled) {
@@ -2415,6 +2416,7 @@ $("#hyper-setup").addEventListener("submit", async (event) => {
   const button = form.querySelector('button[type="submit"]');
   const turns = Number(form.elements.turns.value) || 24;
   const minutes = Number(form.elements.minutes.value) || 30;
+  const followupSeconds = Number(form.elements.followup_seconds.value) || 75;
   button.disabled = true;
   button.textContent = "starting…";
   try {
@@ -2426,6 +2428,7 @@ $("#hyper-setup").addEventListener("submit", async (event) => {
         enabled: true,
         max_turns: turns,
         max_minutes: minutes,
+        followup_seconds: followupSeconds,
       }),
     });
     conv.hyper = data.hyper;

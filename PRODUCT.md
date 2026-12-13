@@ -43,9 +43,9 @@ devices on the same network without a login.
 
 Reads messages, decisions, replies, skips, notifications, and log events.
 Writes: pause polling, turn auto-replies on or off per lane, pause or resume
-the AI in one chat, start or stop hyper mode, set or clear a lane goal, add or
-forget persistent goal advice, regenerate an opener, and queue one opener after
-a confirmation step. It never sends directly;
+the AI in one chat, force one reply on resume, start or stop hyper mode, set or
+clear a lane goal, add or forget persistent goal advice, regenerate an opener,
+and queue one opener after a confirmation step. It never sends directly;
 the harness sends queued messages. There is no authentication; anyone on the
 LAN can read message contents and queue a DM. That is the chosen trade. All
 data stays on the machine.
@@ -67,8 +67,8 @@ documents the harness. `eval/practice/` carries the existing visual language.
   Lane settings tab and start with auto-replies off. A scan of the conversation
   proposes traits, interests, keywords, tone, avoid notes, and questions.
 - Hyper mode is an explicit per-thread fast reply mode. It is capped by turns
-  and minutes, answers one short message per turn, and stops the moment Ahsan
-  sends a message.
+  and minutes, answers one short message per turn, nudges twice after silence,
+  and stops the moment Ahsan sends a message.
 - Goal advice persists. A note added with a goal, or with a draft rewrite, is
   stored and applied to later plans for that lane.
 - Voices are switchable. Ahsan is the default; clones of other people are built

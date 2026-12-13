@@ -269,7 +269,7 @@ def clean(text, name="Ahsan"):
     return messages[:3]
 
 
-def generate(message, goal=None, voice=None, hyper=False):
+def generate(message, goal=None, voice=None, hyper=False, followup=False):
     if is_closer(message.get("text")):
         return []
     friend = friend_for(message.get("thread_name")) or "generic"
@@ -301,6 +301,15 @@ def generate(message, goal=None, voice=None, hyper=False):
         log.warning("persona lookup failed; using the default voice")
         active = None
     cloned = bool(active and active.get("kind") != "self")
+    followup_instruction = (
+        "They have not replied for a while. Send one short follow-up that "
+        "continues the conversation. Do not repeat your last message, do not "
+        "ask 'u there', and do not start a new topic. One message only."
+    )
+    hyper_instruction = (
+        "This is a fast back-and-forth. Write one short message only. "
+        "No line breaks. Leave room for them to answer."
+    )
 
     if cloned:
         profile = profile_block(friend)
@@ -323,9 +332,8 @@ def generate(message, goal=None, voice=None, hyper=False):
             f"{link_block}"
             f"{audio_block}\n"
             + (
-                "This is a fast back-and-forth. Write one short message only. "
-                "No line breaks. Leave room for them to answer."
-                if hyper else
+                followup_instruction if followup else
+                hyper_instruction if hyper else
                 f"Write only {active.get('name') or 'their'} next message. "
                 "Most of the time one message. If you send more than one, put each "
                 "on its own line, up to 3. No quotes, labels, or explanation."
@@ -353,9 +361,8 @@ def generate(message, goal=None, voice=None, hyper=False):
             f"{link_block}"
             f"{audio_block}\n"
             + (
-                "This is a fast back-and-forth. Write one short message only. "
-                "No line breaks. Leave room for them to answer."
-                if hyper else
+                followup_instruction if followup else
+                hyper_instruction if hyper else
                 "Write only Ahsan's next message. Most of the time one message. "
                 "If you send more than one, put each on its own line, up to 3. "
                 "No quotes, labels, or explanation."
@@ -382,6 +389,11 @@ def generate(message, goal=None, voice=None, hyper=False):
         data = triage.post(body)
         content = (data.get("choices") or [{}])[0].get("message", {}).get("content")
         messages = clean(content, name)
+        if not messages and hyper:
+            log.warning("empty hyper generation; retrying once")
+            data = triage.post(body)
+            content = (data.get("choices") or [{}])[0].get("message", {}).get("content")
+            messages = clean(content, name)
         return messages[:1] if hyper else messages
     except Exception as exc:  # noqa: BLE001
         log.warning("reply generation failed: %s", str(exc)[:160])
