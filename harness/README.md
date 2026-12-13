@@ -121,7 +121,7 @@ Even with `--send`, the harness only replies when all of these hold:
 - Ahsan has not already replied after it.
 - The message is under 15 minutes old.
 - The thread has not had a reply in the last 2 minutes.
-- Fewer than 6 replies have gone out in the last hour.
+- Fewer than 12 replies have gone out in this thread in the last hour.
 - Hyper mode is off for the thread.
 - Links are read first. If the link cannot be read, no reply is sent.
 
@@ -145,12 +145,27 @@ existing reply. The forced request is stored in `forced_replies` so a harness
 restart does not lose it. Resume and takeover also clear the global harness
 pause, because the explicit action is meant to produce a reply now.
 
+A goal only steers replies after an opener has been sent. The proactive planner
+writes three concrete steps. Each reply gets the current step, not the raw goal,
+and a refusal (`nah`, `no`, `can't`, `busy`, `finals`) clears the goal before the
+model runs. Goals are never injected into a thread that has no sent opener.
+
+The proactive queue checks a 60-minute quiet window (`HARNESS_PROACTIVE_MIN_QUIET_MIN`).
+If the thread was active more recently, queueing returns a confirmation step.
+A forced send is stored with `force_send=1`. Before any reply is sent, the
+harness re-checks global pause, thread pause, lane/AI state, and whether a newer
+message arrived during generation. If any changed, the send is cancelled and
+the newer message is handled instead.
+
 Hyper mode is an explicit per-thread switch, off by default. It is for one
 person and one conversation, not a lane.
 
 - Fast poll: every 2-4 seconds while the session is active.
 - Reply delay: 0.8-1.8 seconds, then 0.45-1.1 seconds between lines.
 - One short message per turn, no line breaks.
+- It reads the last 20 thread messages, including its own, and is told to answer
+  the last message first, add a concrete thought or question, and never return
+  empty. If the model still returns nothing, a short contextual fallback sends.
 - Turn limit: 24 default, configurable 2-200.
 - Time limit: 30 minutes default, configurable 1-600.
 - Per-thread reply gap: 2 seconds. Per-thread cap: 60 replies/hour.
@@ -158,16 +173,16 @@ person and one conversation, not a lane.
   in the recent context. Direct replies to a human Ahsan message stay blocked
   unless they are part of the AI turn.
 - A human message from Ahsan pauses the thread and ends hyper immediately.
-- If the other person goes quiet, it sends up to 2 short follow-ups, 75 seconds
-  apart by default. A new reply from them resets the follow-up count. Follow-ups
-  count as turns.
+- If the other person goes quiet, it sends up to 6 short follow-ups, with a
+  60, 120, 180, 240, 300, 360 second backoff. A new reply from them resets the
+  follow-up count. Follow-ups count as turns and advance the goal plan.
 - A closer, the turn limit, the time limit, pausing the chat, turning the lane
   off, or pressing `stop hyper` ends the session.
 - Only one hyper session runs at a time. Starting a new one stops the old one.
 
 Hyper mode answers each incoming message quickly. If the other person goes
-quiet after the AI has spoken, it sends up to two short nudges, then sits idle
-until the time limit. It does not invent a monologue.
+quiet after the AI has spoken, it sends up to six short nudges over about 20
+minutes, then sits idle until the time limit. It does not invent a monologue.
 
 ### Proactive opener
 

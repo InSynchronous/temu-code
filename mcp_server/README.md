@@ -50,10 +50,10 @@ The server uses stdio. `DISPATCH_URL` defaults to `http://127.0.0.1:8789`.
 | `add_advice` | save a lasting goal note |
 | `delete_advice` | forget an advice note |
 | `regenerate_opener` | rewrite a draft, optionally with advice |
-| `set_hyper` | start or stop fast back-and-forth mode on one thread; silence nudges supported |
+| `set_hyper` | start or stop fast back-and-forth mode; six silence nudges by default |
 | `complete_goal` | clear a finished lane goal |
 | `clear_goal` | clear a lane goal |
-| `queue_opener` | queue a draft (requires `confirm: true`) |
+| `queue_opener` | queue a draft (`confirm: true`; `force: true` overrides the quiet guard) |
 | `cancel_opener` | cancel a draft or queued opener |
 | `add_lane` | add a lane/person; auto-replies start off |
 | `set_lane_enabled` | auto-replies on or off for one lane |

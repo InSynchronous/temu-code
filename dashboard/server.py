@@ -672,6 +672,7 @@ def conversation(thread_id, start=None, at=None):
         "hyper": store.thread_hyper(thread_id),
         "active": active,
         "standing": standing_public(thread_id),
+        "goal_context": store.goal_context(thread_id),
         "messages": messages,
     }
 
@@ -690,6 +691,9 @@ def proactive_public(row):
         "status": row["status"],
         "revision": row.get("revision") or 1,
         "advice": row.get("advice") or "",
+        "steps": json.loads(row.get("steps") or "[]"),
+        "step": int(row.get("step") or 0),
+        "force_send": bool(row.get("force_send")),
         "created_at": iso(row["created_at"]),
         "updated_at": iso(row.get("updated_at")),
         "sent_at": iso(row["sent_at"]),
@@ -775,6 +779,8 @@ def plan_proactive(thread_id, start, goal, force=False, advice="", regenerate_id
         f"{advice_text}\n\n"
         if advice_text else ""
     )
+    if advice:
+        advice_block += f"Extra advice for this draft: {advice}\n\n"
     style_path = ROOT / "eval" / "style" / "proactive.md"
     proactive_style = style_path.read_text().strip() if style_path.exists() else ""
     if cloned:
@@ -782,6 +788,7 @@ def plan_proactive(thread_id, start, goal, force=False, advice="", regenerate_id
         prompt = (
             f"You are writing the first message as {voice_name} in a Discord DM with {display}.\n"
             f"The goal for the whole conversation is: {goal}\n"
+            "Never guess a person's gender or pronouns. Use names or they/them.\n"
             "You are writing ONLY the opening ping. The goal is not this message.\n"
             "A ping gets a reply. It does not invite anyone anywhere.\n\n"
             f"{personas.profile_block(active)}\n\n"
@@ -791,7 +798,7 @@ def plan_proactive(thread_id, start, goal, force=False, advice="", regenerate_id
             f"Recent conversation, oldest first:\n{context}\n"
             f"{link_block}\n"
             "Return one JSON object and nothing else:\n"
-            '{"plan":"the first step and the next step","message":"the opening ping"}\n\n'
+            '{"plan":"the first step and the next step","steps":["first concrete move","second concrete move","final ask if they stay interested"],"message":"the opening ping"}\n\n'
             "FAIL CONDITIONS for message:\n"
             "- It contains a time, a place, or an invitation.\n"
             "- It contains a reason to meet, or any part of the goal.\n"
@@ -803,6 +810,7 @@ def plan_proactive(thread_id, start, goal, force=False, advice="", regenerate_id
         prompt = (
             f"You are writing the first message as Ahsan in a Discord DM with {display}.\n"
             f"The goal for the whole conversation is: {goal}\n"
+            "Never guess a person's gender or pronouns. Use names or they/them.\n"
             "You are writing ONLY the opening ping. The goal is not this message.\n"
             "A ping gets a reply. It does not invite anyone anywhere.\n\n"
             f"{lane}\n\n"
@@ -815,7 +823,7 @@ def plan_proactive(thread_id, start, goal, force=False, advice="", regenerate_id
             f"Recent conversation, oldest first:\n{context}\n"
             f"{link_block}\n"
             "Return one JSON object and nothing else:\n"
-            '{"plan":"the first step and the next step","message":"the opening ping"}\n\n'
+            '{"plan":"the first step and the next step","steps":["first concrete move","second concrete move","final ask if they stay interested"],"message":"the opening ping"}\n\n'
             "FAIL CONDITIONS for message:\n"
             "- It contains a time, a place, or an invitation.\n"
             "- It contains a reason to meet, or any part of the goal.\n"
@@ -836,25 +844,90 @@ def plan_proactive(thread_id, start, goal, force=False, advice="", regenerate_id
             {"role": "user", "content": parts if len(parts) > 1 else prompt},
         ],
         "temperature": 0.9,
-        "max_tokens": 400,
+        "max_tokens": 800,
     }
+    def parse_object(text):
+        try:
+            value = json.loads(text)
+            return value if isinstance(value, dict) else {}
+        except ValueError:
+            pass
+        start, end = text.find("{"), text.rfind("}")
+        if start >= 0 and end > start:
+            try:
+                value = json.loads(text[start:end + 1])
+                return value if isinstance(value, dict) else {}
+            except ValueError:
+                pass
+        return {}
+
+    def parse_content(content):
+        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", (content or "").strip(), flags=re.S).strip()
+        parsed = parse_object(raw)
+        if isinstance(parsed.get("message"), str) and parsed["message"].strip().startswith("{"):
+            inner = parse_object(parsed["message"])
+            if inner:
+                parsed = inner
+        if not parsed:
+            parsed = {"plan": "start a conversation", "message": raw}
+        plan = " ".join((parsed.get("plan") or "start a conversation").split())[:200]
+        raw_steps = parsed.get("steps") or []
+        if isinstance(raw_steps, str):
+            try:
+                raw_steps = json.loads(raw_steps)
+            except ValueError:
+                raw_steps = [
+                    line.strip("-*• ") for line in raw_steps.splitlines() if line.strip()
+                ]
+        if not isinstance(raw_steps, list):
+            raw_steps = []
+        steps = [
+            " ".join(str(item).split())[:300]
+            for item in raw_steps
+            if str(item).strip()
+        ][:6]
+        message = " ".join((parsed.get("message") or "").split())[:500]
+        if (
+            message.startswith(("{", "[", '"'))
+            or '"plan"' in message
+            or '"message"' in message
+            or len(message.split()) > 12
+        ):
+            message = ""
+        return plan, steps, message
+
     data = triage.post(body)
     content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
-    raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", content.strip(), flags=re.S).strip()
-    try:
-        parsed = json.loads(raw)
-    except ValueError:
-        parsed = {"plan": "start a conversation", "message": raw}
-    plan = " ".join((parsed.get("plan") or "start a conversation").split())[:200]
-    message = " ".join((parsed.get("message") or "").split())[:500]
+    plan, steps, message = parse_content(content)
+    if not message:
+        retry_prompt = (
+            prompt
+            + "\n\nYour last response had no message. Return a non-empty message now. "
+            "It must be a short ping under 6 words. JSON only."
+        )
+        retry_body = {
+            "model": triage.MODEL,
+            "messages": [
+                {"role": "system", "content": "Return one JSON object and nothing else."},
+                {"role": "user", "content": retry_prompt},
+            ],
+            "temperature": 0.85,
+            "max_tokens": 600,
+        }
+        data = triage.post(retry_body)
+        content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+        plan, steps, message = parse_content(content)
+    if not message:
+        message = "u around"
+        plan = plan if plan != "start a conversation" else "start a conversation"
     if not message:
         raise ValueError("The model returned an empty opener.")
     if regenerate_id:
-        row = store.update_proactive_draft(regenerate_id, plan, message, advice)
+        row = store.update_proactive_draft(regenerate_id, plan, message, advice, steps)
         return proactive_public(row)
     store.save_proactive(
         conv["episode_id"], thread_id, conv.get("name") or "", goal, plan, message,
-        advice=advice,
+        advice=advice, steps=steps,
     )
     return proactive_public(store.proactive_for(conv["episode_id"]))
 
@@ -1153,7 +1226,8 @@ class Handler(SimpleHTTPRequestHandler):
                                "/api/personas/preview", "/api/personas/save",
                                "/api/personas/activate", "/api/personas/delete",
                                "/api/advice", "/api/advice/delete", "/api/hyper",
-                               "/api/proactive/regenerate"):
+                               "/api/proactive/regenerate", "/api/threads/resume",
+                               "/api/needs/handled"):
             self.send_json({"error": "not found"}, 404)
             return
         if not self.origin_ok():
@@ -1330,6 +1404,24 @@ class Handler(SimpleHTTPRequestHandler):
                 "active": next((item for item in items if item["active"]), None),
             })
             return
+        if parsed.path == "/api/needs/handled":
+            message_id = str(body.get("message_id") or "").strip()
+            row = store.message_by_id(message_id)
+            if not row:
+                self.send_json({"error": "message not found"}, 404)
+                return
+            store.save_skip(message_id, row.get("thread_id") or "", "handled")
+            self.send_json({"ok": True, "message_id": message_id})
+            return
+        if parsed.path == "/api/threads/resume":
+            cleared = 0
+            for item in thread_summaries(200):
+                if item.get("bucket") == "group" or not item.get("paused"):
+                    continue
+                store.set_thread_paused(item["thread_id"], False)
+                cleared += 1
+            self.send_json({"cleared": cleared, "items": thread_summaries()})
+            return
         if parsed.path == "/api/advice":
             text = str(body.get("text") or "").strip()
             lane = str(body.get("lane") or "").strip().lower()
@@ -1384,8 +1476,8 @@ class Handler(SimpleHTTPRequestHandler):
                     body["enabled"],
                     body.get("max_turns") or 24,
                     body.get("max_minutes") or 30,
-                    body.get("max_followups", 2),
-                    body.get("followup_seconds", 75),
+                    body.get("max_followups", 6),
+                    body.get("followup_seconds", 60),
                 )
             except (TypeError, ValueError) as exc:
                 self.send_json({"error": str(exc)}, 400)
@@ -1408,7 +1500,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json({"error": "only a draft can be regenerated"}, 400)
                 return
             advice = str(body.get("advice") or "").strip()
-            if advice:
+            remember = bool(body.get("remember"))
+            if advice and remember:
                 store.add_advice(
                     advice, lane_for_thread(row["thread_id"]), row["thread_id"],
                     "regenerate",
@@ -1584,6 +1677,21 @@ class Handler(SimpleHTTPRequestHandler):
                 if row["status"] != "draft":
                     self.send_json({"error": "already queued or sent"}, 400)
                     return
+                force = bool(body.get("force"))
+                quiet_min = float(os.environ.get("HARNESS_PROACTIVE_MIN_QUIET_MIN", "60"))
+                latest = store.latest_thread_message(row["thread_id"])
+                age = None
+                if latest:
+                    age = time.time() - (epoch(latest.get("ts")) or 0)
+                if age is not None and age < quiet_min * 60 and not force:
+                    self.send_json({
+                        "error": f"thread active {max(1, round(age / 60))}m ago",
+                        "needs_force": True,
+                        "last_age_minutes": max(1, round(age / 60)),
+                        "quiet_minutes": int(quiet_min),
+                    }, 409)
+                    return
+                store.set_proactive_force(row_id, force)
                 store.set_proactive_status(row_id, "queued")
             else:
                 if row["status"] not in ("draft", "queued"):
