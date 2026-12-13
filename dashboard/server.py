@@ -1391,6 +1391,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json({"error": str(exc)}, 400)
                 return
             if body["enabled"]:
+                store.set_state("control:paused", "0")
                 store.set_hot(thread_id)
             self.send_json({"thread_id": thread_id, "hyper": hyper})
             return
@@ -1608,6 +1609,7 @@ class Handler(SimpleHTTPRequestHandler):
                 else:
                     store.clear_episode_controls(thread_id)
                     store.set_thread_ai(thread_id, True)
+                    store.set_state("control:paused", "0")
                     forced = store.queue_forced_reply(thread_id)
                     store.set_hot(thread_id)
                 changed = True
@@ -1618,6 +1620,7 @@ class Handler(SimpleHTTPRequestHandler):
                 store.set_thread_ai(thread_id, body["ai"])
                 if body["ai"]:
                     store.clear_episode_controls(thread_id)
+                    store.set_state("control:paused", "0")
                     forced = store.queue_forced_reply(thread_id)
                     store.set_hot(thread_id)
                 else:
