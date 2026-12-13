@@ -247,7 +247,65 @@ def list_goals() -> dict:
 
 
 @mcp.tool()
-def set_goal(thread_id: str, goal: str, mode: str = "watch") -> dict:
+def list_advice(lane: str = "", thread_id: str = "") -> dict:
+    """List persistent advice used by goal planners and draft regeneration.
+
+    lane: optional lane key; thread_id: optional exact conversation.
+    """
+    items = _get("/api/advice").get("items", [])
+    if lane:
+        items = [item for item in items if item.get("lane") == lane]
+    if thread_id:
+        items = [item for item in items if item.get("thread_id") == thread_id]
+    return {"items": items}
+
+
+@mcp.tool()
+def add_advice(text: str, lane: str = "", thread_id: str = "") -> dict:
+    """Save a lasting note for goal planning, for example "don't mention money"."""
+    data = _post("/api/advice", {
+        "text": text, "lane": lane, "thread_id": thread_id, "source": "mcp",
+    })
+    return data
+
+
+@mcp.tool()
+def delete_advice(advice_id: int) -> dict:
+    """Forget one persistent advice note by id."""
+    return _post("/api/advice/delete", {"id": advice_id})
+
+
+@mcp.tool()
+def regenerate_opener(draft_id: int, advice: str = "") -> dict:
+    """Rewrite an existing opener draft. Nothing is sent.
+
+    draft_id: id from get_proactive or set_goal.
+    advice: optional note saved to persistent advice and used for the rewrite.
+    """
+    return _post("/api/proactive/regenerate", {
+        "id": draft_id, "advice": advice,
+    })
+
+
+@mcp.tool()
+def set_hyper(thread_id: str, enabled: bool, max_turns: int = 24,
+              max_minutes: int = 30) -> dict:
+    """Start or stop fast back-and-forth mode for one conversation.
+
+    Hyper mode polls every 2-4 seconds, sends one short message per turn,
+    allows replies to questions and direct replies to the AI, and stops on a
+    human message, timeout, or turn limit. Only one hyper session runs at once.
+    """
+    return _post("/api/hyper", {
+        "thread_id": thread_id,
+        "enabled": enabled,
+        "max_turns": max_turns,
+        "max_minutes": max_minutes,
+    })
+
+
+@mcp.tool()
+def set_goal(thread_id: str, goal: str, mode: str = "watch", advice: str = "") -> dict:
     """Save a lane goal and draft one opener. Nothing is sent.
 
     thread_id: the lane's DM thread.
@@ -255,6 +313,8 @@ def set_goal(thread_id: str, goal: str, mode: str = "watch") -> dict:
     "convince him to come over today at 5".
     mode: "watch" keeps the goal and drafts when the thread is quiet;
     "once" drafts only.
+    advice: optional persistent guidance saved for this lane and used in
+    future planners and regenerations.
 
     Returns {item, standing}; item is the draft to review, standing is the
     saved lane goal. Queue it with queue_opener, or discard with cancel_opener.
@@ -271,6 +331,7 @@ def set_goal(thread_id: str, goal: str, mode: str = "watch") -> dict:
             "thread_id": thread_id,
             "start": conv.get("start") or "",
             "goal": goal,
+            "advice": advice,
             "mode": mode,
             "force": True,
         },
@@ -382,6 +443,12 @@ def personas_resource() -> str:
         for item in data.get("items", [])
     ]
     return json.dumps({"active": data.get("active"), "items": items}, indent=2)
+
+
+@mcp.resource("dispatch://advice")
+def advice_resource() -> str:
+    """Persistent goal advice."""
+    return json.dumps({"items": _get("/api/advice").get("items", [])}, indent=2)
 
 
 @mcp.resource("dispatch://threads")

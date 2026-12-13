@@ -32,6 +32,7 @@ const state = {
   personaKey: null,
   clone: null,
   cloneStep: 1,
+  advice: [],
 };
 
 const LANE_NAMES = {
@@ -433,6 +434,7 @@ function renderConversation(options = {}) {
   const laneOn = ((state.status && state.status.reply_lanes) || []).includes(conv.lane);
   const aiControlled = Boolean(conv.ai) || laneOn;
   const current = Boolean(conv.current);
+  const hyper = conv.hyper || {};
 
   $("#conv-title").textContent = conv.name || "Thread";
   const bits = [];
@@ -442,6 +444,7 @@ function renderConversation(options = {}) {
   const range = rangeLabel(conv.start, conv.end);
   if (range) bits.push(range);
   if (conv.paused) bits.push(conv.paused_source === "human" ? "paused · you sent a message" : "paused");
+  else if (hyper.enabled) bits.push(`hyper ${hyper.turns || 0}/${hyper.max_turns || 24}`);
   else if (conv.ai) bits.push("AI on");
   else if (laneOn) bits.push("AI lane");
   else if (!isGroup) bits.push("AI off for this lane");
@@ -459,6 +462,19 @@ function renderConversation(options = {}) {
     bits.push("last message too old for auto-reply");
   }
   $("#conv-meta").textContent = bits.join(" · ");
+
+  const hyperBar = $("#hyper-bar");
+  hyperBar.hidden = !current || isGroup;
+  const hyperButton = $("#conv-hyper");
+  hyperButton.textContent = hyper.enabled ? "stop hyper" : "start hyper";
+  hyperButton.dataset.on = hyper.enabled ? "true" : "false";
+  if (hyper.enabled) {
+    const left = Math.max(0, Math.ceil((hyper.remaining_seconds || 0) / 60));
+    $("#hyper-meta").textContent = `${hyper.turns || 0}/${hyper.max_turns || 24} turns · ${left}m left`;
+  } else {
+    $("#hyper-meta").textContent = "fast replies until you message or the limit hits";
+  }
+  $("#hyper-setup").hidden = true;
 
   const ai = $("#conv-ai");
   const pause = $("#conv-stop");
@@ -513,6 +529,7 @@ function renderProactive(conv, { isGroup, current }) {
   if (busy) {
     $("#proactive-plan").textContent = item.plan || "opener";
     $("#proactive-message").textContent = item.message || "";
+    $("#proactive-regen").hidden = item.status !== "draft";
     if (item.status === "draft") {
       if (state.confirmSend) {
         actions.innerHTML = `<span class="confirm-text">queue this DM to ${esc(conv.name)}?</span>
@@ -531,6 +548,7 @@ function renderProactive(conv, { isGroup, current }) {
     return;
   }
 
+  $("#proactive-regen").hidden = true;
   if (item && item.status === "error") {
     note.hidden = false;
     note.textContent = `send failed: ${item.error || "unknown"}`;
@@ -556,6 +574,15 @@ function renderConvGoal(conv) {
   }
 }
 
+function adviceForLane(laneKey, threadId) {
+  return (state.advice || []).filter(
+    (item) =>
+      item.lane === laneKey ||
+      (threadId && item.thread_id === threadId) ||
+      (!item.lane && !item.thread_id)
+  );
+}
+
 function renderGoals() {
   const all = (state.lanes || []).filter(
     (lane) => lane.key && lane.key !== "group" && lane.key !== "other"
@@ -567,7 +594,7 @@ function renderGoals() {
       ? (state.standingItems || []).find((g) => g.thread_id === thread.thread_id)
       : null;
     return `${lane.key}:${thread ? thread.thread_id : ""}:${thread ? thread.count : 0}:${goal ? goal.goal : ""}:${goal ? goal.status : ""}`;
-  }).join("|") + `|${state.goalEdit}`;
+  }).join("|") + `|${state.goalEdit}|${(state.advice || []).map((a) => a.id).join(",")}`;
   if (signature === state.goalsKey) return;
   const active = document.activeElement;
   if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA") && $("#goal-list").contains(active)) {
@@ -606,6 +633,7 @@ function renderGoals() {
     const canSet = Boolean(thread) && enabled;
     const isDone = Boolean(goal && goal.status === "done");
     const expanded = state.goalEdit === lane.key;
+    const advice = thread ? adviceForLane(lane.key, thread.thread_id) : [];
     return `<div class="goal-row" data-lane="${esc(lane.key)}">
       <button class="goal-line" type="button" data-edit="${esc(lane.key)}" aria-expanded="${expanded}">
         <span class="goal-name">${esc(lane.name)}${isDone ? ' <span class="goal-done-mark">done</span>' : ""}</span>
@@ -614,12 +642,19 @@ function renderGoals() {
       </button>
       <form class="goal-form" data-lane="${esc(lane.key)}" data-thread="${esc(thread ? thread.thread_id : "")}" data-start="${esc(thread ? thread.start : "")}"${expanded ? "" : " hidden"}>
         <label class="visually-hidden" for="goal-${esc(lane.key)}">Goal for ${esc(lane.name)}</label>
-        <input id="goal-${esc(lane.key)}" type="text" value="${esc(goal ? goal.goal : "")}" placeholder="${enabled ? "convince him to come over today at 5" : "AI is off for this lane"}" autocomplete="off"${canSet ? "" : " disabled"}>
-        <button class="button" type="submit"${canSet ? "" : " disabled"}>set goal</button>
-        <button class="quiet-link" type="button" data-clear${goal && canSet ? "" : " hidden"}${canSet ? "" : " disabled"}>clear</button>
-        ${goal && canSet && !isDone ? '<button class="quiet-link" type="button" data-draft>draft now</button>' : ""}
-        ${goal && canSet && !isDone ? '<button class="quiet-link" type="button" data-done>done</button>' : ""}
-        ${thread ? `<button class="quiet-link goal-open" type="button" data-open="${esc(thread.thread_id)}" data-start="${esc(thread.start)}">open</button>` : ""}
+        <div class="goal-main">
+          <input id="goal-${esc(lane.key)}" type="text" value="${esc(goal ? goal.goal : "")}" placeholder="${enabled ? "convince him to come over today at 5" : "AI is off for this lane"}" autocomplete="off"${canSet ? "" : " disabled"}>
+          <button class="button" type="submit"${canSet ? "" : " disabled"}>set goal</button>
+          <button class="quiet-link" type="button" data-clear${goal && canSet ? "" : " hidden"}${canSet ? "" : " disabled"}>clear</button>
+          ${goal && canSet && !isDone ? '<button class="quiet-link" type="button" data-draft>draft now</button>' : ""}
+          ${goal && canSet && !isDone ? '<button class="quiet-link" type="button" data-done>done</button>' : ""}
+          ${thread ? `<button class="quiet-link goal-open" type="button" data-open="${esc(thread.thread_id)}" data-start="${esc(thread.start)}">open</button>` : ""}
+        </div>
+        <div class="goal-advice-row">
+          <input name="advice" placeholder="advice for this goal (optional)" autocomplete="off"${canSet ? "" : " disabled"}>
+          <button class="quiet-link" type="button" data-advice-save${canSet ? "" : " disabled"}>save advice</button>
+        </div>
+        ${advice.length ? `<div class="advice-chips">${advice.map((item) => `<span class="advice-chip">${esc(item.text)}<button type="button" data-remove-advice="${item.id}" aria-label="forget this advice">×</button></span>`).join("")}</div>` : ""}
       </form>
     </div>`;
   }).join("");
@@ -772,18 +807,20 @@ async function load() {
     if (state.q) params.set("q", state.q);
     params.set("limit", "400");
 
-    const [status, lanes, activity, threads, standing] = await Promise.all([
+    const [status, lanes, activity, threads, standing, advice] = await Promise.all([
       api("/api/status"),
       api("/api/lanes"),
       api(`/api/activity?${params.toString()}`),
       api("/api/threads"),
       api("/api/standing"),
+      api("/api/advice"),
     ]);
 
     state.status = status;
     state.lanes = lanes.items || [];
     state.threads = threads.items || [];
     state.standingItems = standing.items || [];
+    state.advice = advice.items || [];
     if (
       state.view === "personas" &&
       state.personaLoaded &&
@@ -1991,6 +2028,8 @@ $("#goal-list").addEventListener("submit", async (event) => {
   if (!form) return;
   const input = form.querySelector("input");
   const goal = input.value.trim();
+  const adviceInput = form.querySelector('input[name="advice"]');
+  const advice = adviceInput ? adviceInput.value.trim() : "";
   const threadId = form.dataset.thread;
   const start = form.dataset.start;
   if (!goal || !threadId) return;
@@ -2005,6 +2044,7 @@ $("#goal-list").addEventListener("submit", async (event) => {
         thread_id: threadId,
         start,
         goal,
+        advice,
         mode: "watch",
         force: true,
       }),
@@ -2081,6 +2121,51 @@ $("#goal-list").addEventListener("click", async (event) => {
     } finally {
       draft.disabled = false;
       draft.textContent = "draft now";
+    }
+    return;
+  }
+  const saveAdvice = event.target.closest("[data-advice-save]");
+  if (saveAdvice) {
+    const form = saveAdvice.closest("form[data-lane]");
+    if (!form) return;
+    const input = form.querySelector('input[name="advice"]');
+    const text = input ? input.value.trim() : "";
+    if (!text) return;
+    saveAdvice.disabled = true;
+    try {
+      const data = await api("/api/advice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lane: form.dataset.lane,
+          thread_id: form.dataset.thread,
+          text,
+        }),
+      });
+      state.advice = data.items || state.advice;
+      state.goalsKey = null;
+      renderGoals();
+    } catch (error) {
+      goalError(form, error.message);
+    } finally {
+      saveAdvice.disabled = false;
+    }
+    return;
+  }
+  const removeAdvice = event.target.closest("[data-remove-advice]");
+  if (removeAdvice) {
+    removeAdvice.disabled = true;
+    try {
+      const data = await api("/api/advice/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: Number(removeAdvice.dataset.removeAdvice) }),
+      });
+      state.advice = data.items || state.advice;
+      state.goalsKey = null;
+      renderGoals();
+    } catch (error) {
+      showError(error.message);
     }
     return;
   }
@@ -2218,6 +2303,109 @@ $("#proactive-card").addEventListener("click", async (event) => {
     showError(error.message);
   } finally {
     button.disabled = false;
+  }
+});
+
+$("#proactive-regen-button").addEventListener("click", async () => {
+  const item = state.proactive;
+  if (!item || item.status !== "draft") return;
+  const advice = $("#proactive-advice").value.trim();
+  const button = $("#proactive-regen-button");
+  button.disabled = true;
+  button.textContent = "rewriting…";
+  try {
+    const data = await api("/api/proactive/regenerate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id, advice }),
+    });
+    state.proactive = data.item;
+    if (data.advice) state.advice = data.advice;
+    $("#proactive-advice").value = "";
+    state.convKey = null;
+    renderConversation();
+    renderGoals();
+  } catch (error) {
+    const note = $("#proactive-note");
+    note.hidden = false;
+    note.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "regenerate";
+  }
+});
+
+$("#proactive-advice").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    $("#proactive-regen-button").click();
+  }
+});
+
+$("#conv-hyper").addEventListener("click", async () => {
+  const conv = state.conversation;
+  const hyper = (conv && conv.hyper) || {};
+  if (!conv) return;
+  if (!hyper.enabled) {
+    $("#hyper-setup").hidden = false;
+    const input = $("#hyper-setup input[name='turns']");
+    if (input) input.focus();
+    return;
+  }
+  const button = $("#conv-hyper");
+  button.disabled = true;
+  try {
+    const data = await api("/api/hyper", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ thread_id: conv.thread_id, enabled: false }),
+    });
+    conv.hyper = data.hyper;
+    state.convKey = null;
+    renderConversation();
+    load();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#hyper-cancel").addEventListener("click", () => {
+  $("#hyper-setup").hidden = true;
+});
+
+$("#hyper-setup").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const conv = state.conversation;
+  if (!conv) return;
+  const form = event.target;
+  const button = form.querySelector('button[type="submit"]');
+  const turns = Number(form.elements.turns.value) || 24;
+  const minutes = Number(form.elements.minutes.value) || 30;
+  button.disabled = true;
+  button.textContent = "starting…";
+  try {
+    const data = await api("/api/hyper", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        thread_id: conv.thread_id,
+        enabled: true,
+        max_turns: turns,
+        max_minutes: minutes,
+      }),
+    });
+    conv.hyper = data.hyper;
+    form.hidden = true;
+    state.convKey = null;
+    renderConversation();
+    load();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "start";
   }
 });
 

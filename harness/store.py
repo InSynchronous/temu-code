@@ -89,6 +89,13 @@ def init():
             create table if not exists thread_controls (
               thread_id text primary key,
               paused integer not null default 0,
+              ai integer not null default 0,
+              source text not null default 'manual',
+              hyper integer not null default 0,
+              hyper_turns integer not null default 0,
+              hyper_max_turns integer not null default 24,
+              hyper_max_minutes integer not null default 30,
+              hyper_started_at text,
               updated_at text default current_timestamp
             );
             create table if not exists proactive (
@@ -100,11 +107,24 @@ def init():
               plan text,
               message text,
               status text not null default 'draft',
+              revision integer not null default 1,
+              advice text not null default '',
               created_at text default current_timestamp,
+              updated_at text default current_timestamp,
               sent_at text,
               sent_id text,
               error text
             );
+            create table if not exists advice (
+              id integer primary key autoincrement,
+              lane text not null default '',
+              thread_id text not null default '',
+              text text not null,
+              source text not null default 'manual',
+              active integer not null default 1,
+              created_at text default current_timestamp
+            );
+            create index if not exists idx_advice_lane on advice(lane, active);
             create index if not exists idx_proactive_episode on proactive(episode_id, created_at);
             create table if not exists standing_goals (
               thread_id text primary key,
@@ -210,6 +230,23 @@ def init():
             db.execute("alter table thread_controls add column ai integer not null default 0")
         if "source" not in ccols:
             db.execute("alter table thread_controls add column source text not null default 'manual'")
+        for name, decl in (
+            ("hyper", "integer not null default 0"),
+            ("hyper_turns", "integer not null default 0"),
+            ("hyper_max_turns", "integer not null default 24"),
+            ("hyper_max_minutes", "integer not null default 30"),
+            ("hyper_started_at", "text"),
+        ):
+            if name not in ccols:
+                db.execute(f"alter table thread_controls add column {name} {decl}")
+        prows = {row[1] for row in db.execute("pragma table_info(proactive)")}
+        for name, decl in (
+            ("revision", "integer not null default 1"),
+            ("advice", "text not null default ''"),
+            ("updated_at", "text"),
+        ):
+            if name not in prows:
+                db.execute(f"alter table proactive add column {name} {decl}")
         pcols = {row[1] for row in db.execute("pragma table_info(personas)")}
         for name, decl in (
             ("stats", "text not null default '{}'"),
@@ -415,6 +452,255 @@ def set_thread_ai(thread_id, enabled):
         )
 
 
+HYPER_DEFAULTS = {
+    "enabled": False,
+    "turns": 0,
+    "max_turns": 24,
+    "max_minutes": 30,
+    "started_at": None,
+    "remaining_seconds": None,
+}
+
+
+def _hyper_public(row):
+    data = dict(HYPER_DEFAULTS)
+    if row:
+        data.update({
+            "enabled": bool(row["hyper"]),
+            "turns": int(row["hyper_turns"] or 0),
+            "max_turns": int(row["hyper_max_turns"] or 24),
+            "max_minutes": int(row["hyper_max_minutes"] or 30),
+            "started_at": row["hyper_started_at"],
+        })
+    if data["enabled"] and data["started_at"]:
+        try:
+            started = datetime.fromisoformat(
+                str(data["started_at"]).replace("Z", "+00:00")
+            )
+            if started.tzinfo is None:
+                started = started.replace(tzinfo=timezone.utc)
+            left = data["max_minutes"] * 60 - (
+                datetime.now(timezone.utc) - started
+            ).total_seconds()
+            data["remaining_seconds"] = max(0, int(left))
+        except (ValueError, TypeError):
+            data["remaining_seconds"] = None
+    return data
+
+
+def thread_hyper(thread_id):
+    with conn() as db:
+        row = db.execute(
+            """select hyper, hyper_turns, hyper_max_turns, hyper_max_minutes,
+                      hyper_started_at
+               from thread_controls where thread_id = ?""",
+            (thread_id,),
+        ).fetchone()
+    data = _hyper_public(row)
+    if data["enabled"]:
+        if data["turns"] >= data["max_turns"] or (
+            data["remaining_seconds"] is not None and data["remaining_seconds"] <= 0
+        ):
+            stop_hyper(thread_id, "limit")
+            data = dict(HYPER_DEFAULTS)
+    return data
+
+
+def hyper_thread():
+    with conn() as db:
+        row = db.execute(
+            "select thread_id from thread_controls where hyper = 1 limit 1"
+        ).fetchone()
+    if not row:
+        return None
+    if not thread_hyper(row["thread_id"])["enabled"]:
+        return None
+    return row["thread_id"]
+
+
+def set_thread_hyper(thread_id, enabled, max_turns=24, max_minutes=30):
+    max_turns = max(2, min(int(max_turns), 200))
+    max_minutes = max(1, min(int(max_minutes), 600))
+    with conn() as db:
+        if enabled:
+            db.execute(
+                """update thread_controls
+                   set hyper = 0, hyper_started_at = null,
+                       updated_at = current_timestamp
+                   where hyper = 1 and thread_id <> ?""",
+                (thread_id,),
+            )
+            db.execute(
+                """insert into thread_controls
+                     (thread_id, hyper, hyper_turns, hyper_max_turns,
+                      hyper_max_minutes, hyper_started_at)
+                   values (?,1,0,?,?,current_timestamp)
+                   on conflict(thread_id) do update set
+                     hyper = 1, hyper_turns = 0,
+                     hyper_max_turns = excluded.hyper_max_turns,
+                     hyper_max_minutes = excluded.hyper_max_minutes,
+                     hyper_started_at = current_timestamp,
+                     updated_at = current_timestamp""",
+                (thread_id, max_turns, max_minutes),
+            )
+        else:
+            db.execute(
+                """update thread_controls
+                   set hyper = 0, hyper_started_at = null,
+                       updated_at = current_timestamp
+                   where thread_id = ?""",
+                (thread_id,),
+            )
+    return thread_hyper(thread_id)
+
+
+def increment_hyper_turn(thread_id):
+    with conn() as db:
+        db.execute(
+            """update thread_controls
+               set hyper_turns = hyper_turns + 1,
+                   updated_at = current_timestamp
+               where thread_id = ? and hyper = 1""",
+            (thread_id,),
+        )
+        row = db.execute(
+            """select hyper, hyper_turns, hyper_max_turns, hyper_max_minutes,
+                      hyper_started_at
+               from thread_controls where thread_id = ?""",
+            (thread_id,),
+        ).fetchone()
+    data = _hyper_public(row)
+    ended = data["turns"] >= data["max_turns"] or (
+        data["remaining_seconds"] is not None and data["remaining_seconds"] <= 0
+    )
+    if ended:
+        stop_hyper(thread_id, "limit")
+        data["enabled"] = False
+    return {"turns": data["turns"], "ended": ended, "hyper": data}
+
+
+def stop_hyper(thread_id, reason=""):
+    with conn() as db:
+        db.execute(
+            """update thread_controls
+               set hyper = 0, hyper_started_at = null,
+                   updated_at = current_timestamp
+               where thread_id = ?""",
+            (thread_id,),
+        )
+    if reason:
+        set_state("hyper:last_stop", json.dumps({
+            "thread_id": thread_id,
+            "reason": reason,
+            "ts": datetime.now(timezone.utc).isoformat(),
+        }))
+    return reason
+
+
+def stop_hyper_for_lane(lane):
+    """Stop the active hyper session if it belongs to a lane."""
+    current = hyper_thread()
+    if not current:
+        return None
+    with conn() as db:
+        row = db.execute(
+            "select thread_name from thread_messages where thread_id = ? limit 1",
+            (current,),
+        ).fetchone()
+        if not row:
+            row = db.execute(
+                "select thread_name from messages where thread_id = ? limit 1",
+                (current,),
+            ).fetchone()
+    name = (row["thread_name"] if row else "") or ""
+    if lane_for_name(name) != lane:
+        return None
+    stop_hyper(current, "lane off")
+    return current
+
+
+def expire_hyper_sessions():
+    with conn() as db:
+        rows = [
+            dict(row)
+            for row in db.execute(
+                "select thread_id, hyper_turns, hyper_max_turns, hyper_max_minutes, hyper_started_at from thread_controls where hyper = 1"
+            )
+        ]
+    stopped = []
+    for row in rows:
+        data = _hyper_public({
+            "hyper": 1,
+            "hyper_turns": row["hyper_turns"],
+            "hyper_max_turns": row["hyper_max_turns"],
+            "hyper_max_minutes": row["hyper_max_minutes"],
+            "hyper_started_at": row["hyper_started_at"],
+        })
+        if data["turns"] >= data["max_turns"] or (
+            data["remaining_seconds"] is not None and data["remaining_seconds"] <= 0
+        ):
+            stop_hyper(row["thread_id"], "limit")
+            stopped.append(row["thread_id"])
+    return stopped
+
+
+def all_advice():
+    with conn() as db:
+        return [
+            dict(row)
+            for row in db.execute(
+                "select * from advice where active = 1 order by created_at, id"
+            )
+        ]
+
+
+def advice_for(lane="", thread_id=""):
+    lane = (lane or "").strip().lower()
+    thread_id = (thread_id or "").strip()
+    with conn() as db:
+        return [
+            dict(row)
+            for row in db.execute(
+                """select * from advice
+                   where active = 1 and (
+                     (lane != '' and lane = ?) or
+                     (thread_id != '' and thread_id = ?) or
+                     (lane = '' and thread_id = '')
+                   )
+                   order by created_at, id""",
+                (lane, thread_id),
+            )
+        ]
+
+
+def add_advice(text, lane="", thread_id="", source="manual"):
+    text = " ".join((text or "").split())[:500]
+    if not text:
+        raise ValueError("advice required")
+    with conn() as db:
+        cur = db.execute(
+            """insert into advice (lane, thread_id, text, source)
+               values (?,?,?,?)""",
+            ((lane or "").strip().lower(), (thread_id or "").strip(),
+             text, (source or "manual")[:30]),
+        )
+        row = db.execute("select * from advice where id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+def delete_advice(advice_id):
+    with conn() as db:
+        cur = db.execute("delete from advice where id = ?", (int(advice_id),))
+        return bool(cur.rowcount)
+
+
+def advice_block(lane="", thread_id=""):
+    rows = advice_for(lane, thread_id)
+    if not rows:
+        return ""
+    return "\n".join(f"- {row['text']}" for row in rows[:12])
+
+
 def paused_since(thread_id):
     with conn() as db:
         row = db.execute(
@@ -519,8 +805,15 @@ def last_reply(thread_id):
         return row[0] if row else None
 
 
-def replies_last_hour():
+def replies_last_hour(thread_id=None):
     with conn() as db:
+        if thread_id:
+            return db.execute(
+                """select count(*) from replies
+                   where status = 'sent' and thread_id = ?
+                     and created_at > datetime('now','-1 hour')""",
+                (thread_id,),
+            ).fetchone()[0]
         return db.execute(
             "select count(*) from replies where status = 'sent' and created_at > datetime('now','-1 hour')"
         ).fetchone()[0]
@@ -792,15 +1085,38 @@ def backfill_ai_replies():
     return added
 
 
-def save_proactive(episode_id, thread_id, thread_name, goal, plan, message):
+def save_proactive(episode_id, thread_id, thread_name, goal, plan, message, advice=""):
     with conn() as db:
         cur = db.execute(
             """insert into proactive
-               (episode_id, thread_id, thread_name, goal, plan, message, status)
-               values (?,?,?,?,?,?, 'draft')""",
-            (episode_id, thread_id, thread_name, goal, plan, message),
+               (episode_id, thread_id, thread_name, goal, plan, message, status, advice)
+               values (?,?,?,?,?,?, 'draft', ?)""",
+            (episode_id, thread_id, thread_name, goal, plan, message,
+             (advice or "")[:1000]),
         )
         return cur.lastrowid
+
+
+def proactive_by_id(row_id):
+    with conn() as db:
+        row = db.execute("select * from proactive where id = ?", (int(row_id),)).fetchone()
+        return dict(row) if row else None
+
+
+def update_proactive_draft(row_id, plan, message, advice=""):
+    with conn() as db:
+        cur = db.execute(
+            """update proactive
+               set plan = ?, message = ?, status = 'draft', error = '',
+                   advice = ?, revision = revision + 1,
+                   created_at = current_timestamp,
+                   updated_at = current_timestamp
+               where id = ? and status = 'draft'""",
+            (plan, message, (advice or "")[:1000], int(row_id)),
+        )
+        if not cur.rowcount:
+            raise ValueError("only a draft can be regenerated")
+    return proactive_by_id(row_id)
 
 
 def proactive_for(episode_id):
@@ -1082,6 +1398,9 @@ def set_hot(thread_id):
 
 
 def hot_thread(minutes=15):
+    hyper = hyper_thread()
+    if hyper:
+        return hyper
     raw = get_state("hot:thread")
     if not raw:
         return None

@@ -119,12 +119,35 @@ Even with `--send`, the harness only replies when all of these hold:
 - The message is under 15 minutes old.
 - The thread has not had a reply in the last 2 minutes.
 - Fewer than 6 replies have gone out in the last hour.
+- Hyper mode is off for the thread.
 - Links are read first. If the link cannot be read, no reply is sent.
 
 The reply is 1-3 messages, generated from the lane card, six real examples, two
-real bursts, the recent thread, and any link text. Sending waits 8-25 seconds
+real bursts, the recent thread, and any link text. Sending waits 1-4 seconds
 first, then 0.9-2.2 seconds between a burst. Important messages never get an
 auto-reply. They are notified and left alone.
+
+### Hyperconvo mode
+
+Hyper mode is an explicit per-thread switch, off by default. It is for one
+person and one conversation, not a lane.
+
+- Fast poll: every 2-4 seconds while the session is active.
+- Reply delay: 0.8-1.8 seconds, then 0.45-1.1 seconds between lines.
+- One short message per turn, no line breaks.
+- Turn limit: 24 default, configurable 2-200.
+- Time limit: 30 minutes default, configurable 1-600.
+- Per-thread reply gap: 2 seconds. Per-thread cap: 60 replies/hour.
+- Questions and direct replies to the AI are allowed once the AI has spoken
+  in the recent context. Direct replies to a human Ahsan message stay blocked
+  unless they are part of the AI turn.
+- A human message from Ahsan pauses the thread and ends hyper immediately.
+- A closer, the turn limit, the time limit, pausing the chat, turning the lane
+  off, or pressing `stop hyper` ends the session.
+- Only one hyper session runs at a time. Starting a new one stops the old one.
+
+Hyper mode does not monologue. It answers each incoming message quickly. If
+the other person goes quiet, the session sits idle until the time limit.
 
 ### Proactive opener
 

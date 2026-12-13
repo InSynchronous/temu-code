@@ -430,10 +430,25 @@
           </div>
         </header>
 
+        <section class="hyper-bar" id="hyper-bar" hidden>
+          <button id="conv-hyper" class="button" type="button">start hyper</button>
+          <span id="hyper-meta" class="hyper-meta"></span>
+          <form id="hyper-setup" class="hyper-setup" hidden>
+            <label>Turns <input name="turns" type="number" min="2" max="200" value="24"></label>
+            <label>Minutes <input name="minutes" type="number" min="1" max="600" value="30"></label>
+            <button class="button" type="submit">start</button>
+            <button id="hyper-cancel" class="quiet-link" type="button">cancel</button>
+          </form>
+        </section>
+
         <div id="proactive-card" class="proactive-card" hidden>
           <p class="proactive-plan" id="proactive-plan"></p>
           <p class="proactive-message" id="proactive-message"></p>
           <div class="proactive-actions" id="proactive-actions"></div>
+          <div class="proactive-regen" id="proactive-regen" hidden>
+            <input id="proactive-advice" placeholder="advice for the rewrite (optional)" autocomplete="off">
+            <button id="proactive-regen-button" class="quiet-link" type="button">regenerate</button>
+          </div>
         </div>
         <p class="proactive-note" id="proactive-note" hidden></p>
 
