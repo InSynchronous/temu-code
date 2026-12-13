@@ -1,0 +1,1552 @@
+const state = {
+  status: null,
+  lanes: [],
+  items: [],
+  lane: "",
+  kind: "",
+  q: "",
+  firstId: null,
+  nearTop: true,
+  busy: false,
+  openThread: null,
+  threads: [],
+  conversation: null,
+  convKey: null,
+  proactive: null,
+  standingItems: [],
+  followOpen: false,
+  deepLinkDone: false,
+  feedLimit: 40,
+  confirmSend: false,
+  at: null,
+  goalEdit: null,
+  booted: false,
+  view: "board",
+  settingsLane: null,
+  profileKey: null,
+  scanQuestions: [],
+};
+
+const LANE_NAMES = {
+  friend5: "Friend5",
+  friend1: "Friend1",
+  friend2: "friend2",
+  friend3: "Friend3",
+  friend4: "Friend4",
+  kaida: "Kaida",
+};
+
+function laneName(key) {
+  const lane = (state.lanes || []).find((item) => item.key === key);
+  return lane ? lane.name : LANE_NAMES[key] || key || "";
+}
+
+const SKIP_TEXT = {
+  "user replied": "you already replied",
+  superseded: "a newer message replaced this one",
+  stale: "too old to answer",
+  "thread gap": "answered too recently in this thread",
+  "hourly cap": "hourly reply limit reached",
+  "links disabled": "links are turned off",
+  paused: "paused while answering",
+  "reply to you": "a direct reply to you",
+  "human active": "you sent a message here",
+  "you're in the thread": "you're already in the thread",
+  "question for you": "a question for you",
+  "thread stopped": "this thread is stopped",
+  "lane off": "the AI is off for this lane",
+  "group thread": "group threads are read-only",
+  closer: "the conversation was closed",
+  "already replied": "already answered",
+  "not discord": "not a Discord message",
+};
+
+const $ = (selector) => document.querySelector(selector);
+
+function esc(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  let body = null;
+  try {
+    body = await response.json();
+  } catch (error) {
+    body = null;
+  }
+  if (!response.ok) {
+    throw new Error((body && body.error) || `request failed (${response.status})`);
+  }
+  return body;
+}
+
+function kindOf(item) {
+  if (item.priority === "important") return "held";
+  if (item.reply_status === "error") return "error";
+  if (item.reply_status === "sent") return "replied";
+  if (item.skip) return "skipped";
+  if (!item.priority) return "pending";
+  return "logged";
+}
+
+function ago(iso) {
+  if (!iso) return "—";
+  const then = new Date(iso).getTime();
+  if (!Number.isFinite(then)) return "—";
+  const seconds = Math.max(0, Math.round((Date.now() - then) / 1000));
+  if (seconds < 10) return "just now";
+  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  return `${Math.floor(seconds / 86400)}d ago`;
+}
+
+function clock(iso) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+function dayKey(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "unknown";
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+function dayLabel(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Undated";
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (dayKey(iso) === dayKey(today.toISOString())) return "Today";
+  if (dayKey(iso) === dayKey(yesterday.toISOString())) return "Yesterday";
+  return date.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+}
+
+function rangeLabel(start, end) {
+  const s = new Date(start);
+  const e = new Date(end);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return "";
+  const time = (date) =>
+    date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const short = (date) => date.toLocaleDateString([], { month: "short", day: "numeric" });
+  if (dayKey(start) === dayKey(end)) {
+    const today = dayKey(new Date().toISOString());
+    return `${dayKey(start) === today ? "" : short(s) + " "}${time(s)}–${time(e)}`;
+  }
+  return `${short(s)}–${short(e)}`;
+}
+
+function displayThread(item) {
+  return laneName(item.lane) || item.thread || "DM";
+}
+
+function showError(message) {
+  const box = $("#error");
+  if (!message) {
+    box.hidden = true;
+    box.textContent = "";
+    return;
+  }
+  box.textContent = message;
+  box.hidden = false;
+}
+
+function renderStatus() {
+  const status = state.status;
+  if (!status) return;
+
+  const marker = $("#state");
+  const label = $("#state-text");
+  const pollAge = status.last_poll ? (Date.now() - new Date(status.last_poll).getTime()) / 60000 : Infinity;
+
+  let key = "live";
+  let text = "live";
+  if (status.missing) {
+    key = "offline";
+    text = "no database";
+  } else if (!status.running) {
+    key = "offline";
+    text = "offline";
+  } else if (status.paused) {
+    key = "paused";
+    text = "paused";
+  } else if (pollAge > 10) {
+    key = "stale";
+    text = "stale";
+  }
+
+  marker.dataset.state = key;
+  label.textContent = text;
+
+  $("#last-poll").textContent = status.last_poll ? `last poll ${ago(status.last_poll)}` : "last poll —";
+  $("#platforms").textContent = (status.platforms || []).join(", ") || "—";
+  $("#mode").textContent = status.missing ? "—" : status.send ? "sending" : "dry run";
+  const enabled = (status.reply_lanes || []).map((key) => LANE_NAMES[key]).filter(Boolean);
+  $("#lane-note").textContent = enabled.length
+    ? `Auto-replies on for ${enabled.join(", ")} only.`
+    : "Auto-replies are off.";
+
+  const pause = $("#pause");
+  pause.disabled = !status.running;
+  pause.textContent = status.paused ? "resume" : "pause";
+  pause.setAttribute("aria-pressed", String(Boolean(status.paused)));
+}
+
+function renderLanes() {
+  const list = $("#lane-list");
+  const total = state.lanes.reduce((sum, lane) => sum + lane.count, 0);
+  const visible = state.lanes.filter(
+    (lane) => (lane.key !== "group" && lane.key !== "other") || lane.count > 0
+  );
+  const rows = [{ key: "", name: "All lanes", count: total }, ...visible];
+
+  list.innerHTML = rows
+    .map((lane) => {
+      const activeKey = state.view === "lanes" ? state.settingsLane : state.lane;
+      const pressed = activeKey === lane.key;
+      const off = lane.key && lane.replies === false;
+      const thread = lane.key ? currentLaneThread(lane.key) : null;
+      const goals = thread
+        ? (state.standingItems || []).filter((g) => g.thread_id === thread.thread_id)
+        : [];
+      const goal = goals.some((g) => g.status !== "done") ? "goal" : goals.length ? "done" : "";
+      const button = `<button class="lane" type="button" data-lane="${esc(lane.key)}" data-replies="${off ? "off" : "on"}" aria-pressed="${pressed}">
+        <span class="lane-name">${esc(lane.name)}</span>
+        ${goal ? `<span class="lane-goal" data-state="${goal}">${goal}</span>` : ""}
+        ${off ? '<span class="lane-off">off</span>' : ""}
+        <span class="lane-count">${lane.count}</span>
+      </button>`;
+      if (!lane.key || lane.key === "group" || lane.key === "other") return button;
+      return `<div class="lane-row">${button}<button class="lane-switch" type="button" data-toggle="${esc(lane.key)}" role="switch" aria-checked="${!off}" aria-label="Auto-replies for ${esc(lane.name)}">${off ? "off" : "on"}</button></div>`;
+    })
+    .join("");
+}
+
+function entryFor(item) {
+  const kind = kindOf(item);
+  const thread = displayThread(item);
+  const sender = item.group && item.sender ? `<span class="sender">${esc(item.sender)}</span>` : "";
+  let verdict = "";
+
+  if (kind === "replied") {
+    verdict = `<span class="chip" data-kind="replied">replied</span>
+      <span class="verdict-text">${esc(item.reply)}</span>`;
+  } else if (kind === "held") {
+    verdict = `<span class="chip" data-kind="held">held</span>
+      <span class="verdict-text quiet">no reply sent</span>`;
+  } else if (kind === "error") {
+    verdict = `<span class="chip" data-kind="error">send failed</span>
+      <span class="verdict-text quiet">nothing went out</span>`;
+  } else if (kind === "skipped") {
+    verdict = `<span class="chip">skipped</span>
+      <span class="verdict-text quiet">${esc(SKIP_TEXT[item.skip] || item.skip)}</span>`;
+  } else if (kind === "pending") {
+    verdict = `<span class="chip">pending</span>
+      <span class="verdict-text quiet">not triaged yet</span>`;
+  } else {
+    verdict = `<span class="chip">logged</span>
+      <span class="verdict-text quiet">no reply sent</span>`;
+  }
+
+  return `<article class="entry" data-kind="${kind}" data-thread="${esc(item.thread_id || "")}" data-ts="${esc(item.ts || "")}">
+    <time datetime="${esc(item.ts || item.received_at || "")}">${clock(item.ts || item.received_at)}</time>
+    <div>
+      <div class="entry-meta">
+        <span class="thread">${esc(thread)}</span>
+        ${sender}
+      </div>
+      <p class="entry-text">${esc(item.text)}</p>
+      ${item.reason && kind !== "skipped" && kind !== "pending" ? `<p class="entry-reason">${esc(item.reason)}</p>` : ""}
+      <div class="verdict">${verdict}</div>
+    </div>
+  </article>`;
+}
+
+function renderFeed() {
+  const feed = $("#feed");
+  const empty = $("#empty");
+  feed.setAttribute("aria-busy", "false");
+  if (state.openThread) {
+    feed.innerHTML = "";
+    empty.hidden = true;
+    return;
+  }
+
+  if (!state.items.length) {
+    feed.innerHTML = "";
+    empty.hidden = false;
+    if (state.status && state.status.missing) {
+      empty.textContent = `No database at ${state.status.database}. Start the harness first: harness/.venv/bin/python harness/run.py --send`;
+    } else if (state.q || state.lane || state.kind) {
+      empty.textContent = "Nothing matches. Clear the search or pick another lane.";
+    } else if (state.status && state.status.counts && state.status.counts.messages === 0) {
+      empty.textContent =
+        "No messages yet. The harness polls every 75 to 210 seconds; new DMs land here after the next poll.";
+    } else {
+      empty.textContent = "No entries yet.";
+    }
+    return;
+  }
+
+  empty.hidden = true;
+  const rows = state.items.slice(0, state.feedLimit);
+  const chunks = [];
+  let lastDay = null;
+  for (const item of rows) {
+    const key = dayKey(item.ts || item.received_at);
+    if (key !== lastDay) {
+      chunks.push(`<div class="day"><span>${esc(dayLabel(item.ts || item.received_at))}</span></div>`);
+      lastDay = key;
+    }
+    chunks.push(entryFor(item));
+  }
+  feed.innerHTML = chunks.join("");
+  $("#log-count").textContent = state.items.length ? String(state.items.length) : "";
+  const more = $("#feed-more");
+  more.hidden = state.items.length <= state.feedLimit;
+  if (!more.hidden) {
+    more.textContent = `show ${Math.min(40, state.items.length - state.feedLimit)} more`;
+  }
+}
+
+function threadRow(thread) {
+  const laneOn = ((state.status && state.status.reply_lanes) || []).includes(thread.lane);
+  const stateName = thread.paused ? "paused" : thread.ai || laneOn ? "ai" : thread.active ? "active" : "idle";
+  const stateLabel = thread.paused ? "paused" : thread.ai || laneOn ? "AI" : thread.active ? "active" : "";
+  const goal = (state.standingItems || []).find((g) => g.thread_id === thread.thread_id);
+  const goalLabel = goal ? (goal.status === "done" ? "done" : "goal") : "";
+  const laneLabel = thread.lane && laneName(thread.lane) && laneName(thread.lane) !== thread.name
+    ? laneName(thread.lane)
+    : "";
+  return `<button class="thread" type="button" data-thread="${esc(thread.thread_id)}" data-start="${esc(thread.start || "")}" data-state="${stateName}">
+    <span class="thread-mark" data-state="${stateName}" aria-hidden="true"></span>
+    <span class="thread-main">
+      <span class="thread-top">
+        <span class="thread-name">${esc(thread.name)}</span>
+        ${laneLabel ? `<span class="thread-lane">${esc(laneLabel)}</span>` : ""}
+        ${stateLabel ? `<span class="thread-state" data-state="${stateName}">${stateLabel}</span>` : ""}
+        ${goalLabel ? `<span class="thread-goal" data-done="${goal.status === "done"}">${goalLabel}</span>` : ""}
+      </span>
+      <span class="thread-preview">${esc(thread.last_text || "No messages")}</span>
+    </span>
+    <span class="thread-meta">${ago(thread.last_ts)}</span>
+  </button>`;
+}
+
+function renderNeeds() {
+  const rows = (state.items || []).filter(
+    (item) => item.priority === "important" && !item.reply && !item.skip
+  ).slice(0, 6);
+  $("#needs").hidden = !rows.length;
+  $("#needs-count").textContent = rows.length ? String(rows.length) : "";
+  $("#needs-list").innerHTML = rows.map((item) => `<button class="need" type="button" data-thread="${esc(item.thread_id)}" data-ts="${esc(item.ts || "")}">
+    <span class="need-name">${esc(displayThread(item))}</span>
+    <span class="need-text">${esc(item.text)}</span>
+    <span class="need-time">${ago(item.ts)}</span>
+  </button>`).join("");
+}
+
+function renderThreads() {
+  const all = state.threads.filter(
+    (thread) => !state.lane || thread.bucket === state.lane
+  );
+  const old = all.filter((thread) => thread.stale);
+  const rows = state.showStale ? all : all.filter((thread) => !thread.stale);
+  $("#threads-count").textContent = rows.length ? String(rows.length) : "";
+  const toggle = $("#show-old");
+  toggle.hidden = !old.length;
+  toggle.textContent = state.showStale
+    ? "hide old threads"
+    : `show ${old.length} old thread${old.length === 1 ? "" : "s"}`;
+  if (!rows.length) {
+    $("#thread-list").innerHTML = '<p class="empty">No threads for this lane yet.</p>';
+    return;
+  }
+  $("#thread-list").innerHTML = rows.map(threadRow).join("");
+}
+
+function convMessage(msg) {
+  const who = msg.who || "them";
+  const label = who === "ai" ? "Ahsan" : who === "them" ? (msg.author || "them") : "you";
+  let note = "";
+  if (who === "them") {
+    if (msg.priority === "important") note = `held · ${msg.reason || "needs you"}`;
+    else if (msg.reply_status === "error") note = "send failed";
+    else if (msg.skip) note = `skipped · ${SKIP_TEXT[msg.skip] || msg.skip}`;
+    else if (msg.reason) note = msg.reason;
+  }
+  const text = (msg.text || "").replace(/<@!?\d+>/g, "@you");
+  const media = msg.media || {};
+  const attachment = (media.attachments || []).find(
+    (item) => (item.type || "").startsWith("image/") && (item.local || item.url)
+  ) || {};
+  const image = attachment.local || attachment.url;
+  return `<article class="msg" data-who="${who}" data-ts="${esc(msg.ts || "")}">
+    <div class="msg-head">
+      <span class="msg-author">${esc(label)}</span>
+      <time datetime="${esc(msg.ts || "")}">${clock(msg.ts)}</time>
+      ${msg.is_ai ? '<span class="chip" data-kind="ai">AI</span>' : ""}
+    </div>
+    ${text ? `<p class="msg-text">${esc(text)}</p>` : ""}
+    ${image ? `<a class="msg-image-link" href="${esc(image)}" target="_blank" rel="noreferrer" title="Open full image"><img class="msg-image" src="${esc(image)}" alt="attachment" loading="lazy" onerror="this.hidden=true;this.parentElement.nextElementSibling.hidden=false"></a>` : ""}
+    ${image ? '<span class="msg-media-fallback" hidden>image unavailable</span>' : ""}
+    ${note ? `<p class="msg-note">${esc(note)}</p>` : ""}
+  </article>`;
+}
+
+function renderConversation(options = {}) {
+  const conv = state.conversation;
+  if (!conv) return;
+  const last = conv.messages.length ? conv.messages[conv.messages.length - 1].id : "";
+  const proactiveKey = state.proactive ? `${state.proactive.id}:${state.proactive.status}` : "";
+  const key = `${conv.messages.length}|${last}|${conv.paused}|${conv.active}|${conv.ai}|${proactiveKey}|${state.confirmSend}`;
+  if (key === state.convKey) return;
+  state.convKey = key;
+
+  const isGroup = conv.bucket === "group";
+  const laneOn = ((state.status && state.status.reply_lanes) || []).includes(conv.lane);
+  const aiControlled = Boolean(conv.ai) || laneOn;
+  const current = Boolean(conv.current);
+
+  $("#conv-title").textContent = conv.name || "Thread";
+  const bits = [];
+  const lane = LANE_NAMES[conv.lane];
+  if (lane && lane !== conv.name) bits.push(lane);
+  bits.push(`${conv.count} message${conv.count === 1 ? "" : "s"}`);
+  const range = rangeLabel(conv.start, conv.end);
+  if (range) bits.push(range);
+  if (conv.paused) bits.push(conv.paused_source === "human" ? "paused · you sent a message" : "paused");
+  else if (conv.ai) bits.push("AI on");
+  else if (laneOn) bits.push("AI lane");
+  $("#conv-meta").textContent = bits.join(" · ");
+
+  const ai = $("#conv-ai");
+  const pause = $("#conv-stop");
+  if (!current || isGroup) {
+    ai.hidden = true;
+    pause.hidden = true;
+  } else if (conv.paused) {
+    ai.hidden = false;
+    ai.textContent = "resume AI here";
+    pause.hidden = true;
+  } else if (aiControlled) {
+    ai.hidden = true;
+    pause.hidden = false;
+    pause.textContent = "pause AI here";
+  } else {
+    ai.hidden = false;
+    ai.textContent = "let AI take over";
+    pause.hidden = true;
+  }
+
+  renderProactive(conv, { isGroup, laneOn, current });
+  renderConvGoal(conv);
+
+  const chunks = [];
+  let currentDay = null;
+  for (const msg of conv.messages) {
+    const day = dayKey(msg.ts);
+    if (day !== currentDay) {
+      chunks.push(`<p class="conv-day"><span>${esc(dayLabel(msg.ts))}</span></p>`);
+      currentDay = day;
+    }
+    chunks.push(convMessage(msg));
+  }
+  $("#conv-body").innerHTML = chunks.join("");
+
+  if (options.scroll && !state.at) {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  }
+}
+
+function renderProactive(conv, { isGroup, current }) {
+  const card = $("#proactive-card");
+  const note = $("#proactive-note");
+  const actions = $("#proactive-actions");
+  const item = state.proactive;
+  const busy = item && ["draft", "queued", "sent"].includes(item.status);
+
+  card.hidden = !busy;
+  note.hidden = true;
+  note.textContent = "";
+
+  if (busy) {
+    $("#proactive-plan").textContent = item.plan || "opener";
+    $("#proactive-message").textContent = item.message || "";
+    if (item.status === "draft") {
+      if (state.confirmSend) {
+        actions.innerHTML = `<span class="confirm-text">queue this DM to ${esc(conv.name)}?</span>
+          <button class="button" type="button" data-act="send">queue</button>
+          <button class="quiet-link" type="button" data-act="back">back</button>`;
+      } else {
+        actions.innerHTML = `<button class="button" type="button" data-act="ask">queue DM</button>
+          <button class="quiet-link" type="button" data-act="discard">discard</button>`;
+      }
+    } else if (item.status === "queued") {
+      actions.innerHTML = `<span class="proactive-state">queued · sends on the next poll</span>
+        <button class="quiet-link" type="button" data-act="cancel">cancel</button>`;
+    } else {
+      actions.innerHTML = `<span class="proactive-state">sent</span>`;
+    }
+    return;
+  }
+
+  if (item && item.status === "error") {
+    note.hidden = false;
+    note.textContent = `send failed: ${item.error || "unknown"}`;
+    return;
+  }
+
+  if (conv.paused && current && !isGroup) {
+    note.hidden = false;
+    note.textContent = "conversation paused";
+  }
+}
+
+function currentLaneThread(lane) {
+  return (state.threads || []).find((t) => t.lane === lane && t.current) || null;
+}
+
+function renderConvGoal(conv) {
+  const goal = (state.standingItems || []).find((g) => g.thread_id === conv.thread_id);
+  const button = $("#conv-goal");
+  button.hidden = !goal || conv.bucket === "group";
+  if (goal) {
+    button.textContent = `goal: ${goal.goal}${goal.status === "done" ? " · done" : " · edit"}`;
+  }
+}
+
+function renderGoals() {
+  const all = (state.lanes || []).filter(
+    (lane) => lane.key && lane.key !== "group" && lane.key !== "other"
+  );
+  const lanes = state.lane ? all.filter((lane) => lane.key === state.lane) : all;
+  const signature = lanes.map((lane) => {
+    const thread = currentLaneThread(lane.key);
+    const goal = thread
+      ? (state.standingItems || []).find((g) => g.thread_id === thread.thread_id)
+      : null;
+    return `${lane.key}:${thread ? thread.thread_id : ""}:${thread ? thread.count : 0}:${goal ? goal.goal : ""}:${goal ? goal.status : ""}`;
+  }).join("|") + `|${state.goalEdit}`;
+  if (signature === state.goalsKey) return;
+  const active = document.activeElement;
+  if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA") && $("#goal-list").contains(active)) {
+    return;
+  }
+  state.goalsKey = signature;
+  $("#goals").hidden = !lanes.length;
+  $("#goals-count").textContent = lanes.length ? String(lanes.length) : "";
+
+  const currentIds = new Set(
+    lanes.map((lane) => {
+      const thread = currentLaneThread(lane.key);
+      return thread ? thread.thread_id : "";
+    })
+  );
+  const done = (state.standingItems || [])
+    .filter((goal) => goal.status === "done" && currentIds.has(goal.thread_id))
+    .sort((a, b) => String(b.done_at || "").localeCompare(String(a.done_at || "")))[0];
+  const banner = $("#goal-done");
+  banner.hidden = !done;
+  if (done) {
+    const doneLane = lanes.find((lane) => {
+      const thread = currentLaneThread(lane.key);
+      return thread && thread.thread_id === done.thread_id;
+    });
+    const name = doneLane ? doneLane.name : done.name;
+    banner.textContent = `done · ${name}: ${done.goal} · ${done.done_reason === "call" ? "call detected" : done.done_reason || "marked done"}`;
+  }
+
+  $("#goal-list").innerHTML = lanes.map((lane) => {
+    const thread = currentLaneThread(lane.key);
+    const goal = thread
+      ? (state.standingItems || []).find((g) => g.thread_id === thread.thread_id)
+      : null;
+    const enabled = lane.replies !== false;
+    const canSet = Boolean(thread) && enabled;
+    const isDone = Boolean(goal && goal.status === "done");
+    const expanded = state.goalEdit === lane.key;
+    return `<div class="goal-row" data-lane="${esc(lane.key)}">
+      <button class="goal-line" type="button" data-edit="${esc(lane.key)}" aria-expanded="${expanded}">
+        <span class="goal-name">${esc(lane.name)}${isDone ? ' <span class="goal-done-mark">done</span>' : ""}</span>
+        <span class="goal-text">${goal ? esc(goal.goal) : "No goal"}</span>
+        <span class="goal-status" data-state="${!enabled ? "off" : isDone ? "done" : goal ? "active" : "none"}">${!enabled ? "off" : isDone ? "done" : goal ? "edit" : "set"}</span>
+      </button>
+      <form class="goal-form" data-lane="${esc(lane.key)}" data-thread="${esc(thread ? thread.thread_id : "")}" data-start="${esc(thread ? thread.start : "")}"${expanded ? "" : " hidden"}>
+        <label class="visually-hidden" for="goal-${esc(lane.key)}">Goal for ${esc(lane.name)}</label>
+        <input id="goal-${esc(lane.key)}" type="text" value="${esc(goal ? goal.goal : "")}" placeholder="${enabled ? "convince him to come over today at 5" : "AI is off for this lane"}" autocomplete="off"${canSet ? "" : " disabled"}>
+        <button class="button" type="submit"${canSet ? "" : " disabled"}>set goal</button>
+        <button class="quiet-link" type="button" data-clear${goal && canSet ? "" : " hidden"}${canSet ? "" : " disabled"}>clear</button>
+        ${goal && canSet && !isDone ? '<button class="quiet-link" type="button" data-done>done</button>' : ""}
+        ${thread ? `<button class="quiet-link goal-open" type="button" data-open="${esc(thread.thread_id)}" data-start="${esc(thread.start)}">open</button>` : ""}
+      </form>
+    </div>`;
+  }).join("");
+}
+
+function syncUrl(push = true) {
+  const params = new URLSearchParams();
+  if (state.openThread) {
+    params.set("thread", state.openThread);
+    if (state.at) params.set("at", state.at);
+  } else if (state.view === "lanes") {
+    params.set("view", "lanes");
+    if (state.settingsLane) params.set("lane", state.settingsLane);
+  } else if (state.lane) {
+    params.set("lane", state.lane);
+  }
+  const query = params.toString();
+  const next = query ? `?${query}` : location.pathname;
+  if (next === location.pathname + location.search) return;
+  if (push) history.pushState({}, "", next);
+  else history.replaceState({}, "", next);
+}
+
+async function openConversation(threadId, start, at, push = true) {
+  state.openThread = threadId;
+  state.at = at || null;
+  state.conversation = null;
+  state.convKey = null;
+  state.proactive = null;
+  state.confirmSend = false;
+  state.followOpen = false;
+  $("#board").hidden = true;
+  $("#lane-settings").hidden = true;
+  $("#viewbar").hidden = true;
+  $("#conversation").hidden = false;
+  $("#conv-title").textContent = "Thread";
+  $("#conv-meta").textContent = "loading";
+  $("#conv-ai").hidden = true;
+  $("#conv-stop").hidden = true;
+  $("#conv-goal").hidden = true;
+  $("#conv-body").innerHTML = '<p class="empty">Loading thread…</p>';
+  window.scrollTo(0, 0);
+  try {
+    const params = [];
+    if (at) params.push(`at=${encodeURIComponent(at)}`);
+    else if (start) params.push(`start=${encodeURIComponent(start)}`);
+    const suffix = params.length ? `?${params.join("&")}` : "";
+    state.conversation = await api(`/api/thread/${encodeURIComponent(threadId)}${suffix}`);
+    try {
+      const proactive = await api(
+        `/api/proactive?episode_id=${encodeURIComponent(state.conversation.episode_id)}`
+      );
+      state.proactive = proactive.item;
+    } catch (error) {
+      state.proactive = null;
+    }
+    state.followOpen = Boolean(state.conversation.current) && !at;
+    syncUrl(push);
+    renderConversation({ scroll: true });
+    if (at) {
+      const target = [...document.querySelectorAll("#conv-body .msg")].find(
+        (node) => node.dataset.ts === at
+      );
+      if (target) {
+        target.classList.add("is-target");
+        target.scrollIntoView({ block: "center" });
+      }
+    }
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function closeConversation(refresh = true, push = true) {
+  state.openThread = null;
+  state.at = null;
+  state.conversation = null;
+  state.convKey = null;
+  state.confirmSend = false;
+  $("#conversation").hidden = true;
+  $("#viewbar").hidden = false;
+  $("#board").hidden = state.view !== "board";
+  $("#lane-settings").hidden = state.view !== "lanes";
+  if (state.view === "lanes") {
+    state.profileKey = null;
+    renderSettings(true);
+  }
+  syncUrl(push);
+  if (refresh) load();
+}
+
+async function loadEarlier() {
+  const conv = state.conversation;
+  if (!conv || !conv.messages.length) return;
+  const before = conv.messages[0].ts;
+  const height = document.documentElement.scrollHeight;
+  try {
+    const data = await api(
+      `/api/thread/${encodeURIComponent(conv.thread_id)}?limit=200&before=${encodeURIComponent(before)}`
+    );
+    conv.messages = data.messages.concat(conv.messages);
+    conv.has_more = data.has_more;
+    state.convKey = null;
+    renderConversation();
+    window.scrollBy(0, document.documentElement.scrollHeight - height);
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function renderAll() {
+  renderStatus();
+  renderLanes();
+  renderGoals();
+  renderNeeds();
+  renderThreads();
+  renderFeed();
+}
+
+async function load() {
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    if (!state.booted) {
+      const boot = new URLSearchParams(location.search);
+      state.view = boot.get("view") === "lanes" ? "lanes" : "board";
+      if (state.view === "lanes") {
+        state.settingsLane = boot.get("lane") || null;
+      } else {
+        state.lane = boot.get("lane") || "";
+        state.goalEdit = state.lane || null;
+      }
+      state.booted = true;
+    }
+    const params = new URLSearchParams();
+    if (state.lane) params.set("lane", state.lane);
+    if (state.kind) params.set("kind", state.kind);
+    if (state.q) params.set("q", state.q);
+    params.set("limit", "400");
+
+    const [status, lanes, activity, threads, standing] = await Promise.all([
+      api("/api/status"),
+      api("/api/lanes"),
+      api(`/api/activity?${params.toString()}`),
+      api("/api/threads"),
+      api("/api/standing"),
+    ]);
+
+    state.status = status;
+    state.lanes = lanes.items || [];
+    state.threads = threads.items || [];
+    state.standingItems = standing.items || [];
+
+    const firstId = (activity.items && activity.items[0] && activity.items[0].id) || null;
+    const changed = firstId && firstId !== state.firstId;
+    state.firstId = firstId;
+
+    if (state.view === "lanes" && !state.settingsLane) {
+      const choices = state.lanes.filter((lane) => lane.key !== "group" && lane.key !== "other");
+      state.settingsLane = (choices[0] || {}).key || null;
+    }
+    renderStatus();
+    renderLanes();
+    renderGoals();
+    renderNeeds();
+    renderThreads();
+    if (!state.openThread) renderView();
+    if (state.view === "lanes" && state.settingsLane && state.profileKey !== state.settingsLane) {
+      state.profileKey = state.settingsLane;
+      renderSettings(true);
+    }
+
+    if (!state.deepLinkDone) {
+      state.deepLinkDone = true;
+      const boot = new URLSearchParams(location.search);
+      const wanted = boot.get("thread");
+      if (wanted) openConversation(wanted, null, boot.get("at"));
+    }
+
+    if (state.openThread) {
+      const nearBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 180;
+      if (nearBottom) {
+        try {
+          const threadUrl = state.followOpen
+            ? `/api/thread/${encodeURIComponent(state.openThread)}`
+            : `/api/thread/${encodeURIComponent(state.openThread)}?start=${encodeURIComponent(state.conversation.start || "")}`;
+          state.conversation = await api(threadUrl);
+          try {
+            const proactive = await api(
+              `/api/proactive?episode_id=${encodeURIComponent(state.conversation.episode_id)}`
+            );
+            state.proactive = proactive.item;
+          } catch (error) {
+            state.proactive = null;
+          }
+          state.followOpen = Boolean(state.conversation.current);
+          renderConversation({ scroll: true });
+        } catch (error) {
+          showError(error.message);
+        }
+      }
+    }
+
+    if (state.nearTop || !changed) {
+      state.items = activity.items || [];
+      renderNeeds();
+      renderFeed();
+      $("#newbar").hidden = true;
+    } else {
+      $("#newbar").hidden = false;
+    }
+
+    showError("");
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    state.busy = false;
+  }
+}
+
+function applyFilter(mutate) {
+  if (state.openThread) closeConversation(false, false);
+  mutate();
+  state.goalEdit = state.lane || null;
+  state.goalsKey = null;
+  state.nearTop = true;
+  state.feedLimit = 40;
+  $("#newbar").hidden = true;
+  syncUrl();
+  load();
+  window.scrollTo(0, 0);
+}
+
+$("#lane-list").addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-toggle]");
+  if (toggle) {
+    event.stopPropagation();
+    setLaneEnabled(toggle.dataset.toggle, toggle.getAttribute("aria-checked") !== "true", toggle);
+    return;
+  }
+  const button = event.target.closest("[data-lane]");
+  if (!button) return;
+  if (state.view === "lanes") {
+    const key = button.dataset.lane;
+    if (!key || key === "group" || key === "other") return;
+    state.settingsLane = key;
+    state.profileKey = null;
+    renderLanes();
+    renderSettings(true);
+    syncUrl();
+    window.scrollTo(0, 0);
+    return;
+  }
+  applyFilter(() => {
+    state.lane = button.dataset.lane;
+  });
+});
+
+document.querySelectorAll(".filter").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".filter").forEach((other) => other.setAttribute("aria-pressed", "false"));
+    button.setAttribute("aria-pressed", "true");
+    applyFilter(() => {
+      state.kind = button.dataset.kind;
+    });
+  });
+});
+
+let searchTimer = null;
+$("#search").addEventListener("input", (event) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    applyFilter(() => {
+      state.q = event.target.value.trim();
+    });
+  }, 250);
+});
+
+const themeButton = $("#theme");
+function paintTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  themeButton.textContent = theme === "dark" ? "light" : "dark";
+  themeButton.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
+}
+
+themeButton.addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  try {
+    localStorage.setItem("dispatch-theme", next);
+  } catch (error) {
+    // storage can be unavailable; the toggle still works for this session
+  }
+  paintTheme(next);
+});
+
+try {
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  media.addEventListener("change", (event) => {
+    if (!localStorage.getItem("dispatch-theme")) {
+      paintTheme(event.matches ? "dark" : "light");
+    }
+  });
+} catch (error) {
+  // older browsers keep the boot theme
+}
+
+paintTheme(document.documentElement.dataset.theme || "light");
+
+$("#pause").addEventListener("click", async () => {
+  if (!state.status || !state.status.running) return;
+  const pause = $("#pause");
+  pause.disabled = true;
+  try {
+    const next = !state.status.paused;
+    state.status = await api("/api/pause", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paused: next }),
+    });
+    renderStatus();
+    showError("");
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    pause.disabled = false;
+  }
+});
+
+$("#thread-list").addEventListener("click", (event) => {
+  const row = event.target.closest("[data-thread]");
+  if (row) openConversation(row.dataset.thread, row.dataset.start);
+});
+
+function laneByKey(key) {
+  return (state.lanes || []).find((lane) => lane.key === key) || null;
+}
+
+function renderView() {
+  if (state.openThread) return;
+  $("#viewbar").hidden = false;
+  $("#board").hidden = state.view !== "board";
+  $("#lane-settings").hidden = state.view !== "lanes";
+  document.querySelectorAll(".viewtab").forEach((tab) => {
+    tab.setAttribute("aria-pressed", String(tab.dataset.view === state.view));
+  });
+}
+
+function switchView(view) {
+  state.view = view;
+  if (view === "lanes") {
+    if (!state.settingsLane) {
+      const choices = state.lanes.filter((lane) => lane.key !== "group" && lane.key !== "other");
+      state.settingsLane = (choices[0] || {}).key || null;
+    }
+    state.profileKey = null;
+    renderLanes();
+    renderSettings(true);
+  }
+  renderView();
+  syncUrl();
+  window.scrollTo(0, 0);
+}
+
+async function setLaneEnabled(laneKey, enabled, button = null) {
+  if (button) button.disabled = true;
+  try {
+    const data = await api("/api/lane", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lane: laneKey, enabled }),
+    });
+    if (state.status) state.status.reply_lanes = data.reply_lanes;
+    state.lanes = state.lanes.map((lane) =>
+      lane.key === laneKey ? { ...lane, replies: enabled } : lane
+    );
+    state.goalsKey = null;
+    renderStatus();
+    renderLanes();
+    renderGoals();
+    if (state.view === "lanes" && state.settingsLane === laneKey) {
+      const lane = laneByKey(laneKey);
+      const sw = $("#profile-switch");
+      sw.setAttribute("aria-checked", String(enabled));
+      sw.textContent = enabled ? "on" : "off";
+      $("#profile-toggle").textContent = enabled ? "turn auto-replies off" : "turn auto-replies on";
+      $("#profile-status").textContent = `${lane && lane.onboarded ? "profile saved · " : ""}${enabled ? "auto-replies on" : "auto-replies off"}`;
+    }
+    load();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function renderTagPreview(field, value) {
+  const el = document.querySelector(`.tag-preview[data-preview="${field}"]`);
+  if (!el) return;
+  const tags = (value || "").split(",").map((part) => part.trim()).filter(Boolean);
+  el.innerHTML = tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("");
+}
+
+function renderQuestions(questions) {
+  state.scanQuestions = questions || [];
+  const box = $("#scan-questions");
+  box.hidden = !state.scanQuestions.length;
+  $("#scan-question-list").innerHTML = state.scanQuestions.map((question, index) => `<label class="scan-question">
+    <span>${esc(question)}</span>
+    <input data-q="${index}" placeholder="your answer" autocomplete="off">
+  </label>`).join("");
+}
+
+function renderSettings(force = false) {
+  const lane = laneByKey(state.settingsLane);
+  const form = $("#profile-form");
+  if (!lane) {
+    $("#profile-name").textContent = "—";
+    $("#profile-status").textContent = "Select a lane.";
+    form.hidden = true;
+    return;
+  }
+  form.hidden = false;
+  if (state.profileKey === lane.key && !force) return;
+  state.profileKey = lane.key;
+  $("#profile-name").textContent = lane.name;
+  $("#profile-status").textContent = `${lane.onboarded ? "profile saved · " : ""}${lane.replies ? "auto-replies on" : "auto-replies off"}`;
+  const sw = $("#profile-switch");
+  sw.setAttribute("aria-checked", String(Boolean(lane.replies)));
+  sw.textContent = lane.replies ? "on" : "off";
+  $("#profile-toggle").textContent = lane.replies ? "turn auto-replies off" : "turn auto-replies on";
+  for (const field of ["name", "aliases", "tone", "avoid", "traits", "interests", "keywords", "card", "notes"]) {
+    form.elements[field].value = lane[field] || "";
+  }
+  for (const field of ["traits", "interests", "keywords"]) {
+    renderTagPreview(field, form.elements[field].value);
+  }
+  $("#profile-message").textContent = "";
+  $("#scan-questions").hidden = true;
+  state.scanQuestions = [];
+  $("#profile-scanline").hidden = true;
+}
+
+async function scanLane(threadId, name) {
+  const button = $("#profile-scan");
+  const line = $("#profile-scanline");
+  const message = $("#profile-message");
+  if (!threadId) {
+    message.textContent = "no current conversation to scan";
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "scanning…";
+  line.hidden = false;
+  message.textContent = "";
+  try {
+    const result = await api("/api/lane/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ thread_id: threadId, name }),
+    });
+    const form = $("#profile-form");
+    for (const field of ["traits", "interests", "keywords"]) {
+      const current = form.elements[field].value.split(",").map((part) => part.trim()).filter(Boolean);
+      const merged = [...new Set([...current, ...(result[field] || [])])];
+      form.elements[field].value = merged.join(", ");
+      renderTagPreview(field, form.elements[field].value);
+    }
+    if (result.tone) form.elements.tone.value = result.tone;
+    if (result.avoid) form.elements.avoid.value = result.avoid;
+    renderQuestions(result.questions || []);
+    message.textContent = `read ${result.messages} messages · ${result.interests.length} interests`;
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "scan conversation";
+    line.hidden = true;
+  }
+}
+
+function renderOnboardThreads() {
+  const select = $("#onboard-thread");
+  const current = select.value;
+  const options = ['<option value="">new name</option>'];
+  for (const thread of state.threads || []) {
+    if (thread.bucket === "group" || thread.lane) continue;
+    options.push(`<option value="${esc(thread.thread_id)}">${esc(thread.name)} · ${thread.count}</option>`);
+  }
+  select.innerHTML = options.join("");
+  if ([...select.options].some((option) => option.value === current)) {
+    select.value = current;
+  }
+}
+
+function openOnboard() {
+  const form = $("#onboard-form");
+  form.hidden = false;
+  $("#onboard-status").textContent = "";
+  renderOnboardThreads();
+  form.querySelector('input[name="name"]').focus();
+  form.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+$("#viewbar").addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-view]");
+  if (tab) switchView(tab.dataset.view);
+});
+
+$("#lane-new-toggle").addEventListener("click", () => {
+  switchView("lanes");
+  openOnboard();
+});
+$("#lane-add-shortcut").addEventListener("click", () => {
+  switchView("lanes");
+  openOnboard();
+});
+$("#onboard-toggle").addEventListener("click", openOnboard);
+$("#onboard-cancel").addEventListener("click", () => {
+  $("#onboard-form").hidden = true;
+  $("#onboard-form").reset();
+  $("#onboard-status").textContent = "";
+});
+$("#onboard-thread").addEventListener("change", (event) => {
+  const thread = (state.threads || []).find((item) => item.thread_id === event.target.value);
+  if (!thread) return;
+  const form = $("#onboard-form");
+  form.elements.name.value = thread.name;
+  form.elements.aliases.value = thread.name;
+  form.elements.key.value = "";
+});
+
+$("#onboard-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const button = form.querySelector('button[type="submit"]');
+  const status = $("#onboard-status");
+  const threadId = $("#onboard-thread").value;
+  const payload = Object.fromEntries(new FormData(form));
+  button.disabled = true;
+  status.textContent = "creating…";
+  try {
+    const result = await api("/api/lane/new", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const item = result.item;
+    state.lanes.push({ ...item, replies: false, count: 0, sent: 0, skipped: 0, held: 0, last: null });
+    state.settingsLane = item.key;
+    state.profileKey = null;
+    form.hidden = true;
+    form.reset();
+    renderLanes();
+    renderSettings(true);
+    syncUrl();
+    await load();
+    if (threadId) {
+      await scanLane(threadId, item.name);
+    } else {
+      $("#profile-message").textContent = "lane created. add a style card or scan later.";
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#profile-scan").addEventListener("click", () => {
+  const lane = laneByKey(state.settingsLane);
+  if (!lane) return;
+  const thread = currentLaneThread(lane.key);
+  scanLane(thread ? thread.thread_id : "", lane.name);
+});
+
+$("#profile-switch").addEventListener("click", () => {
+  const lane = laneByKey(state.settingsLane);
+  if (!lane) return;
+  setLaneEnabled(lane.key, !lane.replies, $("#profile-switch"));
+});
+$("#profile-toggle").addEventListener("click", () => {
+  const lane = laneByKey(state.settingsLane);
+  if (!lane) return;
+  setLaneEnabled(lane.key, !lane.replies, $("#profile-switch"));
+});
+
+$("#profile-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const lane = laneByKey(state.settingsLane);
+  if (!lane) return;
+  const form = event.target;
+  const button = form.querySelector('button[type="submit"]');
+  const message = $("#profile-message");
+  const payload = { lane: lane.key, onboarded: true };
+  for (const field of ["name", "aliases", "tone", "avoid", "traits", "interests", "keywords", "card", "notes"]) {
+    payload[field] = form.elements[field].value.trim();
+  }
+  const answers = [...document.querySelectorAll("#scan-question-list input")]
+    .map((input, index) => {
+      const answer = input.value.trim();
+      return answer ? `Q: ${state.scanQuestions[index]}\nA: ${answer}` : "";
+    })
+    .filter(Boolean);
+  if (answers.length) {
+    payload.notes = [payload.notes, ...answers].join("\n\n").trim();
+  }
+  button.disabled = true;
+  message.textContent = "saving…";
+  try {
+    const data = await api("/api/lane/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    state.lanes = state.lanes.map((item) =>
+      item.key === lane.key
+        ? { ...item, ...data.item, count: item.count, replies: item.replies }
+        : item
+    );
+    state.profileKey = null;
+    state.goalsKey = null;
+    renderLanes();
+    renderGoals();
+    renderThreads();
+    renderSettings(true);
+    $("#profile-message").textContent = "saved";
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+["traits", "interests", "keywords"].forEach((field) => {
+  const input = document.querySelector(`#profile-form input[name="${field}"]`);
+  input.addEventListener("input", () => renderTagPreview(field, input.value));
+});
+
+$("#feed").addEventListener("click", (event) => {
+  const entry = event.target.closest("[data-thread]");
+  if (entry) openConversation(entry.dataset.thread, null, entry.dataset.ts);
+});
+
+$("#needs-list").addEventListener("click", (event) => {
+  const row = event.target.closest("[data-thread]");
+  if (row) openConversation(row.dataset.thread, null, row.dataset.ts);
+});
+
+$("#conv-back").addEventListener("click", () => closeConversation());
+
+$("#conv-stop").addEventListener("click", async () => {
+  const conv = state.conversation;
+  if (!conv) return;
+  const button = $("#conv-stop");
+  button.disabled = true;
+  try {
+    const next = !conv.paused;
+    await api("/api/thread", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ thread_id: conv.thread_id, paused: next }),
+    });
+    conv.paused = next;
+    conv.active = next ? false : conv.active;
+    state.convKey = null;
+    renderConversation();
+    load();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#conv-ai").addEventListener("click", async () => {
+  const conv = state.conversation;
+  if (!conv) return;
+  const button = $("#conv-ai");
+  button.disabled = true;
+  try {
+    const data = await api("/api/thread", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ thread_id: conv.thread_id, ai: true, paused: false }),
+    });
+    conv.ai = data.ai;
+    conv.paused = data.paused;
+    state.convKey = null;
+    renderConversation();
+    load();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function goalError(form, message) {
+  let note = form.parentElement.querySelector(".goal-row-note");
+  if (!note) {
+    note = document.createElement("p");
+    note.className = "goal-row-note";
+    form.after(note);
+  }
+  note.textContent = message;
+}
+
+$("#goal-list").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target.closest("form[data-lane]");
+  if (!form) return;
+  const input = form.querySelector("input");
+  const goal = input.value.trim();
+  const threadId = form.dataset.thread;
+  const start = form.dataset.start;
+  if (!goal || !threadId) return;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = "setting…";
+  try {
+    const data = await api("/api/proactive/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        thread_id: threadId,
+        start,
+        goal,
+        mode: "watch",
+        force: true,
+      }),
+    });
+    if (data.standing) {
+      state.standingItems = (state.standingItems || []).filter(
+        (g) => g.thread_id !== threadId
+      );
+      state.standingItems.push(data.standing);
+    }
+    state.proactive = data.item || null;
+    await openConversation(threadId, start);
+  } catch (error) {
+    goalError(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "set goal";
+  }
+});
+
+$("#goal-list").addEventListener("click", async (event) => {
+  const edit = event.target.closest("[data-edit]");
+  if (edit) {
+    const key = edit.dataset.edit;
+    state.goalEdit = state.goalEdit === key ? null : key;
+    state.goalsKey = null;
+    renderGoals();
+    if (state.goalEdit) {
+      window.setTimeout(() => {
+        const input = document.querySelector(`#goal-list form[data-lane="${state.goalEdit}"] input`);
+        if (input) input.focus();
+      }, 0);
+    }
+    return;
+  }
+  const open = event.target.closest("[data-open]");
+  if (open) {
+    openConversation(open.dataset.open, open.dataset.start);
+    return;
+  }
+  const done = event.target.closest("[data-done]");
+  if (done) {
+    const form = done.closest("form[data-lane]");
+    if (!form) return;
+    done.disabled = true;
+    try {
+      const data = await api("/api/standing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ thread_id: form.dataset.thread, done: true }),
+      });
+      state.standingItems = (state.standingItems || []).filter(
+        (goal) => goal.thread_id !== form.dataset.thread
+      );
+      state.goalsKey = null;
+      renderGoals();
+      renderLanes();
+    } catch (error) {
+      goalError(form, error.message);
+    } finally {
+      done.disabled = false;
+    }
+    return;
+  }
+  const button = event.target.closest("[data-clear]");
+  if (!button) return;
+  const form = button.closest("form[data-lane]");
+  if (!form) return;
+  const threadId = form.dataset.thread;
+  button.disabled = true;
+  try {
+    await api("/api/standing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ thread_id: threadId, delete: true }),
+    });
+    state.standingItems = (state.standingItems || []).filter(
+      (g) => g.thread_id !== threadId
+    );
+    renderGoals();
+    renderLanes();
+  } catch (error) {
+    goalError(form, error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#show-old").addEventListener("click", () => {
+  state.showStale = !state.showStale;
+  renderThreads();
+});
+
+function goHome() {
+  state.view = "board";
+  state.lane = "";
+  state.goalEdit = null;
+  state.kind = "";
+  state.q = "";
+  state.feedLimit = 40;
+  closeConversation(false, false);
+  $("#search").value = "";
+  renderView();
+  syncUrl();
+  renderAll();
+  load();
+  window.scrollTo(0, 0);
+}
+
+$("#home").addEventListener("click", goHome);
+
+$("#conv-goal").addEventListener("click", () => {
+  const lane = state.conversation ? state.conversation.lane : "";
+  goHome();
+  if (!lane) return;
+  state.goalEdit = lane;
+  state.goalsKey = null;
+  renderGoals();
+  window.setTimeout(() => {
+    const input = document.querySelector(`#goal-list form[data-lane="${lane}"] input`);
+    if (input) {
+      input.focus();
+      input.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, 350);
+});
+
+$("#proactive-card").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-act]");
+  if (!button) return;
+  const act = button.dataset.act;
+  if (act === "ask") {
+    state.confirmSend = true;
+    state.convKey = null;
+    renderConversation();
+    return;
+  }
+  if (act === "back") {
+    state.confirmSend = false;
+    state.convKey = null;
+    renderConversation();
+    return;
+  }
+  const item = state.proactive;
+  if (!item) return;
+  button.disabled = true;
+  try {
+    if (act === "send") {
+      const data = await api("/api/proactive/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id }),
+      });
+      state.proactive = data.item;
+      state.confirmSend = false;
+      state.convKey = null;
+      renderConversation();
+      load();
+    } else if (act === "discard" || act === "cancel") {
+      const data = await api("/api/proactive/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id }),
+      });
+      state.proactive = data.item;
+      state.confirmSend = false;
+      state.convKey = null;
+      renderConversation();
+    }
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#feed-more").addEventListener("click", () => {
+  state.feedLimit += 40;
+  renderFeed();
+});
+
+
+$("#newbutton").addEventListener("click", () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  state.nearTop = true;
+  state.items = [];
+  load();
+});
+
+$("#logbox").addEventListener("toggle", async (event) => {
+  if (!event.target.open) return;
+  try {
+    const data = await api("/api/log?lines=160");
+    $("#logtail").textContent = (data.lines || []).join("\n");
+    $("#logtail").scrollTop = $("#logtail").scrollHeight;
+  } catch (error) {
+    $("#logtail").textContent = error.message;
+  }
+});
+
+window.addEventListener(
+  "scroll",
+  () => {
+    state.nearTop = window.scrollY < 140;
+    if (state.nearTop && !$("#newbar").hidden) {
+      $("#newbar").hidden = true;
+      load();
+    }
+  },
+  { passive: true }
+);
+
+window.addEventListener("popstate", () => {
+  const params = new URLSearchParams(location.search);
+  const thread = params.get("thread");
+  const at = params.get("at");
+  const lane = params.get("lane") || "";
+  state.lane = lane;
+  state.goalEdit = lane || null;
+  state.goalsKey = null;
+  if (thread) {
+    openConversation(thread, null, at, false);
+  } else {
+    closeConversation(false, false);
+    window.scrollTo(0, 0);
+    load();
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") load();
+});
+
+load();
+setInterval(load, 5000);

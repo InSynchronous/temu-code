@@ -1,0 +1,1268 @@
+#!/usr/bin/env python3
+"""Local dashboard for the DM harness. Read-only except pause."""
+
+import json
+import mimetypes
+import os
+import re
+import socket
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+def load_env():
+    path = ROOT / ".env"
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
+
+load_env()
+
+DB = ROOT / "harness" / "harness.db"
+LOGS = ROOT / "harness" / "logs"
+STATIC = HERE / "static"
+MEDIA = ROOT / "harness" / "media"
+PIDFILE = LOGS / "harness.pid"
+EVENTS = LOGS / "events.jsonl"
+HARNESS_LOG = LOGS / "harness.log"
+
+sys.path.insert(0, str(ROOT / "harness"))
+
+import reply as replygen  # noqa: E402
+import store  # noqa: E402
+import triage  # noqa: E402
+
+HOST = os.environ.get("DASHBOARD_HOST", "0.0.0.0")
+PORT = int(os.environ.get("DASHBOARD_PORT", "8789"))
+
+
+ACTIVITY_SQL = """
+select m.id, m.thread_id, m.thread_name, m.sender, m.text, m.ts, m.received_at, m.is_group,
+       d.priority, d.reason, d.notify,
+       r.text as reply_text, r.status as reply_status, r.sent_id,
+       s.reason as skip_reason,
+       n.sent_at as notified_at
+from messages m
+left join decisions d on d.message_id = m.id
+left join replies r on r.incoming_id = m.id
+left join reply_skips s on s.message_id = m.id
+left join notifications n on n.message_id = m.id
+order by m.ts desc, m.received_at desc
+limit ?
+"""
+
+
+def iso(value):
+    if not value:
+        return None
+    text = str(value).strip()
+    if "T" not in text:
+        text = text.replace(" ", "T", 1)
+    if not re.search(r"(Z|[+-]\d\d:\d\d)$", text):
+        text += "Z"
+    return text
+
+
+def friend_for(name):
+    return store.lane_for_name(name)
+
+
+def lane_public(row):
+    if not row:
+        return None
+    return {
+        "key": row["key"],
+        "name": row["name"],
+        "aliases": row.get("aliases") or "",
+        "card": row.get("card") or "",
+        "traits": row.get("traits") or "",
+        "interests": row.get("interests") or "",
+        "keywords": row.get("keywords") or "",
+        "tone": row.get("tone") or "",
+        "avoid": row.get("avoid") or "",
+        "notes": row.get("notes") or "",
+        "onboarded": bool(row.get("onboarded")),
+    }
+
+
+_TOUCH_AT = 0.0
+
+
+def touch_dashboard(thread_id=None):
+    global _TOUCH_AT
+    if thread_id:
+        store.set_hot(thread_id)
+    now = time.time()
+    if now - _TOUCH_AT < 30:
+        return
+    _TOUCH_AT = now
+    try:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        store.set_state("dashboard:thread", now_iso)
+        store.set_state("dashboard:poll", now_iso)
+    except sqlite3.Error:
+        pass
+
+
+def db():
+    conn = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=5)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def events(limit=4000):
+    if not EVENTS.exists():
+        return []
+    rows = []
+    with EVENTS.open("r", errors="replace") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
+    return rows[-limit:]
+
+
+def backfill_skips():
+    for event in events():
+        if event.get("event") == "reply_skip" and event.get("message_id"):
+            store.save_skip(event["message_id"], "", event.get("reason", ""))
+
+
+def reply_lanes():
+    value = store.get_state("reply:lanes")
+    if value is not None:
+        return {part.strip() for part in value.split(",") if part.strip()}
+    raw = os.environ.get("HARNESS_REPLY_LANES", "friend4")
+    return {part.strip() for part in raw.split(",") if part.strip()}
+
+
+def pid_alive():
+    try:
+        pid = int(PIDFILE.read_text().strip())
+    except (OSError, ValueError):
+        return None, None
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return pid, False
+    try:
+        started = datetime.fromtimestamp(PIDFILE.stat().st_mtime, tz=timezone.utc).isoformat()
+    except OSError:
+        started = None
+    return pid, started
+
+
+def count(conn, sql, args=()):
+    return conn.execute(sql, args).fetchone()[0]
+
+
+def status():
+    if not DB.exists():
+        return {
+            "database": str(DB),
+            "missing": True,
+            "running": False,
+            "paused": False,
+            "counts": {},
+        }
+    conn = db()
+    try:
+        counts = {
+            "messages": count(conn, "select count(*) from messages"),
+            "important": count(conn, "select count(*) from decisions where priority = 'important'"),
+            "casual": count(conn, "select count(*) from decisions where priority = 'casual'"),
+            "sent": count(conn, "select count(*) from replies where status = 'sent'"),
+            "errors": count(conn, "select count(*) from replies where status = 'error'"),
+            "skipped": count(conn, "select count(*) from reply_skips"),
+            "notified": count(conn, "select count(*) from notifications"),
+        }
+        last_message = conn.execute("select max(ts) from messages").fetchone()[0]
+    finally:
+        conn.close()
+
+    pid, started_at = pid_alive()
+    running = bool(pid and started_at)
+    paused = store.get_state("control:paused") == "1"
+
+    startup = None
+    last_poll = None
+    for event in reversed(events()):
+        if startup is None and event.get("event") == "startup":
+            startup = event
+        if last_poll is None and event.get("event") == "poll":
+            last_poll = event
+        if startup and last_poll:
+            break
+
+    lanes_enabled = sorted(reply_lanes())
+    return {
+        "database": str(DB),
+        "missing": False,
+        "running": running,
+        "pid": pid,
+        "started_at": started_at,
+        "paused": paused,
+        "send": bool((startup or {}).get("send")),
+        "reply_lanes": lanes_enabled,
+        "proactive_dormant_hours": float(os.environ.get("HARNESS_PROACTIVE_DORMANT_HOURS", "6")),
+        "proactive_standing_hours": float(os.environ.get("HARNESS_PROACTIVE_STANDING_HOURS", "6")),
+        "platforms": (startup or {}).get("platforms") or [],
+        "last_poll": (last_poll or {}).get("time"),
+        "last_message": iso(last_message),
+        "counts": counts,
+    }
+
+
+def activity(limit=4000):
+    if not DB.exists():
+        return []
+    conn = db()
+    try:
+        rows = conn.execute(ACTIVITY_SQL, (limit,)).fetchall()
+    finally:
+        conn.close()
+    items = []
+    for row in rows:
+        lane = friend_for(row["thread_name"])
+        if row["is_group"]:
+            bucket = "group"
+        elif lane:
+            bucket = lane
+        else:
+            bucket = "other"
+        items.append({
+            "id": row["id"],
+            "thread_id": row["thread_id"],
+            "thread": row["thread_name"] or "DM",
+            "sender": row["sender"] or "",
+            "text": row["text"] or "",
+            "ts": iso(row["ts"]),
+            "received_at": iso(row["received_at"]),
+            "group": bool(row["is_group"]),
+            "priority": row["priority"],
+            "reason": row["reason"] or "",
+            "notify": bool(row["notify"]),
+            "reply": row["reply_text"],
+            "reply_status": row["reply_status"],
+            "sent_id": row["sent_id"],
+            "skip": row["skip_reason"],
+            "notified_at": iso(row["notified_at"]),
+            "lane": lane,
+            "bucket": bucket,
+        })
+    return items
+
+
+def kind_of(item):
+    if item["priority"] == "important":
+        return "held"
+    if item["reply_status"] == "error":
+        return "error"
+    if item["reply_status"] == "sent":
+        return "replied"
+    if item["skip"]:
+        return "skipped"
+    return "logged"
+
+
+def filtered(items, query):
+    lane = (query.get("lane") or [""])[0]
+    kind = (query.get("kind") or [""])[0]
+    text = (query.get("q") or [""])[0].strip().lower()
+    out = []
+    for item in items:
+        if lane and item["bucket"] != lane:
+            continue
+        if kind and kind_of(item) != kind:
+            continue
+        if text:
+            haystack = f"{item['thread']} {item['sender']} {item['text']} {item['reason']} {item['reply'] or ''}".lower()
+            if text not in haystack:
+                continue
+        out.append(item)
+    return out
+
+
+def exceptions(items, limit=6):
+    urgent = [item for item in items if kind_of(item) in ("held", "error")]
+    urgent.sort(key=lambda item: item["ts"] or "", reverse=True)
+    skipped = [item for item in items if kind_of(item) == "skipped"]
+    skipped.sort(key=lambda item: item["ts"] or "", reverse=True)
+    return urgent[:4] + skipped[:2]
+
+
+def lanes(items):
+    enabled = reply_lanes()
+    out = []
+    for item in store.lanes():
+        key = item["key"]
+        name = item["name"]
+        rows = [row for row in items if row["bucket"] == key]
+        out.append({
+            "key": key,
+            "name": name,
+            "replies": key in enabled,
+            "aliases": item.get("aliases") or "",
+            "card": item.get("card") or "",
+            "traits": item.get("traits") or "",
+            "interests": item.get("interests") or "",
+            "keywords": item.get("keywords") or "",
+            "tone": item.get("tone") or "",
+            "avoid": item.get("avoid") or "",
+            "notes": item.get("notes") or "",
+            "onboarded": bool(item.get("onboarded")),
+            "count": len(rows),
+            "sent": sum(1 for row in rows if row["reply_status"] == "sent"),
+            "skipped": sum(1 for row in rows if row["skip"]),
+            "held": sum(1 for row in rows if row["priority"] == "important"),
+            "last": max((row["ts"] or "" for row in rows), default=None),
+        })
+    for key, name in (("group", "Group DMs"), ("other", "Other")):
+        rows = [item for item in items if item["bucket"] == key]
+        out.append({
+            "key": key,
+            "name": name,
+            "replies": False,
+            "count": len(rows),
+            "sent": 0,
+            "skipped": sum(1 for row in rows if row["skip"]),
+            "held": sum(1 for row in rows if row["priority"] == "important"),
+            "last": max((row["ts"] or "" for row in rows), default=None),
+        })
+    return out
+
+
+def thread_name(thread_id, names):
+    name = names.get(thread_id)
+    if name:
+        return name
+    if thread_id.startswith("discord:export:"):
+        return thread_id.rsplit(":", 1)[-1].replace("-", " ").title()
+    return thread_id.split(":")[-1]
+
+
+def episode_gap():
+    return float(os.environ.get("HARNESS_THREAD_GAP", "90")) * 60
+
+
+def epoch(value):
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.timestamp()
+    except (ValueError, TypeError):
+        return None
+
+
+def build_episodes(conn, thread_id=None):
+    query = "select * from thread_messages"
+    args = []
+    if thread_id:
+        query += " where thread_id = ?"
+        args.append(thread_id)
+    query += " order by thread_id, ts asc"
+    gap = episode_gap()
+    episodes = []
+    current = None
+    last = None
+    for row in conn.execute(query, args):
+        ts = epoch(row["ts"])
+        if ts is None:
+            continue
+        if current and row["thread_id"] == current["thread_id"] and last is not None and ts - last <= gap:
+            current["rows"].append(row)
+        else:
+            if current:
+                episodes.append(current)
+            current = {"thread_id": row["thread_id"], "name": row["thread_name"] or "", "rows": [row]}
+        last = ts
+    if current:
+        episodes.append(current)
+
+    latest = {}
+    for ep in episodes:
+        rows = ep["rows"]
+        ep["start"] = rows[0]["ts"]
+        ep["end"] = rows[-1]["ts"]
+        ep["episode_id"] = f"{ep['thread_id']}@{ep['start']}"
+        ep["count"] = len(rows)
+        ep["ai_count"] = sum(1 for row in rows if row["is_ai"])
+        ai_ts = [row["ts"] for row in rows if row["is_ai"]]
+        ep["last_ai_ts"] = ai_ts[-1] if ai_ts else None
+        last_row = rows[-1]
+        last_text = last_row["text"] or ""
+        if not last_text.strip() and last_row["media"]:
+            last_text = "[image]"
+        ep["last_text"] = last_text
+        ep["last_author"] = last_row["author"] or ""
+        ep["last_ai"] = bool(last_row["is_ai"])
+        latest[ep["thread_id"]] = ep["episode_id"]
+    for ep in episodes:
+        ep["current"] = latest[ep["thread_id"]] == ep["episode_id"]
+    return episodes
+
+
+def thread_summaries(limit=30):
+    if not DB.exists():
+        return []
+    conn = db()
+    try:
+        episodes = build_episodes(conn)
+        names = {
+            row["thread_id"]: row["name"]
+            for row in conn.execute(
+                "select thread_id, max(thread_name) as name from messages group by thread_id"
+            )
+        }
+        controls = {
+            row["thread_id"]: {"paused": bool(row["paused"]), "ai": bool(row["ai"])}
+            for row in conn.execute("select thread_id, paused, ai from thread_controls")
+        }
+        groups = {
+            row["thread_id"]: bool(row["grp"])
+            for row in conn.execute("select thread_id, max(is_group) as grp from messages group by thread_id")
+        }
+        totals = {
+            row["thread_id"]: row["n"]
+            for row in conn.execute("select thread_id, count(*) as n from thread_messages group by thread_id")
+        }
+    finally:
+        conn.close()
+
+    window = float(os.environ.get("HARNESS_THREAD_ACTIVE_MIN", "30")) * 60
+    stale_hours = float(os.environ.get("HARNESS_THREAD_STALE_HOURS", "72"))
+    now = datetime.now(timezone.utc).timestamp()
+    episodes = [ep for ep in episodes if ep["current"]]
+    items = []
+    for ep in episodes:
+        name = ep["name"] or names.get(ep["thread_id"]) or thread_name(ep["thread_id"], names)
+        is_group = groups.get(ep["thread_id"], False) or "," in (name or "")
+        lane = None if is_group else friend_for(name)
+        bucket = "group" if is_group else (lane or "other")
+        control = controls.get(ep["thread_id"]) or controls.get(ep["episode_id"], {})
+        paused = control.get("paused", False)
+        ai_on = control.get("ai", False)
+        active = False
+        if ep["last_ai_ts"] and not paused:
+            ai_at = epoch(ep["last_ai_ts"])
+            end_at = epoch(ep["end"])
+            if ai_at and end_at:
+                active = now - ai_at < window and now - end_at < window
+        items.append({
+            "thread_id": ep["thread_id"],
+            "episode_id": ep["episode_id"],
+            "start": iso(ep["start"]),
+            "end": iso(ep["end"]),
+            "name": name,
+            "lane": lane,
+            "bucket": bucket,
+            "count": ep["count"],
+            "total": totals.get(ep["thread_id"], ep["count"]),
+            "ai_count": ep["ai_count"],
+            "last_text": ep["last_text"][:140],
+            "last_author": ep["last_author"],
+            "last_ai": ep["last_ai"],
+            "last_ts": iso(ep["end"]),
+            "active": active,
+            "paused": paused,
+            "ai": ai_on,
+            "current": ep["current"],
+            "stale": (now - (epoch(ep["end"]) or now)) > stale_hours * 3600,
+        })
+    items.sort(key=lambda item: item["last_ts"] or "", reverse=True)
+    return items[:limit]
+
+
+def conversation(thread_id, start=None, at=None):
+    if not DB.exists():
+        return {"thread_id": thread_id, "messages": [], "paused": False, "ai": False}
+    conn = db()
+    try:
+        episodes = build_episodes(conn, thread_id)
+        if not episodes:
+            return {"thread_id": thread_id, "messages": [], "paused": False, "ai": False}
+        episode = episodes[-1]
+        wanted = epoch(at) if at else (epoch(start) if start else None)
+        if wanted:
+            episode = next(
+                (ep for ep in episodes if (epoch(ep["start"]) or 0) <= wanted <= (epoch(ep["end"]) or 0)),
+                episodes[-1],
+            )
+        rows = episode["rows"]
+        details = {}
+        for row in conn.execute(
+            """select m.id, d.priority, d.reason, r.text as reply, r.status as reply_status,
+                      s.reason as skip
+               from messages m
+               left join decisions d on d.message_id = m.id
+               left join replies r on r.incoming_id = m.id
+               left join reply_skips s on s.message_id = m.id
+               where m.thread_id = ?""",
+            (thread_id,),
+        ):
+            details[row["id"].split(":", 1)[-1]] = row
+        ai_seen = set()
+        for row in conn.execute(
+            "select sent_id from replies where thread_id = ? and status = 'sent'", (thread_id,)
+        ):
+            for part in (row[0] or "").split(","):
+                part = part.strip()
+                if part:
+                    ai_seen.add(part)
+        names = {
+            row["thread_id"]: row["name"]
+            for row in conn.execute(
+                "select thread_id, max(thread_name) as name from messages where thread_id = ? group by thread_id",
+                (thread_id,),
+            )
+        }
+        group_row = conn.execute(
+            "select max(is_group) from messages where thread_id = ?", (thread_id,)
+        ).fetchone()
+    finally:
+        conn.close()
+
+    name = episode["name"] or names.get(thread_id) or thread_name(thread_id, names)
+    is_group = bool(group_row and group_row[0]) or "," in (name or "")
+    lane = None if is_group else friend_for(name)
+    bucket = "group" if is_group else (lane or "other")
+    paused = store.thread_paused(thread_id) or store.thread_paused(episode["episode_id"])
+    paused_source = store.paused_source(thread_id) or store.paused_source(episode["episode_id"])
+    ai_on = store.thread_ai_enabled(thread_id) or store.thread_ai_enabled(episode["episode_id"])
+
+    window = float(os.environ.get("HARNESS_THREAD_ACTIVE_MIN", "30")) * 60
+    now = datetime.now(timezone.utc).timestamp()
+    active = False
+    if episode["last_ai_ts"] and not paused:
+        ai_at = epoch(episode["last_ai_ts"])
+        end_at = epoch(episode["end"])
+        if ai_at and end_at:
+            active = now - ai_at < window and now - end_at < window
+
+    messages = []
+    for row in rows:
+        is_ai = bool(row["is_ai"]) or row["id"] in ai_seen
+        detail = details.get(row["id"])
+        try:
+            media = json.loads(row["media"]) if row["media"] else {}
+        except (ValueError, TypeError):
+            media = {}
+        messages.append({
+            "id": row["id"],
+            "who": "ai" if is_ai else ("me" if row["is_me"] else "them"),
+            "author": row["author"] or ("You" if row["is_me"] else ""),
+            "text": row["text"] or "",
+            "ts": iso(row["ts"]),
+            "is_ai": is_ai,
+            "priority": detail["priority"] if detail else None,
+            "reason": (detail["reason"] if detail else "") or "",
+            "reply": detail["reply"] if detail else None,
+            "reply_status": detail["reply_status"] if detail else None,
+            "skip": detail["skip"] if detail else None,
+            "media": media,
+            "has_media": bool(media),
+        })
+
+    return {
+        "thread_id": thread_id,
+        "episode_id": episode["episode_id"],
+        "name": name,
+        "lane": lane,
+        "bucket": bucket,
+        "start": iso(episode["start"]),
+        "end": iso(episode["end"]),
+        "count": len(messages),
+        "current": episode["current"],
+        "paused": paused,
+        "paused_source": paused_source,
+        "ai": ai_on,
+        "active": active,
+        "standing": standing_public(thread_id),
+        "messages": messages,
+    }
+
+
+def proactive_public(row):
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "episode_id": row["episode_id"],
+        "thread_id": row["thread_id"],
+        "thread_name": row["thread_name"],
+        "goal": row["goal"],
+        "plan": row["plan"],
+        "message": row["message"],
+        "status": row["status"],
+        "created_at": iso(row["created_at"]),
+        "sent_at": iso(row["sent_at"]),
+        "sent_id": row["sent_id"],
+        "error": row["error"],
+    }
+
+
+def standing_public(thread_id):
+    row = store.standing_goal(thread_id)
+    if not row or row.get("status") == "cleared":
+        return None
+    with store.conn() as db:
+        name = db.execute(
+            "select max(thread_name) from thread_messages where thread_id = ?",
+            (thread_id,),
+        ).fetchone()[0]
+    return {
+        "thread_id": row["thread_id"],
+        "name": name or thread_name(thread_id, {}),
+        "goal": row["goal"],
+        "enabled": bool(row["enabled"]),
+        "status": row.get("status") or "active",
+        "done_at": iso(row.get("done_at")),
+        "done_reason": row.get("done_reason") or "",
+        "updated_at": iso(row["updated_at"]),
+    }
+
+
+def plan_proactive(thread_id, start, goal, force=False):
+    goal = (goal or "").strip()
+    if not goal:
+        raise ValueError("Give it a goal.")
+    conv = conversation(thread_id, start)
+    if not conv.get("messages"):
+        raise ValueError("No conversation to start from.")
+    if not conv.get("current"):
+        raise ValueError("Open the current conversation, not history.")
+    if conv.get("bucket") == "group":
+        raise ValueError("Group conversations are read-only.")
+    if conv.get("paused"):
+        raise ValueError("This conversation is stopped.")
+    lane_on = conv.get("lane") in reply_lanes()
+    if not (conv.get("ai") or lane_on):
+        raise ValueError("Turn AI on for this conversation first.")
+
+    existing = store.proactive_for(conv["episode_id"])
+    if existing:
+        if existing["status"] in ("draft", "queued"):
+            return proactive_public(existing)
+        if existing["status"] == "sent" and not force:
+            age = epoch(existing["created_at"])
+            if age and datetime.now(timezone.utc).timestamp() - age < 7 * 86400:
+                raise ValueError("This conversation already got a proactive opener this week.")
+
+    last = conv["messages"][-1]
+    last_age = epoch(last.get("ts"))
+    dormant = float(os.environ.get("HARNESS_PROACTIVE_DORMANT_HOURS", "6")) * 3600
+    if not force and last_age and datetime.now(timezone.utc).timestamp() - last_age < dormant:
+        raise ValueError("The conversation is active. Let the normal reply path handle it.")
+
+    friend = replygen.friend_for(conv.get("name")) or "generic"
+    lane, examples, bursts = replygen.load(friend)
+    display = replygen.display_for(friend) or conv.get("name") or "them"
+    context = "\n".join(
+        f"{'them' if m.get('who') == 'them' else 'me'}: "
+        f"{((m.get('text') or '') + (' [media]' if m.get('has_media') else '')).strip()[:300]}"
+        for m in conv["messages"][-20:]
+    )
+    hours = (datetime.now(timezone.utc).timestamp() - last_age) / 3600 if last_age else 999
+    link_block = ""
+    if hours < 6:
+        urls = replygen.link_urls(last)
+        if urls:
+            links = replygen.read_many(urls, limit=2)
+            if any(link.get("ok") for link in links):
+                link_block = "\n" + replygen.format_links(links) + "\n"
+    style_path = ROOT / "eval" / "style" / "proactive.md"
+    proactive_style = style_path.read_text().strip() if style_path.exists() else ""
+    prompt = (
+        f"You are writing the first message as Ahsan in a Discord DM with {display}.\n"
+        f"The goal for the whole conversation is: {goal}\n"
+        "You are writing ONLY the opening ping. The goal is not this message.\n"
+        "A ping gets a reply. It does not invite anyone anywhere.\n\n"
+        f"{lane}\n\n"
+        f"{replygen.profile_block(friend)}\n\n"
+        f"{proactive_style}\n\n"
+        "Examples of Ahsan opening a conversation:\n"
+        "wyd rn\nu around today\nyo u free later\nu busy today or nah\nwhat u on rn\n\n"
+        f"The last message was {hours:.1f} hours ago.\n"
+        f"Recent conversation, oldest first:\n{context}\n"
+        f"{link_block}\n"
+        "Return one JSON object and nothing else:\n"
+        '{"plan":"the first step and the next step","message":"the opening ping"}\n\n'
+        "FAIL CONDITIONS for message:\n"
+        "- It contains a time, a place, or an invitation.\n"
+        "- It contains a reason to meet, or any part of the goal.\n"
+        "- It is longer than 6 words.\n"
+        "- It continues an old topic after hours of silence.\n"
+        "If the message fails, rewrite it before returning."
+    )
+    parts = [{"type": "text", "text": prompt}]
+    if hours < 2:
+        for url in replygen.image_urls(last):
+            data = replygen.read_image_data(url)
+            if data:
+                parts.append({"type": "image_url", "image_url": {"url": data}})
+    body = {
+        "model": triage.MODEL,
+        "messages": [
+            {"role": "system", "content": "Return one JSON object and nothing else. The message must be a short ping, not an invitation."},
+            {"role": "user", "content": parts if len(parts) > 1 else prompt},
+        ],
+        "temperature": 0.9,
+        "max_tokens": 400,
+    }
+    data = triage.post(body)
+    content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", content.strip(), flags=re.S).strip()
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        parsed = {"plan": "start a conversation", "message": raw}
+    plan = " ".join((parsed.get("plan") or "start a conversation").split())[:200]
+    message = " ".join((parsed.get("message") or "").split())[:500]
+    if not message:
+        raise ValueError("The model returned an empty opener.")
+    store.save_proactive(
+        conv["episode_id"], thread_id, conv.get("name") or "", goal, plan, message
+    )
+    return proactive_public(store.proactive_for(conv["episode_id"]))
+
+
+def notify(title, body):
+    if sys.platform != "darwin":
+        return
+    clean = re.sub(r'["\n\r]+', " ", body or "").strip()[:180]
+    script = f'display notification "{clean}" with title "{title}"'
+    try:
+        subprocess.run(
+            ["osascript", "-e", script],
+            timeout=6,
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def standing_dormant_hours():
+    return float(os.environ.get("HARNESS_PROACTIVE_STANDING_HOURS", "6"))
+
+
+def standing_window():
+    start = int(os.environ.get("HARNESS_PROACTIVE_HOURS_START", "9"))
+    end = int(os.environ.get("HARNESS_PROACTIVE_HOURS_END", "23"))
+    return start, end
+
+
+def draft_standing(row):
+    thread_id = row["thread_id"]
+    if store.get_state("control:paused") == "1":
+        return 0
+    conn = db()
+    try:
+        episodes = build_episodes(conn, thread_id)
+        if not episodes:
+            return 0
+        episode = episodes[-1]
+        group = conn.execute(
+            "select max(is_group) from messages where thread_id = ?", (thread_id,)
+        ).fetchone()[0]
+        pending = conn.execute(
+            "select count(*) from proactive where status in ('draft','queued')"
+        ).fetchone()[0]
+        recent = conn.execute(
+            """select id from proactive
+               where thread_id = ?
+                 and ((status in ('draft','queued','sent')
+                       and created_at > datetime('now', '-7 days'))
+                   or (status in ('cancelled','error')
+                       and created_at > datetime('now', '-1 day')))
+               limit 1""",
+            (thread_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+
+    name = episode["name"] or thread_name(thread_id, {})
+    if group:
+        return 0
+    if pending >= 2 or recent:
+        return 0
+    lane = friend_for(name)
+    if not (lane in reply_lanes() or store.thread_ai_enabled(episode["episode_id"])):
+        return 0
+    if store.thread_paused(thread_id) or store.thread_paused(episode["episode_id"]):
+        return 0
+    last_at = epoch(episode["end"])
+    if not last_at:
+        return 0
+    if datetime.now(timezone.utc).timestamp() - last_at < standing_dormant_hours() * 3600:
+        return 0
+    item = plan_proactive(thread_id, iso(episode["start"]), row["goal"])
+    notify("Dispatch: draft ready", f"{name}: {item['message']}")
+    print(f"standing: drafted for {name}: {item['message']}")
+    return 1
+
+
+def watch_standing_goals():
+    start, end = standing_window()
+    if not (start <= datetime.now().hour < end):
+        return 0
+    made = 0
+    for row in store.standing_goals(enabled_only=True, active_only=True):
+        try:
+            made += draft_standing(row)
+        except ValueError as exc:
+            print(f"standing: skip {row['thread_id']}: {exc}")
+        except sqlite3.Error as exc:
+            print(f"standing: db error {row['thread_id']}: {exc}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"standing: failed {row['thread_id']}: {exc}")
+    return made
+
+
+def standing_loop():
+    time.sleep(20)
+    while True:
+        try:
+            made = watch_standing_goals()
+            if made:
+                print(f"standing: {made} draft(s) made")
+        except Exception as exc:  # noqa: BLE001
+            print(f"standing: watcher error: {exc}")
+        time.sleep(300)
+
+
+def analyze_lane(thread_id, name):
+    rows = store.thread_messages_for(thread_id, 80) if thread_id else []
+    messages = rows[-30:]
+    label = (name or "this person").strip()[:80]
+    existing = store.lane(store.lane_for_name(label) or "") or {}
+    lines = []
+    for row in messages:
+        text = (row.get("text") or "").strip()
+        if not text:
+            continue
+        who = "ahsan" if row.get("is_me") else "them"
+        if row.get("is_ai"):
+            who = "ahsan (ai)"
+        lines.append(f"{who}: {text[:300]}")
+    context = "\n".join(lines) or "(no conversation yet)"
+    prompt = (
+        f"Build a profile for Ahsan's text clone for one Discord DM lane.\n"
+        f"Person: {label}\n"
+        f"Existing style card: {(existing.get('card') or '')[:800]}\n"
+        f"Existing interests: {existing.get('interests') or ''}\n\n"
+        f"Conversation, oldest first:\n{context}\n\n"
+        "Return one JSON object and nothing else:\n"
+        '{"traits":["3-6 lowercase adjectives"],'
+        '"interests":["3-8 topics"],'
+        '"keywords":["5-12 words or phrases they use"],'
+        '"tone":"one line",'
+        '"avoid":"one line",'
+        '"questions":["2-3 specific questions for Ahsan about this person"]}\n'
+        "Rules: use only the conversation. Do not invent private facts. "
+        "Tags are 1-3 words, lowercase. Questions should fill gaps in the profile."
+    )
+    body = {
+        "model": triage.MODEL,
+        "messages": [
+            {"role": "system", "content": "Return one JSON object and nothing else."},
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": 0.4,
+        "max_tokens": 2500,
+    }
+    data = triage.post(body)
+    content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", content.strip(), flags=re.S).strip()
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        parsed = {}
+
+    def tags(value):
+        if not isinstance(value, list):
+            return []
+        out = []
+        for item in value:
+            text = " ".join(str(item).strip().lower().replace("-", " ").split())[:40]
+            if text and text not in out:
+                out.append(text)
+        return out[:12]
+
+    def line(value):
+        if isinstance(value, list):
+            value = ", ".join(str(item) for item in value)
+        return " ".join(str(value or "").split())[:200]
+
+    questions = [str(item).strip()[:200] for item in (parsed.get("questions") or []) if str(item).strip()][:4]
+
+    return {
+        "thread_id": thread_id,
+        "name": label,
+        "traits": tags(parsed.get("traits")),
+        "interests": tags(parsed.get("interests")),
+        "keywords": tags(parsed.get("keywords")),
+        "tone": line(parsed.get("tone")),
+        "avoid": line(parsed.get("avoid")),
+        "questions": questions or [
+            f"What do you usually talk about with {label}?",
+            f"What should the AI avoid with {label}?",
+        ],
+        "messages": len(messages),
+    }
+
+
+def log_tail(lines=120):
+    if not HARNESS_LOG.exists():
+        return []
+    with HARNESS_LOG.open("r", errors="replace") as handle:
+        rows = handle.readlines()
+    return [row.rstrip("\n") for row in rows[-max(1, min(lines, 500)):]]
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(STATIC), **kwargs)
+
+    def send_json(self, payload, code=200):
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        if parsed.path.startswith("/media/"):
+            name = Path(unquote(parsed.path[len("/media/"):])).name
+            path = MEDIA / name
+            if not path.is_file():
+                self.send_error(404)
+                return
+            body = path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", mimetypes.guess_type(name)[0] or "application/octet-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "max-age=86400")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if parsed.path.startswith("/api/"):
+            query = parse_qs(parsed.query)
+            try:
+                if parsed.path == "/api/status":
+                    self.send_json(status())
+                elif parsed.path == "/api/activity":
+                    limit = int((query.get("limit") or ["400"])[0])
+                    self.send_json({"items": filtered(activity(), query)[:max(1, min(limit, 1000))]})
+                elif parsed.path == "/api/exceptions":
+                    self.send_json({"items": exceptions(activity())})
+                elif parsed.path == "/api/lanes":
+                    self.send_json({"items": lanes(activity())})
+                elif parsed.path == "/api/threads":
+                    self.send_json({"items": thread_summaries()})
+                elif parsed.path.startswith("/api/thread/"):
+                    tid = unquote(parsed.path[len("/api/thread/"):])
+                    start = (query.get("start") or [None])[0]
+                    at = (query.get("at") or [None])[0]
+                    touch_dashboard(tid)
+                    self.send_json(conversation(tid, start, at))
+                elif parsed.path == "/api/proactive":
+                    episode_id = (query.get("episode_id") or [""])[0]
+                    self.send_json({"item": proactive_public(store.proactive_for(episode_id))})
+                elif parsed.path == "/api/standing":
+                    self.send_json({
+                        "items": [
+                            standing_public(row["thread_id"])
+                            for row in store.standing_goals()
+                            if row.get("status") != "cleared"
+                        ]
+                    })
+                elif parsed.path == "/api/log":
+                    lines = int((query.get("lines") or ["120"])[0])
+                    self.send_json({"lines": log_tail(lines)})
+                else:
+                    self.send_json({"error": "not found"}, 404)
+            except sqlite3.Error as exc:
+                self.send_json({"error": f"database error: {exc}"}, 500)
+            except (OSError, ValueError) as exc:
+                self.send_json({"error": str(exc)}, 500)
+            return
+        if parsed.path == "/":
+            self.path = "/index.html"
+        return super().do_GET()
+
+    def origin_ok(self):
+        origin = self.headers.get("Origin")
+        host = self.headers.get("Host")
+        return not origin or not host or urlparse(origin).netloc == host
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        if parsed.path not in ("/api/pause", "/api/thread", "/api/proactive/plan",
+                               "/api/proactive/send", "/api/proactive/cancel",
+                               "/api/standing", "/api/lane", "/api/lane/new",
+                               "/api/lane/update", "/api/lane/analyze"):
+            self.send_json({"error": "not found"}, 404)
+            return
+        if not self.origin_ok():
+            self.send_json({"error": "origin mismatch"}, 403)
+            return
+        try:
+            length = min(int(self.headers.get("Content-Length") or 0), 1024)
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except (ValueError, OSError):
+            self.send_json({"error": "bad json"}, 400)
+            return
+        if parsed.path == "/api/lane/new":
+            try:
+                row = store.add_lane(
+                    str(body.get("key") or ""),
+                    str(body.get("name") or ""),
+                    str(body.get("aliases") or ""),
+                    str(body.get("card") or ""),
+                    str(body.get("traits") or ""),
+                    str(body.get("interests") or ""),
+                    str(body.get("keywords") or ""),
+                    str(body.get("tone") or ""),
+                    str(body.get("avoid") or ""),
+                    str(body.get("notes") or ""),
+                )
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, 400)
+                return
+            self.send_json({
+                "item": lane_public(row),
+                "reply_lanes": sorted(reply_lanes()),
+            })
+            return
+        if parsed.path == "/api/lane/update":
+            key = str(body.get("lane") or "").strip().lower()
+            try:
+                row = store.update_lane(key, body)
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, 400)
+                return
+            self.send_json({"item": lane_public(row)})
+            return
+        if parsed.path == "/api/lane/analyze":
+            try:
+                result = analyze_lane(
+                    str(body.get("thread_id") or ""),
+                    str(body.get("name") or ""),
+                )
+            except Exception as exc:  # noqa: BLE001
+                self.send_json({"error": f"scan failed: {exc}"}, 502)
+                return
+            self.send_json(result)
+            return
+        if parsed.path == "/api/lane":
+            lane = str(body.get("lane") or "").strip().lower()
+            if not store.lane(lane):
+                self.send_json({"error": "unknown lane"}, 400)
+                return
+            if not isinstance(body.get("enabled"), bool):
+                self.send_json({"error": "enabled must be true or false"}, 400)
+                return
+            current = reply_lanes()
+            if body["enabled"]:
+                current.add(lane)
+            else:
+                current.discard(lane)
+            store.set_state("reply:lanes", ",".join(sorted(current)))
+            self.send_json({
+                "lane": lane,
+                "enabled": body["enabled"],
+                "reply_lanes": sorted(current),
+            })
+            return
+        if parsed.path == "/api/standing":
+            thread_id = body.get("thread_id")
+            if not isinstance(thread_id, str) or not thread_id:
+                self.send_json({"error": "thread_id required"}, 400)
+                return
+            if body.get("delete"):
+                if store.standing_goal(thread_id):
+                    store.clear_standing_goal(thread_id)
+                else:
+                    store.complete_goal(thread_id, "manual")
+                self.send_json({"item": None})
+                return
+            if body.get("done"):
+                if store.complete_goal(thread_id, "manual"):
+                    goal = store.standing_goal(thread_id) or {}
+                    notify("Goal complete", f"{goal.get('goal') or thread_id} · marked done")
+                self.send_json({"item": standing_public(thread_id)})
+                return
+            if "goal" in body:
+                try:
+                    store.save_standing_goal(thread_id, str(body.get("goal") or ""), True)
+                except ValueError as exc:
+                    self.send_json({"error": str(exc)}, 400)
+                    return
+            elif "enabled" in body:
+                if not isinstance(body["enabled"], bool):
+                    self.send_json({"error": "enabled must be true or false"}, 400)
+                    return
+                store.set_standing_enabled(thread_id, body["enabled"])
+            else:
+                self.send_json({"error": "goal or enabled required"}, 400)
+                return
+            self.send_json({"item": standing_public(thread_id)})
+            return
+        if parsed.path == "/api/proactive/plan":
+            thread_id = str(body.get("thread_id") or "")
+            start = str(body.get("start") or "")
+            goal = str(body.get("goal") or "")
+            watch = str(body.get("mode") or "once") == "watch"
+            force = bool(body.get("force"))
+            try:
+                if watch and thread_id and goal.strip():
+                    store.save_standing_goal(thread_id, goal, True)
+                item = plan_proactive(thread_id, start, goal, force=force)
+            except ValueError as exc:
+                if watch and store.standing_goal(thread_id):
+                    self.send_json({
+                        "item": None,
+                        "standing": standing_public(thread_id),
+                        "note": (
+                            "watching this conversation. it will draft an opener "
+                            "once it has been quiet long enough."
+                        ),
+                    })
+                    return
+                self.send_json({"error": str(exc)}, 400)
+                return
+            except Exception as exc:  # noqa: BLE001
+                self.send_json({"error": f"planning failed: {exc}"}, 502)
+                return
+            self.send_json({"item": item, "standing": standing_public(thread_id)})
+            return
+        if parsed.path in ("/api/proactive/send", "/api/proactive/cancel"):
+            row_id = body.get("id")
+            if not isinstance(row_id, int):
+                self.send_json({"error": "id required"}, 400)
+                return
+            row = None
+            with store.conn() as db:
+                row = db.execute("select * from proactive where id = ?", (row_id,)).fetchone()
+            if not row:
+                self.send_json({"error": "not found"}, 404)
+                return
+            if parsed.path == "/api/proactive/send":
+                if row["status"] != "draft":
+                    self.send_json({"error": "already queued or sent"}, 400)
+                    return
+                store.set_proactive_status(row_id, "queued")
+            else:
+                if row["status"] not in ("draft", "queued"):
+                    self.send_json({"error": "cannot discard this one"}, 400)
+                    return
+                store.set_proactive_status(row_id, "cancelled")
+            self.send_json({"item": proactive_public(store.proactive_for(row["episode_id"]))})
+            return
+        if parsed.path == "/api/thread":
+            thread_id = body.get("thread_id")
+            if not isinstance(thread_id, str) or not thread_id:
+                self.send_json({"error": "thread_id required"}, 400)
+                return
+            changed = False
+            if "paused" in body:
+                if not isinstance(body["paused"], bool):
+                    self.send_json({"error": "paused must be true or false"}, 400)
+                    return
+                store.set_thread_paused(thread_id, body["paused"])
+                if not body["paused"]:
+                    store.clear_episode_controls(thread_id)
+                changed = True
+            if "ai" in body:
+                if not isinstance(body["ai"], bool):
+                    self.send_json({"error": "ai must be true or false"}, 400)
+                    return
+                store.set_thread_ai(thread_id, body["ai"])
+                if body["ai"]:
+                    store.clear_episode_controls(thread_id)
+                changed = True
+            if not changed:
+                self.send_json({"error": "paused or ai required"}, 400)
+                return
+            self.send_json({
+                "thread_id": thread_id,
+                "paused": store.thread_paused(thread_id),
+                "ai": store.thread_ai_enabled(thread_id),
+            })
+            return
+        if not isinstance(body.get("paused"), bool):
+            self.send_json({"error": "paused must be true or false"}, 400)
+            return
+        store.set_state("control:paused", "1" if body["paused"] else "0")
+        self.send_json(status())
+
+    def end_headers(self):
+        if not self.path.startswith("/api/") and not self.path.startswith("/media/"):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write("%s %s\n" % (self.log_date_time_string(), fmt % args))
+
+
+def main():
+    if not DB.exists():
+        print(f"database not found: {DB}")
+        print("start the harness first: harness/.venv/bin/python harness/run.py")
+        return 1
+    store.init()
+    try:
+        backfill_skips()
+        store.sync_incoming()
+        store.mark_all_ai()
+        store.backfill_context()
+        store.dedupe_context()
+        store.merge_export_threads()
+        store.backfill_ai_replies()
+    except sqlite3.Error as exc:
+        print(f"backfill failed: {exc}")
+    threading.Thread(target=standing_loop, name="standing", daemon=True).start()
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    local = "localhost" if HOST in ("0.0.0.0", "::") else HOST
+    print(f"dashboard: http://{local}:{PORT}")
+    if HOST in ("0.0.0.0", "::"):
+        try:
+            print(f"lan:       http://{socket.gethostbyname(socket.gethostname())}:{PORT}")
+        except OSError:
+            pass
+    print(f"database:  {DB}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

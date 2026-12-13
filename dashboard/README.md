@@ -1,0 +1,115 @@
+# Dispatch dashboard
+
+A local console for the DM harness. It reads `harness/harness.db` and the log
+files. It can pause the harness, stop or hand over one conversation, and queue
+a proactive opener. It never sends a message itself.
+
+## Run
+
+```
+python3 dashboard/server.py
+```
+
+Open `http://localhost:8789`. On another device on the same network, use the
+Mac's LAN address, for example `http://192.168.1.172:8789`.
+
+The harness must be running first, or the page reports `no database`.
+
+## What it shows
+
+- Live state, last poll, platform, sending or dry run.
+- Needs you: held messages, newest first. Clicking one opens the conversation
+  episode that contains it.
+- Threads: one row per person or group, the current episode. Each row shows the
+  lane, AI state, goal state, last text, and age. Threads with no message in 72
+  hours collapse behind `show old threads`.
+- Lane goals: one row per lane. Click a row to edit only that lane's goal. A
+  done goal shows a green banner and a `done` mark.
+- Decisions: the full log, collapsed. Open it for filters, search, and the
+  reason behind every reply or skip. Rows open their conversation.
+- A conversation view with date dividers, image attachments, the lane goal, and
+  one pause/resume control.
+- URL state: `?lane=friend5`, `?thread=<id>`, and `?at=<timestamp>` survive
+  reload and browser back.
+- A light/dark toggle in the status bar. Dark is monochrome with rust and green
+  reporting state only; the choice persists in localStorage.
+
+## Pause
+
+The pause button writes `control:paused` to the harness state. The daemon checks
+it between polls and while it sleeps, so it stops within about five seconds. A
+poll already in flight finishes. Resume works the same way.
+
+Pausing never sends, reads, or marks anything in Discord. The per-chat button
+pauses the whole DM channel, not one episode. The next message from that person
+reopens the thread automatically and clears the pause, so a new conversation is
+not blocked by an old stop. The global pause stops polling.
+
+## Goal per lane
+
+Open a person's conversation. The goal box sits under the title, for example
+`convince him to come to my house today to hang out`. The goal is stored for
+the whole lane, so it survives new episodes.
+
+`set goal` saves the goal for the lane and drafts one opener immediately, in
+place, even if the thread is active. A draft never sends: it waits for
+`send opener`. The
+server writes the plan and message from the lane card,
+`eval/style/proactive.md`, the last 20 messages, and the goal. A direct goal
+gets a direct message; it is not softened into a check-in.
+
+The dashboard checks saved goals every five minutes. When the thread has been
+quiet for six hours and nothing was drafted or sent for that person in seven
+days, it writes a new draft and posts a macOS notification.
+
+A goal is cleared when a Discord call appears in the thread, or when you press
+`done` on the lane row. Clearing removes the goal from the lane, stops steering
+replies, and stops drafting. The record keeps `done_reason` for audit. Setting
+a new goal reopens the lane. `clear` removes the
+goal. The dashboard process must stay running for this.
+
+The harness sends one queued opener on its next loop when it is not paused,
+not in quiet hours, and the conversation has not moved since the draft was
+made. The opener is stored as an AI message. If the friend replies, the normal
+auto-reply path takes over. If nobody replies, there is no second unprompted
+message. One automatic opener is allowed per person every seven days.
+
+The goal is per lane, so it survives new conversation episodes. Setting a new
+goal replaces the old one.
+
+## Message freshness
+
+A reply sent by the harness appears in the thread immediately; the dashboard
+does not wait for the next poll. Messages you send from the Discord app appear
+after the next poll. While a conversation is open, the harness polls only that
+channel every 3 to 6 seconds instead of every 75 to 210. The reply itself is
+sent 1 to 4 seconds after it is generated, with a typing indicator while the
+model works.
+
+Images and links in Discord are read. Attachments are passed to the model as
+images; link text is fetched before the reply. A quoted reply is used when the
+message is more than 90 seconds old or carries an attachment.
+
+An open current episode follows new messages into a new episode. A historical
+episode stays pinned.
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DASHBOARD_HOST` | `0.0.0.0` | Bind address. Use `127.0.0.1` for local only. |
+| `DASHBOARD_PORT` | `8789` | Port. |
+
+## Security
+
+There is no login. Anyone on the network can read message text and press pause.
+That was the chosen trade for phone access. To close it, start with
+`DASHBOARD_HOST=127.0.0.1 python3 dashboard/server.py`.
+
+The Discord token is never exposed. It lives only in the harness process memory.
+
+## Files
+
+- `server.py`: stdlib HTTP server and JSON API.
+- `static/`: the page, styles, and client script.
+- `PLAN.md`: scope, composition, data model, and API contract.

@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Dispatch MCP server.
+
+A thin, typed MCP surface over the local Dispatch dashboard. It never touches
+Discord and never sends directly: every write goes through the same HTTP API
+the UI uses, so the dashboard and any coding agent see one state.
+
+Run it with the harness virtualenv:
+
+    harness/.venv/bin/python mcp_server/server.py
+
+The dashboard must be running at DISPATCH_URL (default http://127.0.0.1:8789).
+"""
+
+import json
+import os
+import urllib.error
+import urllib.parse
+import urllib.request
+
+try:
+    from mcp.server.mcpserver import MCPServer
+    from mcp.server.mcpserver.exceptions import ToolError
+except ImportError:  # mcp 1.x
+    from mcp.server.fastmcp import FastMCP as MCPServer
+
+    class ToolError(RuntimeError):
+        pass
+
+BASE = os.environ.get("DISPATCH_URL", "http://127.0.0.1:8789").rstrip("/")
+TIMEOUT = float(os.environ.get("DISPATCH_TIMEOUT", "120"))
+
+mcp = MCPServer("dispatch")
+
+
+def _request(method: str, path: str, body=None):
+    data = None if body is None else json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(
+        BASE + path,
+        data=data,
+        method=method,
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            return json.loads(response.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        try:
+            detail = json.loads(detail).get("error", detail)
+        except ValueError:
+            pass
+        raise ToolError(f"dashboard {exc.code}: {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise ToolError(
+            f"dashboard not reachable at {BASE}: {exc.reason}. "
+            "Start it with: python3 dashboard/server.py"
+        ) from exc
+
+
+def _get(path: str):
+    return _request("GET", path)
+
+
+def _post(path: str, body):
+    return _request("POST", path, body)
+
+
+def _quote(value: str) -> str:
+    return urllib.parse.quote(str(value), safe="")
+
+
+def _conversation(thread_id: str, at: str = ""):
+    suffix = f"?at={_quote(at)}" if at else ""
+    return _get(f"/api/thread/{_quote(thread_id)}{suffix}")
+
+
+@mcp.tool()
+def dispatch_status() -> dict:
+    """Return harness runtime state: running, paused, send mode, lanes, last poll."""
+    return _get("/api/status")
+
+
+@mcp.tool()
+def list_lanes() -> dict:
+    """List DM lanes with message counts and whether auto-replies are on."""
+    return {"items": _get("/api/lanes").get("items", [])}
+
+
+@mcp.tool()
+def list_threads(lane: str = "", include_old: bool = False) -> dict:
+    """List one row per person or group, current episode only.
+
+    lane: optional lane key (friend5, friend1, friend2, friend3, friend4).
+    include_old: include threads with no message in 72 hours.
+    """
+    items = _get("/api/threads").get("items", [])
+    if lane:
+        items = [item for item in items if item.get("lane") == lane]
+    if not include_old:
+        items = [item for item in items if not item.get("stale")]
+    return {"items": items}
+
+
+@mcp.tool()
+def get_conversation(thread_id: str, at: str = "") -> dict:
+    """Return an episode with messages, controls, goal, and latest draft.
+
+    thread_id: from list_threads (for example discord:1316478337459159062).
+    at: optional ISO timestamp. Use the ts of a held message to open the
+    episode that contains it instead of the current episode.
+    """
+    conv = _conversation(thread_id, at)
+    conv["goal"] = conv.get("standing")
+    return conv
+
+
+@mcp.tool()
+def list_needs(limit: int = 10) -> dict:
+    """List held messages that need a human, newest first.
+
+    Each item carries thread_id and ts. Open it with
+    get_conversation(thread_id=..., at=ts).
+    """
+    items = _get("/api/activity?kind=held&limit=200").get("items", [])
+    needs = [
+        item
+        for item in items
+        if item.get("priority") == "important" and not item.get("reply") and not item.get("skip")
+    ]
+    return {"items": needs[: max(1, min(limit, 50))]}
+
+
+@mcp.tool()
+def list_decisions(kind: str = "", q: str = "", limit: int = 50) -> dict:
+    """List the decision log with the model reason and outcome.
+
+    kind: held, replied, skipped, error, or empty for all.
+    q: optional text search.
+    """
+    query = urllib.parse.urlencode(
+        {"kind": kind, "q": q, "limit": max(1, min(limit, 400))}
+    )
+    return {"items": _get(f"/api/activity?{query}").get("items", [])}
+
+
+@mcp.tool()
+def list_goals() -> dict:
+    """List per-lane standing goals, including active and done state."""
+    return {"items": _get("/api/standing").get("items", [])}
+
+
+@mcp.tool()
+def set_goal(thread_id: str, goal: str, mode: str = "watch") -> dict:
+    """Save a lane goal and draft one opener. Nothing is sent.
+
+    thread_id: the lane's DM thread.
+    goal: what the conversation should achieve, for example
+    "convince him to come over today at 5".
+    mode: "watch" keeps the goal and drafts when the thread is quiet;
+    "once" drafts only.
+
+    Returns {item, standing}; item is the draft to review, standing is the
+    saved lane goal. Queue it with queue_opener, or discard with cancel_opener.
+    """
+    conv = _conversation(thread_id)
+    if not conv.get("current"):
+        raise ToolError("open the current episode for this lane")
+    if conv.get("bucket") == "group":
+        raise ToolError("group conversations are read-only")
+    mode = "watch" if mode == "watch" else "once"
+    return _post(
+        "/api/proactive/plan",
+        {
+            "thread_id": thread_id,
+            "start": conv.get("start") or "",
+            "goal": goal,
+            "mode": mode,
+            "force": True,
+        },
+    )
+
+
+@mcp.tool()
+def complete_goal(thread_id: str) -> dict:
+    """Mark this lane's goal done with reason manual."""
+    return _post("/api/standing", {"thread_id": thread_id, "done": True})
+
+
+@mcp.tool()
+def clear_goal(thread_id: str) -> dict:
+    """Clear this lane's goal. A done goal is archived so it cannot reappear."""
+    return _post("/api/standing", {"thread_id": thread_id, "delete": True})
+
+
+@mcp.tool()
+def queue_opener(draft_id: int, confirm: bool = False) -> dict:
+    """Queue a draft for the harness to send as Ahsan.
+
+    This is the only send path. Set confirm=true explicitly. The harness sends
+    on its next poll when it is not paused, not in quiet hours, and the
+    conversation has not moved.
+    """
+    if not confirm:
+        raise ToolError("Refusing to queue without confirm=true")
+    return _post("/api/proactive/send", {"id": draft_id})
+
+
+@mcp.tool()
+def cancel_opener(draft_id: int) -> dict:
+    """Cancel a draft or a queued opener."""
+    return _post("/api/proactive/cancel", {"id": draft_id})
+
+
+@mcp.tool()
+def add_lane(name: str, key: str = "", aliases: str = "", card: str = "") -> dict:
+    """Add a lane/person. Auto-replies start off; use set_lane_enabled after.
+
+    name: display name, for example "Kaida".
+    key: optional lowercase slug; derived from name when omitted.
+    aliases: optional comma-separated Discord names that map to this lane.
+    card: optional short style note used when no lane card file exists.
+    """
+    return _post("/api/lane/new", {
+        "name": name,
+        "key": key,
+        "aliases": aliases,
+        "card": card,
+    })
+
+
+@mcp.tool()
+def set_lane_enabled(lane: str, enabled: bool) -> dict:
+    """Turn auto-replies on or off for one lane, including friend2/Suyog.
+
+    lane: friend5, friend1, friend2, friend3, or friend4.
+    """
+    return _post("/api/lane", {"lane": lane, "enabled": enabled})
+
+
+@mcp.tool()
+def set_harness_paused(paused: bool) -> dict:
+    """Pause or resume the whole harness. Pausing stops polling and sends."""
+    return _post("/api/pause", {"paused": paused})
+
+
+@mcp.tool()
+def set_chat_paused(thread_id: str, paused: bool) -> dict:
+    """Pause or resume AI replies in one DM.
+
+    A pause is soft: the next incoming message reopens the thread.
+    """
+    return _post("/api/thread", {"thread_id": thread_id, "paused": paused})
+
+
+@mcp.tool()
+def set_chat_ai(thread_id: str, enabled: bool) -> dict:
+    """Turn AI takeover on or off for one DM."""
+    return _post("/api/thread", {"thread_id": thread_id, "ai": enabled})
+
+
+@mcp.tool()
+def get_proactive(episode_id: str) -> dict:
+    """Return the latest draft, queued opener, or sent opener for an episode."""
+    return _get(f"/api/proactive?episode_id={_quote(episode_id)}")
+
+
+@mcp.tool()
+def read_log(lines: int = 120) -> dict:
+    """Tail the harness log."""
+    return {"lines": _get(f"/api/log?lines={max(1, min(lines, 500))}").get("lines", [])}
+
+
+@mcp.resource("dispatch://status")
+def status_resource() -> str:
+    """Current harness state as JSON."""
+    return json.dumps(_get("/api/status"), indent=2)
+
+
+@mcp.resource("dispatch://threads")
+def threads_resource() -> str:
+    """Current thread rows as JSON."""
+    return json.dumps(_get("/api/threads").get("items", []), indent=2)
+
+
+@mcp.resource("dispatch://goals")
+def goals_resource() -> str:
+    """Current lane goals as JSON."""
+    return json.dumps(_get("/api/standing").get("items", []), indent=2)
+
+
+@mcp.resource("dispatch://needs")
+def needs_resource() -> str:
+    """Held messages as JSON."""
+    return json.dumps(list_needs(20)["items"], indent=2)
+
+
+@mcp.resource("dispatch://conversation/{thread_id}")
+def conversation_resource(thread_id: str) -> str:
+    """One current conversation as JSON."""
+    conv = _conversation(thread_id)
+    conv["goal"] = conv.get("standing")
+    return json.dumps(conv, indent=2)
+
+
+if __name__ == "__main__":
+    mcp.run()

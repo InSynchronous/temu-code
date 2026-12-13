@@ -1,0 +1,584 @@
+#!/usr/bin/env python3
+"""Local DM triage harness.
+
+Reads Instagram and Discord DMs through two dedicated Playwright profiles,
+classifies new messages with the OpenCode Go model API, and sends a macOS
+notification only for important messages. It never sends a reply, never marks a
+thread read, and never opens a thread in the UI.
+
+Human pacing: one source at a time, 75-210 seconds between polls, a 20% chance
+to skip, long breaks, and quiet hours. No fixed cadence.
+"""
+
+import argparse
+import json
+import logging
+import os
+import random
+import re
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+
+import logsetup
+import notify
+import reply as replygen
+import store
+import triage
+from sources.discord import DiscordSource
+from sources.instagram import InstagramSource
+
+PROFILES = HERE / "profiles"
+PIDFILE = HERE / "logs" / "harness.pid"
+log = logging.getLogger("harness")
+
+
+def load_env():
+    path = ROOT / ".env"
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
+
+def setting(name, default):
+    return os.environ.get(name, default)
+
+
+def launch(pw, name):
+    PROFILES.joinpath(name).mkdir(parents=True, exist_ok=True)
+    return pw.chromium.launch_persistent_context(
+        str(PROFILES / name),
+        headless=False,
+        viewport={"width": 1280, "height": 900},
+        locale="en-US",
+    )
+
+
+def logged_in(source):
+    try:
+        return source.logged_in()
+    except Exception:
+        return False
+
+
+def wait_login(sources, timeout=600):
+    for source in sources:
+        source.start()
+    start = time.time()
+    last_report = 0
+    while time.time() - start < timeout:
+        states = {source.name: logged_in(source) for source in sources}
+        if time.time() - last_report > 25 or all(states.values()):
+            log.info("login: " + " ".join(f"{name}={'yes' if ok else 'no'}" for name, ok in states.items()))
+            last_report = time.time()
+        if all(states.values()):
+            logsetup.event("login", **states)
+            return True
+        time.sleep(6)
+    log.warning("login timed out after %s seconds", timeout)
+    return False
+
+
+def parse_time(value):
+    if not value:
+        return 0.0
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except ValueError:
+        return 0.0
+
+
+def paused():
+    return store.get_state("control:paused") == "1"
+
+
+def poll_requested():
+    at = store.get_state("dashboard:poll")
+    if not at:
+        return False
+    try:
+        return time.time() - parse_time(at) < 60
+    except TypeError:
+        return False
+
+
+def nap(seconds, interrupt=True):
+    """Sleep in short steps so a dashboard pause takes effect quickly."""
+    end = time.time() + seconds
+    while time.time() < end:
+        if paused():
+            return True
+        if interrupt and seconds <= 1200 and poll_requested():
+            store.set_state("dashboard:poll", "")
+            return False
+        time.sleep(min(5, max(0.0, end - time.time())))
+    return False
+
+
+PLAN_RE = re.compile(
+    r"\b(you|u|we)\s+(coming|comin|free|down|around|available|good)\b"
+    r"|\b(are|can|could|would|will|do|did|does|have|has|should|were)\s+(you|u)\b"
+    r"|\b(havent|haven't|didnt|didn't|dont|don't|arent|aren't|wont|won't)\s+(you|u)\b"
+    r"|\b(who|what|when|where|why|how)\b[^?]{0,60}\b(you|u|your)\b"
+    r"|\bwhen are you\b|\bwhat time\b|\bwhere are you\b"
+)
+
+
+def block_reason(row, recent):
+    ai_parent = bool(row.get("reply_to_ai"))
+    if not ai_parent and len(recent) >= 2 and recent[-2].get("ai"):
+        ai_parent = True
+    if row.get("reply_to_me") and not ai_parent:
+        return "reply to you"
+    window = float(setting("HARNESS_REPLY_HANDS_OFF", "600"))
+    for item in reversed(recent):
+        if item.get("who") != "me" or item.get("ai"):
+            continue
+        when = parse_time(item.get("ts"))
+        if when and time.time() - when < window:
+            return "you're in the thread"
+        break
+    text = (row.get("text") or "").strip()
+    if not ai_parent and setting("HARNESS_REPLY_SKIP_QUESTIONS", "1") not in ("0", "false", "no"):
+        if "?" in text or PLAN_RE.search(text.lower()):
+            return "question for you"
+    return None
+
+
+def stop_reason(row):
+    keys = [row["thread_id"], store.episode_key(row["thread_id"], row.get("ts"))]
+    msg_ts = parse_time(row.get("ts"))
+    for key in keys:
+        if not key or not store.thread_paused(key):
+            continue
+        if store.paused_source(key) == "human":
+            return "human active"
+        since = store.paused_since(key)
+        if since and msg_ts and msg_ts > since:
+            store.set_thread_paused(key, False)
+            log.info("auto-reopened %s after a new message", key)
+            logsetup.event("auto_reopen", thread=row.get("thread_name"), key=key)
+            continue
+        return "thread stopped"
+    return None
+
+
+def skip_reply(row, reason, note=""):
+    detail = f" {note}" if note else ""
+    log.info("reply skip: %s%s (%s)", reason, detail, row["id"])
+    logsetup.event("reply_skip", message_id=row["id"], reason=reason)
+    store.save_skip(row["id"], row.get("thread_id"), reason)
+
+
+def maybe_reply(row, source, send):
+    if not source or row.get("platform") != "discord":
+        return
+    if paused():
+        skip_reply(row, "paused")
+        return
+    if row.get("is_group"):
+        return
+    episode = store.episode_key(row["thread_id"], row.get("ts"))
+    if not (
+        replygen.reply_enabled(row.get("thread_name"))
+        or store.thread_ai_enabled(row["thread_id"])
+        or store.thread_ai_enabled(episode)
+    ):
+        return
+    stop = stop_reason(row)
+    if stop:
+        skip_reply(row, stop)
+        return
+    if store.already_replied(row["id"]):
+        return
+    try:
+        recent = json.loads(row.get("recent") or "[]")
+    except ValueError:
+        recent = []
+    if recent and recent[-1].get("who") == "me" and not recent[-1].get("ai"):
+        skip_reply(row, "user replied")
+        return
+    reason = block_reason(row, recent)
+    if reason:
+        skip_reply(row, reason)
+        return
+    if recent and (recent[-1].get("text") or "").strip() != (row.get("text") or "").strip():
+        skip_reply(row, "superseded")
+        return
+    text = row.get("text") or ""
+    if "http://" in text or "https://" in text:
+        if setting("HARNESS_REPLY_LINKS", "1") in ("0", "false", "no"):
+            skip_reply(row, "links disabled")
+            return
+    age = time.time() - parse_time(row.get("ts"))
+    if age > float(setting("HARNESS_REPLY_MAX_AGE", "300")):
+        skip_reply(row, "stale", f"{age:.0f}s")
+        return
+    last = store.last_reply(row["thread_id"])
+    if last and time.time() - parse_time(last) < float(setting("HARNESS_REPLY_MIN_GAP", "20")):
+        skip_reply(row, "thread gap")
+        return
+    if store.replies_last_hour() >= int(setting("HARNESS_REPLY_MAX_HOUR", "6")):
+        skip_reply(row, "hourly cap")
+        return
+
+    stop_typing = threading.Event()
+    typing_thread = None
+    if send:
+        def keep_typing():
+            while not stop_typing.is_set():
+                source.typing(row["thread_id"])
+                stop_typing.wait(7)
+
+        typing_thread = threading.Thread(target=keep_typing, daemon=True)
+        typing_thread.start()
+
+    def end_typing():
+        stop_typing.set()
+        if typing_thread:
+            typing_thread.join(timeout=3)
+
+    messages = replygen.generate(row, goal=store.active_goal(row["thread_id"]))
+    if not messages:
+        end_typing()
+        return
+    joined = "\n".join(messages)
+    log.info("DRAFT %s: %s", row["thread_name"], joined)
+    logsetup.event("draft", message_id=row["id"], platform=row["platform"],
+                   thread=row["thread_name"], text=joined)
+    if not send:
+        end_typing()
+        return
+
+    delay_min = float(setting("HARNESS_REPLY_DELAY_MIN", "1"))
+    delay_max = float(setting("HARNESS_REPLY_DELAY_MAX", "4"))
+    time.sleep(random.uniform(delay_min, delay_max))
+    end_typing()
+
+    reply_to = None
+    if setting("HARNESS_REPLY_QUOTE", "1") not in ("0", "false", "no"):
+        has_media = bool(row.get("media")) and row.get("media") != "{}"
+        if time.time() - parse_time(row.get("ts")) > 90 or has_media:
+            reply_to = str(row["id"]).split(":", 1)[-1]
+
+    sent = []
+    for text in messages:
+        result = source.send(row["thread_id"], text, reply_to=reply_to)
+        reply_to = None
+        if not result.get("ok"):
+            log.error("send failed: %s %s", result.get("status"), result.get("error"))
+            logsetup.event("send_failed", message_id=row["id"], status=result.get("status"),
+                           error=result.get("error"))
+            store.save_reply(row["id"], row["thread_id"], joined, "error")
+            return
+        sent.append(str(result.get("id") or ""))
+        store.add_sent_message(row["thread_id"], row.get("thread_name"), result.get("id"), text)
+        time.sleep(random.uniform(0.9, 2.2))
+    store.save_reply(row["id"], row["thread_id"], joined, "sent", ",".join(sent))
+    log.info("SENT %s: %s", row["thread_name"], joined)
+    logsetup.event("sent", message_id=row["id"], platform=row["platform"],
+                   thread=row["thread_name"], text=joined, sent_ids=sent)
+
+
+def preflight(row):
+    """Return a skip reason before spending a model call. None means analyze."""
+    if row.get("platform") != "discord":
+        return "not discord"
+    if row.get("is_group"):
+        return "group thread"
+    episode = store.episode_key(row["thread_id"], row.get("ts"))
+    if not (
+        replygen.reply_enabled(row.get("thread_name"))
+        or store.thread_ai_enabled(row["thread_id"])
+        or store.thread_ai_enabled(episode)
+    ):
+        return "lane off"
+    stop = stop_reason(row)
+    if stop:
+        return stop
+    if store.already_replied(row["id"]):
+        return "already replied"
+    try:
+        recent = json.loads(row.get("recent") or "[]")
+    except ValueError:
+        recent = []
+    if recent and recent[-1].get("who") == "me" and not recent[-1].get("ai"):
+        return "user replied"
+    if recent and (recent[-1].get("text") or "").strip() != (row.get("text") or "").strip():
+        return "superseded"
+    reason = block_reason(row, recent)
+    if reason:
+        return reason
+    text = row.get("text") or ""
+    if replygen.is_closer(text):
+        return "closer"
+    if ("http://" in text or "https://" in text) and setting("HARNESS_REPLY_LINKS", "1") in ("0", "false", "no"):
+        return "links disabled"
+    age = time.time() - parse_time(row.get("ts"))
+    if age > float(setting("HARNESS_REPLY_MAX_AGE", "300")):
+        return "stale"
+    last = store.last_reply(row["thread_id"])
+    if last and time.time() - parse_time(last) < float(setting("HARNESS_REPLY_MIN_GAP", "20")):
+        return "thread gap"
+    if store.replies_last_hour() >= int(setting("HARNESS_REPLY_MAX_HOUR", "6")):
+        return "hourly cap"
+    return None
+
+
+def process_pending(no_notify=False, send=False, sources=None, limit=6):
+    rows = store.undecided(limit)
+    for row in rows:
+        reason = preflight(row)
+        if reason:
+            decision = {"priority": "casual", "notify": False, "reason": f"not analyzed: {reason}"}
+            store.save_decision(row["id"], decision, "preflight")
+            store.save_skip(row["id"], row["thread_id"], reason)
+            log.info("SKIP %s %s: %s [%s]", row["platform"],
+                     row["thread_name"] or row["thread_id"], (row["text"] or "")[:70], reason)
+            logsetup.event("preflight", message_id=row["id"], platform=row["platform"],
+                           thread=row["thread_name"], reason=reason)
+            continue
+        decision = triage.classify(row)
+        store.save_decision(row["id"], decision, triage.MODEL)
+        tag = "IMPORTANT" if decision["priority"] == "important" else decision["priority"].upper()
+        log.info("%s %s %s: %s [%s]", tag, row["platform"], row["thread_name"] or row["thread_id"],
+                 (row["text"] or "")[:70], decision["reason"][:60])
+        logsetup.event("decision", message_id=row["id"], platform=row["platform"],
+                       thread=row["thread_name"], sender=row["sender"],
+                       text=(row["text"] or "")[:200], priority=decision["priority"],
+                       reason=decision["reason"], notify=decision["notify"])
+        source = next((s for s in (sources or []) if s.name == row["platform"]), None)
+        if decision["priority"] == "important":
+            if decision["notify"] and not no_notify and not store.already_notified(row["id"]):
+                title = f"{row['platform']} · {row['thread_name'] or 'DM'}"
+                body = f"{row['sender']}: {(row['text'] or '')[:110]}"
+                notify.send(title, decision["reason"], body)
+                store.mark_notified(row["id"], title, body)
+        elif decision["priority"] == "casual":
+            maybe_reply(row, source, send)
+    return len(rows)
+
+
+def send_proactive(source, send):
+    if not source or not send or paused() or quiet_now():
+        return 0
+    for row in store.queued_proactive(2):
+        if store.thread_paused(row["episode_id"]):
+            store.set_proactive_status(row["id"], "cancelled", error="thread stopped")
+            continue
+        created = parse_time(row["created_at"])
+        if created and time.time() - created > 86400:
+            store.set_proactive_status(row["id"], "cancelled", error="plan expired")
+            continue
+        last = store.latest_message_ts(row["thread_id"])
+        if last and parse_time(last) > created:
+            store.set_proactive_status(row["id"], "cancelled", error="conversation moved")
+            continue
+        result = source.send(row["thread_id"], row["message"])
+        if not result.get("ok"):
+            store.set_proactive_status(row["id"], "error", error=str(result.get("error") or "send failed"))
+            log.error("proactive send failed: %s", result.get("error"))
+            logsetup.event("proactive_failed", id=row["id"], error=result.get("error"))
+            continue
+        sent_id = str(result.get("id") or "")
+        store.set_proactive_status(row["id"], "sent", sent_id=sent_id)
+        store.add_sent_message(row["thread_id"], row["thread_name"], sent_id, row["message"])
+        store.save_reply(f"proactive:{row['id']}", row["thread_id"], row["message"], "sent", sent_id)
+        log.info("PROACTIVE SENT %s: %s", row["thread_name"], row["message"])
+        logsetup.event("proactive_sent", id=row["id"], thread=row["thread_name"], text=row["message"])
+        return 1
+    return 0
+
+
+def active_conversation():
+    try:
+        if store.recent_ai_reply(int(setting("HARNESS_ACTIVE_WINDOW", "600"))):
+            return True
+        if store.hot_thread():
+            return True
+        seen = store.get_state("dashboard:thread")
+        if seen:
+            return time.time() - parse_time(seen) < 120
+    except Exception:
+        return False
+    return False
+
+
+def quiet_now():
+    try:
+        start = float(setting("HARNESS_QUIET_START", "1"))
+        end = float(setting("HARNESS_QUIET_END", "7.5"))
+    except ValueError:
+        return False
+    hour = datetime.now().hour + datetime.now().minute / 60
+    if start <= end:
+        return start <= hour < end
+    return hour >= start or hour < end
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--login", action="store_true", help="open the selected profiles and wait for login")
+    ap.add_argument("--once", action="store_true", help="poll the selected sources once, classify, exit")
+    ap.add_argument("--platforms", default=setting("HARNESS_PLATFORMS", "discord"),
+                    help="comma-separated sources: discord,instagram (default: discord)")
+    ap.add_argument("--no-notify", action="store_true")
+    ap.add_argument("--send", action="store_true", help="actually send casual replies; default dry-run")
+    ap.add_argument("--interval-min", type=float, default=75)
+    ap.add_argument("--interval-max", type=float, default=210)
+    ap.add_argument("--lookback", type=int, default=30, help="minutes to backfill on first run")
+    ap.add_argument("--log-level", default=setting("HARNESS_LOG_LEVEL", "INFO"))
+    args = ap.parse_args()
+
+    load_env()
+    logsetup.setup(args.log_level)
+    store.init()
+    PIDFILE.parent.mkdir(parents=True, exist_ok=True)
+    PIDFILE.write_text(str(os.getpid()))
+    lanes = sorted(replygen.allowed_lanes())
+    store.set_state("reply:lanes", ",".join(lanes))
+    log.info("reply lanes: %s", ", ".join(lanes) or "none")
+
+    wanted = {part.strip() for part in args.platforms.replace(" ", ",").split(",") if part.strip()}
+    if not wanted:
+        wanted = {"discord"}
+    log.info("startup platforms=%s send=%s lookback=%smin quiet=%s-%s", ",".join(sorted(wanted)),
+             args.send, args.lookback, setting("HARNESS_QUIET_START", "1"), setting("HARNESS_QUIET_END", "7.5"))
+    logsetup.event("startup", platforms=sorted(wanted), send=args.send, lookback=args.lookback,
+                   quiet_start=setting("HARNESS_QUIET_START", "1"),
+                   quiet_end=setting("HARNESS_QUIET_END", "7.5"))
+
+    with sync_playwright() as pw:
+        insta_ctx = launch(pw, "instagram") if "instagram" in wanted else None
+        discord_ctx = launch(pw, "discord") if "discord" in wanted else None
+        insta = InstagramSource(insta_ctx, args.lookback) if insta_ctx else None
+        discord = DiscordSource(discord_ctx, args.lookback) if discord_ctx else None
+        sources = [source for source in (insta, discord) if source]
+
+        try:
+            if not sources:
+                log.error("no sources selected")
+                return
+            names = ", ".join(source.name for source in sources)
+            if args.login:
+                log.info("log into %s in the open window(s); waiting up to 10 minutes", names)
+                log.info("login complete" if wait_login(sources) else "login not complete")
+                return
+
+            if not wait_login(sources, timeout=int(setting("HARNESS_LOGIN_WAIT", "600"))):
+                log.warning("login still needed; leave the window(s) open and run again")
+                return
+
+            if args.once:
+                for source in sources:
+                    result = source.poll()
+                    for message in result.get("messages", []):
+                        store.add_message(message)
+                    log.info("%s: %s new", source.name, len(result.get("messages", [])))
+                    logsetup.event("poll", source=source.name, new=len(result.get("messages", [])), mode="once")
+                process_pending(args.no_notify, args.send, sources)
+                send_proactive(next((source for source in sources if source.name == "discord"), None), args.send)
+                log.info("stats %s", json.dumps(store.stats()))
+                return
+
+            last_break = time.time()
+            backoff_until = 0
+            was_paused = False
+            was_fast = False
+            while True:
+                if paused():
+                    if not was_paused:
+                        log.info("paused via dashboard")
+                        logsetup.event("paused", source="dashboard")
+                    was_paused = True
+                    time.sleep(5)
+                    continue
+                if was_paused:
+                    log.info("resumed from dashboard pause")
+                    logsetup.event("resumed", source="dashboard")
+                    was_paused = False
+                if time.time() < backoff_until:
+                    nap(30)
+                    continue
+                if quiet_now():
+                    nap(240, interrupt=False)
+                    continue
+                source = random.choice(sources)
+                try:
+                    result = source.poll()
+                    if not result.get("login"):
+                        log.warning("%s: login needed", source.name)
+                        nap(60, interrupt=False)
+                        continue
+                    new = result.get("messages", [])
+                    for message in new:
+                        store.add_message(message)
+                    if new:
+                        log.info("%s: %s new", source.name, len(new))
+                    logsetup.event("poll", source=source.name, new=len(new))
+                    process_pending(args.no_notify, args.send, sources)
+                    send_proactive(source if source.name == "discord" else None, args.send)
+                except Exception as exc:  # noqa: BLE001
+                    text = str(exc)
+                    log.exception("%s: error %s", source.name, text[:180])
+                    logsetup.event("error", source=source.name, error=text[:300])
+                    if "429" in text or "403" in text:
+                        minutes = random.uniform(30, 75)
+                        backoff_until = time.time() + minutes * 60
+                        log.warning("backoff %.0f min", minutes)
+                    else:
+                        nap(random.uniform(45, 90), interrupt=False)
+
+                fast = active_conversation()
+                if fast != was_fast:
+                    log.info("poll mode: %s", "active conversation" if fast else "normal")
+                    was_fast = fast
+                if not fast and time.time() - last_break > random.uniform(3000, 6000):
+                    pause = random.uniform(360, 1080)
+                    log.info("long break %.0f min", pause / 60)
+                    nap(pause)
+                    last_break = time.time()
+                    continue
+
+                if fast:
+                    delay = random.uniform(
+                        float(setting("HARNESS_ACTIVE_INTERVAL_MIN", "3")),
+                        float(setting("HARNESS_ACTIVE_INTERVAL_MAX", "6")),
+                    )
+                else:
+                    delay = random.uniform(args.interval_min, args.interval_max)
+                    if random.random() < 0.2:
+                        delay += random.uniform(30, 90)
+                nap(delay)
+        finally:
+            try:
+                PIDFILE.unlink(missing_ok=True)
+            except Exception:
+                pass
+            for ctx in (insta_ctx, discord_ctx):
+                if not ctx:
+                    continue
+                try:
+                    ctx.close()
+                except Exception:
+                    pass
+
+
+if __name__ == "__main__":
+    main()

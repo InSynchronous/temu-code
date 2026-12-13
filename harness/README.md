@@ -1,0 +1,254 @@
+# DM triage harness
+
+Local, read-only. Reads Discord DMs through a dedicated Playwright profile, classifies new
+messages, and sends a macOS notification for important ones. It can also reply
+to casual messages when started with `--send`. The Instagram source is present
+but disabled for now. It never marks threads read or opens threads in the UI. It only
+sends when `--send` is passed, and never to an important message.
+
+No OpenCode browser. No OpenCode agent. The only OpenCode service used is the
+model API at `https://opencode.ai/inference/go/openai/v1`.
+
+## Design
+
+- `sources/instagram.py` and `sources/discord.py` keep a persistent Chromium
+  profile each and poll the page's own read-only endpoints.
+- Discord in this Chromium build does not expose `window.localStorage` on
+  discord.com, so the token cannot be read from storage. `sources/discord.py`
+  captures the Authorization header from Discord's own API traffic through CDP
+  and keeps it in memory. It is never logged or written to the database.
+- `triage.py` calls the model API directly with a JSON-only rubric.
+- `reply.py` generates casual replies from the same lane cards and examples,
+  using the direct model API. No OpenCode agent.
+- `store.py` is SQLite: messages, decisions, notifications, per-thread state.
+- `notify.py` sends a macOS notification through `osascript`.
+- `run.py` is the daemon and the jittered scheduler.
+- No dashboard. That comes later with the `impeccable` subagent.
+
+## Pacing
+
+The scheduler is deliberately not rhythmic:
+
+- One source at a time, 75-210 seconds between polls.
+- 20% chance to add a 30-90 second skip.
+- A 6-18 minute break every 50-100 minutes.
+- No polling from 1:00 to 7:30 local time by default.
+- At most 10 Discord channels and 6 Instagram threads per poll, with
+  0.9-2.3 second randomized gaps between requests.
+- Backoff of 30-75 minutes on 403/429.
+- No concurrent requests, no thread opening, no read receipts, no sending.
+
+## Setup
+
+Playwright is installed in `harness/.venv`. If rebuilding:
+
+```
+python3 -m venv harness/.venv
+harness/.venv/bin/pip install playwright
+harness/.venv/bin/playwright install chromium
+```
+
+Log in once:
+
+```
+harness/.venv/bin/python harness/run.py --login --platforms discord
+```
+
+One Chromium window opens. Log into Discord. The command waits up to 10
+minutes. The profile persists in `harness/profiles/discord/`.
+
+Instagram is disabled by default. To enable both later, set
+`HARNESS_PLATFORMS=discord,instagram` in `.env` and run
+`--login --platforms discord,instagram`.
+
+Run:
+
+```
+harness/.venv/bin/python harness/run.py
+```
+
+The default is Discord only. `--platforms discord,instagram` enables both.
+
+Dry test one pass:
+
+```
+harness/.venv/bin/python harness/run.py --once --no-notify
+```
+
+## Policy
+
+Important: a direct request, plan, time/place question, money, deadline, safety,
+family, or someone waiting. The harness sends a macOS notification and leaves
+the message untouched.
+
+Casual: reactions, links, reels, banter, closed threads. Logged. No
+notification. With `--send`, `reply.py` can answer in the friend's lane.
+
+Ignore: bots, spam, system messages.
+
+The first poll looks back 30 minutes. After that, per-thread state means only
+newer messages are considered. Messages are never marked read.
+
+While an active conversation is open (the AI sent a reply in the last 30
+minutes), polling switches from 75-210 seconds to 20-45 seconds. Long breaks
+are skipped until the conversation goes quiet.
+
+## Auto-reply
+
+Auto-reply is off unless you start the daemon with `--send`. Without it, every
+casual reply is printed as a draft and nothing is sent.
+
+Which friends can get a reply is set by `HARNESS_REPLY_LANES`
+(default `friend4`). Messages from other lanes are still logged and
+triaged, but never answered.
+
+Even with `--send`, the harness only replies when all of these hold:
+
+- The message was triaged as casual, not important.
+- It is a 1:1 Discord DM, not a group.
+- The thread maps to a lane enabled in `HARNESS_REPLY_LANES`.
+- The message is not a closer ("ok", "cool", "night", "lol", an emoji-only
+  message).
+- The message is not a Discord reply to one of Ahsan's messages.
+- Ahsan has not sent anything in the thread in the last 10 minutes
+  (`HARNESS_REPLY_HANDS_OFF`).
+- The message is not a question or an invitation ("how's it going?", "you
+  coming tmr", "can you send that"). Set `HARNESS_REPLY_SKIP_QUESTIONS=0` to
+  allow those.
+- Ahsan has not already replied after it.
+- The message is under 15 minutes old.
+- The thread has not had a reply in the last 2 minutes.
+- Fewer than 6 replies have gone out in the last hour.
+- Links are read first. If the link cannot be read, no reply is sent.
+
+The reply is 1-3 messages, generated from the lane card, six real examples, two
+real bursts, the recent thread, and any link text. Sending waits 8-25 seconds
+first, then 0.9-2.2 seconds between a burst. Important messages never get an
+auto-reply. They are notified and left alone.
+
+### Proactive opener
+
+The dashboard can queue one opener for a dormant conversation. The daemon
+sends it only when all of these hold:
+
+- it was started with `--send`;
+- the harness is not paused and it is not quiet hours;
+- the episode is not stopped;
+- the conversation has not received a new message since the plan was made;
+- the plan is under 24 hours old.
+
+The lane registry is the `lanes` table. `add lane` in the dashboard registers a
+new person; new lanes start off. Lane auto-replies are controlled by the
+switches in the dashboard rail. The
+switch writes `state:reply:lanes`; `HARNESS_REPLY_LANES` only seeds the first
+run. A lane can be turned on or off while the harness is running.
+
+The dashboard holds one standing goal per lane. `set goal` drafts immediately,
+even into an active thread, because a draft cannot send itself. The automatic
+pass drafts after six hours of quiet, only between 9:00 and 23:00, and only
+when no other opener was made for that person in the last week.
+
+A Discord call message (type 3) in the thread clears the active goal with reason
+`call` and posts a macOS notification. The dashboard can also clear a goal by
+hand. The cleared row remains as a tombstone so the old proactive goal cannot
+steer a later reply.
+
+A paused thread is soft. When a new message arrives after the pause timestamp,
+the harness clears the pause, logs `auto-reopened`, and handles the message
+normally. An old stop does not silence the next conversation.
+
+A pause with source `human` is different. When Ahsan sends a message himself,
+the poll pauses the whole thread with source `human`. That pause is sticky: the
+next incoming message does not reopen it. Resume it from the conversation
+header. AI-sent messages are excluded, so the harness does not pause itself.
+
+A message sent by the harness is written to `thread_messages` as soon as the
+send succeeds, so the dashboard thread updates without waiting for a poll.
+
+### Images and links
+
+The poll stores Discord attachments and embeds with the message. Image
+attachments are downloaded and sent to the model as image parts; link text is
+fetched with `eval/link_reader.py` before the reply is generated. The same
+image path is used by the goal planner when the last message is recent.
+
+### Pace
+
+While a thread is hot, the poll fetches only that channel every 3 to 6 seconds.
+Other channels stay on the slower schedule. A typing indicator runs while the
+model generates, and the send delay is 1 to 4 seconds. The minimum gap between
+two AI replies in one thread is 20 seconds.
+
+The opener is stored in `replies` like any other AI message, so it carries the
+AI mark and the normal reply path takes over if the friend answers. One opener
+is allowed per episode every seven days. There is no automatic follow-up when
+nobody replies.
+
+Confirm a sent reply exists in the channel:
+
+```
+harness/.venv/bin/python harness/verify_channel.py <channel_id> <message_id>
+```
+
+Start with a dry pass:
+
+```
+harness/.venv/bin/python harness/run.py --once
+```
+
+Then enable sending:
+
+```
+harness/.venv/bin/python harness/run.py --send
+```
+
+## Dashboard
+
+A local console for this harness lives in `dashboard/`. Start it with:
+
+```
+python3 dashboard/server.py
+```
+
+It shows the live state, held messages, the full decision log, lane counts, and
+the log tail. The pause button writes `control:paused`, which this daemon checks
+between polls and while it sleeps. Nothing else is writable from the page.
+
+## Logs
+
+The harness writes two local files:
+
+- `harness/logs/harness.log` — readable startup, login, poll, decision, draft,
+  send, skip, backoff, and error lines.
+- `harness/logs/events.jsonl` — one JSON event per poll, decision, draft, send,
+  skip, or error.
+
+Tail them while it runs:
+
+```
+tail -f harness/logs/harness.log
+tail -f harness/logs/events.jsonl
+```
+
+Set `HARNESS_LOG_LEVEL=DEBUG` or pass `--log-level DEBUG` for more detail.
+Tokens and cookies are never logged. Message text is truncated in the event
+stream.
+
+## Model
+
+`triage.py` uses `deepseek-v4.1-flash` with a JSON-only rubric. Set
+`OPENCODE_API_KEY` in `.env` to use a key directly. If it is absent, the
+harness reads the active OpenCode Go credential from the local database. No key
+is written to the harness database or logs.
+
+## Risks
+
+Platform automation is against the terms of service for both Instagram and
+Discord. The harness avoids the patterns most likely to look like a bot
+(fixed cadence, concurrency, aggressive polling, sending), but it cannot make
+automation acceptable to the platforms. Use it on your own account, at your own
+risk. Discord's official bot API cannot read existing friend DMs; a bot token
+would not solve that.
+
+Message text goes to the model API for triage. If that is not acceptable, swap
+`triage.py` for a local model.

@@ -1,0 +1,19 @@
+.env
+__pycache__/
+*.pyc
+.DS_Store
+eval/runs/
+harness/.venv/
+harness/profiles/
+harness/harness.db
+harness/notifications.log
+harness/__pycache__/
+harness/sources/__pycache__/
+eval/.cache/
+harness/logs/
+
+# Cached Discord attachments (private)
+harness/media/
+
+# Design review screenshots (generated)
+.impeccable/review/

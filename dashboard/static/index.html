@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Dispatch · DM harness</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("dispatch-theme");
+        const system = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = saved || system;
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <h1 class="visually-hidden">Dispatch</h1>
+  <a class="skip" href="#threads">Skip to threads</a>
+
+  <header class="statusbar">
+    <div class="bar-inner">
+      <button class="brand" id="home" type="button" aria-label="All lanes">
+        <span class="wordmark">Dispatch</span>
+        <span class="brand-sub">DM harness</span>
+      </button>
+      <div class="statusline">
+        <span class="state" id="state" aria-live="polite">
+          <span class="mark" aria-hidden="true"></span>
+          <span id="state-text">connecting</span>
+        </span>
+        <span class="meta" id="last-poll">last poll &mdash;</span>
+        <span class="meta" id="platforms">&mdash;</span>
+        <span class="meta" id="mode">&mdash;</span>
+        <button id="theme" class="button" type="button" aria-label="Switch to dark theme">dark</button>
+        <button id="pause" class="button" type="button" disabled>pause</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <aside class="lanes" aria-label="Lanes">
+      <h2 class="label">Lanes</h2>
+      <nav id="lane-list" class="lane-list"></nav>
+      <p class="lane-note" id="lane-note"></p>
+      <button id="lane-add-shortcut" class="quiet-link lane-add-shortcut" type="button">lane onboarding</button>
+    </aside>
+
+    <section class="workarea">
+      <nav class="viewbar" id="viewbar" aria-label="View">
+        <button class="viewtab" data-view="board" aria-pressed="true" type="button">Board</button>
+        <button class="viewtab" data-view="lanes" aria-pressed="false" type="button">Lane settings</button>
+      </nav>
+
+      <section class="board" id="board">
+        <p class="error" id="error" hidden role="alert"></p>
+
+        <section class="panel needs" id="needs" hidden>
+          <div class="panel-head">
+            <h2>Needs you</h2>
+            <span class="count" id="needs-count"></span>
+          </div>
+          <div id="needs-list" class="needs-list"></div>
+        </section>
+
+        <section class="panel" id="threads">
+          <div class="panel-head">
+            <h2>Threads</h2>
+            <span class="count" id="threads-count"></span>
+          </div>
+          <div id="thread-list" class="thread-list"></div>
+          <button id="show-old" class="quiet-link thread-old" type="button" hidden></button>
+        </section>
+
+        <section class="panel" id="goals">
+          <div class="panel-head">
+            <h2>Lane goals</h2>
+            <div class="panel-tools">
+              <span class="count" id="goals-count"></span>
+              <button id="lane-new-toggle" class="quiet-link" type="button">lane onboarding</button>
+            </div>
+          </div>
+          <p id="goal-done" class="goal-done" hidden></p>
+          <div id="goal-list" class="goal-list"></div>
+        </section>
+
+        <details class="panel log-panel" id="decisions">
+          <summary>
+            <span>Decisions</span>
+            <span class="count" id="log-count"></span>
+          </summary>
+          <div class="log-body">
+            <div class="feed-head">
+              <div class="filters" role="group" aria-label="Filter by outcome">
+                <button class="filter" data-kind="" aria-pressed="true">All</button>
+                <button class="filter" data-kind="held" aria-pressed="false">Held</button>
+                <button class="filter" data-kind="replied" aria-pressed="false">Replied</button>
+                <button class="filter" data-kind="skipped" aria-pressed="false">Skipped</button>
+              </div>
+              <label class="search">
+                <span class="visually-hidden">Search messages</span>
+                <input id="search" type="search" placeholder="search text or friend" autocomplete="off" spellcheck="false">
+              </label>
+            </div>
+            <div class="newbar" id="newbar" hidden>
+              <button id="newbutton" class="button" type="button">new activity</button>
+            </div>
+            <div id="feed" class="feed" aria-busy="true"></div>
+            <p class="empty" id="empty" hidden></p>
+            <button id="feed-more" class="quiet-link feed-more" type="button" hidden>show more</button>
+          </div>
+        </details>
+      </section>
+
+      <section class="lane-settings" id="lane-settings" hidden>
+        <div class="settings-head">
+          <div>
+            <h2>Lane settings</h2>
+            <p>Behavior, interests, and voice for each person.</p>
+          </div>
+          <button id="onboard-toggle" class="button" type="button">Lane onboarding</button>
+        </div>
+
+        <form id="onboard-form" class="onboard-form" hidden>
+          <div class="onboard-head">
+            <h3>Lane onboarding</h3>
+            <p>Pick a thread. The scan reads the conversation and fills the profile.</p>
+          </div>
+          <div class="onboard-grid">
+            <label>Thread
+              <select id="onboard-thread"></select>
+            </label>
+            <label>Name
+              <input name="name" placeholder="Kaida" required autocomplete="off">
+            </label>
+            <label>Key
+              <input name="key" placeholder="optional slug" autocomplete="off">
+            </label>
+            <label>Aliases
+              <input name="aliases" placeholder="comma separated" autocomplete="off">
+            </label>
+          </div>
+          <div class="onboard-actions">
+            <button class="button" type="submit">onboard lane</button>
+            <button id="onboard-cancel" class="quiet-link" type="button">cancel</button>
+            <span id="onboard-status"></span>
+          </div>
+        </form>
+
+        <div class="profile-card" id="profile-card">
+          <div class="profile-head">
+            <div>
+              <p class="label">Profile</p>
+              <h3 id="profile-name">—</h3>
+              <p id="profile-status">Select a lane.</p>
+            </div>
+            <button id="profile-switch" class="lane-switch" type="button" role="switch" aria-checked="false">off</button>
+          </div>
+          <div id="profile-scanline" class="profile-scanline" hidden></div>
+
+          <form id="profile-form">
+            <div class="profile-grid">
+              <label>Name
+                <input name="name" autocomplete="off">
+              </label>
+              <label>Aliases
+                <input name="aliases" autocomplete="off">
+              </label>
+            </div>
+            <div class="profile-grid wide">
+              <label>Tone
+                <textarea name="tone" rows="2" placeholder="e.g. casual, short, warm"></textarea>
+              </label>
+              <label>Avoid
+                <textarea name="avoid" rows="2" placeholder="e.g. formal tone, long replies"></textarea>
+              </label>
+            </div>
+
+            <div class="tag-block">
+              <label class="tag-field">Traits
+                <input name="traits" placeholder="e.g. curious, direct, dry">
+                <span class="tag-preview" data-preview="traits"></span>
+              </label>
+              <label class="tag-field">Interests
+                <input name="interests" placeholder="e.g. robotics, cad models, essay writing">
+                <span class="tag-preview" data-preview="interests"></span>
+              </label>
+              <label class="tag-field">Keywords
+                <input name="keywords" placeholder="e.g. phrases they use">
+                <span class="tag-preview" data-preview="keywords"></span>
+              </label>
+            </div>
+
+            <div class="profile-grid wide">
+              <label>Style card
+                <textarea name="card" rows="4" placeholder="How this person texts, what to talk about, what to avoid."></textarea>
+              </label>
+              <label>Notes
+                <textarea name="notes" rows="3" placeholder="Anything the scan should not infer."></textarea>
+              </label>
+            </div>
+
+            <div class="profile-actions">
+              <button class="button" type="submit">save profile</button>
+              <button id="profile-scan" class="button" type="button">scan conversation</button>
+              <button id="profile-toggle" class="quiet-link" type="button">turn auto-replies on</button>
+              <span id="profile-message" class="proactive-note"></span>
+            </div>
+          </form>
+
+          <div id="scan-questions" class="scan-questions" hidden>
+            <h4>Questions to fill gaps</h4>
+            <div id="scan-question-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="conversation" id="conversation" hidden>
+        <header class="conv-head">
+          <button id="conv-back" class="button" type="button">back</button>
+          <div class="conv-title">
+            <h2 id="conv-title">Thread</h2>
+            <p class="conv-meta" id="conv-meta"></p>
+            <button id="conv-goal" class="conv-goal" type="button" hidden></button>
+          </div>
+          <div class="conv-actions">
+            <button id="conv-ai" class="button" type="button">let AI take over</button>
+            <button id="conv-stop" class="button" type="button">pause AI here</button>
+          </div>
+        </header>
+
+        <div id="proactive-card" class="proactive-card" hidden>
+          <p class="proactive-plan" id="proactive-plan"></p>
+          <p class="proactive-message" id="proactive-message"></p>
+          <div class="proactive-actions" id="proactive-actions"></div>
+        </div>
+        <p class="proactive-note" id="proactive-note" hidden></p>
+
+        <div id="conv-body" class="conv-body"></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <details id="logbox">
+      <summary>Harness log</summary>
+      <pre id="logtail" tabindex="0"></pre>
+    </details>
+    <p class="foot-note">The dashboard queues DMs; the harness sends them. Pause stops polling. There is no login on the LAN.</p>
+  </footer>
+
+  <script src="/app.js?v=settings1"></script>
+</body>
+</html>
