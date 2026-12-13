@@ -892,6 +892,14 @@ def set_thread_paused(thread_id, paused, source="manual"):
                  updated_at = current_timestamp""",
             (thread_id, 1 if paused else 0, source[:20]),
         )
+        if paused or source == "human":
+            db.execute(
+                """update thread_controls
+                   set hyper = 0, hyper_started_at = null,
+                       updated_at = current_timestamp
+                   where thread_id = ?""",
+                (thread_id,),
+            )
 
 
 def paused_source(thread_id):

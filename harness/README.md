@@ -142,7 +142,8 @@ with AI set a one-shot forced reply for the newest incoming message. For that
 one message the harness ignores the stale, superseded, minimum-gap, hourly-cap,
 hands-off, direct-reply, and question gates. It still refuses to duplicate an
 existing reply. The forced request is stored in `forced_replies` so a harness
-restart does not lose it.
+restart does not lose it. Resume and takeover also clear the global harness
+pause, because the explicit action is meant to produce a reply now.
 
 Hyper mode is an explicit per-thread switch, off by default. It is for one
 person and one conversation, not a lane.
