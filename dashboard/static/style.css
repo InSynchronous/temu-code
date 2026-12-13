@@ -1744,6 +1744,16 @@ button { cursor: pointer; }
   white-space: nowrap;
 }
 
+.persona-hint {
+  margin: -12px 0 22px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+.persona-hint strong {
+  font-weight: 600;
+  color: var(--ink);
+}
 .clone-form {
   margin-bottom: 26px;
   padding: 18px;
