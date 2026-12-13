@@ -45,7 +45,12 @@ The server uses stdio. `DISPATCH_URL` defaults to `http://127.0.0.1:8789`.
 | `list_needs` | held messages that need a human |
 | `list_decisions` | decision log with reasons |
 | `list_goals` | per-lane goals, active or done |
-| `set_goal` | save a lane goal and draft one opener |
+| `set_goal` | save a lane goal and draft one opener; accepts persistent advice |
+| `list_advice` | persistent planning notes for a lane or thread |
+| `add_advice` | save a lasting goal note |
+| `delete_advice` | forget an advice note |
+| `regenerate_opener` | rewrite a draft, optionally with advice |
+| `set_hyper` | start or stop fast back-and-forth mode on one thread |
 | `complete_goal` | clear a finished lane goal |
 | `clear_goal` | clear a lane goal |
 | `queue_opener` | queue a draft (requires `confirm: true`) |
@@ -72,6 +77,7 @@ next generated reply or opener.
 - `dispatch://goals`
 - `dispatch://needs`
 - `dispatch://personas`
+- `dispatch://advice`
 - `dispatch://conversation/{thread_id}`
 
 ## Connect

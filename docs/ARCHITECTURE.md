@@ -115,7 +115,8 @@ One SQLite database: `harness/harness.db`.
   historical Discord export was imported here, about 6,300 messages across five
   lanes.
 - `thread_controls`: per-episode controls, keyed by episode ID. Columns are
-  paused and ai.
+  paused, ai, source, and the hyper session fields (`hyper`, `hyper_turns`,
+  `hyper_max_turns`, `hyper_max_minutes`, `hyper_started_at`).
 
 The poll turns Discord call messages (type 3) into `[call]` rows and clears the
 active standing goal with reason `call`. Images are downloaded once into
@@ -132,6 +133,14 @@ openers. `/api/standing` accepts `done: true` for a manual close.
 Lane switches write `state:reply:lanes` through `POST /api/lane`. The harness
 reads that state before every reply, so a switch takes effect on the next
 message without a restart. `.env` only seeds the first set.
+
+Hyper mode is stored on the DM thread, not the episode. `hot_thread` prioritizes
+the hyper thread, so the Discord poll watches only that channel at 2-4 second
+intervals. `preflight` and `maybe_reply` read the same row: they allow questions
+and direct replies to the AI once the AI has spoken recently, use a 2 second
+per-thread gap, and replace the global 6/hour cap with a 60/hour per-thread cap.
+Each sent turn increments `hyper_turns`; the session stops at the configured
+turn or time limit, on a closer, or when a human message pauses the thread.
 
 The active voice is read from `personas` by `harness/reply.py` for every
 generated reply. When the row is `ahsan` (kind `self`) the existing per-lane
@@ -172,6 +181,11 @@ the same image path when the last message is under two hours old.
   `POST /api/lane/analyze` reads up to 30 thread messages and returns tags,
   tone, avoid, and questions. The reply and proactive prompts include the
   saved profile block.
+- `advice`: persistent notes for goal planning. lane, thread_id, text, source,
+  active, created_at. The planner includes all matching notes in its prompt.
+  A note added during goal creation or draft regeneration is saved here.
+- `proactive` now carries `revision` and `advice`. Regenerating updates the
+  same draft row, increments the revision, and leaves the status `draft`.
 - `personas`: switchable voices. key, name, kind (`self` or `friend`), source
   (`export`, `thread`, `text`, `manual`), source_ref, card, traits, interests,
   keywords, tone, avoid, notes, stats JSON, samples JSON, active, onboarded.

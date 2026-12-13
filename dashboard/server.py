@@ -135,6 +135,28 @@ def persona_public(row, include_samples=True):
     return item
 
 
+def advice_public(row):
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "lane": row.get("lane") or "",
+        "thread_id": row.get("thread_id") or "",
+        "text": row.get("text") or "",
+        "source": row.get("source") or "manual",
+        "created_at": iso(row.get("created_at")),
+    }
+
+
+def lane_for_thread(thread_id):
+    with store.conn() as db:
+        row = db.execute(
+            "select max(thread_name) from thread_messages where thread_id = ?",
+            (thread_id,),
+        ).fetchone()
+    return replygen.friend_for((row[0] if row else "") or "") or ""
+
+
 def touch_dashboard(thread_id=None):
     global _TOUCH_AT
     if thread_id:
@@ -261,6 +283,10 @@ def status():
         "last_poll": (last_poll or {}).get("time"),
         "last_message": iso(last_message),
         "persona": persona_public(store.active_persona(), include_samples=False),
+        "hyper": (
+            store.thread_hyper(store.hyper_thread())
+            if store.hyper_thread() else None
+        ),
         "counts": counts,
     }
 
@@ -468,8 +494,19 @@ def thread_summaries(limit=30):
             )
         }
         controls = {
-            row["thread_id"]: {"paused": bool(row["paused"]), "ai": bool(row["ai"])}
-            for row in conn.execute("select thread_id, paused, ai from thread_controls")
+            row["thread_id"]: {
+                "paused": bool(row["paused"]),
+                "ai": bool(row["ai"]),
+                "hyper": bool(row["hyper"]),
+                "hyper_turns": int(row["hyper_turns"] or 0),
+                "hyper_max_turns": int(row["hyper_max_turns"] or 24),
+                "hyper_max_minutes": int(row["hyper_max_minutes"] or 30),
+            }
+            for row in conn.execute(
+                """select thread_id, paused, ai, hyper, hyper_turns,
+                          hyper_max_turns, hyper_max_minutes
+                   from thread_controls"""
+            )
         }
         groups = {
             row["thread_id"]: bool(row["grp"])
@@ -519,6 +556,9 @@ def thread_summaries(limit=30):
             "active": active,
             "paused": paused,
             "ai": ai_on,
+            "hyper": bool(control.get("hyper", False)),
+            "hyper_turns": control.get("hyper_turns", 0),
+            "hyper_max_turns": control.get("hyper_max_turns", 24),
             "current": ep["current"],
             "stale": (now - (epoch(ep["end"]) or now)) > stale_hours * 3600,
         })
@@ -629,6 +669,7 @@ def conversation(thread_id, start=None, at=None):
         "paused": paused,
         "paused_source": paused_source,
         "ai": ai_on,
+        "hyper": store.thread_hyper(thread_id),
         "active": active,
         "standing": standing_public(thread_id),
         "messages": messages,
@@ -647,7 +688,10 @@ def proactive_public(row):
         "plan": row["plan"],
         "message": row["message"],
         "status": row["status"],
+        "revision": row.get("revision") or 1,
+        "advice": row.get("advice") or "",
         "created_at": iso(row["created_at"]),
+        "updated_at": iso(row.get("updated_at")),
         "sent_at": iso(row["sent_at"]),
         "sent_id": row["sent_id"],
         "error": row["error"],
@@ -675,7 +719,7 @@ def standing_public(thread_id):
     }
 
 
-def plan_proactive(thread_id, start, goal, force=False):
+def plan_proactive(thread_id, start, goal, force=False, advice="", regenerate_id=None):
     goal = (goal or "").strip()
     if not goal:
         raise ValueError("Give it a goal.")
@@ -693,7 +737,7 @@ def plan_proactive(thread_id, start, goal, force=False):
         raise ValueError("Turn AI on for this conversation first.")
 
     existing = store.proactive_for(conv["episode_id"])
-    if existing:
+    if existing and not regenerate_id:
         if existing["status"] in ("draft", "queued"):
             return proactive_public(existing)
         if existing["status"] == "sent" and not force:
@@ -725,6 +769,12 @@ def plan_proactive(thread_id, start, goal, force=False):
             links = replygen.read_many(urls, limit=2)
             if any(link.get("ok") for link in links):
                 link_block = "\n" + replygen.format_links(links) + "\n"
+    advice_text = store.advice_block(conv.get("lane") or friend, thread_id)
+    advice_block = (
+        "Advice from past sessions. Follow it. Do not quote it back:\n"
+        f"{advice_text}\n\n"
+        if advice_text else ""
+    )
     style_path = ROOT / "eval" / "style" / "proactive.md"
     proactive_style = style_path.read_text().strip() if style_path.exists() else ""
     if cloned:
@@ -736,6 +786,7 @@ def plan_proactive(thread_id, start, goal, force=False):
             "A ping gets a reply. It does not invite anyone anywhere.\n\n"
             f"{personas.profile_block(active)}\n\n"
             f"{replygen.profile_block(friend)}\n\n"
+            f"{advice_block}"
             f"The last message was {hours:.1f} hours ago.\n"
             f"Recent conversation, oldest first:\n{context}\n"
             f"{link_block}\n"
@@ -756,6 +807,7 @@ def plan_proactive(thread_id, start, goal, force=False):
             "A ping gets a reply. It does not invite anyone anywhere.\n\n"
             f"{lane}\n\n"
             f"{replygen.profile_block(friend)}\n\n"
+            f"{advice_block}"
             f"{proactive_style}\n\n"
             "Examples of Ahsan opening a conversation:\n"
             "wyd rn\nu around today\nyo u free later\nu busy today or nah\nwhat u on rn\n\n"
@@ -797,8 +849,12 @@ def plan_proactive(thread_id, start, goal, force=False):
     message = " ".join((parsed.get("message") or "").split())[:500]
     if not message:
         raise ValueError("The model returned an empty opener.")
+    if regenerate_id:
+        row = store.update_proactive_draft(regenerate_id, plan, message, advice)
+        return proactive_public(row)
     store.save_proactive(
-        conv["episode_id"], thread_id, conv.get("name") or "", goal, plan, message
+        conv["episode_id"], thread_id, conv.get("name") or "", goal, plan, message,
+        advice=advice,
     )
     return proactive_public(store.proactive_for(conv["episode_id"]))
 
@@ -1039,6 +1095,8 @@ class Handler(SimpleHTTPRequestHandler):
                     self.send_json({"items": exceptions(activity())})
                 elif parsed.path == "/api/lanes":
                     self.send_json({"items": lanes(activity())})
+                elif parsed.path == "/api/advice":
+                    self.send_json({"items": [advice_public(row) for row in store.all_advice()]})
                 elif parsed.path == "/api/personas":
                     items = [persona_public(row) for row in store.personas()]
                     active = next((item for item in items if item["active"]), None)
@@ -1093,7 +1151,9 @@ class Handler(SimpleHTTPRequestHandler):
                                "/api/lane/update", "/api/lane/analyze",
                                "/api/personas/scan", "/api/personas/draft",
                                "/api/personas/preview", "/api/personas/save",
-                               "/api/personas/activate", "/api/personas/delete"):
+                               "/api/personas/activate", "/api/personas/delete",
+                               "/api/advice", "/api/advice/delete", "/api/hyper",
+                               "/api/proactive/regenerate"):
             self.send_json({"error": "not found"}, 404)
             return
         if not self.origin_ok():
@@ -1270,6 +1330,105 @@ class Handler(SimpleHTTPRequestHandler):
                 "active": next((item for item in items if item["active"]), None),
             })
             return
+        if parsed.path == "/api/advice":
+            text = str(body.get("text") or "").strip()
+            lane = str(body.get("lane") or "").strip().lower()
+            thread_id = str(body.get("thread_id") or "").strip()
+            if not lane and thread_id:
+                lane = lane_for_thread(thread_id)
+            try:
+                row = store.add_advice(
+                    text, lane, thread_id, str(body.get("source") or "manual")
+                )
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, 400)
+                return
+            self.send_json({
+                "item": advice_public(row),
+                "items": [advice_public(item) for item in store.all_advice()],
+            })
+            return
+        if parsed.path == "/api/advice/delete":
+            advice_id = body.get("id")
+            if not isinstance(advice_id, int):
+                self.send_json({"error": "id required"}, 400)
+                return
+            store.delete_advice(advice_id)
+            self.send_json({"items": [advice_public(item) for item in store.all_advice()]})
+            return
+        if parsed.path == "/api/hyper":
+            thread_id = str(body.get("thread_id") or "").strip()
+            if not thread_id:
+                self.send_json({"error": "thread_id required"}, 400)
+                return
+            if not isinstance(body.get("enabled"), bool):
+                self.send_json({"error": "enabled must be true or false"}, 400)
+                return
+            conv = conversation(thread_id)
+            if not conv.get("messages"):
+                self.send_json({"error": "unknown conversation"}, 400)
+                return
+            if conv.get("bucket") == "group":
+                self.send_json({"error": "group conversations are read-only"}, 400)
+                return
+            if body["enabled"]:
+                if not conv.get("current"):
+                    self.send_json({"error": "open the current conversation"}, 400)
+                    return
+                if conv.get("paused"):
+                    self.send_json({"error": "resume this chat before starting hyper"}, 400)
+                    return
+            try:
+                hyper = store.set_thread_hyper(
+                    thread_id,
+                    body["enabled"],
+                    body.get("max_turns") or 24,
+                    body.get("max_minutes") or 30,
+                )
+            except (TypeError, ValueError) as exc:
+                self.send_json({"error": str(exc)}, 400)
+                return
+            if body["enabled"]:
+                store.set_hot(thread_id)
+            self.send_json({"thread_id": thread_id, "hyper": hyper})
+            return
+        if parsed.path == "/api/proactive/regenerate":
+            row_id = body.get("id")
+            if not isinstance(row_id, int):
+                self.send_json({"error": "id required"}, 400)
+                return
+            row = store.proactive_by_id(row_id)
+            if not row:
+                self.send_json({"error": "not found"}, 404)
+                return
+            if row["status"] != "draft":
+                self.send_json({"error": "only a draft can be regenerated"}, 400)
+                return
+            advice = str(body.get("advice") or "").strip()
+            if advice:
+                store.add_advice(
+                    advice, lane_for_thread(row["thread_id"]), row["thread_id"],
+                    "regenerate",
+                )
+            start = ""
+            if "@" in (row.get("episode_id") or ""):
+                start = row["episode_id"].split("@", 1)[1]
+            try:
+                item = plan_proactive(
+                    row["thread_id"], start, row["goal"],
+                    force=True, advice=advice, regenerate_id=row_id,
+                )
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, 400)
+                return
+            except Exception as exc:  # noqa: BLE001
+                self.send_json({"error": f"regenerate failed: {exc}"}, 502)
+                return
+            self.send_json({
+                "item": item,
+                "advice": [advice_public(a) for a in store.all_advice()],
+            })
+            return
         if parsed.path == "/api/lane/new":
             try:
                 row = store.add_lane(
@@ -1326,10 +1485,14 @@ class Handler(SimpleHTTPRequestHandler):
             else:
                 current.discard(lane)
             store.set_state("reply:lanes", ",".join(sorted(current)))
+            stopped = None
+            if not body["enabled"]:
+                stopped = store.stop_hyper_for_lane(lane)
             self.send_json({
                 "lane": lane,
                 "enabled": body["enabled"],
                 "reply_lanes": sorted(current),
+                "hyper_stopped": stopped,
             })
             return
         if parsed.path == "/api/standing":
@@ -1370,12 +1533,21 @@ class Handler(SimpleHTTPRequestHandler):
             thread_id = str(body.get("thread_id") or "")
             start = str(body.get("start") or "")
             goal = str(body.get("goal") or "")
+            advice = str(body.get("advice") or "").strip()
             watch = str(body.get("mode") or "once") == "watch"
             force = bool(body.get("force"))
             try:
                 if watch and thread_id and goal.strip():
                     store.save_standing_goal(thread_id, goal, True)
-                item = plan_proactive(thread_id, start, goal, force=force)
+                if advice and thread_id:
+                    lane_key = lane_for_thread(thread_id)
+                    existing_advice = {
+                        row["text"].strip().lower()
+                        for row in store.advice_for(lane_key, thread_id)
+                    }
+                    if advice.lower() not in existing_advice:
+                        store.add_advice(advice, lane_key, thread_id, "goal")
+                item = plan_proactive(thread_id, start, goal, force=force, advice=advice)
             except ValueError as exc:
                 if watch and store.standing_goal(thread_id):
                     self.send_json({
@@ -1428,7 +1600,9 @@ class Handler(SimpleHTTPRequestHandler):
                     self.send_json({"error": "paused must be true or false"}, 400)
                     return
                 store.set_thread_paused(thread_id, body["paused"])
-                if not body["paused"]:
+                if body["paused"]:
+                    store.stop_hyper(thread_id, "paused")
+                else:
                     store.clear_episode_controls(thread_id)
                 changed = True
             if "ai" in body:
@@ -1438,6 +1612,8 @@ class Handler(SimpleHTTPRequestHandler):
                 store.set_thread_ai(thread_id, body["ai"])
                 if body["ai"]:
                     store.clear_episode_controls(thread_id)
+                else:
+                    store.stop_hyper(thread_id, "ai off")
                 changed = True
             if not changed:
                 self.send_json({"error": "paused or ai required"}, 400)

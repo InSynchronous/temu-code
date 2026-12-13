@@ -322,6 +322,17 @@ says so; when the last message is older than the 15-minute reply window it says
 `last message too old for auto-reply`. That line exists because the most common
 "why did nothing happen" is one of those two states.
 
+An active goal form carries a second line for persistent advice. Saved advice
+appears as small chips with an `×`; the planner receives every chip on the next
+draft. The opener draft card has its own advice field and `regenerate`, which
+rewrites the same draft and bumps its revision without sending.
+
+The conversation header has a Hyper bar. `start hyper` opens two fields, turns
+and minutes, and the bar then shows `3/24 turns · 18m left`. The thread row
+carries a small `hyper` badge. Starting another session stops the first. A human
+message, pause, closer, lane off, or limit ends it. `stop hyper` is always one
+click.
+
 `Personas` is the third tab. It leads with a bordered Active Voice card, then a
 two-column layout: a narrow voice list and a profile. Each clone shows its
 sample count, source, and an `active` badge. A clone profile carries the same

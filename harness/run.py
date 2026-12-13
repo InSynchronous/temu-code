@@ -140,11 +140,12 @@ PLAN_RE = re.compile(
 )
 
 
-def block_reason(row, recent):
+def block_reason(row, recent, hyper=False):
     ai_parent = bool(row.get("reply_to_ai"))
     if not ai_parent and len(recent) >= 2 and recent[-2].get("ai"):
         ai_parent = True
-    if row.get("reply_to_me") and not ai_parent:
+    ai_recent = ai_parent or any(item.get("ai") for item in recent[-5:])
+    if row.get("reply_to_me") and not ai_parent and not (hyper and ai_recent):
         return "reply to you"
     window = float(setting("HARNESS_REPLY_HANDS_OFF", "600"))
     for item in reversed(recent):
@@ -155,7 +156,11 @@ def block_reason(row, recent):
             return "you're in the thread"
         break
     text = (row.get("text") or "").strip()
-    if not ai_parent and setting("HARNESS_REPLY_SKIP_QUESTIONS", "1") not in ("0", "false", "no"):
+    if (
+        not ai_parent
+        and not (hyper and ai_recent)
+        and setting("HARNESS_REPLY_SKIP_QUESTIONS", "1") not in ("0", "false", "no")
+    ):
         if "?" in text or PLAN_RE.search(text.lower()):
             return "question for you"
     return None
@@ -195,10 +200,13 @@ def maybe_reply(row, source, send):
     if row.get("is_group"):
         return
     episode = store.episode_key(row["thread_id"], row.get("ts"))
+    hyper = store.thread_hyper(row["thread_id"])
+    hyper_on = bool(hyper.get("enabled"))
     if not (
         replygen.reply_enabled(row.get("thread_name"))
         or store.thread_ai_enabled(row["thread_id"])
         or store.thread_ai_enabled(episode)
+        or hyper_on
     ):
         return
     stop = stop_reason(row)
@@ -214,7 +222,7 @@ def maybe_reply(row, source, send):
     if recent and recent[-1].get("who") == "me" and not recent[-1].get("ai"):
         skip_reply(row, "user replied")
         return
-    reason = block_reason(row, recent)
+    reason = block_reason(row, recent, hyper=hyper_on)
     if reason:
         skip_reply(row, reason)
         return
@@ -231,10 +239,19 @@ def maybe_reply(row, source, send):
         skip_reply(row, "stale", f"{age:.0f}s")
         return
     last = store.last_reply(row["thread_id"])
-    if last and time.time() - parse_time(last) < float(setting("HARNESS_REPLY_MIN_GAP", "20")):
+    gap = float(setting("HARNESS_HYPER_MIN_GAP", "2")) if hyper_on else float(
+        setting("HARNESS_REPLY_MIN_GAP", "20")
+    )
+    if last and time.time() - parse_time(last) < gap:
         skip_reply(row, "thread gap")
         return
-    if store.replies_last_hour() >= int(setting("HARNESS_REPLY_MAX_HOUR", "6")):
+    if hyper_on:
+        if store.replies_last_hour(row["thread_id"]) >= int(
+            setting("HARNESS_HYPER_MAX_HOUR", "60")
+        ):
+            skip_reply(row, "hyper cap")
+            return
+    elif store.replies_last_hour() >= int(setting("HARNESS_REPLY_MAX_HOUR", "6")):
         skip_reply(row, "hourly cap")
         return
 
@@ -254,7 +271,11 @@ def maybe_reply(row, source, send):
         if typing_thread:
             typing_thread.join(timeout=3)
 
-    messages = replygen.generate(row, goal=store.active_goal(row["thread_id"]))
+    messages = replygen.generate(
+        row,
+        goal=store.active_goal(row["thread_id"]),
+        hyper=hyper_on,
+    )
     if not messages:
         end_typing()
         return
@@ -266,8 +287,12 @@ def maybe_reply(row, source, send):
         end_typing()
         return
 
-    delay_min = float(setting("HARNESS_REPLY_DELAY_MIN", "1"))
-    delay_max = float(setting("HARNESS_REPLY_DELAY_MAX", "4"))
+    if hyper_on:
+        delay_min = float(setting("HARNESS_HYPER_DELAY_MIN", "0.8"))
+        delay_max = float(setting("HARNESS_HYPER_DELAY_MAX", "1.8"))
+    else:
+        delay_min = float(setting("HARNESS_REPLY_DELAY_MIN", "1"))
+        delay_max = float(setting("HARNESS_REPLY_DELAY_MAX", "4"))
     time.sleep(random.uniform(delay_min, delay_max))
     end_typing()
 
@@ -289,11 +314,24 @@ def maybe_reply(row, source, send):
             return
         sent.append(str(result.get("id") or ""))
         store.add_sent_message(row["thread_id"], row.get("thread_name"), result.get("id"), text)
-        time.sleep(random.uniform(0.9, 2.2))
+        pause = (0.45, 1.1) if hyper_on else (0.9, 2.2)
+        time.sleep(random.uniform(*pause))
     store.save_reply(row["id"], row["thread_id"], joined, "sent", ",".join(sent))
     log.info("SENT %s: %s", row["thread_name"], joined)
     logsetup.event("sent", message_id=row["id"], platform=row["platform"],
                    thread=row["thread_name"], text=joined, sent_ids=sent)
+    if hyper_on:
+        store.set_hot(row["thread_id"])
+        turn = store.increment_hyper_turn(row["thread_id"])
+        logsetup.event(
+            "hyper_turn",
+            thread_id=row["thread_id"],
+            thread=row["thread_name"],
+            turns=turn["turns"],
+            ended=turn["ended"],
+        )
+        if turn["ended"]:
+            log.info("HYPER ENDED %s at %s turns", row["thread_name"], turn["turns"])
 
 
 def preflight(row):
@@ -303,10 +341,13 @@ def preflight(row):
     if row.get("is_group"):
         return "group thread"
     episode = store.episode_key(row["thread_id"], row.get("ts"))
+    hyper = store.thread_hyper(row["thread_id"])
+    hyper_on = bool(hyper.get("enabled"))
     if not (
         replygen.reply_enabled(row.get("thread_name"))
         or store.thread_ai_enabled(row["thread_id"])
         or store.thread_ai_enabled(episode)
+        or hyper_on
     ):
         return "lane off"
     stop = stop_reason(row)
@@ -322,11 +363,13 @@ def preflight(row):
         return "user replied"
     if recent and (recent[-1].get("text") or "").strip() != (row.get("text") or "").strip():
         return "superseded"
-    reason = block_reason(row, recent)
+    reason = block_reason(row, recent, hyper=hyper_on)
     if reason:
         return reason
     text = row.get("text") or ""
     if replygen.is_closer(text):
+        if hyper_on:
+            store.stop_hyper(row["thread_id"], "closer")
         return "closer"
     if ("http://" in text or "https://" in text) and setting("HARNESS_REPLY_LINKS", "1") in ("0", "false", "no"):
         return "links disabled"
@@ -334,9 +377,17 @@ def preflight(row):
     if age > float(setting("HARNESS_REPLY_MAX_AGE", "300")):
         return "stale"
     last = store.last_reply(row["thread_id"])
-    if last and time.time() - parse_time(last) < float(setting("HARNESS_REPLY_MIN_GAP", "20")):
+    gap = float(setting("HARNESS_HYPER_MIN_GAP", "2")) if hyper_on else float(
+        setting("HARNESS_REPLY_MIN_GAP", "20")
+    )
+    if last and time.time() - parse_time(last) < gap:
         return "thread gap"
-    if store.replies_last_hour() >= int(setting("HARNESS_REPLY_MAX_HOUR", "6")):
+    if hyper_on:
+        if store.replies_last_hour(row["thread_id"]) >= int(
+            setting("HARNESS_HYPER_MAX_HOUR", "60")
+        ):
+            return "hyper cap"
+    elif store.replies_last_hour() >= int(setting("HARNESS_REPLY_MAX_HOUR", "6")):
         return "hourly cap"
     return None
 
@@ -408,6 +459,8 @@ def send_proactive(source, send):
 
 def active_conversation():
     try:
+        if store.hyper_thread():
+            return True
         if store.recent_ai_reply(int(setting("HARNESS_ACTIVE_WINDOW", "600"))):
             return True
         if store.hot_thread():
@@ -516,7 +569,7 @@ def main():
                 if time.time() < backoff_until:
                     nap(30)
                     continue
-                if quiet_now():
+                if quiet_now() and not store.hyper_thread():
                     nap(240, interrupt=False)
                     continue
                 source = random.choice(sources)
@@ -545,6 +598,9 @@ def main():
                     else:
                         nap(random.uniform(45, 90), interrupt=False)
 
+                for ended in store.expire_hyper_sessions():
+                    log.info("HYPER ENDED %s (limit)", ended)
+                    logsetup.event("hyper_ended", thread_id=ended, reason="limit")
                 fast = active_conversation()
                 if fast != was_fast:
                     log.info("poll mode: %s", "active conversation" if fast else "normal")
@@ -556,7 +612,12 @@ def main():
                     last_break = time.time()
                     continue
 
-                if fast:
+                if fast and store.hyper_thread():
+                    delay = random.uniform(
+                        float(setting("HARNESS_HYPER_INTERVAL_MIN", "2")),
+                        float(setting("HARNESS_HYPER_INTERVAL_MAX", "4")),
+                    )
+                elif fast:
                     delay = random.uniform(
                         float(setting("HARNESS_ACTIVE_INTERVAL_MIN", "3")),
                         float(setting("HARNESS_ACTIVE_INTERVAL_MAX", "6")),

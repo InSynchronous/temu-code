@@ -269,7 +269,7 @@ def clean(text, name="Ahsan"):
     return messages[:3]
 
 
-def generate(message, goal=None, voice=None):
+def generate(message, goal=None, voice=None, hyper=False):
     if is_closer(message.get("text")):
         return []
     friend = friend_for(message.get("thread_name")) or "generic"
@@ -322,9 +322,14 @@ def generate(message, goal=None, voice=None):
             f"Conversation:\n{conversation}\n"
             f"{link_block}"
             f"{audio_block}\n"
-            f"Write only {active.get('name') or 'their'} next message. "
-            "Most of the time one message. If you send more than one, put each "
-            "on its own line, up to 3. No quotes, labels, or explanation."
+            + (
+                "This is a fast back-and-forth. Write one short message only. "
+                "No line breaks. Leave room for them to answer."
+                if hyper else
+                f"Write only {active.get('name') or 'their'} next message. "
+                "Most of the time one message. If you send more than one, put each "
+                "on its own line, up to 3. No quotes, labels, or explanation."
+            )
         )
         name = active.get("name") or "Ahsan"
     else:
@@ -347,9 +352,14 @@ def generate(message, goal=None, voice=None):
             f"Conversation:\n{conversation}\n"
             f"{link_block}"
             f"{audio_block}\n"
-            "Write only Ahsan's next message. Most of the time one message. "
-            "If you send more than one, put each on its own line, up to 3. "
-            "No quotes, labels, or explanation."
+            + (
+                "This is a fast back-and-forth. Write one short message only. "
+                "No line breaks. Leave room for them to answer."
+                if hyper else
+                "Write only Ahsan's next message. Most of the time one message. "
+                "If you send more than one, put each on its own line, up to 3. "
+                "No quotes, labels, or explanation."
+            )
         )
         name = "Ahsan"
 
@@ -365,13 +375,14 @@ def generate(message, goal=None, voice=None):
             {"role": "system", "content": "Output only the requested chat message or messages."},
             {"role": "user", "content": content},
         ],
-        "temperature": 0.8,
-        "max_tokens": 500,
+        "temperature": 0.85 if hyper else 0.8,
+        "max_tokens": 220 if hyper else 500,
     }
     try:
         data = triage.post(body)
         content = (data.get("choices") or [{}])[0].get("message", {}).get("content")
-        return clean(content, name)
+        messages = clean(content, name)
+        return messages[:1] if hyper else messages
     except Exception as exc:  # noqa: BLE001
         log.warning("reply generation failed: %s", str(exc)[:160])
         return []
