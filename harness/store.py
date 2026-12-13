@@ -95,6 +95,10 @@ def init():
               hyper_turns integer not null default 0,
               hyper_max_turns integer not null default 24,
               hyper_max_minutes integer not null default 30,
+              hyper_followups integer not null default 0,
+              hyper_max_followups integer not null default 2,
+              hyper_followup_seconds integer not null default 75,
+              hyper_last_ai_at text,
               hyper_started_at text,
               updated_at text default current_timestamp
             );
@@ -114,6 +118,11 @@ def init():
               sent_at text,
               sent_id text,
               error text
+            );
+            create table if not exists forced_replies (
+              thread_id text primary key,
+              message_id text not null,
+              created_at text default current_timestamp
             );
             create table if not exists advice (
               id integer primary key autoincrement,
@@ -235,6 +244,10 @@ def init():
             ("hyper_turns", "integer not null default 0"),
             ("hyper_max_turns", "integer not null default 24"),
             ("hyper_max_minutes", "integer not null default 30"),
+            ("hyper_followups", "integer not null default 0"),
+            ("hyper_max_followups", "integer not null default 2"),
+            ("hyper_followup_seconds", "integer not null default 75"),
+            ("hyper_last_ai_at", "text"),
             ("hyper_started_at", "text"),
         ):
             if name not in ccols:
@@ -442,6 +455,67 @@ def thread_ai_enabled(thread_id):
         return bool(row[0]) if row else False
 
 
+def latest_incoming_message(thread_id):
+    with conn() as db:
+        row = db.execute(
+            """select * from messages where thread_id = ?
+               order by ts desc, received_at desc limit 1""",
+            (thread_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def message_by_id(message_id):
+    with conn() as db:
+        row = db.execute("select * from messages where id = ?", (message_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def queue_forced_reply(thread_id):
+    with conn() as db:
+        row = db.execute(
+            """select id from messages where thread_id = ?
+               order by ts desc, received_at desc limit 1""",
+            (thread_id,),
+        ).fetchone()
+        if not row:
+            return None
+        db.execute(
+            """insert into forced_replies (thread_id, message_id)
+               values (?,?)
+               on conflict(thread_id) do update set
+                 message_id = excluded.message_id,
+                 created_at = current_timestamp""",
+            (thread_id, row["id"]),
+        )
+    return row["id"]
+
+
+def pending_forced_replies():
+    with conn() as db:
+        return [
+            dict(row)
+            for row in db.execute(
+                "select thread_id, message_id, created_at from forced_replies order by created_at"
+            )
+        ]
+
+
+def clear_forced_reply(thread_id):
+    with conn() as db:
+        db.execute("delete from forced_replies where thread_id = ?", (thread_id,))
+
+
+def clear_episode_controls(thread_id):
+    """Drop stale per-episode overrides after an explicit thread takeover."""
+    with conn() as db:
+        db.execute(
+            """delete from thread_controls
+               where thread_id like ? and thread_id != ?""",
+            (f"{thread_id}@%", thread_id),
+        )
+
+
 def set_thread_ai(thread_id, enabled):
     with conn() as db:
         if enabled:
@@ -467,6 +541,10 @@ HYPER_DEFAULTS = {
     "turns": 0,
     "max_turns": 24,
     "max_minutes": 30,
+    "followups": 0,
+    "max_followups": 2,
+    "followup_seconds": 75,
+    "last_ai_at": None,
     "started_at": None,
     "remaining_seconds": None,
 }
@@ -480,6 +558,10 @@ def _hyper_public(row):
             "turns": int(row["hyper_turns"] or 0),
             "max_turns": int(row["hyper_max_turns"] or 24),
             "max_minutes": int(row["hyper_max_minutes"] or 30),
+            "followups": int(row["hyper_followups"] or 0),
+            "max_followups": int(row["hyper_max_followups"] or 2),
+            "followup_seconds": int(row["hyper_followup_seconds"] or 75),
+            "last_ai_at": row["hyper_last_ai_at"],
             "started_at": row["hyper_started_at"],
         })
     if data["enabled"] and data["started_at"]:
@@ -502,7 +584,8 @@ def thread_hyper(thread_id):
     with conn() as db:
         row = db.execute(
             """select hyper, hyper_turns, hyper_max_turns, hyper_max_minutes,
-                      hyper_started_at
+                      hyper_followups, hyper_max_followups, hyper_followup_seconds,
+                      hyper_last_ai_at, hyper_started_at
                from thread_controls where thread_id = ?""",
             (thread_id,),
         ).fetchone()
@@ -528,9 +611,12 @@ def hyper_thread():
     return row["thread_id"]
 
 
-def set_thread_hyper(thread_id, enabled, max_turns=24, max_minutes=30):
+def set_thread_hyper(thread_id, enabled, max_turns=24, max_minutes=30,
+                     max_followups=2, followup_seconds=75):
     max_turns = max(2, min(int(max_turns), 200))
     max_minutes = max(1, min(int(max_minutes), 600))
+    max_followups = max(0, min(int(max_followups), 10))
+    followup_seconds = max(20, min(int(followup_seconds), 900))
     with conn() as db:
         if enabled:
             db.execute(
@@ -543,15 +629,21 @@ def set_thread_hyper(thread_id, enabled, max_turns=24, max_minutes=30):
             db.execute(
                 """insert into thread_controls
                      (thread_id, hyper, hyper_turns, hyper_max_turns,
-                      hyper_max_minutes, hyper_started_at)
-                   values (?,1,0,?,?,current_timestamp)
+                      hyper_max_minutes, hyper_followups, hyper_max_followups,
+                      hyper_followup_seconds, hyper_last_ai_at,
+                      hyper_started_at)
+                   values (?,1,0,?,?,0,?,?,null,current_timestamp)
                    on conflict(thread_id) do update set
-                     hyper = 1, hyper_turns = 0,
+                     hyper = 1, hyper_turns = 0, hyper_followups = 0,
                      hyper_max_turns = excluded.hyper_max_turns,
                      hyper_max_minutes = excluded.hyper_max_minutes,
+                     hyper_max_followups = excluded.hyper_max_followups,
+                     hyper_followup_seconds = excluded.hyper_followup_seconds,
+                     hyper_last_ai_at = null,
                      hyper_started_at = current_timestamp,
                      updated_at = current_timestamp""",
-                (thread_id, max_turns, max_minutes),
+                (thread_id, max_turns, max_minutes, max_followups,
+                 followup_seconds),
             )
         else:
             db.execute(
@@ -564,18 +656,21 @@ def set_thread_hyper(thread_id, enabled, max_turns=24, max_minutes=30):
     return thread_hyper(thread_id)
 
 
-def increment_hyper_turn(thread_id):
+def increment_hyper_turn(thread_id, reset_followups=True):
     with conn() as db:
         db.execute(
             """update thread_controls
                set hyper_turns = hyper_turns + 1,
+                   hyper_followups = case when ? then 0 else hyper_followups end,
+                   hyper_last_ai_at = current_timestamp,
                    updated_at = current_timestamp
                where thread_id = ? and hyper = 1""",
-            (thread_id,),
+            (1 if reset_followups else 0, thread_id),
         )
         row = db.execute(
             """select hyper, hyper_turns, hyper_max_turns, hyper_max_minutes,
-                      hyper_started_at
+                      hyper_followups, hyper_max_followups, hyper_followup_seconds,
+                      hyper_last_ai_at, hyper_started_at
                from thread_controls where thread_id = ?""",
             (thread_id,),
         ).fetchone()
@@ -587,6 +682,56 @@ def increment_hyper_turn(thread_id):
         stop_hyper(thread_id, "limit")
         data["enabled"] = False
     return {"turns": data["turns"], "ended": ended, "hyper": data}
+
+
+def increment_hyper_followup(thread_id):
+    with conn() as db:
+        db.execute(
+            """update thread_controls
+               set hyper_turns = hyper_turns + 1,
+                   hyper_followups = hyper_followups + 1,
+                   hyper_last_ai_at = current_timestamp,
+                   updated_at = current_timestamp
+               where thread_id = ? and hyper = 1""",
+            (thread_id,),
+        )
+        row = db.execute(
+            """select hyper, hyper_turns, hyper_max_turns, hyper_max_minutes,
+                      hyper_followups, hyper_max_followups, hyper_followup_seconds,
+                      hyper_last_ai_at, hyper_started_at
+               from thread_controls where thread_id = ?""",
+            (thread_id,),
+        ).fetchone()
+    data = _hyper_public(row)
+    ended = data["turns"] >= data["max_turns"] or (
+        data["remaining_seconds"] is not None and data["remaining_seconds"] <= 0
+    )
+    if ended:
+        stop_hyper(thread_id, "limit")
+        data["enabled"] = False
+    return {"turns": data["turns"], "followups": data["followups"],
+            "ended": ended, "hyper": data}
+
+
+def latest_thread_message(thread_id):
+    with conn() as db:
+        row = db.execute(
+            """select id, thread_name, text, ts, is_me, is_ai
+               from thread_messages where thread_id = ?
+               order by ts desc, id desc limit 1""",
+            (thread_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def recent_thread_messages(thread_id, limit=20):
+    with conn() as db:
+        rows = db.execute(
+            """select * from thread_messages where thread_id = ?
+               order by ts desc, id desc limit ?""",
+            (thread_id, limit),
+        ).fetchall()
+    return [dict(row) for row in reversed(rows)]
 
 
 def stop_hyper(thread_id, reason=""):
@@ -634,7 +779,11 @@ def expire_hyper_sessions():
         rows = [
             dict(row)
             for row in db.execute(
-                "select thread_id, hyper_turns, hyper_max_turns, hyper_max_minutes, hyper_started_at from thread_controls where hyper = 1"
+                """select thread_id, hyper_turns, hyper_max_turns,
+                          hyper_max_minutes, hyper_followups,
+                          hyper_max_followups, hyper_followup_seconds,
+                          hyper_last_ai_at, hyper_started_at
+                   from thread_controls where hyper = 1"""
             )
         ]
     stopped = []
@@ -644,6 +793,10 @@ def expire_hyper_sessions():
             "hyper_turns": row["hyper_turns"],
             "hyper_max_turns": row["hyper_max_turns"],
             "hyper_max_minutes": row["hyper_max_minutes"],
+            "hyper_followups": row["hyper_followups"],
+            "hyper_max_followups": row["hyper_max_followups"],
+            "hyper_followup_seconds": row["hyper_followup_seconds"],
+            "hyper_last_ai_at": row["hyper_last_ai_at"],
             "hyper_started_at": row["hyper_started_at"],
         })
         if data["turns"] >= data["max_turns"] or (

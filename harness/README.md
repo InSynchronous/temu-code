@@ -137,6 +137,13 @@ statement than a lane switch: the AI may answer a direct reply to Ahsan, answer
 a question, and answer inside the 10-minute hands-off window. The clear stop is
 `pause AI here`, which also ends hyper.
 
+`resume & reply`, `take over thread`, `let AI take over`, and starting a chat
+with AI set a one-shot forced reply for the newest incoming message. For that
+one message the harness ignores the stale, superseded, minimum-gap, hourly-cap,
+hands-off, direct-reply, and question gates. It still refuses to duplicate an
+existing reply. The forced request is stored in `forced_replies` so a harness
+restart does not lose it.
+
 Hyper mode is an explicit per-thread switch, off by default. It is for one
 person and one conversation, not a lane.
 
@@ -150,12 +157,16 @@ person and one conversation, not a lane.
   in the recent context. Direct replies to a human Ahsan message stay blocked
   unless they are part of the AI turn.
 - A human message from Ahsan pauses the thread and ends hyper immediately.
+- If the other person goes quiet, it sends up to 2 short follow-ups, 75 seconds
+  apart by default. A new reply from them resets the follow-up count. Follow-ups
+  count as turns.
 - A closer, the turn limit, the time limit, pausing the chat, turning the lane
   off, or pressing `stop hyper` ends the session.
 - Only one hyper session runs at a time. Starting a new one stops the old one.
 
-Hyper mode does not monologue. It answers each incoming message quickly. If
-the other person goes quiet, the session sits idle until the time limit.
+Hyper mode answers each incoming message quickly. If the other person goes
+quiet after the AI has spoken, it sends up to two short nudges, then sits idle
+until the time limit. It does not invent a monologue.
 
 ### Proactive opener
 
