@@ -140,25 +140,27 @@ PLAN_RE = re.compile(
 )
 
 
-def block_reason(row, recent, hyper=False):
+def block_reason(row, recent, hyper=False, override=False):
     ai_parent = bool(row.get("reply_to_ai"))
     if not ai_parent and len(recent) >= 2 and recent[-2].get("ai"):
         ai_parent = True
     ai_recent = ai_parent or any(item.get("ai") for item in recent[-5:])
-    if row.get("reply_to_me") and not ai_parent and not (hyper and ai_recent):
+    explicit = bool(hyper or override)
+    if row.get("reply_to_me") and not ai_parent and not explicit:
         return "reply to you"
-    window = float(setting("HARNESS_REPLY_HANDS_OFF", "600"))
-    for item in reversed(recent):
-        if item.get("who") != "me" or item.get("ai"):
-            continue
-        when = parse_time(item.get("ts"))
-        if when and time.time() - when < window:
-            return "you're in the thread"
-        break
+    if not explicit:
+        window = float(setting("HARNESS_REPLY_HANDS_OFF", "600"))
+        for item in reversed(recent):
+            if item.get("who") != "me" or item.get("ai"):
+                continue
+            when = parse_time(item.get("ts"))
+            if when and time.time() - when < window:
+                return "you're in the thread"
+            break
     text = (row.get("text") or "").strip()
     if (
         not ai_parent
-        and not (hyper and ai_recent)
+        and not explicit
         and setting("HARNESS_REPLY_SKIP_QUESTIONS", "1") not in ("0", "false", "no")
     ):
         if "?" in text or PLAN_RE.search(text.lower()):
@@ -202,6 +204,10 @@ def maybe_reply(row, source, send):
     episode = store.episode_key(row["thread_id"], row.get("ts"))
     hyper = store.thread_hyper(row["thread_id"])
     hyper_on = bool(hyper.get("enabled"))
+    explicit = bool(
+        store.thread_ai_enabled(row["thread_id"])
+        or store.thread_ai_enabled(episode)
+    )
     if not (
         replygen.reply_enabled(row.get("thread_name"))
         or store.thread_ai_enabled(row["thread_id"])
@@ -222,7 +228,7 @@ def maybe_reply(row, source, send):
     if recent and recent[-1].get("who") == "me" and not recent[-1].get("ai"):
         skip_reply(row, "user replied")
         return
-    reason = block_reason(row, recent, hyper=hyper_on)
+    reason = block_reason(row, recent, hyper=hyper_on, override=explicit)
     if reason:
         skip_reply(row, reason)
         return
@@ -343,6 +349,10 @@ def preflight(row):
     episode = store.episode_key(row["thread_id"], row.get("ts"))
     hyper = store.thread_hyper(row["thread_id"])
     hyper_on = bool(hyper.get("enabled"))
+    explicit = bool(
+        store.thread_ai_enabled(row["thread_id"])
+        or store.thread_ai_enabled(episode)
+    )
     if not (
         replygen.reply_enabled(row.get("thread_name"))
         or store.thread_ai_enabled(row["thread_id"])
@@ -363,7 +373,7 @@ def preflight(row):
         return "user replied"
     if recent and (recent[-1].get("text") or "").strip() != (row.get("text") or "").strip():
         return "superseded"
-    reason = block_reason(row, recent, hyper=hyper_on)
+    reason = block_reason(row, recent, hyper=hyper_on, override=explicit)
     if reason:
         return reason
     text = row.get("text") or ""

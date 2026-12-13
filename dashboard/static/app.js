@@ -478,20 +478,30 @@ function renderConversation(options = {}) {
 
   const ai = $("#conv-ai");
   const pause = $("#conv-stop");
+  const takeover = $("#conv-takeover");
   if (!current || isGroup) {
     ai.hidden = true;
+    takeover.hidden = true;
     pause.hidden = true;
   } else if (conv.paused) {
     ai.hidden = false;
     ai.textContent = "resume AI here";
+    takeover.hidden = true;
     pause.hidden = true;
-  } else if (aiControlled) {
+  } else if (conv.ai || hyper.enabled) {
     ai.hidden = true;
+    takeover.hidden = true;
+    pause.hidden = false;
+    pause.textContent = "pause AI here";
+  } else if (laneOn) {
+    ai.hidden = true;
+    takeover.hidden = false;
     pause.hidden = false;
     pause.textContent = "pause AI here";
   } else {
     ai.hidden = false;
     ai.textContent = "let AI take over";
+    takeover.hidden = true;
     pause.hidden = true;
   }
 
@@ -1979,6 +1989,28 @@ $("#conv-stop").addEventListener("click", async () => {
     });
     conv.paused = next;
     conv.active = next ? false : conv.active;
+    state.convKey = null;
+    renderConversation();
+    load();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#conv-takeover").addEventListener("click", async () => {
+  const conv = state.conversation;
+  if (!conv) return;
+  const button = $("#conv-takeover");
+  button.disabled = true;
+  try {
+    const data = await api("/api/thread", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ thread_id: conv.thread_id, ai: true }),
+    });
+    conv.ai = data.ai;
     state.convKey = null;
     renderConversation();
     load();

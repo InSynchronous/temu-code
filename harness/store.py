@@ -444,12 +444,22 @@ def thread_ai_enabled(thread_id):
 
 def set_thread_ai(thread_id, enabled):
     with conn() as db:
-        db.execute(
-            """insert into thread_controls (thread_id, ai) values (?,?)
-               on conflict(thread_id) do update set
-                 ai = excluded.ai, updated_at = current_timestamp""",
-            (thread_id, 1 if enabled else 0),
-        )
+        if enabled:
+            db.execute(
+                """insert into thread_controls (thread_id, ai, paused, source)
+                   values (?,1,0,'manual')
+                   on conflict(thread_id) do update set
+                     ai = 1, paused = 0, source = 'manual',
+                     updated_at = current_timestamp""",
+                (thread_id,),
+            )
+        else:
+            db.execute(
+                """update thread_controls
+                   set ai = 0, updated_at = current_timestamp
+                   where thread_id = ?""",
+                (thread_id,),
+            )
 
 
 HYPER_DEFAULTS = {
