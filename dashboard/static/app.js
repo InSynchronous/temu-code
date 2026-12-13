@@ -444,6 +444,20 @@ function renderConversation(options = {}) {
   if (conv.paused) bits.push(conv.paused_source === "human" ? "paused · you sent a message" : "paused");
   else if (conv.ai) bits.push("AI on");
   else if (laneOn) bits.push("AI lane");
+  else if (!isGroup) bits.push("AI off for this lane");
+  const latest = conv.messages[conv.messages.length - 1];
+  const latestAge = latest && latest.ts ? (Date.now() - new Date(latest.ts).getTime()) / 1000 : 0;
+  const maxAge = 900;
+  if (
+    current &&
+    !conv.paused &&
+    aiControlled &&
+    latest &&
+    latest.who === "them" &&
+    latestAge > maxAge
+  ) {
+    bits.push("last message too old for auto-reply");
+  }
   $("#conv-meta").textContent = bits.join(" · ");
 
   const ai = $("#conv-ai");
@@ -603,6 +617,7 @@ function renderGoals() {
         <input id="goal-${esc(lane.key)}" type="text" value="${esc(goal ? goal.goal : "")}" placeholder="${enabled ? "convince him to come over today at 5" : "AI is off for this lane"}" autocomplete="off"${canSet ? "" : " disabled"}>
         <button class="button" type="submit"${canSet ? "" : " disabled"}>set goal</button>
         <button class="quiet-link" type="button" data-clear${goal && canSet ? "" : " hidden"}${canSet ? "" : " disabled"}>clear</button>
+        ${goal && canSet && !isDone ? '<button class="quiet-link" type="button" data-draft>draft now</button>' : ""}
         ${goal && canSet && !isDone ? '<button class="quiet-link" type="button" data-done>done</button>' : ""}
         ${thread ? `<button class="quiet-link goal-open" type="button" data-open="${esc(thread.thread_id)}" data-start="${esc(thread.start)}">open</button>` : ""}
       </form>
@@ -2028,6 +2043,45 @@ $("#goal-list").addEventListener("click", async (event) => {
   const open = event.target.closest("[data-open]");
   if (open) {
     openConversation(open.dataset.open, open.dataset.start);
+    return;
+  }
+  const draft = event.target.closest("[data-draft]");
+  if (draft) {
+    const form = draft.closest("form[data-lane]");
+    if (!form) return;
+    const input = form.querySelector("input");
+    const threadId = form.dataset.thread;
+    const start = form.dataset.start;
+    const goal = input.value.trim();
+    if (!goal || !threadId) return;
+    draft.disabled = true;
+    draft.textContent = "drafting…";
+    try {
+      const data = await api("/api/proactive/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          thread_id: threadId,
+          start,
+          goal,
+          mode: "watch",
+          force: true,
+        }),
+      });
+      if (data.standing) {
+        state.standingItems = (state.standingItems || []).filter(
+          (g) => g.thread_id !== threadId
+        );
+        state.standingItems.push(data.standing);
+      }
+      state.proactive = data.item || null;
+      await openConversation(threadId, start);
+    } catch (error) {
+      goalError(form, error.message);
+    } finally {
+      draft.disabled = false;
+      draft.textContent = "draft now";
+    }
     return;
   }
   const done = event.target.closest("[data-done]");

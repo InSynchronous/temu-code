@@ -303,9 +303,11 @@ quiet `discard`. Sending queues the opener for the harness; it does not send
 from the page. A queued draft shows `queued` disabled until the harness sends
 it. Groups, stopped conversations, and history do not show the form.
 
-A completed goal is cleared. The lane row returns to `set`, the banner
-disappears, and the conversation goal line is removed. The audit keeps the
-`done_reason`; the UI does not.
+An active goal row carries `draft now` beside `clear` and `done`. It forces a
+new opener draft even when the thread is not quiet yet; the draft still needs
+`queue DM` before anything sends. A completed goal is cleared. The lane row
+returns to `set`, the banner disappears, and the conversation goal line is
+removed. The audit keeps the `done_reason`; the UI does not.
 
 `Lane settings` is a tab next to `Board`. It is an editorial settings surface:
 a serif page title, a lane profile card, and tagged fields for traits,
@@ -315,12 +317,20 @@ rust line. The scan returns 2 to 4 questions, each with an answer field that is
 folded into notes on save. A new lane appears in the rail with its switch off,
 so onboarding never starts replies.
 
+The conversation header names the lane state. When the AI is off for a lane it
+says so; when the last message is older than the 15-minute reply window it says
+`last message too old for auto-reply`. That line exists because the most common
+"why did nothing happen" is one of those two states.
+
 `Personas` is the third tab. It leads with a bordered Active Voice card, then a
 two-column layout: a narrow voice list and a profile. Each clone shows its
 sample count, source, and an `active` badge. A clone profile carries the same
 tagged fields as a lane, plus measurement chips (median words, lowercase rate,
 question rate, emoji rate) and a column of verbatim messages. Ahsan's profile
 is read-only and points at `eval/style/chat.md`.
+
+Picking a voice in the list only opens its profile. The hint under the Active
+Voice card says so, and `make active` is the only switch.
 
 `Clone onboarding` is a three-step form. Step one picks a Discord export, a
 live thread, or pasted lines, and names the persona. The scan prints the
