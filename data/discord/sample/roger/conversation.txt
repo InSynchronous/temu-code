@@ -1,0 +1,268 @@
+InSync: Students be talking back every second
+InSync: Everyone wants to be the class clown
+Roger: tf
+Roger: where does bro get all of these math memes
+InSync: twitter
+Roger: ofc
+InSync: Colatz conjecture is false because 3 > 1/2 so at least one number goes to infinity probably 🫡
+InSync: https://klipy.com/gifs/i-was-looking-for-a-job
+Roger: ts is something I would find in the comment section of a reddit post 💀 (and the person is being deadass)
+Roger: yk for my thanksgiving break reading ms sato genuienly trying to make lives miserable 🫩 🥀
+InSync: 😭
+Roger: little-to-no gaps gng. There's no way u get pissed off at kids not doing enough labor 🥀
+InSync: 💀
+Roger: reminds me of the shoe stores I visited in vietnam
+InSync: 💀 💀 💀
+Roger: its true btw. Some kids there help their mom make stuff to help their store in the local market. U can also frequently see kids begging for money on the streets
+Roger: and yet all the white influencers glaze this country so much 🥀
+InSync: Have your parents ever threatened to sell you to the chinamen ever?
+InSync: 😭 😭
+Roger: yea many times. jk
+InSync: Same with pakistan the white tourists glaze so hard
+Roger: no, I came from middle-upper class (relative to Vietnam)
+Roger: which corresponds to shi in us
+InSync: Like there are generally actual begging gangs
+InSync: They will buy your kid if they have a disability
+InSync: And use your kid to beg for donations
+InSync: and earn money
+InSync: which is how they pay you
+Roger: new business idea unlocked
+InSync: w return on investment?
+Roger: uk let's do this. Gonna work really well in san francisco with all the liberals who think socialism > capitalism
+InSync: Enjoy your 85k medical bills
+Roger: 😭
+InSync: n = 4390572116893044128617
+W = 12.4817
+
+the Hilbert-Sahur conjecture is false
+Roger: 💀
+Roger: ts is evidence that ahsan watches too much brainrot on insta
+Roger: that's why I stay off it 😊
+InSync: Nu uh this is brain NOURISHMENT
+InSync: i don’t see you making a triple t graph
+Roger: https://klipy.com/gifs/our-brains-are-shrinking-meme
+InSync: They can’t even write a letter without AI and want to ban standardized testing 💀 💀 💀 💀
+InSync: LMFAOO
+Roger: Phonk gives u intellegence bro trust
+Roger: Mathcounts nats guy has a PHD in it somehow 💀
+Roger: Even Muhammad knows abt it lol
+InSync: Alr bro
+InSync: 💀 💀 💀 💀
+Roger: Yo search up how to represent cos(theta) = (e^(itheta) + e^(-itheta))/2 and I think u can understand this
+InSync: wat
+InSync: Uhhhhhhhhh
+Roger: btw if u didn't know 1 + 1/3 + 1/9 + ... = 3/2
+InSync: yea isn't htis one of eulers problems
+Roger: or use claude to explain like u 5 year old
+InSync: bazel problem or something
+InSync: wait no thats squares
+InSync: the infinite sum of the recipicals of all squares is somehow pi^2 over 6
+Roger: yea wut abt that
+Roger: nothing related to this problem
+InSync: this reminded me of that but with cubes
+Roger: anyways if u lazy just use claude to explain it
+InSync: im still confused which problem ur talking about "how to represent cos(theta) = (e^(itheta) + e^(-itheta))/2 a" or the one in the screenshot
+Roger: so do you know about the representation of e^ipi + 1 = 0
+InSync: yea
+Roger: so u know the unit circle right
+InSync: oiler identity
+InSync: on complex plane or normal
+Roger: complex plane
+InSync: very limited but i know a bit
+Roger: ok, e^itheta is the point on the circle that is theta degrees away from point (1, 0)
+InSync: oh wait is this cuz pi is radians
+Roger: yea
+InSync: therefore e^ipi +1 = 0
+InSync: ah i see
+Roger: alr so do u understand why cos(theta) = (e^itheta + e^(-itheta))/2
+InSync: nope 💀
+InSync: yea ur right maybe i should ask ai for help
+InSync: 1 hour of compiling btw 💀 💀
+InSync: watch my laptop just blow up now
+Roger: lol
+InSync: its frozen at 100%.....
+InSync: please
+Roger: u understand it now?
+InSync: im reading it rn
+InSync: laptop mad laggy cuz compiler
+Roger: 💀
+Roger: <@848254459409596496>
+Roger: U free rn
+InSync: gotta run outside for a bit sorry
+Roger: tf
+InSync: family matters
+Roger: u run outside for family matters?
+InSync: abt to leave
+Roger: oh ic
+Roger: Also u wanna know something. I'm doing 2019 Jan USACO Silver P1 and I know how to solve it but now I have to search up how to make a tree cause leet code isn't carrying me no more 😭
+Roger: Btw if u plan to do CP then u should get a codeforces account
+InSync: Yea
+InSync: nice
+InSync: i have one alr
+Roger: nice
+Roger: are u at someone's place rn
+InSync: car
+Roger: ic
+Roger: so u having a sleepover?
+InSync: nah
+InSync: yo i back home now
+Roger: yo
+Roger: u wanna call or nah
+Roger: https://aapt.org/physicsteam/upload/2025_FMA_solutions.pdf
+InSync: ahsan.ahmed3246
+Roger: rogerhuynh07
+Roger: Codeforces Round 1134 (Div. 4)
+Roger: uk I'm really lazy when I start naming my shit stuff 💀
+Roger: pass first try btw
+Roger: ik
+Roger: knowing u yea
+InSync: wow nice
+Roger: anyways too lazy to solve anything E+ rn
+InSync: -97 sounds arbitrary
+Roger: no u should read the problem first
+Roger: I'm converting char 'a' into an int
+Roger: so to make things simpler I -97 so that that the result is 0
+Roger: and the alphabet becomes 0-25
+InSync: ohhhh
+InSync: yea
+InSync: ik ascii
+Roger: uk Problem D had a relatively good insight. I somehow found it out in like 3 mins 💀
+InSync: you could also do like - 'a' isntead of - 97
+Roger: yea lol
+Roger: uk that's actually really smart
+Roger: also how do u think of the name "stuff"
+InSync: nah i swear how is it that you're this locked in at cp and can't do spring boot while i can do spring boot yet can't do basic codeforces 😭
+InSync: we're opposites
+Roger: lol
+InSync: just name it a b c and if its an index ijkl
+Roger: i'm on the logic side, ur on the syntax side
+Roger: also locked in bro I've not done any in the last 2 months 😭
+InSync: I mean there's higher level logic but the logic is less advanced
+InSync: well skills are retained
+InSync: like
+Roger: true but I've gotta get back to my prime in 1 month 💀
+InSync: a good example is my minecraft from scratch clone
+InSync: where there's multiple threads running chunk generation while at the same time there's a thread reading them and like rendering them
+InSync: and there's mutexes and a queue and stuff
+InSync: its implementation heavy
+InSync: but there is a logic part
+Roger: icic
+InSync: so its like a mix but i bet if u knew the syntax/graphics programming stuff you'd find the logic part way easier than i did
+Roger: maybe
+Roger: well no the problem with me is that I'm kinda in like tutorial hell and I really need to start understanding libraries better
+Roger: I need to like start connecting the dots
+InSync: Its really just abstraction from logic
+InSync: Yup
+InSync: You have the logical iq for it
+InSync: its js its not about memorizing syntax its learning how to learn syntax incredibly fast
+InSync: like seeing one example of a library and being able to guess another function
+InSync: that only comes from logical iq + experience
+Roger: I need to be able to fluently apply stuff like current math comp techniques
+InSync: yea i mean it def helps bc explaining spring boot to u is easier than to someone else
+InSync: and i use spring boot as an example because i don't even write spring boot often its js an example of when u know other examples you can infer things kinda situtation
+InSync: in the same way if u do many codeforces problems about trees
+Roger: yea
+InSync: u prob can do leetcode trees
+Roger: I feel like if u wanna become good programmer u gotta be able to adapt with different syntaxes and functions to different apps
+InSync: allat for ai to replace everyone
+Roger: <@848254459409596496> Yo u free today at like 2. I wanna come over
+InSync: my parents are a sleep rn but ill ask them when they wake up
+InSync: its chill with me tho
+InSync: im the only one up int he house rn
+Roger: kk just make sure ur parents are fine
+Roger: I'm usually the one who wakes up first lol
+InSync: does this look like a sphere to you
+InSync: aren't you also like the last one to bed too 💀 💀
+Roger: I sleep like 6 hours a day bro 💀
+Roger: and no doomscrolling after 9 btw
+InSync: w
+Roger: my parents are telling me to chill and have more fun these days which is rare from asian parents
+Roger: and somehow they're not that mad abt my 1 B+
+InSync: thats good
+Roger: also I've officially quit vietnamese volunteering at my catholic school so I can now roam around town without anyone tracking me 💀
+InSync: fun
+Roger: perks of not having a phone so that ur parents can't track u trust
+InSync: im still working on aquiring a faraday cage to put my phone in so gps signals cant reach it
+InSync: that way the find my app and cellular doesn't update
+Roger: 💀
+InSync: while i can still play gd
+InSync: on the phone
+Roger: well just make sure ur parents are fine. I'ma go and do some stuff now
+InSync: k
+Roger: <@848254459409596496> wut did they say?
+InSync: not up yet
+InSync: 💀
+InSync: its 12
+Roger: wtf
+Roger: they be practicing for ramadan 💀
+InSync: nah they get up early on ramadan
+InSync: i decided to use my loud ahh keybaord now
+InSync: they cant get mad at me now
+InSync: its 12
+Roger: lol
+InSync: i opened my door too so they can hear the loud typing
+Roger: 💀
+Roger: Tf ts was so random
+InSync: 😭
+InSync: when the testcases get so big you have to open a file
+Roger: no I did that cause old versions don't know cout << endl;
+InSync: oh
+InSync: blud uses namespace std to save 2 seconds writing std::
+Roger: it's already provided to you when I created the file
+Roger: this is on usaco ide
+InSync: i see
+Roger: now I'll be so used to this I can't switch to other namespaces
+Roger: are ur parents still sleeping lol
+InSync: ima go force wake them now
+Roger: alr
+InSync: i got a yes
+InSync: you are approved to enter the premises of my property at approximately 2:00 PM ish
+Roger: k nice
+Roger: oh I have to be approved? I thought I could just come in. Done it multiple times in ur backyard
+InSync: lol
+Roger: I'm the homeless guy trust
+InSync: ok bro
+Roger: Guess what I finished AP physics Unit 1 course in 1 hour
+Roger: didn't take the unit final yet though
+InSync: 💀
+InSync: employed activities
+InSync: this some INSANE cope 💀 💀 💀 💀
+InSync: it’s just a publicity stunt
+InSync: they didn’t solve the riemann hypothesis
+Roger: Let me say something:
+It solved it
+U didn't
+Roger: like dude results are results
+InSync: Comments are whining that linus torvalds uses AI as if hes not the founder of linux
+Roger: Nice
+Roger: bro has digital scratch paper
+Roger: all this just to flop on the next AP physics unit 🥀
+Roger: also have u done final exam for unit 1?
+InSync: yo this tablet is crazy
+InSync: i can write in bad handwriting on my laptop too
+InSync: yipee
+Roger: yay
+InSync: its so tripppy
+InSync: but its so intuitive too
+Roger: so my math teacher (gen z) went out and got ice cream and told me that they canceled precalc honors cause parents were saying that their kids are "mentally drained"
+Roger: like I've heard it's bad but like is it really cause of the course or is it just u doomscrolled 3 hours and now have to cram work
+Roger: ofc I didn't say this straight to her face btw
+InSync: 💀
+InSync: Dang
+InSync: Parents were complaining about "mentally drained"
+Roger: like gng lock in
+InSync: maybe this was a bad purchase 💀
+InSync: this handwriting is, questionable
+Roger: oof
+Roger: gonna take a while to adapt
+InSync: yea because the drawing tablet is cropped to the ENTIRE SCREEN
+InSync: meaning left on the trackpad, is MY LEFTMOST POINT ON THE LEFT MONITOR 💀
+InSync: so u have to write very very very tiny
+Roger: 💀
+InSync: which is, like, really hard
+InSync: attempt two but this time using the entire screen as a draw pad
+Roger: also u didn't come yesterday right?
+InSync: to robotics i didn't come
+InSync: 😭
+InSync: home lab
+Roger: By home they mean home FOR lab

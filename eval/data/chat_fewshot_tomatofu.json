@@ -1,0 +1,172 @@
+[
+  {
+    "conversation": "tomatofu",
+    "ts": "2026-06-09T19:59:18.131000+00:00",
+    "context": [
+      {
+        "role": "me",
+        "text": "Yo i made a raytracer"
+      },
+      {
+        "role": "me",
+        "text": "https://github.com/zykron1/raytracer"
+      },
+      {
+        "role": "them",
+        "text": "nice"
+      },
+      {
+        "role": "them",
+        "text": "i made a bad one in python a few weeks ago"
+      },
+      {
+        "role": "me",
+        "text": "my computer is rendering rn, FOR THE LAST 20 MINUTES"
+      },
+      {
+        "role": "me",
+        "text": "It’s multithreaded c++"
+      }
+    ],
+    "reply": "I see people render ts real-time using gpus 😭"
+  },
+  {
+    "conversation": "tomatofu",
+    "ts": "2026-02-02T04:41:37.961000+00:00",
+    "context": [
+      {
+        "role": "them",
+        "text": "its nice"
+      },
+      {
+        "role": "me",
+        "text": "its so laggy on chromebooks"
+      },
+      {
+        "role": "me",
+        "text": "its cuz scratch is very weird"
+      },
+      {
+        "role": "them",
+        "text": "just don't put your full name onscratch"
+      },
+      {
+        "role": "me",
+        "text": "yea"
+      },
+      {
+        "role": "me",
+        "text": "6th grade me"
+      }
+    ],
+    "reply": "didnt know that opsec was a thing"
+  },
+  {
+    "conversation": "tomatofu",
+    "ts": "2026-02-02T04:38:52.960000+00:00",
+    "context": [
+      {
+        "role": "me",
+        "text": "bro what ws i doin"
+      },
+      {
+        "role": "them",
+        "text": "it's pretty impressive for a 6th grader though"
+      },
+      {
+        "role": "them",
+        "text": "i made my first 3d engine in 8th"
+      },
+      {
+        "role": "me",
+        "text": "i mean all i did was"
+      },
+      {
+        "role": "me",
+        "text": "y = y/z"
+      },
+      {
+        "role": "them",
+        "text": "same"
+      }
+    ],
+    "reply": "x = x/z"
+  },
+  {
+    "conversation": "tomatofu",
+    "ts": "2026-02-02T04:41:10.719000+00:00",
+    "context": [
+      {
+        "role": "me",
+        "text": "scratch is the one job that ai cant take as of now"
+      },
+      {
+        "role": "me",
+        "text": "😂"
+      },
+      {
+        "role": "me",
+        "text": "https://scratch.mit.edu/projects/852131449/"
+      },
+      {
+        "role": "me",
+        "text": "is ts tuff"
+      },
+      {
+        "role": "me",
+        "text": "its the one platformer i made"
+      },
+      {
+        "role": "them",
+        "text": "its nice"
+      }
+    ],
+    "reply": "its so laggy on chromebooks"
+  },
+  {
+    "conversation": "tomatofu",
+    "ts": "2026-06-09T20:02:16.003000+00:00",
+    "context": [
+      {
+        "role": "them",
+        "text": "it's like"
+      },
+      {
+        "role": "me",
+        "text": "How long to render"
+      },
+      {
+        "role": "them",
+        "text": "mine does not have proper global illumination"
+      },
+      {
+        "role": "me",
+        "text": "Idk if i have"
+      },
+      {
+        "role": "me",
+        "text": "theoretically the rays can bounce everywhere"
+      },
+      {
+        "role": "them",
+        "text": "like 10 min"
+      }
+    ],
+    "reply": "but i need to take 50000000 samples to get a not noisy image"
+  },
+  {
+    "conversation": "tomatofu",
+    "ts": "2026-08-25T06:11:38.492000+00:00",
+    "context": [
+      {
+        "role": "me",
+        "text": "\"yea bro I wrote all the code myself I don't use ai\" bro's \"website\":"
+      },
+      {
+        "role": "them",
+        "text": "💀"
+      }
+    ],
+    "reply": "I bought like 5 dollars worth of ai credits to mess around with"
+  }
+]

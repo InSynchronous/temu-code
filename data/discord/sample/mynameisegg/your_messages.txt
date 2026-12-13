@@ -1,0 +1,140 @@
+And mathew prince CEO of cloudflare
+Said they were briefed about something
+He is one of the biggest ppl in tech
+And he never tweeted
+It’s so scary every company at the same time
+Said to do this
+It’s GGS bro for all cryptocurrency if this is real
+😭 😭 😭 😭
+Bro trillions of dollars may be wiped out
+millions of computers are possibly going to be hacked
+the entire internet may collapse if the algorithm got leaked
+oh lmao i did this in class yesterday
+That's a really odd way to say that was your home town
+I know bro
+unc still got it 😭
+Dude can name every jocund traveler by heart but is such a bum he reads alone at night in an abandoned school
+what a geek
+dude watched 1 to many edits and realized he has to escape the matrix and get rich
+only to turn out girls don't like that 😭
+charles dickens was ahead of his time
+yea
+imagine cheating in minecraft so many times NOTCH himself won't respond to ur dms 😭
+tryna 1v1 me on a christmas carol practice?
+yo
+lets run 1v1s
+accept challenge
+wait i got to go
+parents calling
+u win
+i bought a drawing tablet btw
+its so trippy
+the entire drawing pad is a cursor to both my monitors
+so if i click on the left it goes to left monitor leftmost point
+its so trippyu
+the entire screen is compacted onto the rectangle
+no this is so i don't have to waste time looking down to copy math problems
+goofy ahh handwriting
+hypothesis: stave 4 will be lightwork
+website quizzes duh
+bro the questions finna be like what color was tiny tims hat on the 67th minute of the night or something 💀
+watch all the words use the most insane vocab too for the love of the game
+tiny tim aura
+hell naw
+question, the quotation explication paper, is it like the practice paper's mx barr handed out
+1 or 2 quotes
+cool
+mogged (first time i took the main test btw, i did reread the book beforehand)
+holy shittings its 7:51 i gotta go bye
+what cpu macbook pro do you have? 48gb ram right?
+what's ur specs?
+really?
+send ss
+what about chip?
+m2 base?
+or m2 pro/max
+ssd?
+Because i know ur lying
+M2 Max only sells with 32gb
+So stop larping being poor
+I'm buying a used m1 max 64gb
+its only 1.5k
+cuz its used
+ik u bought urs from apple EPP from ur dad
+no but really what're ur specs
+stop the lies
+Of course 💀
+have you tried running local ai on it 💀
+u have like 64gb unified ram
+you could run like qwen4-32b-a3b easily
+how bro 💀
+its like 5 minutes
+what
+so you're asleep the entire day after school and then now have a bedtime
+right
+unnocturnal urself
+ic
+i was at someones house and they had a steinway piano
+did i get flexed on?
+I asked mx barr like many times about it in ethnic studies
+I had test C and 90% of answers were A (or were partly A)
+Nope
+And I'm quite confident I did not get a 25% on the test of course
+I asked Mx. Barr if xe scrambled it
+Mx. Barr said yes, but when xe clarified xyr method, it was not involving the use of a true pseudorandom generation
+mx. barr, manually took google forms stuff, and put it onto a google doc, and scrambled it xemselves
+Now, its like, really odd however, that everyone who had test A had a quite scrambled answer sheet
+but B was mostly A's while C was almost ALL A
+Sahare to the left of me had test A and person to the right of me had test B
+and i had test C
+i think it was row oriented or something
+I'm not the only one at least, that saw an unnatural distrobution of answers
+Because Mx. Barr when I asked basically implied that "how can you be sure you got the correct answer"
+Which is like, not great to hear, because it implies I screwed up collosally, but everyone else also agrees with me that it was A
+but 0% chance i got a 25%
+ugh this is what happens when u have non math background teachers
+in ethnic studies try using the word permutation and see what happens
+u get slimed out
+don't even MENTION math infront of mx barr
+idk xe has some kind of ptsd
+ai
+like i said irl
+and some i write myself
+The book is about 100k context tokens
+and the ai i have access to has about 1m max
+so I can tell it to generate me json files
+on each stave
+won't fit in chatgpt and also the free models in chatgpt are dookie i have a paid ai subscription that gives me access to better ones
+i pay for this myself
+1.1 billion tokens so far
+10 bucks a month starting but about 40 for go plus
+and machine learning
+i do a lot of stuff
+compared to what?
+your laptop? its about 1.7x faster
+Like a 100x
+yea not even lying
+current laptop i have plugged into the monitors and stuff irl is
+intel i5-8205U, 8gb, 256 ssd
+dell inspiron 7373 1300
+which is an ANCIENT laptop
+which is quite slow
+even running linux
+and now i'm doing a lot of ML and simulation work
+it's no longer my shitty code that's slow
+its the laptop
+no thats not the purpose
+say you need to train an ai model to pick up a cube or something
+wait i have examples
+its no longer my computer that's slow
+this is using mujoco physics engine by google
+training the pytorch policy was so slow that i had to offload the task onto a vm in the cloud
+except that costs money
+and is a pain to do
+it's a server in the cloud with more ram and a bigger gpu
+its not a vm on MY computer, its a VM on google's computer
+see this was like the first ML policy i trained on it
+the AI i trained sees a 128x128 image, goes through a convolutional neural network, through a few dense layers, and then outputs motor joint velocities
+except it took 90 minutes to train this on the cloud (and 4 hours to train on the real laptop)
+kk
+if i had a 64gb laptop m1 max it would take like 5 minutes

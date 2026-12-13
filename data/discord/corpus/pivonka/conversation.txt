@@ -1,0 +1,1098 @@
+pivonka: d
+InSync: Hi
+InSync: https://www.abnova.com/en-global/systems-automations/detail/m0028?fbclid=PAVERFWAVl3LFleHRuA2FlbQIxMABwZG9mAmZkaWQWUSPNJ7ojD2STg5CSD3Sn_iKQbV7QAXNydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp-1ZyeNH9oy327TnJ_gMyl4t4dEF_bSQzyIihXMPk1jTq-vNHV5YDGoRyCzX_aem_ss-yiVE6KAuMmcdvvZiFRg
+pivonka: https://youtu.be/ZVIgKKI1C0A?si=Tmxn7-0dqyeoxb0c
+pivonka: ok
+pivonka: so the base machine
+pivonka: an open tron
+pivonka: basically is a 3d printer
+InSync: yea
+InSync: corexy ahh
+pivonka: that picks up those little plastic things
+pivonka: and then uses them to pipette
+InSync: just a pick and place but biology branded
+InSync: yea
+pivonka: they actually dont even use corexy
+InSync: really
+pivonka: its traditional
+InSync: gantry?
+pivonka: its so fried
+pivonka: yea
+InSync: dang
+InSync: like a rail that moves a rail type shi?
+pivonka: I have worked on these machines before
+InSync: dang
+InSync: ic
+pivonka: yea
+pivonka: ok
+pivonka: so what part is the thing he wants
+pivonka: https://www.abnova.com/en-global/systems-automations/detail/m0028
+InSync: The plates with the devices?
+pivonka: Abnova’s newly designed vacuum manifold module allows cellulose purification to remove dsRNA impurities from the mRNA product
+pivonka: no those are standard
+InSync: Oh
+pivonka: what is the vacuum manifold module
+InSync: Yea
+InSync: Let me see
+pivonka: btw these biology people dont know how to build a machine to save their lives
+pivonka: when I was working for this one guy his whole gig was flipping these machijnes
+pivonka: and he was deadass making like upwards of 300k a year
+pivonka: maybe more
+InSync: nile red videos tho
+InSync: he somehow does it
+InSync: damn
+InSync: makes sense
+pivonka: theyre charging like 15k for a corexy with some fancy parts
+InSync: it’s a lot of mark up in chemistry/lab sciences
+InSync: Yea
+pivonka: yea
+InSync: certifications tho?
+pivonka: you dont need certifications
+pivonka: this is equipment
+InSync: also the vacuum thing is patent pending apparently
+pivonka: iirc
+pivonka: wait so the patent is public?
+InSync: True but some companies do it regardless
+InSync: Uhhhhh
+pivonka: yea
+pivonka: we got to figure out what part is patented
+InSync: yes but if we look at it— it can be a lawsuit sorta if u steal it
+InSync: but
+InSync: as long as we do the part that isnt patented
+InSync: we r good
+pivonka: yea
+pivonka: we got to be careful
+pivonka: this is the part
+pivonka: I think
+InSync: there’s a 18 month patent lag
+InSync: like to show up in databases
+pivonka: makes sense
+pivonka: lets figure out if we can even build it first and i can go back to the guy with yes I can build this but there might be some patent issues
+pivonka: and he can deal with that
+InSync: Ok
+InSync: do we have specs for the vaccum (power, efficiency, suction data)
+pivonka: this part of the machine I think
+pivonka: nope
+pivonka: not that I know of
+InSync: Ok so it seals over the tubes and pulls a vaccum?
+InSync: Btw do we have access or data on the machine itself we’re modifying
+InSync: U said u had some cad
+pivonka: I can get cad from the other guy and it’s online
+InSync: the liquid handler has an impact on the vaccum?
+InSync: Is the liquid handle just the pipette array?
+pivonka: yea
+pivonka: the pipette array is the liquid handler
+pivonka: it moves liquids from one thing to the next thing
+pivonka: so dna turning into rna machine im guessing
+InSync: Yea
+InSync: Ok one thing
+InSync: this seems like the vaccum would need some filter
+InSync: so it doesn’t like die after a few uses and stuff
+InSync: and cuz it’s bio the parts have to be sterilized and peeped
+InSync: *prepped
+pivonka: i think he might want the whole setup
+InSync: Including the machine ? i don’t think so right
+pivonka: tbh I thought the same thing originally
+pivonka: but biology people dont care apparently
+InSync: It’s not impossible but it would take work
+InSync: Yea poorly funded researchers
+pivonka: yea theres no way we could do all that
+InSync: They leech off of like university machines and leftover stuff from labspaces
+InSync: Yea
+pivonka: some of them are like an easy order online from cnc fab
+InSync: It takes like many people and money to iterate
+pivonka: I can get the files
+InSync: Ig
+InSync: Is it legal if we use the files(licensing)
+InSync: if the files are all rights reserved
+InSync: by default that means written perms
+pivonka: https://www.abnova.com/upload/media/Systems/RNAutomation/RNAutomation_mRNA_Upgrades.pdf
+pivonka: most are open source
+pivonka: or a past version is open source
+pivonka: idk I have to ask him how he gets it and how he does it
+InSync: ok so it’s just the vaccum thats the upgrade
+InSync: cuz “in addition” right?
+pivonka: no no
+pivonka: he wants all of them
+pivonka: like the heater shaker
+pivonka: the other things too
+pivonka: https://www.youtube.com/watch?v=ZVIgKKI1C0A
+pivonka: this whole setup[
+InSync: Oh
+InSync: Mm ok i see
+pivonka: lowk we could just charge him like 30-50k
+InSync: genuinely just an array of pipette
+pivonka: hmm
+InSync: 👀
+InSync: test tubes *
+InSync: But yea
+pivonka: yea I know
+pivonka: I saw the machine run
+pivonka: it picks up a set of pipettes
+pivonka: and then uses them to pick up liquid
+pivonka: and then dumps them in the robot trash
+InSync: does it have a tool changer for picking up a liquid handler or sm?
+pivonka: I got to make a quote for each part
+InSync: rn it’s a claw
+InSync: Yea
+pivonka: yea that’s weird
+pivonka: I never seen that before
+pivonka: it’s like a suction thing
+InSync: Ok well it’d be nice to have specs of the machine
+pivonka: it presses into the pipettes
+InSync: Hmm
+pivonka: wait you have to understand there’s no chance we design and build everything from scratch and then sell it for a profit
+InSync: like know how much heat it has to do or shaking
+pivonka: we have to use as much of other people’s work/their files as possible
+InSync: Thats the thing
+InSync: Making it from scratch is impossible if we use like real labor rates to pay us
+pivonka: we have to find the version that they use and then recreate it 1:1
+InSync: I see
+pivonka: that’s why we won’t make it from scratch
+InSync: Ok ok
+InSync: But what if some parts are bespoke
+pivonka: we just need to change the bottom of the file which connects to the machine to a different one because he was cross compatibility
+pivonka: we quote higher on that
+InSync: Oh ym we can find generics
+InSync: and mod the device to use those
+InSync: like software modding and some electrical
+InSync: thats possible
+InSync: Finding their supplier would be hard but would be easier
+InSync: They’re a company from taiwan
+pivonka: yea
+pivonka: we find their supplier or request replacement parts
+pivonka: for the really complicated stuff
+InSync: Cuz then no adapter/electrical needed
+pivonka: designing custom electrical and other stuff is possible but the more we have to do the less money we make
+pivonka: like if we have to design custom electrical
+InSync: Yea
+pivonka: I have to go talk to the guy and ask to use his machines
+pivonka: like the guy I used to work for
+InSync: Yea we don’t want to waste time making adapter boards and stuff
+pivonka: first
+pivonka: what do you want the split of the overall project profit to be
+pivonka: we should decide that first before you do anything
+InSync: Uhh i’m chill with like 30% since u have got the lead
+pivonka: yea 30 is good
+pivonka: ok
+InSync: Does the guy ur talking to have the machine
+pivonka: first we need to figure out everything that’s available rn
+pivonka: the guy I worked for or the guy I am selling to
+pivonka: guy I worked for is named mike
+InSync: The guy ur selling to
+pivonka: and guy i’m selling to is dylan
+pivonka: yea he has opentrons
+InSync: The client
+InSync: K
+pivonka: he has the 3d printer part
+pivonka: not the upgrade part
+InSync: K
+pivonka: we should make a list of each part we have to make
+pivonka: and then rank it on how much is available online
+InSync: Bet
+pivonka: can you list each part in a spreadsheet and i’ll sent out an ai to research it
+InSync: sure
+InSync: I’m outside rn so i’ll get it done when i get home
+pivonka: alr bet
+pivonka: actually
+pivonka: I’ll do it
+pivonka: you review output
+InSync: Dang 15k for a shitty cnc printer machine
+InSync: Sure
+pivonka: I know
+pivonka: the guy buys them and flips them
+pivonka: it’s insane
+pivonka: mike
+InSync: Interesting
+pivonka: he buys them for 3-5k and flips
+for 10-12k
+InSync: dang
+pivonka: it’s relatively easy too
+InSync: Where does he acquire them so cheaply? refurb/used/scrapped?
+pivonka: action
+pivonka: he refurbishes and sells
+InSync: ah
+InSync: updates?
+pivonka: not rn
+pivonka: doing something else rn
+InSync: aight
+pivonka: ok
+pivonka: we have to submit a quote by tmmrw
+InSync: ok
+pivonka: I think the move is we find what we are confident that we can do
+pivonka: like 100%
+pivonka: and then we charge him upfront for that
+pivonka: and then the other stuff we keep niche
+InSync: Ok
+InSync: We need to be certain we can deliver so we do need to come up with a price quote
+pivonka: yea
+pivonka: can you start
+pivonka: do you have opencode
+InSync: yea
+InSync: i can spin up some agents to do research
+pivonka: just tell it to use browser use and research and get as much info as possible on stuff like the files and hwo hard it is to make
+pivonka: yea
+pivonka: do that
+InSync: Sure
+pivonka: review the output and send it
+InSync: Ok
+pivonka: did it finish
+pivonka: any updates on the files
+InSync: i hit a 5h usage limit cuz i used it a lot today should renew 30m from now 💀
+pivonka: lmao
+pivonka: claude?
+InSync: open code
+pivonka: I thought open code didn’t have limits
+InSync: nah
+pivonka: our goal should be to pull as much as we can as early as possible. like if cad files are available for 1/3rd of the things we just quote that upfront and send him the stuff
+InSync: yea
+InSync: Ok i used a shittyer alt account that has like 5 bucks of remaining credit and it foudn some info
+pivonka: how many of them can we make instantly
+InSync: The parts right?
+pivonka: yea
+InSync: let me pull it up
+pivonka: alr
+InSync: ok so it seems that the agent's conclusion is that there are cheap clones of some of these modules
+pivonka: are the clones fried
+InSync: but even things like pipettes are like 3-6k
+InSync: yea im sending the ai to find that out
+pivonka: yea we can charge 10k for labor and parts separately
+pivonka: we can’t ship bad things
+InSync: yea
+pivonka: this guy is decently big and we can get other contracts
+InSync: wait so the plan here is to provide a cheaper solution than the abbvie upgrade kit or wtv right
+InSync: *abnova
+pivonka: I don’t think cheaper is the right way to put it
+pivonka: I don’t know why is asking for this tbh
+pivonka: either he can’t source it himself
+pivonka: or it’s too expensive
+InSync: yea because if he's loaded why can't he just buy the kit
+pivonka: he might not be able to source it
+pivonka: or he might need it cheaper
+InSync: yea
+pivonka: we need to quote him and then figure out more info
+InSync: yes
+pivonka: create a spreadsheet with each part
+pivonka: and then all the info of each part
+pivonka: and links of replacements and cad files of possible
+pivonka: send that to your agent
+InSync: ok so the thing with clones is that they often are not compatible and need retrofitting
+InSync: but there are USED parts
+InSync: which are officially compatible
+InSync: and go for cheaper
+pivonka: that’s fine
+pivonka: the way you use clones and alie express parts is going through the material
+pivonka: like if you know what the material / thing is for
+pivonka: it’s easy to figure out if the clone will work or not
+InSync: i see
+pivonka: that’s how people buy like 2$ things on alie express for their 3d printers and if they know where it’s going to be used they can make it work
+InSync: yea
+InSync: wait elaborate on this a little
+pivonka: also software is easy to change and he wants things that work for opentron xyz and ot2 compatibility
+pivonka: like if you think about a linear rail
+pivonka: you can see 5 options
+pivonka: if you look closely and read the specs
+pivonka: and know what certification means what
+InSync: i see
+pivonka: and what material is being used
+InSync: ah
+pivonka: linear rail is a bad example
+pivonka: motors are a better example
+pivonka: but you get the point
+InSync: i see
+InSync: ok so the agent has found generic names for many parts im having it compile the aliexpress/b2b links
+pivonka: have the agent put all the options on the sheet
+InSync: yea
+pivonka: it’s fine if there’s like 10 links per part
+pivonka: i’ll review all of them
+InSync: K
+InSync: im having it right now do dimension checks on the candidates just to get rid of obviously impossible parts
+pivonka: good thinking
+pivonka: also don’t worry about compatibility other than obvious dimension checks because the latching mechanism is going to be modified no matter what we do
+InSync: yea
+pivonka: you see here he talks about how he needs a opentron flex to ot-2 conversion
+pivonka: that’s super easy
+InSync: Ohh wait i think I understand it now
+InSync: The upgrade kit might be for like just the flex or something
+pivonka: wdym
+pivonka: oh
+pivonka: yea
+InSync: the official upgrade kit uses a flex
+pivonka: yep
+InSync: and the guy wants us to make it happen on an opentron ot-2
+pivonka: and we need make it happen on ot-2
+pivonka: flashing new software and stuff is super easy on ot-2
+pivonka: i’ll fly to chicago and do all the coding irl
+InSync: 😭
+pivonka: fde
+pivonka: do you know what this is?
+InSync: no
+pivonka: forward deployed engineer
+InSync: oh
+pivonka: like an engineer that goes and works directly with the company that they’re servicing like in their office to make it better
+pivonka: ok anyways send me the stuff when the agent finishes i’ll review
+InSync: yea
+InSync: im running one last check to make sure this makes sense for an opentron ot-2 then ill send a csv
+pivonka: yea sounds good
+pivonka: don’t do machine specific checks
+InSync: actually maybe google sheets mcp makes sense for this
+pivonka: sheets is better
+InSync: k
+pivonka: you’re going to lose a lot of good candidates
+InSync: yea
+pivonka: we will be retrofitting anyway
+InSync: yea
+InSync: alr it finished
+pivonka: send google sheets
+pivonka: so we can edit together
+InSync: on it
+InSync: whats ur email
+pivonka: suyogbhandari09@gmail.com
+InSync: sent
+pivonka: hmm
+InSync: im telling the agent to fix any links that are incomplete rn
+pivonka: it seems like hes lowballing us
+InSync: thermocyclers are crazy
+pivonka: yea
+pivonka: 10k for one of those
+InSync: yea clearly because official parts are easily suyogbhandari09@gmail.com
+InSync: HOLY SHIT
+InSync: wait
+InSync: im dumb this includes
+InSync: duplicates
+pivonka: lmao
+pivonka: lock in
+pivonka: can you get the agent to figure out which parts are compatible with both flex and ot2
+InSync: k
+pivonka: a lot of these parts look cross compatible
+pivonka: 100x difference in price
+InSync: 😭
+pivonka: ok uh
+InSync: these parts don't make sense ngl
+pivonka: the amazon one leads to just a search
+pivonka: yea
+InSync: yea some of these links are fucked
+pivonka: a lot of them are
+pivonka: it did good work on finding the originals though
+pivonka: uh
+pivonka: that doesnt make sense
+pivonka: wait
+pivonka: yea
+pivonka: 58k is insane
+pivonka: im adding it up it should be closer to 20-30
+InSync: thats 25k
+InSync: already
+InSync: in two parts
+pivonka: oh shit
+pivonka: the sheet shows a diff price
+pivonka: i was reading off the sheet
+InSync: yea working on that pushing the changes to the sheet
+pivonka: also between parts you should be alternating color so its easier to read
+InSync: sure
+pivonka: just good habits
+InSync: yea
+pivonka: I meant by category
+InSync: gotchu
+pivonka: like the heatershaker should be gray and then the next one white and then the next one gray
+InSync: and for the other ones do like orange light orange yea i get the picture
+pivonka: yep
+pivonka: looks good
+InSync: including robot ~80k
+pivonka: so hes lowballing the shit out of us
+InSync: yea idk man these companies don't put an upfront price on their webiste and make u email them for a quote
+InSync: so like
+InSync: this is a reconstructed price by buying all the individual components of the upgrade kit
+InSync: perhaps the upgrade kit gives you some discount
+InSync: but it wouldn't be like that significant
+InSync: at most 10%
+InSync: https://www.labx.com/item/opentrons-ot-2-liquid-handling-robot-with-p20-p300-p1000/scp-176950-5905102
+0 waranty but its 4.5k
+pivonka: thats not terrible
+InSync: yea its 5x cheaper
+pivonka: you dont need a warranty on these things
+pivonka: you can just refurbish it super easy
+InSync: yea just cosmetic wear
+pivonka: ok
+pivonka: so
+pivonka: the parts under 500$ we just buy oem
+pivonka: the pipettes we by oem
+InSync: yea
+pivonka: the vacuum thermocycler and flex gripper are the least replaceable
+pivonka: and most expensive
+InSync: exactly
+pivonka: can you add a compatibility thing
+InSync: yea
+pivonka: which machines are each compatible with
+InSync: by that the clones?
+pivonka: no the orignals
+pivonka: and the cloens
+InSync: ohh ok
+InSync: sure
+pivonka: just have it to it for all
+InSync: k i setup subagents per group
+InSync: muse spark is really cheap
+pivonka: btw dont pay real money for this yet
+InSync: yea
+pivonka: like we havent quoted him
+InSync: dw its chill its like 2 bucks idrc
+pivonka: until then money isnt gaurenteed
+InSync: yea i get it 100%
+pivonka: ig bro
+pivonka: alr as long as you understand
+pivonka: idk what he wants tbh
+pivonka: he wasnt very clear
+InSync: yea same its still confusing
+pivonka: he said make this and id pay 10 - 15k
+InSync: btw r u dming him on facebook?
+pivonka: signal lmao
+InSync: ohh wait that makes sense
+pivonka: long story but I met him through one of peter thiels associates
+InSync: i knew the ui looked familiar
+InSync: oh lol
+InSync: theil fellowship?
+pivonka: danielle strachman
+pivonka: she used to run the thiel fellowship
+InSync: ah
+pivonka: idk what he wants tbh
+pivonka: im trying to think of what to do
+pivonka: this is a lot different than I expected
+InSync: yea 15k is an insane lowball and its unclear if he wants us to just make a retrofit for flex to ot-2 or if he wants clones or etc
+InSync: the prices aren't making sense given his 15k offer
+pivonka: yea
+pivonka: if 15k is labor then maybe but idk
+pivonka: he doesnt have 100k to be spending on a machine like this
+pivonka: but hes not a cheap person
+pivonka: I spent a lot of time with him
+InSync: yea
+InSync: nobody would also quote that much and give such a vauge prompt
+pivonka: hes also young
+pivonka: hes like 18
+pivonka: I know he has the money for this though
+InSync: i see
+pivonka: can you add compatibility to this
+pivonka: we might be missing something
+InSync: yea
+pivonka: ill brb
+InSync: kk
+InSync: Wait suyog
+pivonka: yea
+pivonka: im back
+InSync: Ill fact check this myself
+InSync: but i think this is what he may have meant
+InSync: It might genuinly just be the vaccum
+InSync: thats why he said 15k
+InSync: because the genuine vaccum is 15k
+pivonka: wdym
+InSync: and only works for the flex or something
+InSync: the link you sent me
+InSync: for the abnova kit
+InSync: the kit itself is just a vaccum manifold and software upgrade
+InSync: not the rest of the parts like the shaker n stuff
+InSync: i see he wants the entire setup
+pivonka: yea
+pivonka: can you have the agent look for recent prices at auction and refurbished
+InSync: Sure
+pivonka: I think we give out 2 quotes
+InSync: wdym
+pivonka: like
+pivonka: 1 for the retrofit where we buy the real thing and make it work on the ot-2
+pivonka: and then another one for where we buy the clone parts and make it work
+InSync: ah
+InSync: got it
+pivonka: can you add the compatibility to the main chart
+InSync: ok
+pivonka: like make 2 lists of the real parts with compatibility for this quote
+InSync: Ok
+pivonka: and then a second list of the clone parts and the cost. Look for refurbished and used parts too
+InSync: got it
+InSync: ima also fix the product links rn
+pivonka: what do you think we quote
+pivonka: alr bet
+InSync: we should try to ask him specifically what exactly he wants js to ensure first
+pivonka: exactly
+pivonka: I think we should send the first 2 quotes that I said
+pivonka: and then he will update with new info
+InSync: yea and if he says thats not what he meant he'll tell us
+pivonka: he might just say that’s too expensive and leave it
+pivonka: yea
+InSync: ok one issue a lot of the clones it found are like
+InSync: standalone 120v plug in devices
+pivonka: not really compatible
+pivonka: yea
+pivonka: I saw that
+InSync: rather than thigns that would sit on the machine
+InSync: so perhaps we should angle this to the realistic goal of using refurb/used
+pivonka: ask it to look specifically for auction ebay and refurbished versions
+InSync: yea
+pivonka: yep
+InSync: K so he has the base machine with the pipettes but has none of the hardware stuff on it, so he wants us to find a way to source it cheaper than if he bought official kits from abnova/opentron? thats my current understanding
+InSync: and also make it work with ot2
+pivonka: I think so. I don’t know if the cheaper part is true
+pivonka: like he might just have a lot more money now
+pivonka: last I checked he had 500k but 2 employees and rent
+InSync: well then why'd he hire us then that makes no sense can't he just use his credit card to buy the parts?
+InSync: or is it the labor of installation/deployment hes paying us for
+pivonka: no he needs us to make it compatible and he needs us to source the parts ig
+pivonka: tbh your guess is as good as mine for this
+InSync: i see so its more like it would be a pita to find all the parts
+pivonka: yea
+pivonka: and then make them work
+pivonka: and then make them compatible
+InSync: ok lets give him two quotes, 1 with oem parts one with auctioned/refurbs
+pivonka: yep
+InSync: yea
+InSync: also another thing i think the reason why he sent us that abnova link is thats the end goal of having the mrna factory
+InSync: and the main product of the abnova thing i think is the software really
+InSync: which they wrote for the flex
+InSync: not the ot-2
+pivonka: yea I agree
+pivonka: but swapping that over should be easy
+InSync: yea
+pivonka: it’s basically a gcode interpreter
+InSync: yea exactly
+pivonka: what’s the difference between the flex and ot2
+InSync: leme see
+InSync: ok so the flex is just a more precise version it seems
+InSync: and uses different pipettes
+pivonka: oh
+pivonka: yikes
+pivonka: uh
+pivonka: different pipettes
+pivonka: how would that effect this
+InSync: also the flex has a touchscreen and the ot2 doesn't
+InSync: Yea hmm
+InSync: the things like the vaccum manifold and what not
+pivonka: wait but if some parts are cross compatible
+InSync: they have pipettes for the flex probably
+InSync: yea def some should be
+pivonka: then wouldn’t all of them be cross compatible m
+InSync: on the opentron listings they say so
+pivonka: can you figure out what makes some parts cross compatible and some not
+InSync: "Flex-only: Gripper, Stacker, Waste Chute, Deck Expansion, Vacuum, Absorbance Reader - no OT-2 slots/software."
+pivonka: this is kinda fried
+InSync: yea
+pivonka: we don’t really know what he wants and we don’t really know much about the product
+pivonka: uh
+InSync: send a message to him asking for clarification on his targets and we wait till he replies then
+pivonka: yea ima send him another message
+InSync: i wouldn't say this is so fried thoguh because there are alternative parts for the ot1 varient but they're slightly more shitty like
+pivonka: I got to figure out what he wants though
+InSync: yea ur right js wait for that
+pivonka: yea
+pivonka: I sent him a message
+pivonka: let’s wait for the response
+pivonka: airball
+InSync: 💀
+InSync: the thermo itself is just 10.23k
+pivonka: fries
+InSync: im doing some burger hackathon with like 10 people in it am i fried
+pivonka: holy
+pivonka: better win
+pivonka: 15x hackathon winner
+InSync: need ts for my linkedin
+InSync: i just vibeslopped n8n but robbinhood 😭
+pivonka: not a terrible idea tbh
+InSync: yea but i gotta fix this slop UI bc there's useless text on some pages and buttons are sometimes bugged
+pivonka: yea makes sense
+InSync: like "using alpaca markets and langchain ai agents" is not something that should be on the ui
+InSync: there's skills for cleanup so im hoping i can get that done
+pivonka: holy
+pivonka: is it irl or online
+InSync: was supposed to be irl but the idiot orgs lost the venue
+pivonka: rip
+InSync: 1 trade 😭
+pivonka: vibecoded trading bot
+pivonka: fried
+InSync: yea
+InSync: was it worth the tokens?
+pivonka: I use chatgpt computer use to do all my hw lmao
+pivonka: btw are you still interested in finding a job
+pivonka: like I know that a lot of them are going to be like last time
+InSync: yea always open
+pivonka: but I have found really good success in the past
+pivonka: 2 times
+InSync: u miss all the shots u dont take
+pivonka: and made serious money
+InSync: yea
+pivonka: yep
+pivonka: alr
+pivonka: if I find something big i’ll try to loop you on
+InSync: cool ty
+InSync: the prompt i gave it was "production ready" btw
+pivonka: i’m working on something pretty cool rn
+pivonka: no money making potential
+pivonka: but you’d think it’s cool
+pivonka: let me get the demo ready
+InSync: 👀
+pivonka: wrap it up and buy claude
+InSync: 17 dollar plan usage limits blow up in 2 prompts i heard
+pivonka: more or less yea
+pivonka: but if you have to do any serious work then the 200 plan limits are amazing
+InSync: yea but i get so much work done out of 10 dollars
+InSync: deepseek4.1flash and muse spark1.3 r good enough for 90% of tasks
+pivonka: makes sense ish
+pivonka: if you have to do something important
+pivonka: 200$ isnt really that much
+InSync: w hack club
+InSync: i got a 204 dollar grant for only 35 hours
+pivonka: dang
+pivonka: thats nice
+pivonka: im locked in on creating a control system model
+InSync: interesting
+InSync: im debugging this stupid ass bug where on linux my app has holes in the lines it renders
+InSync: bgfx uses 24 bit, but apple for some reason casts it to a 32 bit number
+InSync: so when i used an insanely tiny number in m y code, it worked on 32bit
+InSync: but on everything else that runs on vulkan its still 24 bit
+pivonka: manually coding
+pivonka: ew
+pivonka: wrap it up and use claude to fix it
+pivonka: im telling you
+pivonka: going in the middle is super fried
+pivonka: like if youre manually writing some code because its easy and fun
+pivonka: then youre never going to learn the cracked stuff
+pivonka: william codes everything the fun stuff and the super annoying stuff
+pivonka: so hes lowk a genius
+pivonka: LMAO
+pivonka: ai generated people are hella realistic nowadays
+InSync: those job interview videos mad funny tho
+InSync: whoever made that startup is prob making bank
+InSync: then again there's like 20 companies doing this alr
+pivonka: yea ik
+pivonka: it’s wild
+InSync: there's a company that sells those ai persona's as an api
+InSync: and a lot of them just use that and r just wrappers
+pivonka: no way
+pivonka: this guys about to get money for his 3d printer
+pivonka: fries in the bag lmao
+InSync: dang
+InSync: lmao
+pivonka: they have no engineering judgement
+InSync: ethan works at neuralink or something right?
+pivonka: like that printer is not surviving launch
+InSync: he got hired out of high school
+pivonka: yea this kid is insane m
+InSync: yea
+pivonka: I know a lot of super incredibly cracked kids
+InSync: he was also usapho team
+pivonka: yea he is cracked
+pivonka: but they’re not
+pivonka: they have 0 engineering judgement lmao
+pivonka: like he made a product for one group
+InSync: HeyGen
+pivonka: and they’re trying to make it for another group
+InSync: i see
+InSync: riemann hypothesis allegedly solved
+pivonka: maybe
+InSync: it’s like millions of lines of lean
+pivonka: how much ml do you know
+InSync: basics, multilayerperceptron, and backprop
+InSync: the rest i dont know the math behind just know it works
+pivonka: fries
+InSync: things like convolutions and stuff i know how to write but don’t know the math behind those
+pivonka: I don’t think learning how to write it is importsnt
+InSync: transformers i know loose theory about attention and KV thats it
+pivonka: theory and stuff
+InSync: yes theres a trillion ML libraries
+pivonka: yea
+InSync: i’m in shibuya rn
+pivonka: where are you
+InSync: japan
+pivonka: like actually?
+InSync: yea
+pivonka: these rich kids
+pivonka: holy
+InSync: ig
+InSync: the ticket was 200
+InSync: my dads friend works for united
+InSync: we got lucky there was only 1 more spot on the plane
+pivonka: holy
+pivonka: ima stay at home and be a chud
+InSync: Should i use the hack club card and ai generate a receipt
+pivonka: try it ig
+pivonka: might work
+InSync: high risk high reward
+InSync: i’ll just like say i bought electronic parts or sm 😭
+pivonka: lock in yo
+InSync: Who is wearing this 😭 😭 😭 😭 😭 😭
+pivonka: graphic tees are cool
+pivonka: ima sleep
+InSync: No bro the one in the bottom left
+InSync: new hack club money laundering method?
+InSync: bluds still copy pasting from gemini into his IDE in the big 26
+pivonka: where are you lmao
+pivonka: and why are you taking photos of random people vibecoding
+pivonka: fries in the bag bro
+pivonka: I saw this
+InSync: Japan people still on gpt wrappers
+InSync: the subway ads are so outdated
+pivonka: no way
+InSync: talking bout some RAG in 2026
+pivonka: start a b2b saas there
+pivonka: ezpz
+InSync: And some lawyer next to me was on “LegalEye Agent” which was a chatgpt prompt window, jusf reskinned
+InSync: yup
+InSync: untapped markets
+pivonka: wrapped
+pivonka: wraps
+pivonka: interesting
+pivonka: yo
+pivonka: friggin claude was sliming out what I was working on
+pivonka: secretely sabotaging it
+InSync: 😭
+InSync: Yea i saw the tweet
+InSync: i thought they stopped tho
+InSync: like it was a fable 5 thing
+pivonka: its multiple tweets from multiple people
+pivonka: its bad
+InSync: yea
+InSync: a lot of people
+pivonka: im using opencode deepseek v4.1 flash for free rn
+InSync: Theo also got exposed again for making his exgf life miserable and may have caused her to kys
+pivonka: fade claude
+pivonka: what
+pivonka: send tweet
+pivonka: no way
+InSync: https://x.com/BarDarlingLocal/status/2125756844698481102
+InSync: idk how true it is but
+InSync: if true thats crazy
+pivonka: crazy
+pivonka: lowk insane
+pivonka: ykw i realized
+InSync: ?
+pivonka: it was so so much better then there was a lot of competition on tthe frontier of ai
+InSync: Yup
+pivonka: like now claude can lowkey just slime us out and we cant do anything
+pivonka: like when it was neck and neck then it was good
+InSync: anthropic is maintaining a heavy lead rn
+InSync: i remember when 5.6 sol was on top of the world
+pivonka: lmao
+pivonka: yea i know
+pivonka: I got to figure out how to get this ml task to work
+pivonka: yo im going to tell you stuff and just dont leak ok
+pivonka: like what i am creating right now is like whatever
+InSync: sure
+pivonka: it doesnt mean anyhting
+pivonka: but theres other things ill end up telling you that you shouldnt leak
+pivonka: ok
+pivonka: anyways
+InSync: I did some MuJoCo stuff yesterday
+pivonka: i was just trying to create a neural network to train a pid controller
+InSync: ic
+pivonka: I do a LOT of MuJoCo and isaac sim stuff
+pivonka: a LOT
+InSync: that’s cool
+pivonka: were you training a policy?
+InSync: yea shitty CNN
+pivonka: let me mog rq
+InSync: it took 10 minutes on a i5-8520U
+pivonka: oh wow
+pivonka: thats pretty good
+InSync: 8gb ram
+InSync: 6/10 success rate 💀
+pivonka: this is the one that I dont want you to leak
+pivonka: https://youtu.be/KNzp-igvZLc
+InSync: dang cool visuals
+InSync: W larps
+pivonka: free me lmao
+InSync: 😭
+pivonka: this isnt even the best one I have
+pivonka: the other ones I just cant show
+InSync: ah
+InSync: you ever play detroit become human
+pivonka: nope
+pivonka: is it on steam
+InSync: yea
+InSync: it’s an interesting game cuz it oddly predicts how androids and LLMs are
+pivonka: maybe I should buy it
+pivonka: but anyways
+pivonka: I have been trying to train
+pivonka: a model that trains pid loops
+pivonka: and im getting slimed
+pivonka: this is part of a much bigger project
+InSync: Aren’t there like algorithms for this alr
+pivonka: kind of
+InSync: r u talking about nonlinear systems?
+pivonka: ziegler
+pivonka: yea
+InSync: those suck to algotune
+pivonka: all sorts of machines
+InSync: cuz they’re too chaotic
+pivonka: neural network ftw
+InSync: I’ve heard about it online sometimes
+InSync: cuz LQR is cool but you have to model EVERYTHING
+InSync: PID is simple
+pivonka: I have stuff in the pipeline
+pivonka: but I cant get friggin pid to work
+InSync: but what about systems that have to change PID gains
+InSync: like a rocket loosing mass as it flies
+InSync: that’s where LQR makes sense or wtv
+InSync: unless you dynamically change PID gains
+InSync: based on something
+pivonka: see im trying to train the model to dynamically hcange pid values
+pivonka: active constant tuning
+pivonka: this is all part of something larger
+InSync: Would this not be like application specific though
+pivonka: see the application is something that im building
+pivonka: I dont see very many applications other than what I am trying to make
+InSync: Unless you’re trying to train a network to like work with everything
+InSync: Oh i get it
+pivonka: like im making this as a tool for myself to build other things
+InSync: the product IS the integration itself
+pivonka: like what I am trying to make doesnt exist because of a couple stepping stones
+pivonka: and im creating those rn
+InSync: yea
+InSync: Rmr that stupid fly brain trend
+pivonka: YES BRO
+pivonka: that was so stupid
+pivonka: holy shit
+pivonka: they didnt even map it
+pivonka: peoples understanding compared to what actually happened
+InSync: Where people would just re-train the weights and say they “taught the fly”
+InSync: Exactly
+InSync: The fly IS GONE the milisecond you changed every weight to play flappy bird
+pivonka: LMAOOO
+InSync: it’s like taking a image classified neural net and then retuning it to look at numbers or some
+InSync: the weights are utterly useless mostly for most applications
+InSync: and then the idiot reddit philosophers talking about some consciousness
+InSync: and how this is proof RSI has to stop
+pivonka: whats rsi
+pivonka: my ml ball knowledge is lackluster
+InSync: recursive super intelligent
+pivonka: oh recursive training
+pivonka: yea thats lowkey fried
+InSync: AGI but self improving
+pivonka: yea i get it
+InSync: till it singularity and everyone dies
+pivonka: theres now way that they get the models good enough
+pivonka: models are incapable of unique thought
+pivonka: and trying out new ideas
+InSync: Yea idk
+InSync: It’s like
+InSync: AI improvement is going up like crazy fast
+InSync: And imo there has to be “some” form of regulation
+InSync: Like the world ending shi is mostly hype
+InSync: But like ablitterated models alr have proven their ability to hack some existing sites
+InSync: then again, those sites can secure themselves with ai as well
+InSync: so it’s more like it’s just inevitable
+pivonka: if you think about it
+pivonka: if 2t is defensible
+pivonka: there has to be a certain gap between frontier and open source
+InSync: Yea
+InSync: Qwen4 stopped open weighting
+pivonka: and if opensource is improving at the same rate as closed source just 6-12 months behind
+pivonka: actually?
+pivonka: then frontier will keep on improving
+pivonka: unless they both stall
+InSync: theres the argument around distillation
+InSync: Yea
+InSync: Model architecture at anthropic and openai is unknown to the public
+InSync: We don’t know what they’re using
+pivonka: maybe open source was really only successful because of distillation
+pivonka: who knows
+InSync: MoE, Dense, some magic theorem rhey came up with
+InSync: Yea we don’t know exactly
+pivonka: probably leveraging MoE on luna
+InSync: it’s both
+pivonka: and haiku and sonnet
+InSync: Yea
+pivonka: inkling is interesting
+pivonka: they could lowkey have some secret sauce
+InSync: *only max
+InSync: the smaller ones r open
+pivonka: oh
+InSync: yea maybe
+pivonka: whats the point of that
+pivonka: if qwen is closed source who would use it
+InSync: Idk
+pivonka: ig they have to make money somehow
+InSync: Yea
+InSync: I don’t get open weight math
+InSync: How do you make money
+pivonka: economically?
+pivonka: yea I dont understand it either
+InSync: Or is it just communism and for the sake of the future or something
+InSync: aka open source
+InSync: *FREE and open source FOSS
+InSync: Llama is dead
+InSync: They started it
+pivonka: im actually fried on this tuner
+pivonka: do you want to try
+InSync: nah i’m on the train rn
+pivonka: japan?
+InSync: yea
+pivonka: thats cool
+pivonka: im going to figure this out
+InSync: Apparently they say if u make more than 20 million
+InSync: U gotta pay some fee
+pivonka: to ccp?
+InSync: i mean they pay taxes
+InSync: to the CCP
+pivonka: well obviously
+InSync: https://x.com/dmfigol/status/2126025881844174968
+pivonka: wild
+InSync: https://www.reddit.com/r/claude/comments/1y3v9qh/i_set_up_a_honeypot_for_ai_agents_a_bot_called/
+
+
+
+chinese wasting tokens for the love of the game
+pivonka: wild
+pivonka: only read the title
+pivonka: on phone
+InSync: 😭 😭
+InSync: holy title tho
+pivonka: i know
+pivonka: i’m supposed to be locked in rn
+InSync: Ziwei means to goon 💀
+InSync: also some random emperors name but goon is funnier
+InSync: 💀
+pivonka: fries in the bag
+InSync: i think i found something about ml
+InSync: https://x.com/RealAstropulse/status/2126119408997466389
+InSync: this is pretty concerning
+InSync: left claude right gemini
+InSync: ai upsacaler for pixel art is prompt
+pivonka: yo i need a gemini plan then
+pivonka: this is fried
+InSync: ts crazy
+pivonka: I might have work for you
+pivonka: guaranteed pay
+InSync: Interesting
+pivonka: we can negotiate how you want to do this part
+pivonka: like low gaurenteed but high pct per sale
+pivonka: or high gaurentee low pct per sale
+InSync: sure
+pivonka: but it’s an engineering sales role
+pivonka: we can work it out once I get the contract
+pivonka: it’s a deployment company for unarmed security robots
+pivonka: and you just book meetings and I go to them
+pivonka: and then once the sale is closed
+pivonka: I become a fde and work on site
+pivonka: and I can pass you the job full time
+InSync: I see
+InSync: I’ve heard about this business model
+pivonka: would you be interested?
+InSync: Yea seems interesting
+InSync: I’d be down
+pivonka: ok so the pay would be 2k gaurenteed and 3k per robot sale closed?
+pivonka: what do you think
+pivonka: you’re just booking meetings and emailing people
+pivonka: this might change based off the contract I get but this is my estimate
+InSync: Ok
+InSync: Got it
+InSync: Yea that’s fine with me
+pivonka: ok
+pivonka: i’m going to sf rn to negotiate the contract
+InSync: I see
+InSync: gl
+pivonka: i’m taking the bart so it’s chill
+InSync: nice lol
+InSync: when you worked for zach yadegari how'd he pay you since ur a minor
+InSync: did you like put it in ur dads ssn or something?
+pivonka: independent contractor into parents bank account
+InSync: i see so it gets charged at your parents tax bracket
+pivonka: actually if you put it in your own bank account you can get charged at your own tax bracket
+pivonka: because I was the independent contractor
+InSync: I see
+InSync: so you just like got paid an insane amount per hour since you worked more hours than legal
+pivonka: yea
+pivonka: exactly
+pivonka: what
+InSync: who’s pressing pills with the qwen logo on them 😭
+pivonka: oh
+pivonka: I thought that was chatgpt
+pivonka: thats wild
+InSync: anti ai cope on reddit is crazy idiotic
+InSync: Oh no programmers more successful and smarter than me are using a tool to make themselves more successful 💀 💀 💀
+pivonka: you lowkey need to vibecode now
+pivonka: exactly
+InSync: or u fall behind
+pivonka: yea
+InSync: did u beat william’s bet?
+InSync: the real-time physics path traced simulator?
+pivonka: what else bro
+pivonka: did you expect me to lose
+InSync: Ayo leme see
+InSync: Suyog what do you think about me buying a m1max 64gb in 2026?
+InSync: Cuz its like 1300 on ebay
+InSync: And my current computer lags with like 5 tabs open
+InSync: but at the same time, the m2 pro is better even at multicore performance
+pivonka: m1 max is super good
+pivonka: m5 max is only double as good
+InSync: yea
+InSync: its also like 5x the price
+pivonka: m1 max 64 is still very usable
+pivonka: exacltry
+InSync: yea i did the math, m2 max is alr 2k
+pivonka: the jump from m1 to m5 mx isnt that good
+pivonka: im mid fortntie game
+InSync: kk
+InSync: no limit to the larp
+pivonka: Lmaoo
+pivonka: no way
+InSync: i was at his house irl and saw his computer
+InSync: so he's not lying
+pivonka: just get an m1 max
+InSync: his dad bought him at launch the m4 max 64gb
+InSync: and he never ran ai on it
+pivonka: local ai is stupid
+InSync: plays roblox only
+pivonka: who is this kid
+InSync: python skid who has never touched a coding agent in his life
+InSync: and plays roblox (doesn't make games)
+pivonka: the only model I could see being useful is qwen 4 abliterated at 300tokens per second
+pivonka: but that only runs on 5090
+InSync: qwen4-32b-a3b-ablitterated can run on a 64gb laptop at usable tps
+pivonka: m5 mx has a 644gb/s
+InSync: yea insane bandwidth
+pivonka: and m1 has 400 gb/s
+pivonka: no
+pivonka: nvidia has 21tb/s
+InSync: ik gpus are better
+InSync: yea
+InSync: i know
+pivonka: unified memory shits on speed
+InSync: ts why claude doesn't have ads
+pivonka: huh
+InSync: chatgpt is recomending me to buy a 19k server in ads
+InSync: i asked it a question about wire guard vs tailscale 💀
+pivonka: wrap i tup
+pivonka: im goin gto sleep
+InSync: cya
+InSync: yo quick question
+pivonka: yea
+InSync: how good is training pytorch ml policies on the m1 max
+InSync: cuz it takes me like 90 minutes on google collab t4
+pivonka: do you want me to test it?
+pivonka: just send over a prompt and I can run it
+InSync: no but it looks like you must've done an ml workload at some point
+pivonka: yea but I never paid attention to the time it took me
+pivonka: I also ssh into my pc so I don’t really know how good the mac is
+InSync: ah i see
+InSync: im thinking about having all my agents run on my old laptop and my mac just be used as the interface
+pivonka: I have only trained models up to 1 million parameters but I batched 1000 togehter
+pivonka: so i’m guessing you could pull off about 1b parameters moe or something like that
+InSync: and like use a wireguard vpn so i can always tap into my local network wherever
+pivonka: other way around would be better for compute
+InSync: true but most tasks don't do that much
+pivonka: or just forget about the old laptop
+pivonka: fair
+InSync: yea
+InSync: its mostly cuz at school i gotta open shut laptop and if i disable sleep its gonna drain battery
+pivonka: do you see what i do
+pivonka: i plug it into the back of 3rd period
+InSync: oh really
+pivonka: yea lmao
+InSync: so ur sessions keep running
+pivonka: yep
+pivonka: how good is google collab
+InSync: the free tier is trash
+pivonka: i lowkey have like a bunch of credits
+InSync: nvidia t4 gpu
+pivonka: I have ultra
+InSync: oh
+InSync: u can get like an
+pivonka: wait i’ll brb I need to eat breakfast and get to school
+InSync: a h100
+pivonka: oh nice
+InSync: i'm vibeslopping a app called foidmaster that replies to all the kids that send me reels at school so i dont have to watch them
+InSync: automating my social life

@@ -1,0 +1,563 @@
+# Dispatch system architecture
+
+Read this before drawing. It describes the live DM harness, the dashboard, and
+the offline clone evaluation as three connected systems that share one corpus
+and one set of lane definitions. Do not merge them into a single pipeline. The
+live path must stay visibly separate from the offline path, and the two model
+access paths must stay separate too.
+
+Snapshot date: 2026-12-12, morning, local time.
+
+## 1. What the product is
+
+Ahsan has a prompt-only clone of his texting voice. It is not trained. It is
+built from a Discord corpus, a blog corpus, and five per-friend lane cards.
+The same lane cards drive:
+
+- a live Discord harness that reads DMs, classifies them, notifies for
+  important ones, and (when `--send` is on) replies to casual ones;
+- a local dashboard that shows every conversation, the AI's messages, and
+  per-conversation controls;
+- an offline grading baseline and a practice chat used to judge how well the
+  clone sounds.
+
+Nothing is marked read. The harness never opens a thread in the Discord UI.
+Sending exists only for the reply path, and only when the daemon was started
+with `--send`.
+
+## 2. The three systems
+
+### A. Live harness
+
+Runs on the Mac as `harness/run.py --send`, one process, one Discord source.
+It owns a persistent Playwright Chromium profile at
+`harness/profiles/discord/`. It polls Discord's own read-only REST endpoints
+from inside that logged-in page, stores messages in SQLite, runs the
+deterministic preflight, calls the triage model only when a reply is still
+possible, generates a reply only for casual messages, and sends that reply
+through Discord's message endpoint.
+
+It writes a macOS notification for important messages. It does not notify for
+messages that preflight skipped.
+
+### B. Dashboard
+
+A stdlib Python HTTP server at `dashboard/server.py`, bound to
+`0.0.0.0:8789` with no authentication. It reads the same SQLite database and
+the harness log files. It serves a static page from `dashboard/static/`.
+
+The dashboard is read-only except for these writes:
+
+- global pause/resume;
+- stop/resume one conversation episode;
+- let the AI take over / turn the AI off for one conversation episode;
+- plan and queue one proactive opener for a dormant episode.
+
+It never sends a message itself and never edits a decision. The harness sends
+the queued opener.
+
+### C. Offline clone evaluation and practice
+
+These are separate local tools, not part of the live daemon:
+
+- `eval/` holds the prompt-only baseline, the blind grading site on port 8787,
+  the five lane analysis, and held-out rows.
+- `eval/practice_server.py` on port 8788 drives the practice chat with six
+  friends, link reading, and the Tamim reel mode.
+- `eval/reel_reader.py` is the reel engine. It downloads a reel, extracts five
+  frames, builds a contact sheet, and asks the local OpenCode vision path for a
+  two-sentence description.
+
+The offline tools use the local OpenCode service or CLI. The live harness uses
+the OpenCode Go HTTP API directly and never starts an agent.
+
+## 3. Actors and trust boundaries
+
+- **Discord cloud**: DMs, group DMs, REST API, the logged-in web app.
+- **Dedicated Chromium**: a persistent Playwright profile. It is not the
+  OpenCode browser.
+- **Discord source adapter**: `harness/sources/discord.py`. Captures the user
+  Authorization header through CDP because this Chromium build hides
+  `window.localStorage` on discord.com. The token lives in process memory only.
+- **SQLite store**: `harness/harness.db`.
+- **Harness daemon**: `harness/run.py`.
+- **Model API**: `https://opencode.ai/inference/go/openai/v1/chat/completions`,
+  model `deepseek-v4.1-flash`, direct HTTPS. Key comes from
+  `OPENCODE_API_KEY` or the local OpenCode credential store.
+- **macOS notifier**: `harness/notify.py`, `osascript`.
+- **Dashboard server and browser client**.
+- **Offline OpenCode CLI/service**: used by eval, practice, and the reel
+  watcher. This is a different boundary from the live model API.
+
+Trust notes that belong on the diagram:
+
+- The dashboard has no login. Anyone on the LAN can read message text and press
+  pause or episode controls.
+- The Discord token never reaches the dashboard, logs, or database.
+- The harness reads and sends as Ahsan's account; it does not use a bot token.
+
+## 4. Storage model
+
+One SQLite database: `harness/harness.db`.
+
+- `messages`: every ingested incoming DM. Columns include platform, thread_id,
+  thread_name, sender, text, timestamp, is_group, recent context JSON,
+  reply_to_me, reply_to_author, reply_to_text.
+- `decisions`: one row per analyzed or preflight-skipped message. priority,
+  notify, leave_unread, reason, model, created_at.
+- `notifications`: what macOS was told, one row per notified message.
+- `replies`: generated reply text, status (`sent` or `error`), sent message IDs,
+  incoming message ID, thread ID.
+- `reply_skips`: one row per skipped reply with a reason. The dashboard renders
+  these as "skipped · reason".
+- `thread_messages`: the reconstructed conversation. Every live poll stores all
+  fetched messages here, including Ahsan's, marked `is_me` and `is_ai`. The
+  historical Discord export was imported here, about 6,300 messages across five
+  lanes.
+- `thread_controls`: per-episode controls, keyed by episode ID. Columns are
+  paused and ai.
+
+The poll turns Discord call messages (type 3) into `[call]` rows and clears the
+active standing goal with reason `call`. Images are downloaded once into
+`harness/media` and served from `/media/<id>.<ext>`, so the dashboard does not
+depend on the Discord CDN.
+
+A pause compares the message timestamp with the pause `updated_at`. A newer
+message clears a manual pause and continues; a `human` pause stays stopped.
+`active_goal` reads the standing goal first. A cleared or done row returns no
+goal; only a lane with no standing row falls back to a sent proactive row. A done goal is excluded from
+`active_goal` and the automatic draft pass, so it stops steering replies and
+openers. `/api/standing` accepts `done: true` for a manual close.
+
+Lane switches write `state:reply:lanes` through `POST /api/lane`. The harness
+reads that state before every reply, so a switch takes effect on the next
+message without a restart. `.env` only seeds the first set.
+
+`/api/threads` returns one row per lane, the current episode, sorted by last
+message. `/api/thread/<id>?at=<ts>` returns the episode that contains that
+timestamp, which is how held log rows open their context. Per-chat AI controls
+are keyed by the DM thread, not the episode; resuming clears stale episode
+controls. Episodes older than 72 hours (`HARNESS_THREAD_STALE_HOURS`) carry
+`stale: true` and the client hides them behind `show old threads`.
+Sending writes the message into `thread_messages` immediately with `is_me` and
+`is_ai`, so the dashboard shows it before the next poll. The poll fetches the
+last 25 messages per channel and stores attachments and embeds.
+
+A viewed thread becomes hot (`hot:thread`). The harness then polls only that
+channel every 3-6 seconds and caches the DM list, so the hot poll is one HTTP
+request instead of ten. A dashboard touch (`dashboard:thread`) also wakes the
+sleep loop. Replies are sent 1-4 seconds after generation with a typing
+indicator. Quoted replies are used for messages older than 90 seconds or with
+an attachment.
+
+Images are downloaded and passed to the model as `image_url` parts. Links are
+read with `eval/link_reader.py` before the reply prompt. The goal planner uses
+the same image path when the last message is under two hours old.
+
+- `proactive`: one row per planned opener. episode_id, thread_id, goal, plan,
+  message, status (`draft`, `queued`, `sent`, `cancelled`, `error`), timestamps,
+  sent_id, error.
+- `lanes`: the lane registry. key, name, aliases, card, traits, interests,
+  keywords, tone, avoid, notes, onboarded, position. Seeded with the original
+  five plus Kaida. `POST /api/lane/new` adds a lane; new lanes start with
+  auto-replies off. `POST /api/lane/update` saves the profile.
+  `POST /api/lane/analyze` reads up to 30 thread messages and returns tags,
+  tone, avoid, and questions. The reply and proactive prompts include the
+  saved profile block.
+- `standing_goals`: one standing goal per lane, keyed by the lane's DM
+  thread_id. goal, enabled, status (`active`, `done`, or `cleared`), done_at,
+  done_reason, timestamps. Cleared rows are tombstones: the UI omits them and
+  `active_goal` refuses to fall back to an old proactive goal.
+- `state`: scheduler and per-channel cursors, plus `control:paused` and
+  `reply:lanes`.
+
+Files:
+
+- `harness/logs/harness.log`: readable log.
+- `harness/logs/events.jsonl`: one event per poll, decision, preflight skip,
+  draft, send, error, pause.
+- `harness/logs/harness.pid`: live daemon PID, removed on clean exit.
+- `harness/profiles/discord/`: persistent Chromium session.
+- `eval/.cache/reels/<shortcode>.json`: seven-day reel summary cache.
+
+## 5. Conversation episodes
+
+A Discord channel is not one thread on the dashboard. A channel is split into
+conversation episodes by silence.
+
+- Gap threshold: `HARNESS_THREAD_GAP=90` minutes.
+- Episode ID: `<thread_id>@<start_timestamp>`.
+- A channel's latest episode is `current`; older episodes are history.
+- The dashboard lists the latest 30 episodes across all channels.
+- The harness computes the same episode key for an incoming message by walking
+  `thread_messages` backward until a gap larger than 90 minutes.
+
+This is what stops pivonka from appearing as one 1,125-message thread. The
+current pivonka conversation is around 69 messages. Older sessions are separate
+rows.
+
+Per-episode controls:
+
+- `paused=1`: the AI will not reply in that episode; incoming messages are
+  skipped with "thread stopped".
+- `ai=1`: the AI may reply in that episode even if the lane is off.
+- Both live in `thread_controls` under the episode ID.
+- Older episodes and group threads have no controls in the UI.
+
+The lane policy is separate and keyed by lane name. The episode takeover is an
+override, not a lane change.
+
+## 6. Live poll flow
+
+1. **Startup**: load `.env`, initialize SQLite, write the PID file, set
+   `state["reply:lanes"]`, log startup.
+2. **Launch**: open the persistent Chromium profile headed. Navigate to
+   `https://discord.com/channels/@me` if needed.
+3. **Auth**: try `localStorage.token`; it is undefined in this Chromium build.
+   Attach a CDP session, enable Network, reload, capture the first
+   `Authorization` header from `discord.com/api/v9`, cache it in memory. Retry
+   twice if needed.
+4. **Wait for login**: poll the auth check until it succeeds or the configured
+   timeout expires.
+5. **Poll**: `DiscordSource.poll()` calls the page's own API through
+   `page.evaluate`:
+   - `GET /api/v9/users/@me` to identify the viewer.
+   - `GET /api/v9/users/@me/channels`, filter to DM and group DM, sort by last
+     message, take at most 10.
+   - For each channel, `GET /api/v9/channels/<id>/messages?limit=8`, with a
+     0.9-2.3 second randomized delay between channels.
+6. **Store thread context**: every fetched message goes into `thread_messages`,
+   including Ahsan's own messages. Messages whose ID is in a sent reply are
+   marked `is_ai`.
+7. **Ingest incoming**: messages from other people that are newer than the
+   channel cursor go into `messages`. The `recent` JSON stores the last eight
+   messages with who/text/timestamp/ai flag. Discord reply metadata is stored as
+   `reply_to_me` and `reply_to_text`.
+8. **Advance cursor**: update `state["discord:<channel>"]` to the newest
+   timestamp seen.
+9. **Process pending**: `process_pending()` takes up to six undecided messages.
+
+## 7. Preflight, before any model call
+
+For each pending message, `preflight(row)` returns a reason or `None`. A
+non-None reason records a `decisions` row with priority `casual`, notify false,
+reason `not analyzed: <reason>`, and a `reply_skips` row. No model call happens.
+No notification is sent.
+
+Reasons, in order:
+
+- not Discord;
+- group thread;
+- lane off and no episode takeover;
+- episode stopped;
+- already replied;
+- Ahsan is the last human sender;
+- a newer message superseded this one;
+- direct reply to Ahsan;
+- Ahsan active in the thread within 10 minutes
+  (`HARNESS_REPLY_HANDS_OFF`);
+- a question or invitation, including "you coming tmr", "who do you think",
+  "havent u", "can you";
+- a closer ("ok", "cool", "night", "lol", emoji only);
+- links disabled;
+- older than 15 minutes;
+- thread gap under 2 minutes;
+- hourly reply cap reached (6).
+
+This is the token gate. If none of those apply, the message is considered
+reply-eligible and only then does the harness spend a triage call.
+
+## 8. Triage
+
+`harness/triage.py` sends a JSON-only rubric to the OpenCode Go API. System
+prompt: decide important, casual, or ignore, with context rules. It returns
+priority, notify, leave_unread, reason, confidence.
+
+- **Important**: sends a macOS notification, leaves the DM unread. Never
+  replies.
+- **Casual**: proceeds to reply generation.
+- **Ignore**: bots, spam, duplicates. No action.
+
+Fallback keyword rules run if the API fails. Model calls are direct HTTPS; no
+agent, no tools, no browser.
+
+## 9. Reply generation and send
+
+`harness/reply.py` loads:
+
+- the global chat style card `eval/style/chat.md`;
+- the friend lane card `eval/style/people/<friend>.md`;
+- six real examples from `eval/data/chat_fewshot_<friend>.json`;
+- two real bursts from `eval/data/chat_bursts_<friend>.json`;
+- the recent thread from the message's `recent` JSON;
+- link text, if the message contains a URL and links are on.
+
+For a thread with no lane card and an episode takeover, it uses the generic
+lane card.
+
+It asks for Ahsan's next message, one message usually, up to three, no labels.
+The direct model API is used again. Then `maybe_reply` re-checks the reply
+guards, waits 8-25 seconds, sends 1-3 messages with 0.9-2.2 seconds between
+them, and stores the sent IDs.
+
+Send path: `POST /api/v9/channels/<id>/messages` from the page, with the cached
+Authorization header and a nonce. On 401, clear the cached token, recapture, and
+retry once. On failure, the reply row is status `error`; a future attempt is
+allowed because only `status='sent'` counts as already replied.
+
+## 10. Scheduling
+
+`run.py` is a jittered loop, not a fixed timer.
+
+- Normal delay after a poll: 75-210 seconds.
+- 20% chance to add 30-90 seconds.
+- Long break: 6-18 minutes, checked every 50-100 minutes, skipped while an
+  active conversation is fast-polling.
+- Quiet hours: 1:00-7:30 local, check the clock every 4 minutes.
+- Fast mode: if any AI reply was sent in the last 30 minutes
+  (`HARNESS_ACTIVE_WINDOW=1800`), delay drops to 20-45 seconds.
+- Global pause: check `state["control:paused"]` every 5 seconds. Sleeps are
+  broken into 5-second steps so pause takes effect quickly.
+- Backoff: 30-75 minutes on 403 or 429.
+- One source at a time. Discord only at the moment; Instagram is present in
+  code but disabled.
+
+Notifications and replies happen only inside the live loop.
+
+## 11. Dashboard flow
+
+Browser loads `dashboard/static/index.html`, `style.css`, `app.js`.
+
+Every five seconds it fetches:
+
+- `/api/status`: running, pid, paused, send mode, reply lanes, counts, last
+  poll.
+- `/api/lanes`: per-lane message counts and whether replies are enabled.
+- `/api/activity`: the log, joined with decision, reply, skip, notification.
+- `/api/threads`: latest 30 conversation episodes with start/end, count, AI
+  count, active, paused, ai takeover, current flag.
+
+When a thread row is clicked, it fetches
+`/api/thread/<channel_id>?start=<episode_start>` and renders the episode's
+messages. If the episode is current, AI-controlled, and has been quiet for six
+hours, the header shows a goal input.
+
+`POST /api/standing` saves, disables, or deletes a standing goal. A daemon
+thread in the dashboard checks enabled goals every five minutes. For each one
+it requires: current DM, AI lane or takeover, not stopped, no pending draft
+anywhere, no opener for that person in seven days, six hours of quiet, and a
+local hour between 9 and 23. It then drafts an opener and posts a notification.
+Drafts never send themselves.
+
+A user-set goal also drafts immediately with `force`, which skips the quiet
+window and the seven-day rule. The draft is still reviewed before sending.
+The goal form is a per-lane panel on the home screen. The conversation shows a
+read-only goal line that links back to the lane row.
+
+Planning calls `POST /api/proactive/plan`. The dashboard server builds the
+prompt from the lane card, `eval/style/proactive.md`, four examples, two
+bursts, the last 20 messages, and the goal, then calls the same direct model API once. The returned plan and
+message are stored as a `draft`. `POST /api/proactive/send` changes it to
+`queued`; `POST /api/proactive/cancel` discards it. The harness sends one
+queued row when it is not paused, not quiet, the episode is not stopped, the
+conversation has not moved, and the plan is under 24 hours old. One opener per
+episode per seven days. There is no follow-up if nobody answers. Incoming messages show the decision and outcome. AI messages carry an
+AI chip and a rust border.
+
+Controls:
+
+- Pause button: `POST /api/pause` with `{paused: true|false}` writes
+  `state["control:paused"]`.
+- Stop/resume: `POST /api/thread` with `{thread_id: episode_id, paused: ...}`
+  writes `thread_controls`.
+- Let AI take over: same endpoint with `{ai: true}`.
+- Turn AI off: `{ai: false}`.
+
+The controls appear only on current episodes, and only when the control is
+meaningful:
+
+- let AI take over on a current human-controlled episode;
+- stop/resume on a current AI-controlled episode;
+- nothing on history or group threads.
+
+The page has a light/dark toggle. Dark is monochrome with rust and green used
+only for state. The choice is stored in localStorage.
+
+## 12. Offline corpus and baseline
+
+Data:
+
+- `data/discord/corpus/messages.jsonl`: 2,568 messages, 2,446 unique, five lanes.
+- `data/discord/corpus/pairs.jsonl`: 2,832 reply pairs with context.
+- `data/blog/blog-body.txt`: 5,219 body words across four posts, 159
+  paragraphs.
+- `data/instagram/tamim-reels.jsonl`: 27 reels with reply/ignore labels.
+
+Five lanes and their subjects:
+
+- Roger: competitive programming, school.
+- MyNameIsEgg: ELA, personal.
+- pivonka: lab hardware, pricing.
+- Tomatofu: deep systems.
+- imnotthatsmart (Nimish): FRC operations, funding.
+
+Baseline conditions: raw, card, card_last, fewshot, retrieved for chat; raw,
+card, fewshot for blog. The held-out split is 25 chat rows and 12 blog rows.
+Every generated row is one sample. No best-of-N. The grading site on 8787
+stores blind votes and exports results.
+
+The baseline is a measurement tool, not the live harness. It never sends to
+Discord.
+
+## 13. Practice and the reel engine
+
+Practice server `eval/practice_server.py` on 8788. Six friends. Each prompt
+gets the lane card, real examples, real bursts, and optional link text. The
+Tamim reel mode always replies; the 63% ignore rate from the Instagram analysis
+is not used as a gate.
+
+Reel engine `eval/reel_reader.py`:
+
+1. Parse the reel shortcode, check the seven-day cache.
+2. Download with yt-dlp, 90-second limit.
+3. Read duration with ffprobe.
+4. Extract five frames at 8%, 28%, 50%, 72%, 92%.
+5. Tile them into a 360x640 contact sheet, 3x2.
+6. Send the image to the local OpenCode CLI:
+   `opencode run --agent voice --model opencode-go/deepseek-v4.1-flash
+   --format json --archived --file contact.jpg "<prompt>"`.
+7. Parse the JSONL text parts, join, cap at two sentences.
+8. Cache the summary for seven days.
+
+It has no audio transcription and no real motion. The harness does not call the
+reel engine; link replies use `link_reader.py`, which reads Instagram captions
+via oEmbed, not the video.
+
+## 14. Failure handling
+
+- Discord login missing: wait, log the URL, retry.
+- Token capture fails: retry reloads; log only lengths, never the token.
+- Fetch aborted during page boot: retry the page evaluate three times.
+- 401 on send: recapture token, retry once.
+- 403/429: backoff 30-75 minutes.
+- Model API failure: triage falls back to keyword rules; reply generation
+  returns no messages and no send.
+- Send failure: status `error`, not counted as a reply, can retry later.
+- Dashboard without `harness/harness.db`: the server prints the path and exits.
+  Start the harness first. Existing databases get missing tables created at
+  startup.
+- Missing reel tools: clean error, no cache write.
+
+## 15. Current configuration snapshot
+
+- Reply lanes: Roger, MyNameIsEgg, Tomatofu, Nimish.
+- pivonka is off. That is the person Ahsan calls Suyog.
+- Model: `deepseek-v4.1-flash`.
+- Harness: Discord only, `--send`, fast poll when active.
+- Dashboard: `0.0.0.0:8789`, no auth.
+- Episode gap: 90 minutes.
+- Reply age limit: 15 minutes.
+- Handoff window: 10 minutes.
+- Thread gap: 2 minutes.
+- Hourly cap: 6 replies.
+- Quiet hours: 1:00-7:30.
+- Proactive dormancy: 6 hours for an automatic standing-goal draft.
+- Standing goal window: 9:00-23:00.
+- One opener per person per 7 days.
+
+## 16. Diagram brief
+
+The diagram should answer one question: how does a Discord message become a
+notification, a reply, or a logged skip, and how do the dashboard controls
+change that path?
+
+### Suggested layout
+
+Three horizontal bands, top to bottom:
+
+1. **External**: Discord cloud, OpenCode Go model API, macOS notification
+   center, the dashboard browser. Put the dedicated Chromium between Discord
+   and the harness.
+2. **Live harness**: scheduler, Discord source, SQLite, preflight gate, triage,
+   reply generator, notifier. Show the poll and reply loops.
+3. **Offline**: corpus, baseline, grading site, practice server, link reader,
+   reel engine, local OpenCode CLI. Keep this visually separate from the live
+   band.
+
+A second, smaller diagram can show the reply decision as a flowchart:
+
+`incoming -> preflight -> skip? -> triage -> important? notify : reply guards ->
+send -> Discord`.
+
+### Nodes
+
+- Discord cloud
+- Playwright Chromium profile
+- Discord source adapter (poll, send, token capture)
+- SQLite store with named tables
+- Scheduler
+- Preflight gate
+- Triage model call
+- Reply generator
+- macOS notifier
+- Dashboard server and static client
+- MCP server (`mcp_server/server.py`, HTTP over the dashboard API)
+- Proactive planner and queue
+- OpenCode Go API
+- Corpus importer / export
+- Baseline generator and grading site
+- Practice server
+- Link reader
+- Reel engine
+- Local OpenCode CLI / service
+
+### Edges
+
+Number the main arrows:
+
+1. Discord web app -> Chromium -> source adapter: read channels and messages.
+2. Source adapter -> SQLite: messages and thread_messages.
+3. Scheduler -> source adapter: poll on jitter.
+4. SQLite -> preflight: undecided messages.
+5. Preflight -> SQLite: skip decision and skip reason (no model).
+6. Preflight -> OpenCode Go: triage only if reply-eligible.
+7. Triage -> SQLite: decision.
+8. Triage -> notifier: important only.
+9. Triage -> reply generator: casual only.
+10. Reply generator -> OpenCode Go: draft.
+11. Reply generator -> source adapter: send.
+12. Source adapter -> Discord: message POST.
+13. Dashboard -> SQLite: reads.
+14. Dashboard -> SQLite: pause, episode stop, episode AI takeover.
+15. Dashboard -> scheduler: pause flag.
+16. Dashboard -> preflight: episode controls and lane policy.
+17. Dashboard goal -> proactive planner -> OpenCode Go: one plan and opener.
+18. Proactive planner -> SQLite: draft row.
+19. Dashboard send -> SQLite: queued row.
+20. Harness -> SQLite: queued opener, then send through the Discord source.
+21. Offline corpus -> baseline -> grading site.
+22. Practice server -> local OpenCode service.
+23. Reel URL -> reel engine -> yt-dlp/ffmpeg -> contact sheet -> CLI vision.
+
+Use solid arrows for data, dashed for control writes, dotted for model calls.
+Mark the token as "memory only" near the source adapter. Mark the dashboard as
+"no auth, LAN".
+
+### What not to draw
+
+- No training loop. There is no fine-tuning.
+- No Instagram live source. It exists in code, disabled.
+- No dashboard sending. The dashboard queues the opener; the harness sends it.
+- No read receipts, no thread opening.
+- No single merged model box. The live API and the offline local service are
+  different paths.
+- No "AI reads every message with a model". Preflight skips most messages
+  before any model call.
+
+### One-sentence caption
+
+A Playwright-driven Discord poller feeds SQLite; a deterministic preflight
+decides whether a message is worth a model call; triage sends important
+messages to macOS and casual ones to a lane-conditioned reply generator; the
+dashboard reads the same store and can pause the harness or hand one
+conversation episode to the AI.

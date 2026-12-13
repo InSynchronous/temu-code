@@ -1,0 +1,25 @@
+# ahsan clone
+
+Read `PROMPT.md` first. It is the brief.
+
+Status: data collection only. Nothing trained.
+
+Orientation:
+
+- `data/blog/all-posts.md` — 5,819 words total, 5,219 of body text, four edited posts.
+- `data/blog/blog-body.txt` — body text, one paragraph per block. Use this for style stats.
+- `data/discord/corpus/all-your-messages.txt` — 2,446 unique short messages, one per line.
+- `data/discord/corpus/messages.jsonl` — 2,568 messages with conversation and timestamp.
+- `data/discord/corpus/pairs.jsonl` — 2,832 replies, each with up to 6 previous messages in `context`.
+- `data/instagram/tamim-reels.jsonl` — 27 Tamim reels from a 359-message window; see `eval/instagram-analysis.md`.
+- `eval/` — prompt-only baseline, per-friend lane cards, practice chat, held-out split, and blind grading site. Read `eval/README.md`, `eval/personality-analysis.md`, and `eval/research-similar-products.md`.
+
+MCP: `mcp_server/README.md` and `.mcp.json`. The server needs the dashboard at
+`http://127.0.0.1:8789` and `mcp>=2` in `harness/.venv`.
+
+Rebuild:
+
+```
+python3 tools/discord_corpus.py combined data/discord/raw/full --out data/discord/corpus
+python3 tools/blog_corpus.py
+```

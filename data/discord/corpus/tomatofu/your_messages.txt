@@ -1,0 +1,373 @@
+I found another hackathon
+stanghacks
+It a programming hackathon
+it’s a high school near San Ramon
+nums3
+answer is 1 2
+but
+its good i had like 3 attempts on leetcode before it worked
+oh wait
+lol
+ok ur good
+ok heres some tips
+java has a .containsKey
+js why bro
+yea
+this isnt the prettiest way to do it this is how i did it
+but yea other than the .containsKey and the useless valueof ur fine
+this is only a test to see if the new ppl r interested in actually learning
+also to get me from procrastinating learning more java
+bro i found my old scratch acc
+its so laggy
+i dont even want to look at this code
+bro what ws i doin
+i mean all i did was
+y = y/z
+x = x/z
+and i stole this equation off of google
+to make it spin
+temp 🥀
+scratch is the one job that ai cant take as of now
+is ts tuff
+its the one platformer i made
+its so laggy on chromebooks
+its cuz scratch is very weird
+6th grade me
+didnt know that opsec was a thing
+yk cloud variables on scratch are like really easy to change like anyone can change them
+so i got the bright idea
+to try to change some random leaderboard
+of some random game
+on scratch
+using python
+and i got banned
+on my alt
+ppl make python api wrappers for it nowdays
+its just a post request
+u just need a CSRF token, jwt login token, and then u can do anything u want
+W opsec am i right
+Yo i made a raytracer
+my computer is rendering rn, FOR THE LAST 20 MINUTES
+It’s multithreaded c++
+I see people render ts real-time using gpus 😭
+sample photos?
+Ic
+Not bad pretty cool
+How long to render
+Idk if i have
+theoretically the rays can bounce everywhere
+but i need to take 50000000 samples to get a not noisy image
+512 samples
+i can’t tell if this is bad programming, not enough samples, or lack of anti aliasing
+or all of them
+It’s js i’m running on a 8th gen i5 with 4 cores
+Wat
+I5-8250U
+I see
+Bru
+I want to buy a new laptop with 16gb
+I got a spreadsheet
+of cpu scores nd benchmarks
+ONLY 10 SAMPLES 💀
+I had my friend with a $5,000 macbook render
+At outpost by hack club rn
+might be cooked
+not on his team
+he is at the event yes
+but im not on his team
+Yyes
+Yes
+Frontier tower
+Except they have floor 2 3 and 4
+not just 3
+Floor 2 is for hackathon floor 3 is for girls sleeping and floor 4 is for mens sleeping
+As if anyone is going to sleep
+for a 48h
+Like thats stupid
+"yea bro I wrote all the code myself I don't use ai" bro's "website":
+I bought like 5 dollars worth of ai credits to mess around with
+ts is what the human coded version looks like
+Its a shitty drone i made that is failing to take off
+Its just a way for me to press wasd on my keyboard and like send that to the drone
+Yea those r probably cooler than whatever i have
+my drone is fat and obese
+and uses a smaller battery
+Thanks
+I learned EDA in like a week cuz of hack club
+(circuit boards)
+Cuz they cover the cost of the hardware
+And any money you have remaining u can spend on the ysws reward shop thingi
+Would you like to assist me in making a robot detect nimish and drive into him at full speed on Friday? I'm planning on training a net and pushing it onto a limelight(CV module for FRC) to detect nimish's face and then make the swerve drivetrain fullsend towards his general direction.
+60 images is enough
+Genuinly
+Though it might not be nuanced enough and just fullsend any face 🤔
+I mean like i only need to train one classifier being nimish's face, the way we could stop it from hitting randoms would be to take pictures with nimish and others and only draw a box around nimish
+oh so basically it draws a bounding box, and i just drrive forward till it reaches a certain area (pixels)
+the other issue is that nimish may turn around
+friday
+well
+technically its a mech meeting but ive been doing programming preperations
+i have to host a workshop where i train sm ppl but honestly idk how far id get given most of them cant even write java or dont have any passion for comptuer science
+iphone is good enough
+we might have success
+if nimish wears a certain color t shirt
+because thtat would be incredibly easy for the CNN to detect
+exactly
+hmm
+it doesnt take long to train though like
+Yea i read this
+theres good videos too
+we can use roboflow to label the data
+and then use colab to train it because roboflow uses slow wasm to train it
+See the thing is
+The robotics room kinda sucks bc we cant drive on it, we have to lure him to the grass
+the issue is
+training in a room with walls
+and then runing the model in the sun
+might cause issues
+On another note if nimish's wearing red and theres nothing red i bet the neural networrk doesnt need that many samples
+At the meeting we take pictures while he wears red standing next to ppl and sometimes not just random front and back
+quickly draw bounding boxes around the red part
+train
+easily lure him for a demo "he wants to supervise"
+and then hope it works
+2 hours
+tight window
+Labelling can be done quick, its like 10 seconds per image, 600 seconds is 10 minutes
+Training im gonna do research on rn, but hopefully not that bad
+ideally, we could get him to wear hack club shirt some other day
+and train that day
+but how to get him to wear same shirt twice lwk
+I'll do a test rn with some premade dataset and see
+wait he has a hack club outpost jacket
+he'd wear that 2 days in a week easy i can convince him
+of course they have an international math olympiad medalist on their team
+i spent 2 hours for the fabled uv triangle on opengl
+its actually not that bad
+just verbose as hell
+stupid clang formatting but like
+you have to babysit it like hella
+you have to tell it to read 3 bytes, skip 5, so it doesnt read uv coords, etc
+Its really really hard
+Hours of work for 1 window and a triangle
+But then its more modern or sm
+Did u see Sebastian Lague's video where he makes sm in vulkan
+he makes a api in c++ that uses vulkan and then just compiles it to .dll and uses it with c#
+cuz he doesnt like c++
+im doing something similar but actually im considering porting to a minecraft clone
+cube
+how many hours
+what do you plan to buy with it
+phantom has a keybaord for 35 hours
+oh yea cutoff
+Damn nice
+Very easy
+especially if u have written java
+uhh am i blind or is there no more silicon valley district presented by apple
+Omg they did
+no more scv district
+apple dropped it
+i checked the website too
+Idk apple gave us a grant today too, and they literally expanded the program internally
+they expanded the grant to all teams including non usa teams this year
+why would they drop scv
+No but its really unexpected
+I could try to use my dads slack acc to ask why
+Is hackatime down?
+It didn't track anything i did for the past hour
+odd
+oh
+for me it just said 0 hours on profile
+*today
+is this wallpaper worthy
+Managed to run out of storage trying to compile the linux kernel
+98% storage use at the start
+i was trying to add a russian roulette module inbuilt to my kernel that writes to a random 64 bit address
+which has a 1/65536 chance of not kernel panicking
+(cpu only uses 48 of 64 bits for max 256tb ram anything more crashes)
+https://github.com/insynchronous/tungtungos  we yes we daily driving this now right?
+tbh that wasn’t so bad mostly followed an article for that part i cant write x86 either
+idk about locked in
+cool
+basically sdl but all u get is a framebuffer?
+so software rendering
+interesting
+thats pretty good
+it even has go compatibility 😭
+objective C 🤮
+its a cool project tho yea
+no wayland tho 💔
+bro turns out it wanst my fault it was stupid gcc using something i didnt enable 💀
+apparently this caused it
+"agentic engineering" yea wrap it up bro
+Yo I got hyper chroma
+fr
+💀 💀 💀
+Damn it im in too deep to change frameworks
+oh shi ur right
+its that extension library i saw online
+welp its fine i alr stole someone elses circle code
+yo so the new macbook neos have a securley app on them and i got firefox installed on my friends one
+but securley hijacks all requests and shoves a redirect into them which redirects to a securley login page
+and also you can download any app as long as it works in userspace (~/Users/your user/Applications/) not /Applications/
+yea ik it’s wild
+my guess is cookie injection to verify if it’s logged in with securley or not
+hey how'd you get steam and homebrew on the macbooks.
+here's my findings on how the latest musd macos works
+how r u up at this time bro
+I guess bro
+opsec
+does this mean we win rookie all star 😭
+did ants use any PWM hardware? or did yall just use canbus
+ts?
+is it like an expansion gpio thing or
+oh its an IMU board
+for like orientation?
+what's the point of having an IMU?
+we have like an expensive CTRE Pigeon that costs 200 bucks
+absolute motor encoders, shaft cencoders?
+wait like RAW accelerometer data integrated twice??
+or just for heading
+💀 💀
+No way
+The drift must have been insane
+dang
+yea its js a bunch of math
+I actually have 0 idea
+ive only ever done it for tank style drivetrains
+this is for a 2 wheeled robot
+if l and r are the like amount of centimeters the wheels moved since last frame (like 0.05 cm and 0.05cm) then it will tell u how to update the position vector thigni
+so i can imagine that for swerve its wayyy more complex
+yea it is
+i checked online for swerve
+the forward kinematics math is complex
+i mean most things are literally euler integration but the real math is done through matricies according to chatgpt
+its quite rare to see something other than euler integration
+some people use RK4
+or like some fancy midpoint integration
+like its hard to explain on text but like imagine the curve with the rectangles under it but like different approximations of the rectangles by using different spots
+Operator overloading needs to be banned because in what world is this shit readable
+One of them does pivot motor and the other does roller motor
+Like this isn't readable in any world
+😭 😭
+ah
+ppl are larping installing linux using a virtual machine im crine 😭 😭 😭
+ppl are me btw
+yo
+frcsoftware.org people didn't even credit frcdesign.org (aka the site they forked)
+its written in astro so
+pov you change the struct and forget to tell the gpu how to render it 💀
+dear mr imgui please come back
+i triggered another antivirus alert oops
+am i cooked?
+Micheal jackson once said “i always feel like somebodies watching meee”
+Woah
+You hear about musl and openssh today?
+If you sent a password between 257 and 1024 characters instant root
+Buffer overflow
+On all Musl-C operating systems
+since 2016
+all you had to do
+was send 257 characters
+and instant root over ssh
+Alpine linux is prob the most famous affected distro
+Would be a shame if someone went on shodan searching for alpine linux machines 🤔
+The website is tuff tho
+sshhole.com
+its 101% vibe-coded though
+and the exploit itself was derived from AI
+AI cybersec research is crazy
+and to make matters interesting there are tons of "ai providers" that accept monero
+so any bad actor with money can just buy some chinese abliterated model credits and start "researching"
+2136 mesa verde dr
+archBloatEdition
+icl i was really stupid for doing this on an actual airplane
+nobody connected to it
+i was a lirili lari larp back then
+i used to actially daily drive kali
+spacex internal tools use windows 10 and look hella vibe coded 👀
+Uhh
+Isn't our version like, 2024.something
+I can try to see if there is a breaking change in a bit i gotta eat first
+also i feel like an idiot
+I HAVE ADVANTAGE SCOPE
+I COULD'VE JUST INSPECTED THE NETWORK TABLE 💀
+ImGUI has docking windows now this is hella tuff
+They landed on the moon in 1969 and we have this in 2026 💀
+this is the only valid use for ai 😭
+Claude edit my RAM, make no mistakes
+There r levels to ai psychosis
+Uhhhhhhhhh
+Likely not
+this was the video i watched
+theres another one on his chanel where he integrates the lorenz attractor in matlab to make the cool butterfly
+dang again??
+like a week ago rumors said anthropic broke rsa and factoring
+only for it to be a nothing burger
+i thought the guidelines were set to like 2035
+other than a how vague posty this is, if true it might be real if others say sm about it
+Ok seriously this might be something since NSA website vaguely says SI labs told them something meanwhile every tech company on the planet says to move + mathew saying RSA ECDSA is done 💀
+Yea holy shit
+Rip bitcoin
+ok maybe something more realistic is that they don’t need a 10000 QBits to break RSA using shor algo and found a new way in only like 1000
+💀 💀 💀 💀 💀
+Ceo of binance 💀 💀 💀
+Yea ig man 💀
+so this contradicts the NSA
+Either NSA or mathew is lying
+first clip: REALTIME PATH TRACING
+💀 💀 💀 💀 💀 💀 💀 💀
+😭 😭 😭
+the mog is real
+Honestly this is like the first time ive seen something that i think ai would struggle to recreate
+Like the cherno game engine video was really appalling
+how opus5.5 made gdot from scratch basically
+but this yt video is really impressive
+this def had like some research papers behidn it
+for like really fancy BVH and physics
+yea ofc
+i tried reading some graphics programming papers they're crazy
+he could patent
+software patents are a thing
+his linkedin says hes also a hobby pilot 💀 💀
+and the thing is A CUSTOM VULKAN PIPELINE TOO 💀 💀
+not nvrhi or any abstraction
+actual vulkan
+yea its wraps 💀
+meanwhile vibe coders are struggling to port gta6 xbox x86 to a windows build cuz they cant figure out gpu memory 😭
+ok maybe suyog wasn't that far off 💀
+who burn more token suyog or mr b
+HE HIT A LIMIT ON A 200 PLAN?????
+DUDE IVE NEVER HIT ON MY 10 DOLLAR PLAN AND I USE 10x cheaper models 😭 😭 😭
+Where does this man find things to do with tokens
+No actually he said he met the Persona guy IRL
+And goes to those networking events
+hes forbes 30 under 30
+yup
+he knows people with a lot of money
+I think nimish knows like nothing about this stuff like he didn’t even know suyogs employed
+Ants was really just for fun for him
+Suyogs becoming an adult at the ideal time since AI takeover is just started + he has connections
+Like 3 people at IGNIS r math tryhards who want to be quant traders  A lot want it just for college apps and some for just fun
+i only have ONE friend who is not a vibe larper but hes at university of toronto
+he and suyog are alike except suyogs alr ahead before college
+i met him at a hack club event and he had 30,000 dollars of credit on codex
+startup company(s)
+back then openai and YC gave out like 10k tokens each + google cloud platform + aws bedrock
+oh really
+he didn’t talk to me much about startups mostly about doing research at some college and issac sim and huss huss and persona ai guy
+he said to me that i should avoid unpaid internships before i try to find an under the table deal like he did
+that was his advice to me
+wait really 💀
+dang dude this guy has like a million stories
+Oof
+vaugeposting pt 3
+I saw this shit bro
+Lil pump and clavicular sold out their soul to gambling crypto companies
+so they post ts on their accounts
+And Shuffle casino got jack doherty to sign a contract which had a clause saying he can’t post online for a year
+So they silenced him for a year
+and everyone was celebrating
+did suyog win?
+his status was “official william beater”
+dinasour age

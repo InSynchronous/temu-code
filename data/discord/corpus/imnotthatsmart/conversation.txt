@@ -1,0 +1,1964 @@
+InSync: Just wait till working week
+I’m not that smart: wdym by working week
+InSync: Buisness days
+I’m not that smart: @
+I’m not that smart: <@848254459409596496>
+I’m not that smart: I got the money
+I’m not that smart: because they transfered the money internaly we did not get deducted teh 7%
+I’m not that smart: <@848254459409596496>
+I’m not that smart: send me ur email
+InSync: ahsan.ahmed3246@gmail.com
+InSync: thats nice
+I’m not that smart: ok so we guarenteed have 4400$ to build a bot
+InSync: nasa grant results soon right
+I’m not that smart: yes
+InSync: when
+I’m not that smart: the week of novmeber 9th
+InSync: ok
+InSync: hopefully we get it
+InSync: 🤞
+I’m not that smart: yeah
+I’m not that smart: btw rmemeber that gene hass exists
+I’m not that smart: tahts likley 3k
+I’m not that smart: I swear bro we get nasa grant, we can go to dcmp
+I’m not that smart: like 0 problem
+InSync: hopefully yea
+I’m not that smart: (money wise)
+I’m not that smart: btw we can save this moneuy
+I’m not that smart: over time
+InSync: On the next meeting i'll have our own programming division beta test the website
+I’m not that smart: it could help us next year also
+InSync: I'll run it off of my pi for now and use an encrypted login for now (tailscale no work on school macbooks)
+I’m not that smart: ok
+InSync: But it'll be running off of my router for the beta test
+InSync: when we are ready to go public github pages with cloudlfare domain
+I’m not that smart: ok ahsan
+I’m not that smart: what do we need to buy
+I’m not that smart: doi we wanna wait for 2489
+I’m not that smart: or do we wanna send it
+I’m not that smart: for a rivet gun
+I’m not that smart: rivets
+I’m not that smart: and 10-32 hardware
+InSync: i'd wait rn at least for 2489 to reply
+InSync: you can still think about it though
+I’m not that smart: the thing is we havent gotten a reply for 11 days
+I’m not that smart: thats a whole buisness week
+InSync: Just wait till Wednesday
+I’m not that smart: ok
+I’m not that smart: <@848254459409596496> did u know that dcmp acuatly lsasts 4 day s
+InSync: no
+I’m not that smart: cause dcmp is 60 teams
+I’m not that smart: it needs alot longer playoffs
+I’m not that smart: we would need to skip schoool on the friday
+I’m not that smart: <@848254459409596496> what fillament should we buy
+InSync: what do you think
+I’m not that smart: elegoo fillament is banned on school machines (dont ask why )
+InSync: i dont think i care
+I’m not that smart: maybe bambu
+I’m not that smart: im getting 12.5$ per kg
+I’m not that smart: from bambuy
+I’m not that smart: btw polymaker rejected us
+I’m not that smart: <@848254459409596496> MNARK REPLIED
+I’m not that smart: 3pm
+I’m not that smart: on the 4th
+InSync: oh
+InSync: cool
+InSync: what he say
+InSync: oh wait
+InSync: yea
+InSync: 3pm on the 4th ok
+I’m not that smart: do u wanna come with me
+I’m not that smart: right affter schoolo
+InSync: prob not i don't have time
+I’m not that smart: ok
+I’m not that smart: @
+I’m not that smart: <@848254459409596496> good news the frc team has a pnumatic revet gun
+I’m not that smart: so if we hook it up to our air compressor
+InSync: cool
+I’m not that smart: we can rivvet instantly
+I’m not that smart: <@848254459409596496> btw about batteries
+I’m not that smart: ima take all the batteries
+I’m not that smart: most are usless
+I’m not that smart: but they have a wire
+I’m not that smart: and a crimp
+I’m not that smart: so we can take of the conenctor and the wire
+I’m not that smart: though it is 6 guage...
+InSync: ok
+I’m not that smart: <@848254459409596496> HEAR me out
+I’m not that smart: what if we just buy tallon fxs
+I’m not that smart: for our neos
+I’m not that smart: https://store.ctr-electronics.com/products/talon-fxs?srsltid=AYCX9vIBD0XvAOcuvktiFNxSfnYaHShs9YX7cCMcauJ0Jnxp0KGGQUwd
+InSync: why
+I’m not that smart: uh
+I’m not that smart: full ctre suport
+I’m not that smart: hear me out
+InSync: no
+I’m not that smart: im mainly joking btw
+I’m not that smart: No rancho botball but they still have the regional at rancho
+InSync: They get money i think
+I’m not that smart: Ye
+I’m not that smart: Ima be table judge this year
+I’m not that smart: Gonna be so fun
+InSync: cool
+I’m not that smart: I don’t have any conflicts of interest
+I’m not that smart: As all the Milpitas teams are dead
+I’m not that smart: <@848254459409596496> do you wanna just buy teh battery wire and connecotrs
+I’m not that smart: and crimper
+I’m not that smart: cause 2489 doesnt ahve it
+I’m not that smart: as that team used premade wire and connectors
+InSync: <@1210084226188443719> should i add argosy as core sponsor to website
+I’m not that smart: yes 100%
+I’m not that smart: the teir between apple and google
+I’m not that smart: also wipe the students thing
+InSync: yea
+I’m not that smart: also add 3256 as a major suporter
+I’m not that smart: I want to give them credi t
+InSync: yea
+I’m not that smart: this
+I’m not that smart: or do we wanna wait a small bit
+InSync: wait
+I’m not that smart: ok
+I’m not that smart: <@848254459409596496> I just relized somthing
+I’m not that smart: sb120 costs 18$
+I’m not that smart: a connecotr
+I’m not that smart: do we wanna invest in this or no
+I’m not that smart: ok I think I have a PLAN
+I’m not that smart: the robot side
+I’m not that smart: will use sb120 4 gauge
+I’m not that smart: but our batteries can use a smaller connecotr
+I’m not that smart: this way we only need like 2 big anderson connecotrs
+I’m not that smart: for the whole season
+InSync: hmm
+I’m not that smart: I want the robot side stuff to be 4 guage
+I’m not that smart: I dont realy care about the small 6 guage battery connection
+I’m not that smart: <@848254459409596496> wait
+I’m not that smart: what if we just shove 4 guage
+I’m not that smart: into sb50
+I’m not that smart: and keep all our batteries sb50
+I’m not that smart: <@848254459409596496>
+I’m not that smart: look
+I’m not that smart: even 254 has to say if they qualify
+I’m not that smart: this is soo funny
+I’m not that smart: imagine 254 not qualifying for DCMP and Worlds
+InSync: ok
+InSync: and?
+I’m not that smart: I just found somthing funny
+InSync: <@1210084226188443719>
+I’m not that smart: Dont write names of componies
+I’m not that smart: espeicaly google and apple
+I’m not that smart: I have never seen the name with it
+I’m not that smart: also make the logos bigger somehow
+I’m not that smart: especialy arogsy its imposible to read
+I’m not that smart: <@848254459409596496>
+InSync: ok
+I’m not that smart: also I love the website revamp
+I’m not that smart: ahsan fix this asap
+I’m not that smart: its competley wrong
+I’m not that smart: why is battery in the tools aarea
+I’m not that smart: can you fix this table
+I’m not that smart: cause its comeplete bullshit
+I’m not that smart: <@848254459409596496>
+InSync: ok
+I’m not that smart: like we dont even plan to buy a roborio or systemcore with our own money
+InSync: to be clear this is from ur og website these quotes
+I’m not that smart: yeah but the what funding covers part is completley wrong
+InSync: ok what do u want me to put here then 💀
+I’m not that smart: jsut fix the info
+InSync: SUCH AS?
+I’m not that smart: like make sure its factual
+I’m not that smart: Registration
+I’m not that smart: acuatly wait leme HTML edit it and show you want i want
+InSync: inspect element it idc
+I’m not that smart: <@848254459409596496>
+I’m not that smart: here
+InSync: ok
+I’m not that smart: btw my spelling is bunns so adjust as needed
+InSync: yea
+I’m not that smart: fix the sposnor thing also, like make it larger, and remove the text
+InSync: holy capitalizatiom
+I’m not that smart: and use the larger google logo
+I’m not that smart: thats what most teams use
+InSync: yea
+I’m not that smart: also leme get you 3256 logo
+I’m not that smart: leave the text for them
+I’m not that smart: and instead of team suport
+InSync: WarriorBorgs logo ik
+I’m not that smart: write
+InSync: ill grab it
+I’m not that smart: Team Mentors
+I’m not that smart: ok
+I’m not that smart: Or actuyalyy
+I’m not that smart: substantial suporter sounds better
+I’m not that smart: remove the gradiant
+I’m not that smart: makes it look tacky
+I’m not that smart: and make the text for 3256 a bit bigger
+InSync: k
+I’m not that smart: and remove the dot thing
+I’m not that smart: btw sorry for being soo pushy
+InSync: k
+InSync: ill do it
+I’m not that smart: other than these small things this website is acutaly looking a bit less ai slop
+InSync: yea im still working on fully deslopifying
+I’m not that smart: mainly removing the gradiants and stuff makes it look more human
+I’m not that smart: also there are no team members here lmao
+InSync: yea
+InSync: thats cuz i swapped images i fixed that on local should be fixed on latest release
+InSync: wbu this
+InSync: <@1210084226188443719>
+I’m not that smart: can you move teh 3256 thing a bit to the right to make it centered
+I’m not that smart: it kinda looks shifted
+InSync: yea
+I’m not that smart: how can I make small edits
+InSync: edit the css
+InSync: its in src/styles.css
+I’m not that smart: where do I like edit the text for this page
+I’m not that smart: wait right now you havent pushed ur changes
+I’m not that smart: ima wait for u
+InSync: yea
+InSync: its app.jsx btw
+I’m not that smart: ok
+InSync: website is deploying u should see changes in 45 seconds
+I’m not that smart: ookie
+InSync: <@1210084226188443719> should be up
+I’m not that smart: yes I c
+I’m not that smart: <@848254459409596496> so I just gitpulled
+I’m not that smart: and it looks realy out of date on my device
+I’m not that smart: for some reason
+InSync: because ur on the legacy site
+I’m not that smart: it looks liek this
+I’m not that smart: still
+I’m not that smart: but the acuatl website is up to date
+I’m not that smart: why didnt the gitpull wokr
+InSync: check other pages
+InSync: oh wait this website is made in react
+InSync: nimish
+I’m not that smart: oh
+InSync: u don't have node.js or vite installed
+I’m not that smart: so what do I need to do
+InSync: npm install
+InSync: npm run dev
+InSync: in the commandline
+InSync: yea this is the old site
+I’m not that smart: ok
+I’m not that smart: soi what do I do
+I’m not that smart: why didnt gitpull work
+InSync: it did in fact work, its just u are viewing the legacy site
+I’m not that smart: git pull origin main
+I’m not that smart: this is what I did
+InSync: yes nimish i know
+InSync: to view the actual site, you need to run the development server
+InSync: so run npm install
+InSync: npm run dev
+InSync: ```
+npm install
+npm run dev
+```
+I’m not that smart: do I paste this into terminall
+InSync: in the command line
+InSync: yes
+I’m not that smart: command npm not found
+InSync: what are you currently using
+InSync: linux/mac
+I’m not that smart: mac
+InSync: school macbook?
+I’m not that smart: yes
+InSync: do u have brew?
+I’m not that smart: not normaly'
+I’m not that smart: acuatly wait I do
+I’m not that smart: tell me what tod o
+InSync: ```
+brew install nodejs
+```
+InSync: WAIT
+InSync: dont
+InSync: that will take 5 years
+I’m not that smart: Oh I alrady started it
+InSync: ctrl c
+InSync: spam
+I’m not that smart: ok I canceled it
+InSync: run this
+InSync: ```curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.8/install.sh | bash
+```
+InSync: then ```nvm install --lts```
+InSync: thats it
+I’m not that smart: ok I did both of that
+I’m not that smart: now what
+I’m not that smart: how do I load website
+InSync: ok so u should have node now
+InSync: go to the folder where u git pull'd
+InSync: and run npm run dev
+InSync: wait npm install first
+InSync: ```npm install
+npm run dev```
+I’m not that smart: so before I wanna view the updated code I need to say npm run dev every time
+InSync: no it auto updates
+InSync: just leave it running
+InSync: it autoupdates the website
+I’m not that smart: ok how do I edit the sponsors page
+I’m not that smart: like whats written
+InSync: go to src/App.jsx
+InSync: and scroll
+I’m not that smart: is it in /sponsors/sponsors,html
+InSync: around line 283
+InSync: no no no no
+InSync: src/App.jsx
+InSync: https://www.instagram.com/reel/DfInbdCougC/?psln=Y21pOGpnbHA0aTk0
+I’m not that smart: Crazy
+InSync: thats ftc tho
+InSync: still
+I’m not that smart: <@848254459409596496>
+I’m not that smart: 9470 found another roborio
+I’m not that smart: so ill bring ours back
+InSync: ok
+I’m not that smart: btw while im at frc team 2489
+I’m not that smart: do u want me to pick up a replacment cim motor
+I’m not that smart: <@848254459409596496> btw when do u want to start late friday meetings
+I’m not that smart: till like 9
+InSync: when u convince a supervisor
+I’m not that smart: lets say I were to convince for next friday
+I’m not that smart: would you take advantage of it
+InSync: no what would i do
+I’m not that smart: I mean like, would the programers work through the time
+InSync: probably not
+I’m not that smart: ok
+I’m not that smart: ill just wait until our mech team
+I’m not that smart: needs the time
+I’m not that smart: I need to finsih cad
+I’m not that smart: now that we know the bearing blocks
+InSync: Sure if they have
+I’m not that smart: this is insaine
+I’m not that smart: ill prob just take the inlnine clampming blocks
+I’m not that smart: <@848254459409596496> btw ima take the robot cart
+I’m not that smart: do u wanna spray paint it blue
+I’m not that smart: for ignis
+InSync: why
+I’m not that smart: uh IGNIS
+I’m not that smart: right now its painted green for insomniacs
+I’m not that smart: and has insomniacs written on it
+InSync: oh
+I’m not that smart: should I bring spray paint to school
+InSync: is that allowed
+I’m not that smart: I could get perms
+InSync: ask first
+I’m not that smart: ok
+I’m not that smart: my goal is that next friday
+I’m not that smart: we do the whole off season bot purchase
+I’m not that smart: thats going to need whole team aproval
+I’m not that smart: as its a huge purchase
+I’m not that smart: looking like 500 -700$ ish
+I’m not that smart: U coming on bus
+I’m not that smart: Today
+InSync: Do u want me to
+I’m not that smart: let’s fix the kitbot
+InSync: Ok bet i’ll. one
+InSync: i’m coming
+I’m not that smart: <@848254459409596496>
+I’m not that smart: https://www.youtube.com/watch?v=zZ4T26qbpiE
+I’m not that smart: the ending to this video is so funny
+I’m not that smart: haha
+I’m not that smart: <@848254459409596496> the 2025 bot has no neo vortexes
+I’m not that smart: im going to decide against scraping that bot
+I’m not that smart: <@848254459409596496> are you fine if this friday I get some obvious purcahses, I know we need bought
+I’m not that smart: acualty wait no, cause we cant use that stuff until we get the other stuff bought
+I’m not that smart: so we would just be paying double shiping
+I’m not that smart: <@848254459409596496> I realy think we should maybe just buy the thinkpad
+I’m not that smart: from insomniacs
+I’m not that smart: like we could prob lowball hard
+I’m not that smart: <@848254459409596496> do you wanna just rivet the kitbot into working order
+InSync: no
+InSync: want not a need useless
+InSync: exactly
+I’m not that smart: its like my thinkpad, I would prefer to get it back
+InSync: ok cool
+InSync: true
+InSync: well
+InSync: 2027 season
+I’m not that smart: we could get a realy cheap and good driverstation
+InSync: the driver station is macos windows and linux cuz it’s made in Java
+InSync: And KoP has a laptop
+I’m not that smart: that laptop is so usless
+I’m not that smart: im telling you its a patoto
+InSync: and also u don’t have to give up ur laptop permanently, currently we just use it to drive
+I’m not that smart: people in the frc server meme on it all the time
+InSync: ok whatever
+I’m not that smart: welp ok at least not for now
+I’m not that smart: btw we got ferrul crimper
+InSync: ok
+I’m not that smart: btw are we doing weekend meeting
+InSync: ur choice
+I’m not that smart: I can do it
+I’m not that smart: ima ping ur coders
+I’m not that smart: <@848254459409596496>
+I’m not that smart: https://beta.thebluealliance.com/
+InSync: Dude i don’t care it’s a counter so what
+I’m not that smart: <@848254459409596496> btw I have sent the email to velma about opting out of KOP drivetrain
+I’m not that smart: <@848254459409596496> 2 guage wire
+I’m not that smart: LMAO
+InSync: electric car cable method
+I’m not that smart: that is what I was thinking
+I’m not that smart: <@848254459409596496>
+I’m not that smart: clog rechartering is soon
+I’m not that smart: we need to do the vote
+I’m not that smart: where they can decide if they want to remove an oficier
+I’m not that smart: Hello
+I’m not that smart: this saturady
+I’m not that smart: can you ahve wiliam and noah
+I’m not that smart: work on april tag point to point movment
+I’m not that smart: ima print out an oficial 2025 april tag
+InSync: Yea i do want to have a 2025 auton
+InSync: We are going for l4 right?
+I’m not that smart: can you have the bot go to a point relitive to the april tag
+I’m not that smart: right now the cammera isant even in the right place
+I’m not that smart: in our acutal off season bot there will be two cammera
+I’m not that smart: right now I would like you to prove auto moveing
+I’m not that smart: like I click a buton on hte controler
+I’m not that smart: and the bot goes to a ceertain cordinate relitive to the april tag
+InSync: That's not auto, auto is the stage in the game before teleop
+I’m not that smart: yeah we dont need auto right now.
+I’m not that smart: I want you to prove asisted telop
+InSync: We need a physical mount april tag somewhere
+I’m not that smart: ill hanle that
+InSync: Like taped to a wall or some shi
+I’m not that smart: likley tape to wall
+I’m not that smart: yeah
+I’m not that smart: ill have proper measurments done
+I’m not that smart: it wont be shitty
+InSync: actually all you need is a tag
+I’m not that smart: one other thing, I would like you to lead this rather than DO this
+I’m not that smart: have william and noah
+I’m not that smart: acuatly do the coding
+InSync: ok
+I’m not that smart: I know you would eventuyaly figure things out
+I’m not that smart: but we need others to also work
+I’m not that smart: like if you remember you arnt raly confirmed to stay in our team past december
+I’m not that smart: sooo
+InSync: yea
+InSync: well programming training is moving
+I’m not that smart: ok so tommorow
+I’m not that smart: have your parrents pick u up
+I’m not that smart: cause we are putiong the swreve
+I’m not that smart: in ur car
+InSync: yea
+I’m not that smart: btw we have a battery cart now
+I’m not that smart: <@848254459409596496> do tu think 6 batteries enough for the weekend
+InSync: What you described, april tag based positioning and traveling, is a 2 to 3 hour job
+InSync: Maybe longer if i have noah/william do it since they may be unfamiliar with ctre
+InSync: its possible to get this done in one meeting
+I’m not that smart: can you start tommorow
+I’m not that smart: not just saturday
+InSync: I could but i have the rest to teach on the kitbot
+I’m not that smart: can they work indpeendantly ish
+InSync: Not really
+I’m not that smart: isant there kitbot documentation
+I’m not that smart: what if you just give the other programers the kitbot documentaiton
+InSync: They're not even at that level
+InSync: Noah maybe
+I’m not that smart: ok ic
+I’m not that smart: if you want we can also extend tommorows meeting
+I’m not that smart: but it would be at my place
+I’m not that smart: since we are already transporting the bot
+InSync: Honestly like i said previously i have 0 hope for training programmers because we're still on spinning a motor, and it took them a while to understand how to write if statements etc
+I’m not that smart: ic wait you made that sim
+InSync: Yea
+I’m not that smart: what if you just give the people the sim
+InSync: That's the HOPE
+InSync: But the tutorials are generated by ai and are not very good, but i'm working on fixing that
+I’m not that smart: then u william and noah can acuatly lock in
+InSync: Yea exactly
+I’m not that smart: see what you can get done
+I’m not that smart: ahsan btw this is what ima buy tommorow
+InSync: hydraulic crimper for batteries or what
+I’m not that smart: batteries
+I’m not that smart: any high guage wire
+I’m not that smart: this what 3256 uses
+I’m not that smart: this should be strong enough
+I’m not that smart: to get an acuatl metal weld
+I’m not that smart: not just a friction fit
+InSync: ic
+I’m not that smart: coiuld you show me what you got on the sim so far
+InSync: yea
+InSync: screen recordings compress hard on discord
+InSync: ill record something give me 5 minutes
+InSync: ill upload to drive
+I’m not that smart: like ahsan even if the sim has half decent tutotrials that would mean that you could spend 50% of the time teaching
+I’m not that smart: and 50% of the time you can switch to acuatly coding
+I’m not that smart: like u could tell them a task and then switch to helping with the sim
+I’m not that smart: <@848254459409596496> we recieved google
+I’m not that smart: we now ghave guarenteed 4300$ to build a bot
+I’m not that smart: if all else fails
+InSync: Nice
+InSync: https://drive.google.com/file/d/1e4w2lo5NyQz9mID2POHxLhLmaVkegKDy/view?usp=sharing
+
+(use your school nn102597 account)
+I’m not that smart: this is alr realy good
+I’m not that smart: I think yoiu can use it tommorow
+I’m not that smart: just expect to get interupted with people asking for help
+I’m not that smart: so u might have to switch back and forth
+InSync: Yea
+I’m not that smart: ahsan btw, how have I been leading the team? Any feedback?
+InSync: <@1210084226188443719>
+InSync: You have github pro don't you from edu plan
+I’m not that smart: I tink so
+InSync: If i send you a folder of htmlcss js files, could you create a PRIVATE repo, and set up github pages
+I’m not that smart: yes I do
+InSync: the site is covered by a huge modal window that has a lock emoji on it unless someone types in a secret passcode
+InSync: that and the site is private repo
+InSync: should be "safe" enoguh for betatesting
+InSync: ofc we will do a real release later
+I’m not that smart: why do you need the github pro.
+InSync: Because to use github pages, you must have a public repository
+InSync: UNLESS you have github pro
+I’m not that smart: ok send me a folder
+InSync: give me one second
+InSync: actually
+InSync: create a private repo and add me as contributer
+InSync: <@1210084226188443719>
+I’m not that smart: ok
+I’m not that smart: send me your github
+I’m not that smart: <@848254459409596496>
+InSync: insynchronous
+I’m not that smart: ok sent invite
+I’m not that smart: <@848254459409596496> can you upl.oad the code
+I’m not that smart: so I can seeee
+InSync: yea almost
+InSync: im uploading
+I’m not that smart: leme use ggithub pages
+InSync: yea create a github pages release
+InSync: serve index.html
+I’m not that smart: I dont see the pages option
+I’m not that smart: wait nvm
+I’m not that smart: im stupiod
+I’m not that smart: ahsan problem
+I’m not that smart: for the private hosting
+I’m not that smart: you need github enterprise
+InSync: 💀
+InSync: Give me a second
+I’m not that smart: wait nvmn
+I’m not that smart: the site will be public
+I’m not that smart: not the repo
+InSync: Oh
+InSync: Yea thats fine
+InSync: Bro read you gave me a heart attack twice 💀
+I’m not that smart: ok its working ond eploying
+InSync: yea i see
+I’m not that smart: ok whats the pasword
+InSync: password is:
+||IGNIS_ROBOTICS_DEMO_349350A||
+I’m not that smart: yooo this is acutaly amazing
+I’m not that smart: yeah lets limit who can acess this
+I’m not that smart: btw I want you to roll this past our advisor tommorow
+InSync: Mr. B?
+I’m not that smart: yeah
+I’m not that smart: see what he thinks
+I’m not that smart: <@848254459409596496> ok its fully running
+InSync: cool
+I’m not that smart: btw if somehow
+I’m not that smart: you get telop autoalign working
+I’m not that smart: try doing point to point auto path planner
+I’m not that smart: like it can be realy simple
+InSync: yea
+I’m not that smart: like go from the left to the right
+InSync: yea choreo exists for that
+I’m not that smart: wait ahan
+I’m not that smart: I got this error
+InSync: How many tabs open do you have nimish 💀
+InSync: That's like really impressive to do
+I’m not that smart: 9 tabs
+InSync: You either managed to run out of ram or cpu
+InSync: Check both
+I’m not that smart: acuatly no I am not maxing out an oif them
+I’m not that smart: ahsan is it working for uu
+InSync: yes
+I’m not that smart: could it be my horibile internet
+InSync: likely not
+InSync: are you using chrome/firefox and not something stupid like safari?
+I’m not that smart: im using crome
+I’m not that smart: wait ahsan problem
+I’m not that smart: we need to take a bunch of stuff to my house
+InSync: Oh wait i have a theory it might be a dependency that crashed during github upload
+I’m not that smart: but I am going to the esports event
+InSync: yea it crashes on mine too
+InSync: its def a dependency bug ill fix it
+InSync: yea it was github pages lol
+InSync: see the site was programmed to import assets like /asset/fun.js
+InSync: but
+InSync: on github pages its now
+InSync: /frcprogramming/asset/fun.js
+InSync: cuz
+InSync: <@1210084226188443719>
+InSync: fixed
+I’m not that smart: thanks
+I’m not that smart: <@848254459409596496>
+I’m not that smart: 2026 defence bot
+I’m not that smart: bro I swaer
+I’m not that smart: the cheesy poof lead mentors are chronicly active on CD
+InSync: foul points but they can’t score anymore
+InSync: w trade off
+I’m not that smart: this
+InSync: ic
+I’m not that smart: https://thewestcoast.shop/
+I’m not that smart: looook
+I’m not that smart: new wcp website
+I’m not that smart: <@848254459409596496>
+I’m not that smart: (ps this is a scam webhsite)
+InSync: didnt load for me
+I’m not that smart: It works for me
+I’m not that smart: Anyway they made a way worse version of wcp
+I’m not that smart: Trying to get people to burn money on scam
+I’m not that smart: <@848254459409596496> I might have abby and haiyi compeltley asemble and dissasemble an frc swerve module. It would be usfull to have someone that knows how to repair those modules
+I’m not that smart: like if a belt snaps
+InSync: ok
+I’m not that smart: Btw 3256 is going to let us borrow 2025 reaf
+InSync: Nice
+InSync: They still have it lying around
+I’m not that smart: They use it for outreach
+I’m not that smart: I tink
+InSync: why u on ur phone in class ]
+I’m not that smart: Field trip
+InSync: oh
+InSync: if mr b has sub how do robotics
+I’m not that smart: I think he is at feildtrip
+InSync: oh i see
+I’m not that smart: <@848254459409596496>
+I’m not that smart: just wondering
+I’m not that smart: how much can we dead rekon
+InSync: ?
+I’m not that smart: using the imu
+InSync: haven't tested
+I’m not that smart: and wheel odometry
+I’m not that smart: what do you plan to do
+InSync: swerve code generates odometry packets that factor in imu
+I’m not that smart: are you going to rely on wheel movment, while asuming no slide.
+I’m not that smart: ic
+I’m not that smart: so fused
+InSync: i've done odometry before and its not hard to do
+I’m not that smart: but are we only relying on odometery
+I’m not that smart: or will we also use IMU
+InSync: IMU packet's don't provide much information, the accelerometer data integrated twice is questionable at best
+I’m not that smart: what if we just use teh imu to detect a colision
+I’m not that smart: <@848254459409596496> sooo
+I’m not that smart: we are going to need a mini air compressor
+I’m not that smart: yesterday we relized that the hand rivet gun is pracicly imposible to use on standard size rivets
+I’m not that smart: the thing is we cant bring our big air compressor home
+I’m not that smart: so mark, the playing at learning guy, is planing to sell the air compressor
+I’m not that smart: what if we give him an offer
+I’m not that smart: we might be able to lowball;
+InSync: hmm
+InSync: it is a real need
+InSync: i only ask you shop around for prices before u take an option
+I’m not that smart: one thign we could TRY
+I’m not that smart: is buyinga better quality non pnumatic rivet gun
+I’m not that smart: but we defiantly need a better solution
+I’m not that smart: <@848254459409596496> like I mnight be able to lowball him to like 70$
+I’m not that smart: it costs 120$ brandnew
+I’m not that smart: oh yeah ahsan ur prob going to get diwali sweets
+I’m not that smart: fyi
+InSync: yipee
+I’m not that smart: ahsan
+I’m not that smart: 3256 is playing right now
+I’m not that smart: u should hop online
+I’m not that smart: like get ont he stream
+InSync: why
+I’m not that smart: btw hightide last minniut signed up for madtown tumble
+I’m not that smart: we might get madtide
+I’m not that smart: <@848254459409596496>
+I’m not that smart: THEY DID A DUMPER REBUILD
+I’m not that smart: OMG
+I’m not that smart: w BORGS
+I’m not that smart: ahsan
+I’m not that smart: hightide 1st place
+I’m not that smart: madtown is 8th rank rn
+I’m not that smart: crazy
+InSync: ok
+I’m not that smart: borgs got disabled
+InSync: dude dont u have anything better to do than watch a live stream of a season that ended months ago 💀
+I’m not that smart: uhhhhhhhh
+I’m not that smart: im having fun
+I’m not that smart: plus this is one of the last off seasons
+I’m not that smart: so leme have fun
+I’m not that smart: <@848254459409596496>
+I’m not that smart: I got 900 points
+I’m not that smart: for the first time
+InSync: cool
+I’m not that smart: btw can u put the battery on charging
+I’m not that smart: <@848254459409596496> do u have Sid’s phone number
+InSync: siddarth? no
+InSync: he doesn't have a phone to my knowledge
+I’m not that smart: Ok
+I’m not that smart: Welp he isn’t responding on discord
+I’m not that smart: He said he was going to come
+InSync: yea he only has a neo laptop
+InSync: me noah william r def coming
+I’m not that smart: Ok I shared address with them
+InSync: yea
+InSync: <@1210084226188443719> Print this one quick
+InSync: <@1210084226188443719>
+I’m not that smart: Wdym by limelight 2 can’t detect April tags
+InSync: not in a usable way
+I’m not that smart: <@848254459409596496>
+I’m not that smart: oiur 120 amp breaker is insaine
+I’m not that smart: its curve is so leniant
+I’m not that smart: you can draw 480 amps for like 5 seconds
+I’m not that smart: https://documents.andymark.com/baba5c15ada1218997f9c616c919a604de5ef6211d61b85852209a2503b05a7b/am-0282%20data_sheet.pdf
+InSync: really
+I’m not that smart: you can draw 180 amps for like a miniut with no problems
+I’m not that smart: its a temperaur based thing
+I’m not that smart: <@848254459409596496>
+I’m not that smart: 3256 got first alaince
+I’m not that smart: as a backup boty
+I’m not that smart: they have gaurenteed win
+I’m not that smart: Btw I ferrule crimped every connection
+I’m not that smart: <@848254459409596496>
+InSync: Cool
+I’m not that smart: <@848254459409596496> good news ish
+I’m not that smart: 3256 is comming to contra costa
+I’m not that smart: maybe they will cary us 🙏
+I’m not that smart: <@848254459409596496>
+I’m not that smart: We are buying firecrackers
+InSync: Cool
+InSync: I deleted the moon's orbital velocity to see how fast it would hit the earth
+I’m not that smart: That’s not realistic
+I’m not that smart: It wouldn’t be that fast
+InSync: I know
+InSync: its 10,000x speed
+I’m not that smart: Oh
+InSync: Did you really think i'd leave my computer on for 4 DAYS
+InSync: to see the colission 💀
+I’m not that smart: <:Little_Boy:1465243670541369385>
+InSync: <@1210084226188443719>
+InSync: Should i get a rapsberry pi 5
+InSync: i have enough tokens to buy it from hack club
+I’m not that smart: Do u have any real use for it
+InSync: i have 38 hours and it costs 22
+I’m not that smart: This
+InSync: *soon to be 62
+InSync: yea exactly i'm gonna do nothing with it
+InSync: but is a 200 dollar mechanical keyboard the smart purchase 💀
+I’m not that smart: U would actually use it though
+I’m not that smart: And u would probably enjoy it
+InSync: its just there isn't anything else good to buy
+I’m not that smart: So it’s a better buy
+InSync: oh i can also buy an a1 mini
+I’m not that smart: I tink u should go for the keyboard
+I’m not that smart: Why.
+InSync: yea
+I’m not that smart: Get one for IGNIS trust
+InSync: should i just buy airpods pro 3s?
+I’m not that smart: I think u would appreciate the keyboard the most
+InSync: Yea
+InSync: but would I use it?
+I’m not that smart: Yes
+InSync: i do all my work on a laptop sitting in bed
+InSync: You don't know me
+I’m not that smart: Oh wait
+I’m not that smart: Tru
+I’m not that smart: Wait witch one has the highest resell value
+I’m not that smart: What if u just sell the thing
+I’m not that smart: And keep the money
+InSync: i can get 250 dollars worth of stackable "pc grant" which can be used on peripherals too
+InSync: yea and do what with it lmao
+I’m not that smart: Money is useful
+I’m not that smart: U could save it for your next project
+InSync: yea but i can always go ask parents
+InSync: its difficult sure but they likely would say yes
+I’m not that smart: Tru
+InSync: same with the airpods my dad has a ton of credit over the years and employee 20% discount so why would i buy airpods
+InSync: he offered to buy me some when he got my mom a pair
+InSync: but i said i don't use my headphones much
+InSync: which is true
+InSync: i don't
+InSync: so there is nothing for me to buy that could appease me 💀
+I’m not that smart: Get the a1 and let IGNIS use it trust
+InSync: 💀
+I’m not that smart: When u go to college u could prob take the a1 mini with u
+I’m not that smart: U can fit a mini in a suitcase
+InSync: i don't print that much thats the thing
+I’m not that smart: But it’s painful when u actually need something printed and u can’t
+I’m not that smart: Plus u could help a non profit trust (Im biased lmao)
+InSync: if i do 50 more hours i can get a ticket to phantom and a flight there
+InSync: but no shot my parents let me fly alone to pennyslvania
+InSync: so thats not an option
+I’m not that smart: Tru
+I’m not that smart: Ahsan u could put the money towards new laptop
+I’m not that smart: Aren’t u saving for that
+InSync: honestly my dell laptop is fine
+InSync: william manages to get by on an even older laptop lol
+InSync: my only complaint was i can't really play games on it much but
+InSync: i don't play games much anymore so
+InSync: not worth it
+I’m not that smart: Get the printer hehhhe
+InSync: Should i simulate a missile hitting the ISS
+I’m not that smart: yes
+InSync: what country
+I’m not that smart: north korea
+InSync: they haven't demonstrated antisatelite capabilities
+InSync: only countries to do so are:
+I’m not that smart: india
+InSync: america, russia, india, china, and israel
+InSync: k bet
+InSync: Lol some indian did it in kerbal space program a while ago 💀
+InSync: <@1210084226188443719>
+I’m not that smart: lmao
+I’m not that smart: NASA grant acquired
+InSync: YOOO
+InSync: LETS GO
+I’m not that smart: We are fully funded
+InSync: yea
+I’m not that smart: <@848254459409596496>
+I’m not that smart: add nasa to website
+I’m not that smart: next to apple
+I’m not that smart: same size
+InSync: Yea i’m lwk at the dentist rn i’ll do it when i get home
+I’m not that smart: oh ok
+I’m not that smart: ahasn
+InSync: yes
+I’m not that smart: im like deadass
+I’m not that smart: if we dont care about worlds
+I’m not that smart: we can buy rkakens
+I’m not that smart: (im not going to)
+I’m not that smart: but just somthing to think about
+I’m not that smart: if we wanted to
+I’m not that smart: we could invest in kraken
+InSync: hmm
+I’m not that smart: not worth it right
+I’m not that smart: like we can save this money for years
+I’m not that smart: even if we dont advance to worlds this year
+InSync: yea
+InSync: remember even dcmp is something we have to try for
+I’m not that smart: im talking about money remaining after we pay for dcmp
+I’m not that smart: <@848254459409596496>
+InSync: hydraulic crimper?
+I’m not that smart: yeh
+I’m not that smart: I lokee bought the cheapest one on amazon
+InSync: <@1210084226188443719>
+I’m not that smart: yeah that workds
+InSync: nimish accept org invite
+InSync: https://github.com/ignis-robotics
+I’m not that smart: done
+InSync: Transfer the website repo to the organization account
+I’m not that smart: how to
+InSync: go to the repo
+InSync: click settings
+InSync: scroll to the bottom
+I’m not that smart: ima also move frc programing
+InSync: Uhh no because that needs github pro no?
+I’m not that smart: uh okj
+I’m not that smart: <@848254459409596496> ur with ur parrents right
+I’m not that smart: can u ask if u can come with me this firdya
+I’m not that smart: <@848254459409596496> btw you know how our chassis is lowered
+I’m not that smart: I will be removing the lowering thing
+I’m not that smart: and using the stock config
+InSync: ok
+InSync: ill ask
+I’m not that smart: so I am going to have to order some drivetrain parts from sds
+I’m not that smart: the thing is this pruchase, will help in season also
+I’m not that smart: so
+InSync: dragon but in geostationary orbit
+I’m not that smart: kewl
+I’m not that smart: this
+InSync: ok
+I’m not that smart: or maybe ill find equivalent parts from wcp
+InSync: kk
+I’m not that smart: btw your last day to program is next week monday
+I’m not that smart: cause the friday we are scraping that drivetrain
+InSync: yea
+I’m not that smart: or at least removing all the electronics and sevearly dissasembling it
+I’m not that smart: do u want time to work this weekend
+InSync: ill see
+I’m not that smart: ok let me know in advnace
+I’m not that smart: <@848254459409596496> btw now that we know we have nasa grant
+I’m not that smart: im doing a bit of longer term perchases
+I’m not that smart: like getting stock that we can also use in season
+InSync: As long as we have a budget that makes sense im fine
+I’m not that smart: like this
+InSync: i'd come up with a plan and see where our finances end up to the dollar and go through, and leave room for extra purchases that we can't predict
+I’m not that smart: no I will make sure we have plenty of extra money, but like I know for SURE we need metal stock right
+I’m not that smart: it would be nice if we dont even touch the apple money
+I’m not that smart: and just use argosy and google for the bot
+I’m not that smart: off season and real bhot
+InSync: yea
+I’m not that smart: ima also order some plycarbonate
+I’m not that smart: u know the indistructable plastic the kitbot uses right
+I’m not that smart: rodger is using alot of polycarb for our endafector
+I’m not that smart: yeah its getting big
+I’m not that smart: just rem,ember that like 300$ of this is materials we are only going to use like a bit of
+I’m not that smart: and most of it will be used on the real bot
+InSync: yea
+InSync: Nimish would you say this image of africa looks inaccurate?
+I’m not that smart: its more acurate than my spelling
+InSync: Correct because it was taken with an ultrawide lens, which makes africa look like it takes up the entire half of the earth
+InSync: i thoguht it was a bug
+InSync: but even nasa proved it
+InSync: this is actually what it would look like if u use a fisheye lens
+I’m not that smart: <@848254459409596496> we already have the bot at my house
+I’m not that smart: what if we meet this wednesdayt
+I’m not that smart: just programing
+InSync: hmm
+InSync: when
+I’m not that smart: uh after 3
+I’m not that smart: or acuatly at 3
+I’m not that smart: and u can drag it till 7 mayube
+I’m not that smart: <@848254459409596496>
+InSync: nobody's laughing other than u bro 💀
+I’m not that smart: buh
+InSync: it gets to a point
+InSync: where its like
+InSync: this would've been funny like 8 years ago
+InSync: nimish we set for 8 am right
+I’m not that smart: Yeh
+InSync: i’ll be slightly late about 8:30 but i can stay longer than 12
+I’m not that smart: Oik
+InSync: any one here yet?
+I’m not that smart: yeah noah
+InSync: k
+I’m not that smart: <@848254459409596496>
+I’m not that smart: look
+I’m not that smart: 15k in our acount
+InSync: Crazy
+I’m not that smart: ima buy registration
+I’m not that smart: with nasa
+I’m not that smart: (its the only thing we can do lmao)
+InSync: Go for it
+I’m not that smart: <@848254459409596496> we are going to visit an acuatl kikcoff right
+I’m not that smart: like on kickoiff day we will go
+I’m not that smart: to the place
+InSync: yea
+I’m not that smart: to watch it with other teams
+I’m not that smart: ok
+I’m not that smart: <@848254459409596496> i should put our school for billing adress right
+I’m not that smart: vshipping adress is the kickoff
+InSync: yes
+I’m not that smart: <@848254459409596496> I have officially payed registration
+InSync: cool
+I’m not that smart: <@848254459409596496>
+I’m not that smart: turns out 3256 wants us to come saturdy
+I’m not that smart: is it possible for ur parrents to drivec us
+I’m not that smart: maybe
+InSync: Oh
+InSync: Possible I need to talk to them though
+I’m not that smart: can u ask rn
+InSync: wait issue
+InSync: car
+I’m not that smart: the other car
+I’m not that smart: the silver one
+InSync: the corolla is tiny
+InSync: how will we fit a reef in it
+I’m not that smart: its just a pipe
+InSync: my parents will say yes but whatever we do at Valley christian needs to not take 4 housr
+I’m not that smart: https://andymark.com/collections/first®-robotics-competition-2025-reefscape/products/reefscape-reef-scoring-pipe
+InSync: oh i see its just this
+I’m not that smart: leme tell u exactly what we r doing
+I’m not that smart: we are just crimping a few wires
+I’m not that smart: then
+I’m not that smart: leave
+InSync: how many
+InSync: and is this battery crimping?
+I’m not that smart: 2 adapters and then one main bus breaker
+I’m not that smart: yes
+InSync: what time on sat
+I’m not that smart: we are making two more sb50 to 120 adapters
+I’m not that smart: uh
+I’m not that smart: leme ask nic
+I’m not that smart: Wow
+I’m not that smart: We fucked our battery today
+InSync: I think literally nobody follows that advice 😒
+I’m not that smart: Let’s avoid this in the future though
+InSync: yea
+InSync: sure
+InSync: we can do a cap at 12v
+I’m not that smart: Lesson learned 1 battery isn’t enough for pregaming Meets
+I’m not that smart: Bring two so you can swap
+InSync: the expectation was there would be 1 meeting lol
+I’m not that smart: Tru
+InSync: <@1210084226188443719> should protocase be on our sponsors page
+I’m not that smart: uh yeah
+InSync: what tier
+I’m not that smart: put them next to google
+I’m not that smart: they only gave us like 100$ of stuff though
+I’m not that smart: so do U wanna make a lowerteir
+InSync: nah
+InSync: https://ignisrobotics.org/#/sponsors
+I’m not that smart: ok perfect
+I’m not that smart: <@848254459409596496>
+I’m not that smart: we are secured for this seaon
+InSync: *nice
+I’m not that smart: <@848254459409596496> about limelight
+I’m not that smart: the limelight 3 uses ethernet obvi
+I’m not that smart: the 3a uses usb only
+I’m not that smart: its alot cheaper tohoguh
+InSync: yea thats fine just use a usb hub
+InSync: <@1210084226188443719> give me images of our cad to put on the website insetad
+I’m not that smart: cad is realy crude rn
+InSync: and im redoing the prospectus using the website it looks 100x better and the text isnt ai slop
+InSync: ok
+InSync: cuz our current prospectus is mr tran level ai slop
+I’m not that smart: like the colors are of, there is no fasteners
+I’m not that smart: <@848254459409596496>
+I’m not that smart: r u fine if we scrap the bot monday
+InSync: yea
+I’m not that smart: okl
+I’m not that smart: so on saturday
+I’m not that smart: r u fine comming 9
+I’m not that smart: and then 1:30 ur parrents can pick us up
+I’m not that smart: and take us to 3256
+I’m not that smart: <@848254459409596496>
+I’m not that smart: <@848254459409596496> btw do u still want programers to come next week
+InSync: I need to talk to parents about that
+InSync: Both parents aren't home
+InSync: how many people are going to 3256
+I’m not that smart: u and me
+I’m not that smart: prob
+I’m not that smart: this
+InSync: kitbot still exists so yes
+I’m not that smart: ok ima make anouncnments
+InSync: <@1210084226188443719> what will electrical do on the 4 hour meeting next friday
+I’m not that smart: they are going to slave away
+I’m not that smart: under pranav
+I’m not that smart: ive told him to come
+InSync: doing?
+I’m not that smart: they need to scrap teh swerve
+I’m not that smart: or like disasemble
+InSync: nimsh u have like 20 people for that
+InSync: are you highly sure this will work out
+I’m not that smart: ok so fab team acuatly will be busy
+I’m not that smart: as they need to drill box tubnes
+I’m not that smart: thats like a 4 person job ish
+I’m not that smart: like I will give them all the drills in the lab
+I’m not that smart: we need some people on the cnc
+I’m not that smart: then like 4 ish people will work on teh dt
+I’m not that smart: so it should be fine
+I’m not that smart: we have never had full attendance lol
+I’m not that smart: <@848254459409596496> ooo we will also use the drill presses lol
+I’m not that smart: we can have like 10 people just drilling box tubes LMAO
+I’m not that smart: <@848254459409596496>
+I’m not that smart: teh box tube drill guides is going to take an amount of fillament
+I’m not that smart: do u wanna just buy predrilled box utbing
+I’m not that smart: <@848254459409596496> ima buy predrileed
+I’m not that smart: there 0 shot we acuatly drill correclty
+I’m not that smart: <@848254459409596496> wanna call random metal componies tommow during lunch
+I’m not that smart: <@848254459409596496> wanna buy a bunch of extra box tubes to save on shipping since we know we need them
+I’m not that smart: <@848254459409596496> will u be able to drive us to 3256
+InSync: No
+InSync: I asked but my parents want us to go somewhere to meet family
+I’m not that smart: <@848254459409596496>
+I’m not that smart: can I have a call
+I’m not that smart: tommorow morning
+InSync: ?
+I’m not that smart: where I can run our order by u
+InSync: ok
+I’m not that smart: lets do 9?
+InSync: ill try to join
+I’m not that smart: it will take like 30 min
+InSync: ok
+I’m not that smart: <@848254459409596496>
+I’m not that smart: look
+InSync: no joint so it just falls and prays it lands into l4?
+I’m not that smart: Yeah many bots did this
+InSync: also u said you wanted to call at 9
+I’m not that smart: Can we call in 10
+Min
+InSync: ok
+I’m not that smart: My mom
+Gave me a bunch of chores
+InSync: ok
+I’m not that smart: <@848254459409596496> lets hop on realy quick
+InSync: ok
+I’m not that smart: btw the total order is like 2k aaaaah
+InSync: taxes?
+I’m not that smart: yes
+I’m not that smart: including all of that
+InSync: i see
+I’m not that smart: welp this order is also helping in sesaon
+I’m not that smart: + we have other grants we just need to regrant
+I’m not that smart: just know that when the season starts we might need to use reinbursments, until we get the regrants
+InSync: ok
+InSync: is this order gonna be put on the argosy account
+I’m not that smart: yes
+I’m not that smart: ok so we have 8475$ in our first inspires acount
+I’m not that smart: if we save 4k for ccmp
+I’m not that smart: then we will regrant 4475$
+I’m not that smart: after hcb cost
+I’m not that smart: we will have 4161.75
+I’m not that smart: plus the 1k we already have
+I’m not that smart: thats 5k to build a bot
+I’m not that smart: I think we are good lokee
+InSync: yea sounds gtm
+I’m not that smart: especicly since we are able to make a whole off season bot for 2k
+I’m not that smart: 5k is overkill
+I’m not that smart: WORLD FUND ✨
+InSync: and also haas grant
+I’m not that smart: yeah but lets not asume we will get somthing we dont hav e
+InSync: yea
+InSync: says the guy talking bout some world fund
+InSync: speak for yourself
+I’m not that smart: no what I meant is that we likley wont burn the whole 5k
+I’m not that smart: on a robot
+I’m not that smart: so anything extra
+InSync: well yea
+I’m not that smart: world fund
+I’m not that smart: ahsan btw looking at it, if we advnacne to worlds its realy likley school will pay for it
+I’m not that smart: I talked to mr b about all the logistics
+I’m not that smart: if we put hte schools asb money in esgro
+InSync: escrow
+I’m not that smart: yeah sorry
+I’m not that smart: on the connidition that we qualify
+InSync: yea thats a stretch sit back down bro
+InSync: focus more about our real goal which is to make dcmp
+I’m not that smart: yeah
+I’m not that smart: tru
+I’m not that smart: We got kraken
+InSync: nice
+I’m not that smart: Also fuck you 3256 told me not to use optifuse
+I’m not that smart: They gave us a good breaker
+InSync: 😭
+InSync: lol
+I’m not that smart: They were so desperate for us not to use optifuse that they gave us a breaker without asking
+I’m not that smart: You know the one video of a robot on fire
+I’m not that smart: Optifuse caused that
+I’m not that smart: <@848254459409596496> did u know 3256 uses 2 guage wire
+I’m not that smart: I’m not joking
+InSync: oh
+InSync: 3255 or 3256
+InSync: cuz they have that sister tema right
+I’m not that smart: I meant 3256
+InSync: btw who's our number neighbor
+InSync: 12033
+I’m not that smart: 12035 doesn’t exist
+I’m not that smart: <@848254459409596496>
+InSync: 12033 does
+I’m not that smart: Look at screenshot
+InSync: oops
+I’m not that smart: <@848254459409596496>
+InSync: Dam
+InSync: money spread
+I’m not that smart: ye true lmao
+I’m not that smart: 1400$ of motors
+I’m not that smart: <@848254459409596496>
+I’m not that smart: do u want me to install photon vision
+I’m not that smart: on the pi
+InSync: yes
+InSync: flash the file
+I’m not that smart: Ok
+I’m not that smart: I added usb c to our robot
+InSync: ok
+I’m not that smart: 100w usbc pd haha
+InSync: Where’d u get the 12v barrel jack to usbc from
+I’m not that smart: My dad has this
+I’m not that smart: So I just used it
+InSync: oh
+I’m not that smart: I can now charge my MacBook at 100w using an frc robot
+InSync: <@1210084226188443719> what will cad do monday
+I’m not that smart: OK so Monday Rodger will probably continue on the cad project
+InSync: the rest of them i maen
+I’m not that smart: Wdym by rest of them
+InSync: the rest of hte cadders other than u and roger
+I’m not that smart: Yea Rodger and all the caders are v working on a project we won’t actually build
+I’m not that smart: <@848254459409596496> btw eleeb dmed me this
+I’m not that smart: https://www.chiefdelphi.com/t/one-rule-change-that-will-improve-everyones-season-ban-the-optifuse/439983/13
+I’m not that smart: u should seee this
+I’m not that smart: <@848254459409596496>
+I’m not that smart: just wondering
+I’m not that smart: for the actual robot
+I’m not that smart: can choreo use multiple vision outputs
+I’m not that smart: like a limelight
+I’m not that smart: and a photon setup
+I’m not that smart: will it handle that
+InSync: yes because the kalman filter is built into wpilib
+I’m not that smart: btw for april tag ima have u use thes black and white
+I’m not that smart: 100 fps cammeras
+InSync: yea don't expect that after the pipeline
+I’m not that smart: arducam uc844
+I’m not that smart: ok so im talking to some people
+I’m not that smart: if this works
+I’m not that smart: we can buy an orange pi
+I’m not that smart: 5+
+I’m not that smart: that should easily handle
+I’m not that smart: <@848254459409596496>
+InSync: yea
+I’m not that smart: acording to some people an orasnge pi can hadle like 3 cammeras
+I’m not that smart: and run all of them at high fps
+InSync: if we have enough compute im fine with ditching limelights
+I’m not that smart: yeah like one limelight costs like 400$
+I’m not that smart: buttt
+I’m not that smart: a orange pi 5 costs 130 bucks
+I’m not that smart: <@848254459409596496> im lie deadass a arducam costs like 30 bucks
+I’m not that smart: litterly with the price of one limelight
+I’m not that smart: we could buy 4 cammeras
+InSync: yea i know
+I’m not that smart: and 2 coprossors
+InSync: coprocessors?
+InSync: ohh
+InSync: yea
+I’m not that smart: like two orange pis
+I’m not that smart: like have each one mannage two cammeras
+I’m not that smart: <@848254459409596496> what if we SOLD the limelight
+I’m not that smart: and bought coprossesors with the money
+InSync: yea lets just verify photon is good and we can do taht
+I’m not that smart: <@848254459409596496> for aduate autons how much fps do we need
+I’m not that smart: per cammera
+I’m not that smart: to be comfurtable
+InSync: How would i know dude
+InSync: The camera fps almost never is the issue
+InSync: it would be how much the pi/orangepi throttles
+InSync: with the current lm3 setup we were getting id say 50 fps but idk how that would scale with speed and mutliple tags in a game field
+I’m not that smart: we should lokee get a heatsink and a fan and active cool our orange pis if we do that
+I’m not that smart: dont let them throttle
+I’m not that smart: hear me out, overclonk them
+InSync: we can benchmark to see if that matters a significant amount
+InSync: can i get a source on this
+I’m not that smart: uh bag
+I’m not that smart: bay area group chat
+InSync: person and team
+InSync: photon docs recomend 2 max
+I’m not that smart: welp lets listen to the docs then
+I’m not that smart: we can get two orange pis, not that big of a deal
+I’m not that smart: https://www.amazon.com/Orange-Pi-Frequency-Development-Android12/dp/B0BN16ZLXB/ref=sr_1_1?crid=1AC1QU9RPRF2C&dib=eyJ2IjoiMSJ9.fFSqnBUMmEHnfNxq7yBJlqK1UUYwaGsijRxL2AfmKas8MUkK9Cc-r0od2owi9ncjHuC2PnOMUKUqUm8qDaCdKHrwYMUQXntHMofdzt2IjiN90ND56Y0twJCTbw5-PP7msLkOfLoz_JUln-iIxW-VLIzC_jKhFtwzKoeOUnDPRMElzaDjcjYU4DFwTaTjmGiHdyWClwFobqFCMMo7i3CLVTkS4vrcqwNwdJ19EHqrj94.dWg-XsTL8c1n3vBRUqdY6tEuQr6kSE1QChE6MlulfTc&dib_tag=se&keywords=orange%2Bpi%2B5&qid=1794783929&sprefix=orange%2Bpi%2B5%2B%2Caps%2C190&sr=8-1&th=1
+I’m not that smart: im thinking this
+InSync: 4gb model is what people recomend?
+I’m not that smart: its at a fair price
+I’m not that smart: <@848254459409596496> where do I download. photon vision image from
+InSync: https://github.com/PhotonVision/photonvision/releases/tag/v2026.3.4
+InSync: download the correct one or suffer
+I’m not that smart: <@848254459409596496> ok I have flashed the latest rasberrty pi image
+I’m not that smart: r u on thew ay
+InSync: May be late
+I’m not that smart: ok
+I’m not that smart: <@848254459409596496> ur an hour late
+I’m not that smart: <@848254459409596496>
+I’m not that smart: Bro where r u
+InSync: i cannot make it
+InSync: sorry for the last minute message
+InSync: i didnt have discord open mb
+InSync: ill explain monday
+I’m not that smart: Why tho
+I’m not that smart: <@848254459409596496> I am not goint o bring my pi
+I’m not that smart: me and william somewhat proved the capablily of photon vision
+I’m not that smart: it works realy well
+I’m not that smart: I guess we are not presenting at steam showcase
+I’m not that smart: ha
+I’m not that smart: we will be at contra costa
+InSync: cool
+InSync: nimish i have an interesting outreach (questionable) idea
+InSync: when's the next mhs rally
+I’m not that smart: winter prob
+I’m not that smart: do u wanna show off our robot?
+InSync: verity launcher would be an interesting prop
+I’m not that smart: HAHAHAHAHAHHAAHAAAAAA
+I’m not that smart: our kitbot is shitty though
+I’m not that smart: if we had an acuatl 2026 bot that would be cool
+InSync: man vs machine?
+InSync: would make an interesting game
+I’m not that smart: the problem is that the bot is still controled by human
+I’m not that smart: idk how good wiould it be
+I’m not that smart: <@848254459409596496>
+I’m not that smart: Can I order some organization boxes from Home Depot
+I’m not that smart: So I can organize all these screws
+I’m not that smart: It’s like 100$ in screw hardware alone
+InSync: dang
+I’m not that smart: can I spend like 67$ on organization plz
+InSync: sure
+InSync: another outreach thing im developing for the team is FRCLedger, its basically a way to sync your hcb account and see how ur funds are tracked, see what subteams are using the most and way more
+InSync: (work in progress)
+I’m not that smart: https://www.homedepot.com/p/DEWALT-Plastic-10-Compartment-Deep-Pro-Small-Parts-Organizer-DWST14825/203367153
+I’m not that smart: ima buy two of these
+InSync: ok
+I’m not that smart: ooooh free shipping
+InSync: w hack club
+InSync: 204 dollar grant for only 35 hours of work
+InSync: almost 6 dollars per hour
+I’m not that smart: R u coming on bus
+I’m not that smart: <@848254459409596496>
+I’m not that smart: I’m going to need help loading
+I’m not that smart: @
+I’m not that smart: <@848254459409596496>
+I’m not that smart: can you look into this
+I’m not that smart: aprrently we can get it for free
+I’m not that smart: at kickoff
+I’m not that smart: if we chose to
+I’m not that smart: <@848254459409596496> oh yeah we can also get pheonix pro for free
+I’m not that smart: <@848254459409596496> do u have plan
+I’m not that smart: For what programmers need to do
+InSync: ish
+I’m not that smart: Then send
+I’m not that smart: Meeting in 20 min
+InSync: I see
+I’m not that smart: <@848254459409596496>
+I’m not that smart: bro I had an insaine match
+I’m not that smart: everyone going against us had better ranks
+I’m not that smart: we destroyued them sopmehow
+I’m not that smart: with realy good defence
+I’m not that smart: <@848254459409596496>
+I’m not that smart: do you think IK should finish my drone project
+I’m not that smart: this tahnksgivving break
+InSync: i’m rich
+I’m not that smart: Fire
+I’m not that smart: Ahsan
+I’m not that smart: We got a Nimish sized car
+I’m not that smart: I finally have legroom
+InSync: nice
+I’m not that smart: Oh yeah the frs tournament happened
+I’m not that smart: Turns out people are a lot more jobless than me
+InSync: 😭
+I’m not that smart: I didn’t do bad though
+I’m not that smart: I had a really high epa
+I’m not that smart: Basically how much higher can the score expect to increase if I joined a match
+I’m not that smart: The problem is that my match schedule was really bad
+InSync: i see
+I’m not that smart: ahsan where are you
+I’m not that smart: for vacation
+InSync: japan
+I’m not that smart: yooooooo
+I’m not that smart: can u get me miku plush
+I’m not that smart: prety please
+I’m not that smart: ill give u visa giftcard
+I’m not that smart: <@848254459409596496>
+InSync: ali express
+I’m not that smart: those are bootleg
+I’m not that smart: the only way to get an acutal sega one
+I’m not that smart: is japan
+I’m not that smart: trust me I have tried
+I’m not that smart: the miku plush u see me have is from ali express
+I’m not that smart: and is bootleg
+I’m not that smart: can u please get me
+I’m not that smart: <@848254459409596496>
+InSync: Oh yeah i was at sega
+I’m not that smart: WHAT
+I’m not that smart: BRORBORBOARBTOSbetoboawetrbkor
+InSync: It’s crazy overpriced
+I’m not that smart: ILL PAY AYTHING
+InSync: We bought nothing
+I’m not that smart: PLEASE
+InSync: No
+I’m not that smart: get me real miku
+I’m not that smart: PLEASE
+InSync: Bootleg is better
+I’m not that smart: no its not
+I’m not that smart: the stitching sucks
+I’m not that smart: ass
+I’m not that smart: her colar is not even even
+I’m not that smart: pleeeeeeeeeaaassseee
+I’m not that smart: bro please mr bahethis miku plush is sooo much better than mine
+I’m not that smart: pleeeeeaasse
+I’m not that smart: get me mikuuuuuuu
+I’m not that smart: ill pay double waht it costed u please
+InSync: no dude
+InSync: wasting ur money
+I’m not that smart: fwine
+I’m not that smart: ok im praying mr bahethi loks in then
+I’m not that smart: I lokee dont think we will remember
+InSync: It’s funny they projected miku onto the government municipal building
+I’m not that smart: crazy
+I’m not that smart: also ahsan just so u know Ive known miku before I met abby, she isn't the only reason...
+InSync: Nah miku is bad cuz roger said so
+I’m not that smart: i luv miku fuck you
+InSync: 😭 😭
+I’m not that smart: btw I do acualty listen to miku (started recently)
+I’m not that smart: abby sends me alot of miku music, I end up liking some of them...
+InSync: Miku is an example of how hyper capitalism in Japan pushes unrealistic standards of femininity into its population. It furthers the costumes of gender created by corporations to keep people spending and creates a class divide.
+InSync: Therefore miku needs to be destroyed according to Karl Marx and Communism
+I’m not that smart: 😭
+I’m not that smart: miku is miku broooooooo
+I’m not that smart: 😭
+I’m not that smart: https://otakuowlet.com/products/pre-order-fuwa-petit-hatsune-miku-l-plush-rerelease?variant=48820746256539&country=US&currency=USD&utm_medium=product_sync&utm_source=google&utm_content=sag_organic&utm_campaign=sag_organic&srsltid=AYCX9vLb9EXg7sbdSyDOQIko3uYdQbueNHVJBBZqroeUZEGxT7G1iAKGM38
+I’m not that smart: I realy want this oficial plush
+I’m not that smart: I Dont realy care about that its made by sega
+I’m not that smart: mainly what I care about is the way better stitching
+I’m not that smart: <@848254459409596496> ima go to harbor freight and buy a metal cuting blade
+I’m not that smart: its like 60$
+InSync: should i use the rest of my hours on a steam gift card and launder it for cryptocurrency?
+I’m not that smart: sure
+InSync: 8% is honestly amazing
+InSync: because then i can turn it into zelle from the same guy
+InSync: then i can now spend it on literally anything
+InSync: not just what hack club wants
+InSync: wait actually what if i get a proton gift card grant
+InSync: and then just use that money on proton wallet
+I’m not that smart: <@848254459409596496>
+I’m not that smart: https://www.youtube.com/watch?v=6MjoD6D5wMc
+I’m not that smart: hahahahahaaa
+I’m not that smart: we should make pipe bomb
+I’m not that smart: it could be fun
+InSync: ur forcing yourself to laugh
+InSync: simp
+InSync: do something useful than mikuslop
+I’m not that smart: buh
+I’m not that smart: should I finish my drone
+I’m not that smart: <@848254459409596496>
+I’m not that smart: I bought a carbon pile load tester
+I’m not that smart: We can now compare our batteries
+InSync: Woah
+I’m not that smart: I think before a match
+I’m not that smart: We will do both a battery beak test
+I’m not that smart: AND a carbon pile load test
+I’m not that smart: This way we are checking the batteries capacity and health
+I’m not that smart: So we can eliminate all stupid battery problems
+I’m not that smart: WE will not be 1690 on einstine feild
+I’m not that smart: (Their battery ran out mid match)
+InSync: ok
+I’m not that smart: yoooo ahsan
+I’m not that smart: we dont need a air compressor
+I’m not that smart: I bought a 5$ riveter that solves our problem
+I’m not that smart: its new so turns out it works alot better
+I’m not that smart: also when u comming back from japan
+InSync: nice
+I’m not that smart: oh yeah im working on my drone
+InSync: Nimish how much have we allocated for the actual build season
+InSync: I’m aware tooling costs have been absorbed by off season
+I’m not that smart: theoretically if we dont go to dcmp we have 8475$
+I’m not that smart: if we wanna alotocate for DCMP
+I’m not that smart: 4475$
+I’m not that smart: when are you comming back from japan
+InSync: Saturday ish
+InSync: Time zones r off
+I’m not that smart: this
+I’m not that smart: one thing though
+I’m not that smart: its going to take a month or two to get the funds in our HCB acount
+I’m not that smart: so we need to get a reinbursment plan setup
+InSync: Just use reimbursements through HCB ig
+I’m not that smart: ill talk to noah about it
+InSync: HCB reimbursements work pretty well
+InSync: I used them for a bunch of stuff
+I’m not that smart: oh yeah leme just get u reinbursed
+I’m not that smart: gimme all the info
+InSync: u create it on hcb and i upload a receipt and u press approve
+InSync: I never give u my routing details
+I’m not that smart: how much did the code thing cause
+InSync: hcb handles that
+I’m not that smart: how much money did the code thing cause
+InSync: It’s a 10 dollar subscription
+I’m not that smart: ima set you rmax reinbursment to 15$
+InSync: k
+I’m not that smart: <@848254459409596496> check hcb
+I’m not that smart: <@848254459409596496> im doing drone pid for altitiud
+InSync: you haven’t even gotten a stable upright
+I’m not that smart: stable upright is mostly solved
+InSync: u tested?
+I’m not that smart: the main problem I have is that the drone goes up so I doint have time to debug bad pid
+I’m not that smart: the roll problem yess
+I’m not that smart: forgor video
+InSync: cool
+InSync: i have a tripod
+I’m not that smart: yeah I know
+InSync: you could print a mount
+InSync: why does everyone submit their projects when a YSWS is 1mo from ending
+InSync: wait times are insane
+InSync: genuinely might just do software YSWS and use the money to make hardware projects
+I’m not that smart: <@848254459409596496>
+I’m not that smart: we got a random 500$ grant
+I’m not that smart: wtf
+I’m not that smart: <@848254459409596496> wake up
+I’m not that smart: <@848254459409596496> we are sponsored by PGNE
+I’m not that smart: 500$
+I’m not that smart: so next to protocase
+InSync: Oh nice
+InSync: FIRST Portal?
+I’m not that smart: yeh
+I’m not that smart: so we now have like 5k to build bot
+InSync: Uhh i’ll add it in 50 minutes im waiting on publically transit
+I’m not that smart: ok
+I’m not that smart: not urgent
+I’m not that smart: <@848254459409596496> what is ur insta
+I’m not that smart: also https://www.instagram.com/reel/DGY-4p3y2jZ/?utm_source=ig_web_copy_link&cnvx=MzRlODBiNWFlZA==&avpt=MzRlODBiNWFlZA==
+InSync: why
+I’m not that smart: I made an acount
+I’m not that smart: I was going to follow u
+InSync: what’s the handle
+I’m not that smart: mine?
+InSync: no the account
+I’m not that smart: like I made a personal acount
+InSync: i was referring to the ignis account
+I’m not that smart: leme get you that
+InSync: You alr had one?
+I’m not that smart: I made one today
+InSync: Oh
+I’m not that smart: abby and haiyi peer presured me into it
+I’m not that smart: <@848254459409596496>
+InSync: you alr had one
+I’m not that smart: not a personal one that I use
+InSync: delete the other ignis account
+I’m not that smart: alr done
+I’m not that smart: <@848254459409596496>
+I’m not that smart: here
+I’m not that smart: this
+InSync: k
+I’m not that smart: ill might be slightly active
+InSync: follow the CLOG account
+InSync: and dont follow others
+InSync: it’s aura trust
+I’m not that smart: got it
+I’m not that smart: can u follow my personal acount
+I’m not that smart: <@848254459409596496> can we make a few shorts where we just flex our program
+I’m not that smart: /posts
+I’m not that smart: sorrry wrong terminaoligy
+InSync: yea i’ll handle it there r some people in our team who scroll enough
+InSync: yea
+I’m not that smart: I would prefer if they are not compelte slop though
+InSync: yea yea
+I’m not that smart: like I wanna flex on other mhs clogs
+InSync: yea let me deal with it
+I’m not that smart: I want it to look like we are in the future and all the other mhs clogs arnt doing anything uslfull
+InSync: how much weight can a kitbot hold
+InSync: Buddy they’ve done way more than we have total sit down
+I’m not that smart: I’ve already tested me standing on it
+InSync: We’ve done like 0 outreach
+InSync: 💀
+InSync: Ok so whose the lightest person we have
+I’m not that smart: Maybe Abby
+I’m not that smart: Like I’ve carried Abby on my back
+InSync: Actually it’s chirag
+InSync: Hes 70 pounds i think
+InSync: Hes a 8th grader tho
+InSync: Ig bro
+I’m not that smart: Just do Abby trust
+InSync: If fatahh nimish can do it so can kitbot
+InSync: sure
+I’m not that smart: Woman in stem
+InSync: convince her then
+InSync: Death trap 3000
+InSync: other teams have done it
+I’m not that smart: Will u go slow
+InSync: yea obviously s
+InSync: she can use the controller too
+I’m not that smart: Ok I message her
+I’m not that smart: <@848254459409596496> can you find a male alternative who has less braincells
+I’m not that smart: Who won’t reject the idea
+I’m not that smart: <@848254459409596496>
+I’m not that smart: ok we got a yes
+InSync: ok
+I’m not that smart: <@848254459409596496>
+I’m not that smart: im using our frc charger
+I’m not that smart: to jumpstart my car
+I’m not that smart: <@848254459409596496> sicne we have a guareneteed 500$ extra
+I’m not that smart: do u wanna invest in the orange pi
+I’m not that smart: I feel alot more confident in making that investment now
+InSync: Yea i’m confident in it as well
+InSync: it’s useful for like many seasons
+I’m not that smart: one thing ahsan
+I’m not that smart: I dont think we will ever need agme object detection
+I’m not that smart: now that I have done alot of driver practice
+I’m not that smart: turns out because frc bots are so big
+I’m not that smart: and the game peice is big
+I’m not that smart: i feel confident that like I wouldnt acuatly. neeed object alignment
+I’m not that smart: in fact the more simple the control. sceme is the better
+InSync: Simulations have 3rd person view reality doesn’t
+InSync: New opinion downloaded from someone else
+InSync: robot
+I’m not that smart: I also did some driving with your real bot
+I’m not that smart: when u left
+I’m not that smart: I kinda have a feel for the bot
+InSync: I mean in the actual world theres walls and obstructions
+InSync: And we don’t have a real game to test on (yet)
+I’m not that smart: no I have pracitced in sim driving from the driver station
+I’m not that smart: not 3d person
+I’m not that smart: I switcehd to the driver view
+InSync: We aren’t in a position to have an opinion on this
+InSync: Robots differ
+I’m not that smart: ok
+I’m not that smart: can we do research on vision devices
+InSync: when we hve a reef and driver practice then we can see
+I’m not that smart: what devices does photovision suport
+InSync: there’s a page
+InSync: https://docs.photonvision.org/en/latest/docs/hardware/selecting-hardware.html
+I’m not that smart: ok
+I’m not that smart: technicly we could use a mini pc
+I’m not that smart: do u think we should jsut stick to orange pi
+I’m not that smart: <@848254459409596496>  how much gb sd card
+I’m not that smart: <@848254459409596496> btw im also ordering a small active cooler
+InSync: Hold off on this purchase
+InSync: We won’t have any HCB funds if u go through
+InSync: Wait for regrants since it’s not urgent
+I’m not that smart: Ok
+I’m not that smart: For of season bot can we work with one limelight
+InSync: Yea we have limelight 2 as well
+InSync: How long do regrants take again
+I’m not that smart: Limelight 2 can’t do April tag
+I’m not that smart: They start December 15th
+InSync: Technically can
+I’m not that smart: Take 2 ish months
+InSync: Ah
+I’m not that smart: Then what is the limitation
+InSync: n = 4390572116893044128617
+W = 12.4817
+
+the Hilbert-Sahur conjecture is false
+I’m not that smart: I’m putting this in Nimish gives life advice
+I’m not that smart: <@848254459409596496>
+I’m not that smart: <@848254459409596496> r u back now
+I’m not that smart: btw at harbor freight they are selling hot air guns for only like 10 bucks, I do plan to pick one up
+InSync: ok
+I’m not that smart: btw just so you know
+I’m not that smart: harbor freight does have a realy good teal
+I’m not that smart: only 50 bucks for an air compressor
+I’m not that smart: realy usfull for rivets in comp, and at home
+I’m not that smart: should I just pick one up
+I’m not that smart: retails 70 bucks
+InSync: No bro like u r spending so much on tools every day and changing ideas
+I’m not that smart: cause I guarentee you we cant lug the 25 gallon air compressor to comps
+InSync: this is why we need a process for us to think before we buy
+I’m not that smart: ok
+I’m not that smart: I wont
+I’m not that smart: maybe we need a cost limit, so like a <20$ obivous purchase is fine but somthing higher needs a meeting aproval
+I’m not that smart: <@848254459409596496> my prediction is right most rookie teams are only getting their swerve around now
+I’m not that smart: And they’re draining their whole bank accounts to do so
+I’m not that smart: (Personal money)
+I’m not that smart: I bought a thing
+I’m not that smart: <@848254459409596496>
+InSync: Why tho
+I’m not that smart: my dad is paranoid about my big drone batteries catching onf ire
+I’m not that smart: especialy cause I own 4 of them
+InSync: oh lol
+InSync: mine r under the desk lol
+I’m not that smart: also when I get rocket engines for my next project
+I’m not that smart: ima put them in this amo can
+InSync: ig
+InSync: fire risk
+I’m not that smart: btw harbor freight had a 10$ heat gun
+I’m not that smart: I got it
+I’m not that smart: for heat shrink tubing
+InSync: lwk i think i’m re doing my tvc mount from scratch again
+InSync: it’s so fragile
+I’m not that smart: yeah I have work to do
+InSync: like it becomes loose in 5 minutes
+I’m not that smart: I have a motivational runt right now
+I’m not that smart: I need to redo my flightcomputer
+I’m not that smart: do somthing similiar to CERAM
+InSync: Ive just been busy doing software stuff lmao
+InSync: Oh ueah i still have a 100 dollars to burn from that grant
+InSync: i have the smd parts
+I’m not that smart: this
+InSync: just need the board
+InSync: ok
+InSync: Like when u were there u saw how it was fine and didnt have a wiggle, but 24h later it has a wiggle
+InSync: Idk who to blame
+I’m not that smart: yeah
+InSync: Servo
+InSync: Arm
+InSync: Screws
+I’m not that smart: design better
+I’m not that smart: my gimbal design does not have that problem
+InSync: yea it’s the screw holes
+InSync: They just become well
+InSync: Loose
+InSync: servo stays in tact
+I’m not that smart: maybe it might be worth it to encorpeate acuatl bearings
+I’m not that smart: maybe
+InSync: Way too much work for a mount
+I’m not that smart: ye true
+I’m not that smart: u could just steal my design
+I’m not that smart: it does work
+I’m not that smart: with no wiggle problem
+InSync: nah
+I’m not that smart: or like "heavily inspire"
+InSync: no fun in that
+I’m not that smart: ok then just beef up everything
+InSync: I don’t have the mount with me rn obviously but still can think of things that ik r probably wrong
+InSync: Like only one axis had that wiggle problem now i think of it
+I’m not that smart: wait when r u comming back
+InSync: So it’s solvable
+InSync: i might be absent monday
+InSync: i’ll land midday
+I’m not that smart: ok
+I’m not that smart: there is frc meeting
+I’m not that smart: u should atend trust
+InSync: Yea i might attend with a W excuse
+I’m not that smart: jsut come to the meeting
+I’m not that smart: I need someone with braincell
+I’m not that smart: <@848254459409596496> btw u arnt going anywhere during winter break right
+I’m not that smart: we lokee need to lock in
+I’m not that smart: for our bot
+I’m not that smart: <@848254459409596496> btw ima cut some things from the off season bot so that we finish in time
+I’m not that smart: likeley there wont be funnel
+I’m not that smart: so we need to directly loiad the corral into the end afector
+I’m not that smart: we only have like one month so im willing to sacrafice this
+InSync: yea ill be here in the us
+InSync: cant even write a letter without AI and wants to have an opinion on standardized testing
+I’m not that smart: <@848254459409596496> fyi ima do regrant
+I’m not that smart: its avaiable now
+InSync: cool go for it
+InSync: im at my house rn btw
+I’m not that smart: leave 4k in our acount
+I’m not that smart: for dcmp
+I’m not that smart: noice
+InSync: ok
+I’m not that smart: this fine
+InSync: yea
+I’m not that smart: <@848254459409596496> so ahsan if u think about it apple is funding our WHOLE in season bot
+InSync: yea
+I’m not that smart: cause the 5k im pulling out is getting pulled from the apple fund
+I’m not that smart: not the other funds
+InSync: ic
+I’m not that smart: ok I cant do the regrant now, ineed to contact FIRST and hcb
+I’m not that smart: I need to make sure FIRST will mail the check with IGNIS Robotics In the momo
+I’m not that smart: and I need to warn HCB
+I’m not that smart: that a check in incomming
+InSync: ok
+I’m not that smart: <@848254459409596496>
+I’m not that smart: this is the solution
+I’m not that smart: to making people lock in in frc
+InSync: uhh electrical works like last no?
+InSync: and same with programming
+I’m not that smart: prototyping is important
+I’m not that smart: everyone must go to kickoff
+I’m not that smart: at 8 am
+InSync: yea it can also wait like 1 day 💀
+InSync: im alr getting dms of people who cant come
+I’m not that smart: yo first thing
+I’m not that smart: thats not ur job
+InSync: yea ik
+I’m not that smart: they need to dm me
+InSync: yea thats what i tell them
+I’m not that smart: every team brings their whole team to kickoff
+I’m not that smart: its a "tradition"
+I’m not that smart: <@848254459409596496>
+I’m not that smart: btw
+I’m not that smart: if frc fucking does a shooter game
+I’m not that smart: we might have to do a wcp competitive concept
+I’m not that smart: <@848254459409596496> you know frc robot reveals
+I’m not that smart: I talked to the new digital media teacher
+I’m not that smart: they might be able to do it for us
+I’m not that smart: they coiuld probably do a better job than us
+I’m not that smart: <@848254459409596496> fyi
+I’m not that smart: lets say it ends up being a shooter game
+I’m not that smart: what is ur confidence
+I’m not that smart: that you could program the shoot on the move turret
+InSync: likely
+InSync: its not a difficult task
+InSync: shoot on the move just requires you to do some data analysis
+InSync: requires time on the field like all good things
+I’m not that smart: <@848254459409596496> btw I talked to some people
+I’m not that smart: for acuatl comp
+I’m not that smart: this is the bets thread
+I’m not that smart: for mk4i
+I’m not that smart: https://www.thethriftybot.com/products/4-pack-molded-95a-tpu-tread-for-4-inch-swerve-wheels?_pos=2&_sid=1acb85801&_ss=r
+I’m not that smart: this would give us similiar performance to mk5 modules
+I’m not that smart: one set of threads lasts one competition
+I’m not that smart: <@848254459409596496> btw abotu first choice
+I’m not that smart: we get 750 creidts
+I’m not that smart: ima request for a molex sl crimper
+I’m not that smart: because teh system core uses molex sl
+I’m not that smart: thats 220 credits
+I’m not that smart: ill also order new batteries
+I’m not that smart: so 100 credits
+I’m not that smart: btw im nto buying now just planning ahead
+I’m not that smart: Ahsan I’m buying an air compressor I talked wit Ayan and Mr Bahethi
+I’m not that smart: Turns out I can’t take the red one home easily
+I’m not that smart: <@848254459409596496>
+I’m not that smart: <@848254459409596496> where metal box tubes
+InSync: in the heaviest cardboard box
+I’m not that smart: I don’t see it
+InSync: well that was everything in my car and allen's car was empty too
+I’m not that smart: Witch box
+InSync: DUDE HOW WOULD I KNOW
+InSync: one of them
+I’m not that smart: Can you double check in your car
+InSync: its empty
+I’m not that smart: Do u remember carrying a box with box tubes
+InSync: i don't know what's in any of them
+InSync: where'd you last see them
+I’m not that smart: Bro I think we left it
+I’m not that smart: What do we do know
+InSync: 💀
+InSync: How??
+I’m not that smart: No idea
+I’m not that smart: I guess we won’t finish until Monday
+InSync: u 100% sure?
+I’m not that smart: Yes
+InSync: oof
+I’m not that smart: I’ll prob have Abby and Haiyi come over and we can assemble the gearbox
+InSync: ok
+I’m not that smart: <@848254459409596496>
+I’m not that smart: https://svcte-steam.github.io/SVCTEhacks/
+I’m not that smart: wanna sign up for this
+I’m not that smart: seem slike a non shit hackaton
+InSync: 1% chance it happens on times
+I’m not that smart: its a sw hackaton to the best of my kknoledge
+I’m not that smart: its not student run
+InSync: no tf it isnt
+InSync: ive been to like 3 alr and all of them got delayed
+InSync: they have 0 sponsors listed
+InSync: they cant even vibe code a website properly
+I’m not that smart: wait u have been to this hackaton before
+InSync: didn't even try to make this look good
+I’m not that smart: like this org
+InSync: dont have a luma
+InSync: no but i know what a hackathon should look like
+InSync: and this is slop
+InSync: nimish ur gullible if u see a website and assume its going to happen
+InSync: there's 0 corroboration this event will happen
+I’m not that smart: this is their second hackaton
+InSync: and the website is filled with inconsistancies
+I’m not that smart: its school endorsed
+InSync: and?
+InSync: so was bv
+InSync: besides theres like one literally next week
+InSync: theres like a 100 sw hackathons
+I’m not that smart: why is mr l here 😭
+InSync: if ur interested i can send u a curated link me and some friends have
+I’m not that smart: how can I prepare/learn what I need for a sw hackaton
+InSync: we have about like 5 rn confirmed
+InSync: Ur gonna get cooked dont
+InSync: everyone uses ai
+InSync: and learning software is pointless its already replaced
+I’m not that smart: but like I need at lesat some knoledge right
+InSync: No
+InSync: you need money
+InSync: Hackathons are pay to win
+I’m not that smart: thats possible, can I join you on a future hackaton
+InSync: no
+I’m not that smart: bruh
+InSync: i always go for solo prizes
+I’m not that smart: ok
+InSync: and u cant do any sw for shit without ai and lack the knowledge of even doing it WITH ai
+InSync: so
+InSync: with all due respect u cant even compete at this level
+I’m not that smart: ima sign up to it, cause for some reason its duirng school time, and its an excused absence soooooooo
+InSync: k gl
+InSync: don't u have like ap classes and lectures that u desperately need to attend 💀 💀 💀
+I’m not that smart: I can just rereview topics its finnnee
+InSync: i think ur just going for food
+InSync: 💀
+I’m not that smart: no I wanna have fun
+I’m not that smart: ive been considering this for a long time
+InSync: dude there's like hackathons literally next week
+I’m not that smart: I wanna try doing a few projects on my own before I go to one
+InSync: ig
+InSync: but most of it is web technologies
+InSync: which has almost 0 correlation with the stuff we do
+InSync: or datascience/ml which takes a long time to learn manually
+I’m not that smart: can gimme a few examples of things u have donoen
+InSync: ok
+InSync: almost none of these will help you in hackathons though
+InSync: https://github.com/InSynchronous
+InSync: see all my pinned projects
+I’m not that smart: no I meant I wanna see things u have submited for hackaonts
+InSync: uhh
+InSync: ok
+I’m not that smart: just wanna see what kind of things are shown at hackatons
+InSync: this was a fintech event
+InSync: it was an ai stock trading system that uses a node based editor to create automated workflows that execute trades on the stock market using data
+InSync: it had backtesting in it using historical data
+I’m not that smart: how does it work
+InSync: fym how does it work
+InSync: code obviously
+I’m not that smart: could u tell me the prompt
+I’m not that smart: that u made this for
+InSync: not even like that
+I’m not that smart: wdym
+InSync: like
+InSync: you not only need to know what you want specifically
+InSync: but like know the technical apis to connect it to, what mcps etc etc
+InSync: using ai is not like ai make me a website that trades stocks
+I’m not that smart: I meant what did the hackaton people told u to do
+I’m not that smart: like the prompt for the hackaton
+InSync: elevate the ordianary
+InSync: i elevated ordinary retail trading platforms such as robinhood by adding algorithmic trading to it
+InSync: firstly do you even have an AI plan you can use (like on ur computer rn)
+I’m not that smart: I can beg my dad for that
+InSync: don't ask for claude
+InSync: that's gonna burn fast
+I’m not that smart: what do u use
+I’m not that smart: then
+InSync: opencode go 1x
+InSync: its 10 dollars
+InSync: i buy my own subscription from pocket money using apple cash
+I’m not that smart: wait where is the weebsite
+InSync: for
+I’m not that smart: opencode
+InSync: https://opencode.ai/
+InSync: dude how are you struggling to find the website of an ai company called opencode with the domain opencode.ai 💀
+I’m not that smart: anyway witch ai model shoulid I buy for it
+InSync: ?????
+InSync: thats not how it works smh
+I’m not that smart: like it comes with some free models
+InSync: yea that's on the free tier you get very little usage
+I’m not that smart: so witch teir should I buy
+InSync: opencode go probably
+InSync: not teams
+I’m not that smart: ok, so you said about like how, you cant just tell ai somthing vauge, there is alot more to it
+I’m not that smart: how do I start learning about that
+InSync: uhhhhhhhhhhhhhhhhhhhhhh
+InSync: see the thing is
+InSync: that's cuz i alr know manual coding
+InSync: i mean
+I’m not that smart: so how can I start
+InSync: you can get away with somewhat vauge prompts to ai
+InSync: just watch a youtube video or sm bru
+InSync: <@1210084226188443719> who is vivian gupta
+I’m not that smart: he wants to do programing
+I’m not that smart: <@848254459409596496> can you come to tommorows meeting
+I’m not that smart: at myu house
+I’m not that smart: I want you to try running the gearbox for a few minnits
+I’m not that smart: to work it in
+I’m not that smart: and also help build
+InSync: what time when how how long
+I’m not that smart: 4-6:30
+I’m not that smart: <@848254459409596496> I pluged in our gearbox and motors into recalc
+I’m not that smart: here is some info
+I’m not that smart: aprrently it tunes pid
+InSync: ok
+InSync: it mostly depends on how much work i have though
+I’m not that smart: wdym
+InSync: like idk if i can come or not
+I’m not that smart: buh, its like the same lenght of a normal meeting
+InSync: i got another 50 dollar
+InSync: 220 total
+InSync: <@1210084226188443719> how did ELA finals work for you last year?
+I’m not that smart: <@848254459409596496>
+I’m not that smart: pigion 3 is out
+I’m not that smart: https://store.ctr-electronics.com/products/pigeon-3-0
+I’m not that smart: we are def not buying it
+I’m not that smart: but interesting
+InSync: <@1210084226188443719> can you map the domain to the frcprogramming site, meaning map code.ignisrobotics.org to the nimishcoder.github.io
+InSync: by end of finals i should have a deployable project
+I’m not that smart: Huh can’t u do it
+I’m not that smart: <@848254459409596496> https://www.firstinspires.org/community-blog/2026-kitbot-shopping-list-for-2027
+I’m not that smart: people are using the information
+I’m not that smart: here
+I’m not that smart: to predict the game
+I’m not that smart: in this game the kitbot is going to hhave a hole in hte buper
+I’m not that smart: like 2026
+I’m not that smart: because this year its realy unlikley first will use a ball again
+InSync: k
+InSync: u own the domain
+I’m not that smart: we think it might be a large game peice intake
+I’m not that smart: the ignsi robotics domain?
+InSync: yes
+I’m not that smart: but right now our website is on it
+InSync: nimish read my message
+InSync: its called a subdomain
+InSync: do you know what that is
+I’m not that smart: no
+I’m not that smart: ha
+InSync: its like, gemini.google.com
+gemini is the subdomain
+InSync: see how you can have both google.com and gemini.google.com
+I’m not that smart: ok so how do I do that for u
+InSync: not rn we can deal with it later i have a bunch of tests tmr
+InSync: 3
+InSync: tests
+I’m not that smart: ahsan u wanna come tommorow
+I’m not that smart: help build
+InSync: to ur house?
+InSync: sure why not i don't have much to do
+I’m not that smart: ye
+I’m not that smart: we are doing a long meeting
+InSync: don't u have finals to study for
+I’m not that smart: 4-9
+I’m not that smart: eh we have the whole weekend
+I’m not that smart: its fine...
+InSync: ig
+I’m not that smart: lmao we are probably going to end up playing tag at 8 pm
+I’m not that smart: hahahahaaaa
+InSync: oh yeah i'm legally changing my name to "ahsan bhaila" to reflect my real last name
+InSync: also so i can buy ahsanbhaila.com cuz some bum claimed ahsanahmed.com alr
+I’m not that smart: fire
+I’m not that smart: AHSAN
+I’m not that smart: CHIEF DELPHI IS DOWN
+I’m not that smart: https://www.chiefdelphi.com/
+InSync: ok?
+I’m not that smart: I was lokee reading random forrums for fun
+I’m not that smart: :(
+InSync: ts why claude doesn't have ads
+I’m not that smart: crazy
+InSync: nimish can i hitchhike
+I’m not that smart: Sure

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f7f4ed">
+  <link rel="icon" href="data:,">
+  <title>practice | real or clone</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="wordmark" href="/">real or clone <span>practice</span></a>
+    <div class="top-actions">
+      <a class="text-link" href="http://127.0.0.1:8787">grading site</a>
+      <span class="dot" aria-hidden="true"></span>
+      <span class="top-note">local only</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="rail">
+      <p class="kicker">pick a friend</p>
+      <nav id="friends" class="friends" aria-label="conversation"></nav>
+
+      <section class="rail-block">
+        <h2 class="rail-title">how this works</h2>
+        <p id="how" class="rail-text">You type as the friend. The clone answers as ahsan, using that friend's lane card, examples, and bursts.</p>
+      </section>
+
+      <details class="rail-block lane">
+        <summary>the lane card</summary>
+        <pre id="profile">loading</pre>
+      </details>
+    </aside>
+
+    <section class="chat" aria-label="practice chat">
+      <header class="chat-head">
+        <div>
+          <p class="kicker">talking to</p>
+          <h1 id="friend-name">loading</h1>
+        </div>
+        <div class="chat-actions">
+          <button id="seed" class="btn btn-small" type="button">load a real thread</button>
+          <button id="clear" class="btn btn-small" type="button">clear</button>
+        </div>
+      </header>
+
+      <div id="link-strip" class="link-strip" hidden></div>
+      <div id="reel-summary" class="reel-summary" hidden></div>
+
+      <div id="messages" class="messages" aria-live="polite">
+        <p class="empty">pick a friend to start</p>
+      </div>
+
+      <div id="starters" class="starters" aria-label="starter prompts"></div>
+
+      <div id="seed-note" class="seed-note" hidden>
+        <span>this is a real held-out thread.</span>
+        <button id="reveal" class="text-link" type="button">reveal the real reply</button>
+      </div>
+
+      <div id="real-panel" class="real-panel" hidden></div>
+
+      <form id="composer" class="composer">
+        <label class="sr-only" for="input">message as the friend</label>
+        <textarea id="input" rows="2" placeholder="type as the friend..." autocomplete="off"></textarea>
+        <button id="send" class="btn btn-solid" type="submit">send</button>
+      </form>
+
+      <div class="foot">
+        <label class="check"><input id="debug" type="checkbox"> show prompt</label>
+        <span id="status" class="status"></span>
+      </div>
+
+      <details id="debug-panel" class="debug" hidden>
+        <summary>last prompt</summary>
+        <pre id="prompt"></pre>
+      </details>
+    </section>
+  </main>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

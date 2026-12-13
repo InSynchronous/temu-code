@@ -1,0 +1,1127 @@
+InSync: https://docs.google.com/presentation/d/1HTRqixQ4AclHf3zvbKFT3FdsSOmLExGFZt_CotLTIS8/edit?slide=id.g3fa4a8a2f07_21_4#slide=id.g3fa4a8a2f07_21_4
+Roger: sqrt(x^3 +e^x)
+Roger: (3x^2+e^x)/(2sqrt(x^3+e^x))
+Roger: sin (sqrt(x))
+Roger: cos(sqrt(x))/2sqrt(x)
+Roger: find dy/dx if x^2 + y = log(y^2-1)
+Roger: do you like CP 💀
+InSync: Competitive Programming?
+Roger: understandable
+InSync: Bro tk that taiwanese guy
+InSync: when i was like 12
+InSync: i was like
+InSync: why he got a CP folder on google chrome , then i learned it’s competitive programming 😭
+InSync: ray william or sm
+InSync: william
+InSync: lin
+InSync: that guy
+Roger: yea
+Roger: <@848254459409596496>
+Roger: Yo
+InSync: yo
+Roger: u wanna do some leet code now that u mentioned CP
+InSync: Not rn parents forcing me to sleep
+Roger: icic
+Roger: Bro I haven't done a leetcode problem in like 2-3 months and then I came back for 30 mins and solved a hard problem first try 💀
+Roger: This one: Binary Tree Maximum Path Sum
+InSync: nice
+InSync: stuck in bed
+Roger: lol
+InSync: the mean sat score is 1029
+95th percentile is 1400
+InSync: is america fried
+Roger: Yo so when is cheesy champs and when should I come over?
+InSync: 1 to 3/2
+InSync: <@1294067735004971088> On friday can you bring your windows laptop to school, nimish is busy using the driverstation laptop for the CNC machine
+Roger: kk
+Roger: just make sure u know how to install it though
+InSync: yea
+Roger: either way I can walk to my house 💀
+InSync: 😭
+InSync: Ill try to remind u
+Roger: kk
+InSync: friday is going to be so lit
+InSync: Im gonna program a vision system
+Roger: oh nice
+InSync: and use it to commit racism
+Roger: I might join in
+InSync: by making it chase yellow people
+Roger: on both parts 💀
+InSync: Limelights make it easy because u just have to upload a file onto it as ur trained neural network
+InSync: and then just in code
+InSync: u get x y coordinates
+InSync: just like that
+InSync: and size
+InSync: so just point the robot towards the targett and drive forward
+Roger: yea
+InSync: you have to do slave labor where you teach the ai
+InSync: by drawing boxes around the target
+InSync: like 400 times
+Roger: bruh
+InSync: maybe ill just do qr codes for the first iteration
+Roger: just hire some chinese sevies they'll do it for sure
+Roger: aka aaron
+InSync: fr
+InSync: i managed to recruit william
+InSync: genius method ong
+InSync: Yo rmr that one AOPS integral that we did and it was hella hard or something long time ago
+InSync: I looked at the ap calc bc frq from 2012
+InSync: the problems are way easier
+InSync: Like wth
+InSync: Theoretically if u get a 100% on the MCQ u only need like a 30% on frq by AP standards
+InSync: cuz u need like 63 / 120 composite points for a 5 or some shi
+Roger: yea
+Roger: aops is way harder
+Roger: that's why I'm cracked
+Roger: Yo name of team of 1st place at math comp btw 💀
+Roger: with IMO medalist too btw
+InSync: That’s crazy 😭 😭
+InSync: Remember “bagoon squad” from makerhacks
+Roger: oh yea
+InSync: This is why english is a useless subject and provides no value
+
+How on earth is #2 in any way better or more clear than #1
+Roger: Ngl it made the second one worse
+InSync: english teachers smh
+Roger: u put a bunch of 10 letter words and u made shi more complicated bro
+InSync: em dash slop?
+InSync: ah yes-- the fear of da dash
+InSync: wow dc changed
+Roger: binary view of relationships 💀
+Roger: also my brother started to fight somebody in school and will be suspended if he does it another time 💀
+InSync: 💀
+InSync: also roger
+InSync: are the seniors in ur precalc also restarted
+InSync: the ones in my class
+InSync: didn't know what sin pi/2 was
+Roger: 💀
+Roger: yea the seniors in my class are kinda retarted too bro
+InSync: we learned f(x)+k means the graph moves up k units in class today
+Roger: W bro
+Roger: <@848254459409596496>
+Roger: yo u wanna call rn
+InSync: bet
+InSync: <@1294067735004971088> YOU CAN USE A CAS CALCULATOR ON THE AP EXAM ??????????
+Roger: yes
+Roger: some questions are basically calculator needed
+InSync: Pay to win bro
+InSync: True but
+Roger: 💀
+InSync: CAS can literally
+InSync: solve indefinite integrals
+InSync: for you
+InSync: Well actially
+InSync: thats why theres the no calc section
+InSync: On the mcq
+InSync: Hacks bro
+InSync: If the mean SAT score = 100iq
+InSync: <@1294067735004971088> reminder #1/67 bring laptop tomorrow
+InSync: <@1294067735004971088> bring laptop
+InSync: Bro was talking shit in a official discord server operated by the ASB about him not wanting to go to ASB events that every other club does
+InSync: Omfg
+InSync: I literally told him yesterday that talking shit about asb makes the entire team look bad and he didn’t fucking listen and did the exact opposite
+InSync: The ASB ppl r hella pissed at us now
+Roger: <@848254459409596496> Yo are u going with nimish or wut
+InSync: Someone died that my parents know i think and i have to attend something tomorrow for that
+InSync: I havent told anyone yet i learned rn
+Roger: bru wut 💀 rip
+InSync: Muslim funerals have to be done withhin 24h of someones death
+InSync: so
+InSync: yea
+InSync: "advanced algebra" section on Khan Academy SAT Math section 😭
+InSync: the calc can do u sub integrals
+InSync: yo roger i found my dads old leetcode notebooks
+InSync: it’s mostly tree problems though
+Roger: bruh
+InSync: <@1294067735004971088> WE JUST GOT MONEY FROM APPLE
+InSync: EZ
+Roger: ez is crazy work bro
+InSync: Bro i filled the application in under a minute
+InSync: and we got thousands of dollars
+InSync: Ts is insane
+Roger: 💀 💀
+InSync: Richest clog at mhs?
+Roger: 💀
+InSync: Lwk what’s harder: Chem Honors or Ms perkins
+Roger: Ms. Perkins no diffs chem honors bro idk wut u talking abt
+InSync: fr
+InSync: i took a bio test that shit was lightwork compared to ms perkins
+Roger: ikr
+Roger: Wait what are u doing in precalc rn
+InSync: quadratic equations
+Roger: 💀
+InSync: you?
+Roger: damn y'all are slow
+Roger: hyperbolas
+InSync: damn we doing that next
+InSync: next next week
+InSync: our quadratic unit ends friday
+InSync: 💀 💀
+Roger: icic
+InSync: quiz on monday, test on wed/friday
+Roger: ic
+Roger: So u took test today
+Roger: or are u taking it next week
+InSync: no next week is quiz and test
+InSync: today was a lesson
+Roger: ic
+InSync: where i didnt pay attention and did the hw in class instead
+InSync: and its the most stupid work ever
+InSync: so repetitve
+Roger: our teacher gives us break days and we're still faster lol
+Roger: so far Ms. Perkins is harder than every class except ELA IA
+InSync: fr
+InSync: i got a C- on my essay, ill have a 91 once it goes into gradebook
+Roger: I'm abt to drop like a D- bro
+Roger: I'm too morally bankrupt to get good grades on essay
+InSync: like who doesn't want to do 7 equations per problem
+InSync: like this is useless work
+InSync: filler assignments
+Roger: oh yea i remember that shi
+InSync: 💀
+Roger: worst defeat in history btw
+InSync: Kane and Bellingham scored
+Roger: yea ik
+InSync: damn
+Roger: uk croatia and france both lost 4-0 in the first half
+InSync: damn
+InSync: everyone got 1 sided
+Roger: If u looked at highlights, 3 goals were basically gifted bruh
+InSync: they just gave up prob
+Roger: one of them was the first one bruh
+Roger: second one cause goalkeeper gave the ball to the opposing team inside the pen box
+InSync: yo roger rmr this guy
+InSync: from all the calc parodies
+Roger: Yo we're doing organelle profile in bio today so I used ur linked in profile lol
+InSync: Bruv
+Roger: Gng u can not be serious rn 🥀
+InSync: cmon bro easy expected value problem
+Roger: yea answer is 125/7 I think
+Roger: if the chances arent disjoint
+InSync: yea the answer is about 18 time units
+Roger: Yea around 17.85
+Roger: See bro put me up for quant engineering bro
+InSync: just multiply all the dopamines by their chances and divide
+Roger: yea lol
+Roger: Most entry level problems are easy, it's the later ones that get harder
+Roger: I usually solve most of them though. I just struggle on the code implementation cause I
+Roger: am washed
+InSync: yea
+Roger: btw did u have to play a game where u put an adjective the has the same first letter as ur name before ur name
+Roger: in PE
+InSync: no
+InSync: bro in ela/ethnic studies we keep learning new slurs for asian people each day
+Roger: Well gues what, my friend's name is tyler
+InSync: what did he choose
+Roger: tism tyler
+InSync: 💀
+Roger: yo ngl tism tyler sounds satisfying
+InSync: Jap, Oriental, Chinamen, Nip, Gook, Coolie, Slants
+InSync: ranked lobbies bro 😭
+Roger: or just call them he gui
+InSync: 💀
+InSync: Chinese N word?
+Roger: yea
+InSync: Yea nah this is like USARacismOlympiad Platinum shit 😭
+InSync: I'm not cut out for this
+Roger: then u add in ni shi he gui
+InSync: ofc u know mandrin slurs
+Roger: ni means you, shi means is/are/were/...
+InSync: ok bro 💀
+Roger: You can also say wo cao ni ma
+Roger: but you need to pronounce cao like tau
+InSync: Ok bro
+Roger: cause chinese is weird
+Roger: tell me what it means then
+InSync: google says mom
+InSync: well
+InSync: a certain action
+Roger: k good
+InSync: Why chiense got 50 definitions other than n word too
+InSync: like "Chinese nationals who return to mainland China after studying or working abroad"
+InSync: is also a definition
+InSync: but it also means
+Roger: After 2 months of no CP and 6 months of inactivity on codeforces, I gained rating on a contest and solved a problem that required binary search 💀
+Roger: How did I not get washed bruh
+InSync: good job
+InSync: its ok roger ill always be with u on ur no CP journey
+Roger: yo wut
+InSync: jk
+InSync: did yk america is bringing back public executions
+Roger: alr bet where's the tickets
+InSync: december
+InSync: it was some doctor who killed 13 at a military base cuz he didnt want to go to afghanistan
+Roger: 💀
+InSync: and pete hegseth wants to live stream it
+InSync: live stream
+InSync: "yo 20 gifted and i delay the shooting 5 minutes"
+InSync: "yo thanks for the dono"
+Roger: w's in the chat
+InSync: W inclusivity?
+InSync: <@1294067735004971088>
+InSync: Bro
+InSync: I cant even say plundeirng without any regard for the people
+InSync: because that implies that there is a plundering with regard for the people
+InSync: r we deadass
+Roger: bruh
+InSync: English is bottom tier language
+Roger: it's not, ELA is the bottom tier subject
+Roger: u still use english for stuff, u don't use ELA for shi
+InSync: no i mean objectively as a language compared to others
+InSync: english is really hard to compress
+Roger: Wait can I see the full comment
+Roger: bruh
+Roger: <@848254459409596496> u online rn
+InSync: yo
+Roger: yo
+Roger: can u show me how to download WPILib
+InSync: sure
+InSync: are you still interested in software?
+Roger: yea I am, just that I didn't get the time last meeting
+Roger: so I have a bit to catch up on
+InSync: Honestly like its not just that my fear is most of the programming candidates other than william can't think programatically
+InSync: Java courses only teach them syntax not intuition
+Roger: I mean like they need to know how to translate ideas into code is what ur saying
+InSync: and thats more a game of pattern recognition than coding
+InSync: its not something that can be taught or gamed easily its something usually aquired
+Roger: well then, why don't we let them practice solving leet code using Java
+Roger: or let them do a personal project if u want
+InSync: that doesn't translate into design patterns
+InSync: it helps with algorithmic thinking sure but it won't provide them with any industry insight
+InSync: Yea well then i have to waste time teaching spring boot or something
+Roger: I mean like nim nim is trying to get a workspace in the garage of his place
+Roger: so maybe that's somewhere to start a personal project on the robot
+Roger: like how we did in botball yk
+InSync: are you refering to the time we took the robot over winter break?
+Roger: yea
+Roger: like figuring out and testing shi
+Roger: then coming up with formulas
+InSync: Its js for teaching new programmers the barrier is so high
+InSync: not only do you have to get them to learn java, you have to somehow get them programming intuition, and also teach them WPILib while also teaching them applications specific to FRC
+Roger: true
+Roger: anyways u wanna call now
+InSync: sure
+InSync: https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-2/wpilib-setup.html
+InSync: ur audio bugged
+InSync: <@1294067735004971088>
+InSync: i cant hear u
+Roger: <@848254459409596496>
+InSync: THE BOOK QUIZ IS ON MONDAY 💀
+InSync: and the notes are due tmr 💀
+Roger: wait what book are u reading again
+InSync: farewell to manzanar
+Roger: <@848254459409596496> Yo u done reading yet
+InSync: reading about some alcoholism
+Roger: hey, sounds like me when I'm driving
+InSync: roger
+InSync: i have returned
+Roger: yo
+Roger: cao ni zi zong shi ba dai
+Roger: alr I got 65/100 on my essay
+Roger: luckily, I was mentally prepared
+InSync: Oof
+Roger: I'm at 87% which is what I expected rn
+InSync: does this mean we win rookie all star 😭
+InSync: <@1294067735004971088>
+InSync: We got an entire 2026 bot for free
+InSync: And a reservation to pick up a 2025 bot later
+InSync: And a bunch of radios wheels etc
+Roger: oh dang that's rlly good
+Roger: That's a kitbot right
+InSync: yes
+Roger: <@848254459409596496> Div. 1 kids in div. 3 be like
+Roger: 😭
+InSync: dang holy gap
+InSync: 125 to 57
+InSync: quite a drop
+Roger: Only competitor was my buddy lol
+InSync: "american high school"
+InSync: holy name
+Roger: Btw over all states and all comps for this month I placed 4th
+InSync: nice
+InSync: why these all californian mostly 😭
+Roger: why do u think bro
+InSync: also who on earth in Pittsburgh is putting up numbers
+InSync: actually no nvm
+InSync: per capita wise we are quite equal
+InSync: ca has like 50 something million
+InSync: wai tno more
+InSync: wait even more
+InSync: wait no 50 is correct
+Roger: I think around 200-300 kids took this test so I think I did pretty good
+InSync: thats good
+Roger: Also guess what I won the countdown round (head to head to solve questions fast)
+InSync: Oh nice
+Roger: I'm now officially one of those asian sweats
+InSync: I guess bro
+InSync: How's competitive math at mhs
+InSync: any upperclassmen who're locked in
+InSync: who're
+Roger: uh, there's like 1-2 good people
+InSync: 😭
+Roger: the rest are kinda buns
+Roger: also yk math club is bad when all they do is announcements and the officers haven't even AIME qualled
+InSync: oof
+Roger: They had worse AMC scores than me last year
+InSync: 💀 💀
+InSync: Anything for the college apps i guess
+InSync: also btw
+InSync: they’re moving away from big ideas math now
+Roger: oh nice
+InSync: next year it’ll hit rancho and russell
+InSync: at mhs inovation they use the new “imagine learning” book
+Roger: we need to give these kids AP math 1 and AP math 2, trust
+InSync: and my teacher said it’s coming to everyone next year
+InSync: Remedial math at college be like
+Roger: 💀
+InSync: No bro they need AOPS Integrated Math 1
+Roger: yeaaa
+InSync: Just email mister aops and ask he’ll send a copy for free
+Roger: Nah bro Aops volume one for math 1 and aops volume 2 for math 2
+Roger: btw aops vol. 2 is supposed to be Late AMC 10/12 to USAMO level 💀
+InSync: I guess bro
+InSync: just teach em young
+Roger: ikr
+Roger: like all the other cali sweats
+InSync: I wonder what book ap stats uses
+InSync: probably some random college statistics book
+Roger: we got some kid whose 4th grade and qualled for USAJMO btw
+InSync: 💀 💀 💀 💀 💀
+Roger: california of course
+InSync: Isnt that top 5% on amc10
+InSync: As a 4th grader
+InSync: 🍚 muncher detected 🚨
+Roger: top  5% AMC 10, > top 10% AIME
+InSync: wow
+Roger: u see, we should set this as the standard
+InSync: yea but what about doctors and shi they dont need math
+InSync: they just need memorization
+Roger: oh wait yea
+InSync: a better plan is to divide society at birth
+Roger: nah bro standard is IBO or some shi then
+InSync: and make them destined to a job
+Roger: ikr
+Roger: dystopia at its peak
+InSync: based on what the quota is for societal needs
+InSync: nobody: the giver
+InSync: wait i lwk forgot the point of the book
+Roger: bunch of roles and stuff
+InSync: how is the society in the giver bad
+InSync: all they did was kill old people
+InSync: and say no love
+InSync: in exchange perfect society with no homelessness
+Roger: trust
+Roger: isn't there like the place where old people live though
+InSync: no they get deleted same with kids who are underperforming
+Roger: "underperforming"
+Roger: u get rated at birth 💀
+Roger: anyways I'ma take a shower now
+InSync: std::unique_ptr<Child> c = std::make_unique<Child>(“60iq”);
+
+if (!std::iq_good_enough(c))
+    delete c;
+Roger: gng
+Roger: <@848254459409596496> yo I got my reward for winning countdown round
+Roger: I just saved on 45 bucks worth of training
+InSync: Yo nice
+InSync: Free materials
+Roger: ikr
+InSync: nah just upload to annas archive
+InSync: or seed the torrents and upload to piratebay
+InSync: or send to a telegram chat
+Roger: 💀
+InSync: https://www.youtube.com/watch?v=8ue3PXu3W8Q
+
+c++ anime
+Roger: bruh
+InSync: Xi ++ is the final form of C++
+Roger: lol
+InSync: c++ strives so hard to be java
+InSync: if only java was as fast as c++
+InSync: like honestly c++ is good language but its so behind in some aspects especialy syntax
+InSync: or perhaps c# is the solution if it wasn't such microsoft slop
+InSync: c++ syntax vs java syntax
+Roger: <@848254459409596496> Yo what type of swerves do we use?
+InSync: wcp swerve modules compatible with falcon500 and kraken x60
+InSync: i can try to find u a model name
+Roger: ic
+InSync: maybe swerve x2? (maybe)
+InSync: its hard to tell cuz ours is polished aluminium
+InSync: and the ones online are piano black
+InSync: ask nimish
+Roger: nah I'm just trying to make my own swerve code
+Roger: in seperate file so don't wrry
+InSync: First of all, the kit bot doesn't use swerve, second of all WPILib provides a literal SwerveOdometry class, thirdly we have a swerve subsystem that you need to use the Command archetecture to talk to
+Roger: ik but idt we're making kitbot
+Roger: I'm just doing random bs rn to maybe learn something
+InSync: swerve code is generated by CTRE software
+InSync: its mostly stubs and tunerconstant files
+InSync: https://github.com/InSynchronous/ignis/tree/main/src/main/java/frc/robot/subsystems/swerve
+InSync: you'll notice all of the code is generated by the software when you input all your motor ids and stuff
+Roger: ic
+InSync: if you want to learn something right now just practice java syntax
+InSync: yo <@1294067735004971088> wana call
+Roger: <@848254459409596496> yo I have AMC 10 soon. If I don't start panicking I should be fine
+Roger: BIG If btw
+InSync: Yea best of luck to you
+InSync: 🫡
+Roger: tyty
+Roger: uk u should take AMC 10 next year
+InSync: Yea ik last year i can
+Roger: if u qual AIME somehow I'll be impressed
+InSync: 0% chance
+InSync: Unless i dedicate my entire life to math starting like now and lock in more than u
+Roger: ahh well, just get above the average
+InSync: Question 1 vs question 25
+Roger: the 25 one is just larping difficulty bruh
+InSync: yea the solution looks simple
+InSync: it took me a while tho to understand
+InSync: someone did an overkill solution using calculus for fun lol
+Roger: lol
+InSync: you gonna take amc10b?
+InSync: its next friday i heard
+Roger: yea duh
+Roger: <@848254459409596496> Yo, genuinely, I was on some drug shi during the test bro. I solved my unsolved problems in like 30 mins and now I only have p23 and p25
+Roger: Yo look I attached the end effector
+InSync: cool
+InSync: Roger my dad claims you were born in singapore can you tell him how wrong he is
+Roger: he's correct dumbahh
+Roger: I was born in singapore but I moved to vietnam one month later
+InSync: oh 💀
+Roger: yo how tf does ur dad know more abt me 💀
+InSync: Yea but u moved from vietnam
+Roger: i swear these pakistanis are getting better by the day
+InSync: 💀
+Roger: yea I did
+InSync: i programmed 9/11 with the moon
+InSync: W pakistani engineering
+InSync: 10,000X speed btw
+Roger: ofc u pakistanis are good at simulating crashes
+InSync: I know bro
+InSync: Best air force in the world right
+Roger: trust
+InSync: We in the top 10
+Roger: crazy
+InSync: Spend on the poor people ❌ 
+Spend money on fighter jets ✅
+Roger: all that just to lose on the ground
+InSync: yea no army
+InSync: Kinda what you have to do to survive out here lmao
+InSync: I'm gonna simulate an iranian hypersonic missile striking the iss now brb
+Roger: 💀
+InSync: Does this look like a bug to you
+Roger: I mean like is there supposed to be a bunch of green and then a bunch of desert
+InSync: No like is africa supposed to take up the entire globe is the part i'd hope you notice
+InSync: 💀
+Roger: 💀
+InSync: the answer is yes
+InSync: because it was taken with an ultrawide lens
+InSync: which distorts the image
+Roger: ic
+InSync: it actually looks like this irl if you use an ultrawide lens
+InSync: israel looks as big as the entire globe
+InSync: i thought it was a bug
+Roger: https://cad.onshape.com/documents/0d63c966f80d75b4c88c0a11/w/df26e0691909eba4df47033a/e/27b104fb0104ee5225ac421b
+InSync: wyd rn
+Roger: CAD then I'ma eat dinner and take a shower
+InSync: k
+InSync: roger i have a question, is it possible to solve this differential equation by integration so i can get a function f(t) such that it returns the position of the satelite at position t
+
+right now i take the gravity equation and i integrate it by a timestep delta t but thats like not very optimal since if i want to predict where something will be 20 years in the future i have to manually integrate timesteps
+
+am i dumb or couldn't i just integrate the equation twice for position
+
+```cpp
+void obx::physics::IntegratedBody::step(float delta_time) {
+    // Calculate gravitational acceleration towards Earth.
+
+    double r = bx::length(position);
+
+    bx::Vec3 direction = bx::normalize(bx::mul(position, -1.0f));
+
+    double magnitude = G * EARTH_MASS * mass / (r * r);
+
+    Force gravity(bx::mul(direction, static_cast<float>(magnitude)));
+
+    applyForce(gravity);
+
+    velocity = bx::add(velocity, bx::mul(acceleration, delta_time));
+    position = bx::add(position, bx::mul(velocity, delta_time));
+
+    acceleration = NULL_VECTOR;
+}```
+InSync: <@1294067735004971088>
+Roger: I think u can but u should prob ask AI to make sure
+Roger: Also guess what, I AIME qualled
+Roger: My score is in the range of 117-129
+Roger: for the 10B
+InSync: Nice
+InSync: good job
+Roger: alr now I'll make USAJMO trust
+InSync: 🤞
+Roger: btw I did BMT today. we got absolutely fried by MOPPERs and USAMOs
+InSync: dang
+Roger: MOP is the stage after USAJMO/USAMO
+Roger: like bro uk the mathcounts nats winner didn't even get into top 20 people
+Roger: there's levels to this bro
+InSync: it’s that camp thing where they pick the usamo team right
+Roger: they pick the IMO team
+InSync: 💀 💀 💀
+Roger: using TST
+InSync: yea
+Roger: Also funny how the freshman team is better than the sophmore + junior + senior team
+InSync: ig
+Roger: We got a bunch of HMs and DHMs while they got like 2
+InSync: oof
+Roger: Plus it's 4 AIME quals vs 2 AIME quals
+InSync: tryna call?
+Roger: Alice has 8 balls labeled 1, 2, 3, ..., 8 and 8 boxes labeled 1, 2, 3, ..., 8. Compute the number of ways for Alice to place exactly 1 ball in every box such that exactly 1 ball is labeled with a strictly higher number than its box
+InSync: riley:
+Roger: 💀
+Roger: Yo I got my B score
+Roger: I locked in from 102 to 129
+InSync: W
+Roger: u still awake lol
+InSync: I’m not in america
+Roger: oh wait what
+InSync: I’m “sick” rn
+Roger: so where are u?
+InSync: japan
+Roger: send me pic
+InSync: from airplane
+Roger: oh dang
+InSync: i cant take picture in a train rn id look mad weird
+Roger: bro has early thanksgiving
+InSync: nah i gotta take 3 tests in one day
+Roger: so when u coming back?
+Roger: 🥀
+InSync: like saterday ish
+Roger: icic
+InSync: pro tip get someone who works at united to be ur friend cuz we got the ticket for 300 only
+Roger: also gl there cause very few people know how to speak english
+InSync: my dads friend works for united
+InSync: Yea
+InSync: Bro my dad used chatgpt to figure out which train to board instead of google and chatgpt was wrong and i had to point it out
+Roger: uk u should go into public and then say baka really loud in the crowd
+InSync: also so many damn white people here
+InSync: actually
+InSync: all these tourists r white
+Roger: oh damn
+InSync: like theres 5 brown people in the entire country
+InSync: Anti suicide doors on subway too lol
+Roger: 💀
+Roger: damn, japan students suicide more than china even though they don't have to take Gaokao
+InSync: also very asian standard of white skin in the image and a lot of working class people cant afford skin whitening plastic surgery
+Roger: lol
+InSync: even my country of pakistan has that
+InSync: Society here is questionable
+InSync: If a brown society did pushing shoving and running to get through a line it’s uncivilized
+InSync: But if yellows/whites do it, it’s just “fast” life
+Roger: 💀
+InSync: or just “how things are”
+Roger: uc this is why japan is peak
+InSync: Nice trains tho
+Roger: yea they're famous for that
+InSync: but the stress is in the air
+Roger: all the trains are fast and clean
+InSync: also silent
+InSync: ur not supposed to talk
+Roger: uk they designed the nose like a bird so that it's silent
+InSync: meanwhile on the bart people be vaping and playing music
+Roger: play miku music at 100x volume
+InSync: intrusive thoughts
+InSync: those videos only happen in america for a reason
+InSync: here you’d get hanged if u did that
+Roger: what's the probability that if nimish was on the train he would do that
+Roger: wait like by the people or the law
+InSync: Oml hes done for if he ever steps foot here
+InSync: People
+Roger: oh
+InSync: I had to explain to my dad to be silent vro 😭
+InSync: and show him the sign
+InSync: now imagine nimish
+Roger: imagine if me and nim nim were there lol
+Roger: 10 N-words + A Miku addict -> Lifetime ban
+InSync: ggs
+Roger: uk I should start to learn n-word in japanese
+InSync: It’s interesting cuz i’ve traveled to other countries that don’t speak english/urdu and had like 0 issues here idk if that’s gonna stand
+Roger: and send u pronounciation so u have more intrusive thoughts to let out
+InSync: Anime characters do not exist in real life
+Roger: it will, just don't talk to people
+Roger: no I'm talking abt the n-word
+InSync: Racists only exist on twitter
+InSync: Japanese twitter is funny
+InSync: grok translate is accurate
+Roger: just google translate and find pronounciation lol
+InSync: It’s interesting cuz Japan was some samurai nation and a threat in WW2 for this shit
+Roger: 💀
+InSync: Either way it’s a dystopia imo
+Roger: honestly dystopia is good trust. My claim: Forces people to not be lazy bums
+InSync: Declining birth rate + increasing suicide rate + somehow increasing racist right wing party = cooked?
+Roger: my counterargument, that's just skill issue people 🥀 (btw don't quote me on this)
+InSync: + anyone with 5 iq migrates to a nation with better work life balance
+InSync: Bro when he has to work 9am to 9pm 6 days a week and spend the weekend with his boss at lunch 😭 😭
+InSync: 996 is chinese tho
+Roger: if ur uncle can work 30 jobs, so can they 😭 😭
+InSync: yea but people overall will disappear from here
+Roger: in all seriousness yea that's true
+InSync: No but the Japan glaze is pmo
+Roger: they glaze the food and anime
+InSync: It’s valid partly
+InSync: trains too and that’s where it ends
+Roger: yea lol
+InSync: white people when u show them spice
+Roger: lol
+Roger: Like bro every japan video I see is just someone going to try ramen gng
+InSync: People be like: “look even old people take the subway” yea cuz they gotta work till 80 to pay their debt
+InSync: Like it’s cute or something
+InSync: Dystopia
+InSync: Yea
+InSync: Genuine glaze
+InSync: Giver - lois lowry be like
+InSync: They just delete them once they’re useless
+InSync: Rmr 7th grade
+Roger: yea
+Roger: I think there's somewhere in the world that's kinda doing this
+InSync: Yea just silently
+Roger: it's not even silent it's just North Korea
+Roger: if they're not ideal u get rid of them
+InSync: China’s large cities are similar but hey at least if u fail u can go the village and live of Xi Jinping and glaze him all year
+InSync: (yes ik village life sucks)
+InSync: u should watch ccp propaganda it’s so cool they make xi look like an angels
+InSync: whose like eliminating poverty in china
+Roger: I swear bro these vloggers film 80 year olds making matcha not knowing why they are there
+InSync: Hypercapitalism but make it kawaii
+Roger: anyways since ur there already just enjoy the Anime
+InSync: Istg rn i just gave up a seat to an unc in a suit
+InSync: Like dang there is no retirement here
+Roger: "Elderly get treated really well here"
+InSync: Uh huh
+Roger: imo every nation is just bad at something uk
+InSync: Yea
+Roger: and like media picks which one to highlight
+Roger: and which ones to glaze
+InSync: Yup
+InSync: suicide gate
+Roger: 💀
+Roger: uk u should jump
+Roger: trust
+InSync: lwk not that hard to hop over
+Roger: u'll learn japanese culture
+InSync: wait uncs cant tho
+InSync: Got out station
+InSync: Everyone is sprinting
+InSync: even 80 year old uncs
+InSync: It’s 5:18pm pitch black
+Roger: literal slaves bro I swear
+InSync: and ppl be running for work
+InSync: maybe karl marx was right a little bit
+InSync: the capitalistic system fails to guarantee people social benefits or sm
+InSync: rich stay rich
+InSync: poor stay poor
+Roger: yea but this is like extreme gng
+Roger: like what gov laws are passing so that u can't fully pay off mortage by 80
+InSync: Like i thought pakistan india was bad but here it’s kinda the same just with nicer roads
+InSync: Bro i saw some white people at this temple and deadass he was in a samurai fit and made his wife wear a kinmono 😭 😭 😭
+InSync: Dude thinks he’s zoro i’m crime
+Roger: Yo I thought u in japan gng
+InSync: i am
+InSync: no clipfarming
+InSync: mr bahethi ahh
+Roger: 💀
+InSync: No filming arigato baka videos
+Roger: ig bro
+InSync: No aura battles 😭
+Roger: oh yea those cringe people who bring speakers on trains with the alpha wolf hoodie 🥀
+InSync: They’re in sydney australia
+InSync: And travel to america and london
+Roger: 💀
+InSync: And also the white one went to africa i think (not the alpha hoodie, the one who back flips)
+InSync: Is this the method to generational wealth and global travel?
+Roger: trust
+InSync: <@1294067735004971088> rumors that anthropic solved riemann hypothesis
+Roger: yea ik
+Roger: 250k page proof
+InSync: well thats if you convert the Lean to paper written form (15 million lines of code)
+InSync: oldie but a goodie
+Roger: 💀
+Roger: why tf is the prime number even
+InSync: An IQ too high?
+InSync: Watch p=np be proven soon
+Roger: Math research guy vs AIME qual bum 💀
+Roger: watch it be really impractical lol
+InSync: Also there is another proof only 1000 lines
+InSync: for riemann
+InSync: apparently he was having it privately checked
+InSync: but bro got beat by anthropic to the chase
+Roger: dang
+InSync: so he rushed the publication
+InSync: and it has errors in it ofc
+InSync: Yea guys its just a polynomial solution, only of the 10^6767 degree
+InSync: they should name that gods constant
+Roger: ig bro
+Roger: the only possible val of the pinapple is if it is infinity
+InSync: yea
+InSync: it’s a complex plane loop
+InSync: if it touches 0 it’s a trivial/nontrivial zero
+Roger: yea
+InSync: and all of them that aren’t obvious(negative ones) are the nontrivial ones
+InSync: which live at 1/2
+InSync: that was riemann hypothesis
+InSync: but then we tested like a trillion and it was still true
+InSync: and now there’s a proof i think
+InSync: they’re projecting miku on the government building
+InSync: blue lock
+InSync: useless major
+Roger: u see this is why heavy democrats are not any better
+InSync: Ah yes ban the SAT, ykw ban AP classes next since low income families cant prep for those
+Roger: ikr
+Roger: ban final exams too
+Roger: black students face resource issues
+InSync: like this argument is so brain dead we have AI and internet
+InSync: u can qualify for ANYTHING just with a wi-fi connection
+InSync: Free SAT prep
+InSync: Public libraries
+InSync: U don’t need a 67$/hr tutor
+Roger: me qualifying for AIME without tutor nor classes 💀 💀
+InSync: Exactly
+Roger: 3000$ alphastar bullshi just self study
+InSync: And it’s not like rich families dont have AP tutors and private school teachers that rig their GPA up
+InSync: 😭 😭
+InSync: RSM
+Roger: 1300$ for USACO bronze class, nah, I got to silver off free online guides
+InSync: no like the test blindness argument is dumb, ok sure the SAT is expensive, just USE SBAC 11th geafe
+InSync: *grade
+InSync: And at this point since our GPA is calculated using test we should recalculate without too yk
+InSync: 😭 😭 😭
+Roger: alr a black parent can't spend like 80 bucks on a test 😭
+InSync: Bro people pay 7k for PhD tutors to get their kids to qualify for science fairs
+InSync: Then make college board free
+InSync: it’s a nonprofit
+InSync: and they own private jets
+InSync: “non profit”
+Roger: no I'm being sarcastic
+InSync: Like dude it’s pay to win
+InSync: But like here’s the thing
+Roger: nah the solution is asian kids like me bro trust
+InSync: exactly js DIY
+InSync: I get that lower income families cant get the maximum support they need but like how does that correlate to banning all forms of standardized testing
+Roger: bro like most of the students fail cause they don't actually try to study
+Roger: like u can't expect a rich kid to pass just because they got 5k bucks
+InSync: imo moneu does help but it doesn’t change the fact u don’t need it
+Roger: that's why I said just because
+InSync: 😭 😭
+Roger: lol
+Roger: gotta got to bed now, cya
+InSync: cya
+Roger: wtf
+Roger: so 2 main counterclaims. Impossible to prepare for a test with free resources sounds like a skill issue. Secondly, few thousand dollars > $20,000+ ?
+InSync: sarcasm pro max 😭
+InSync: <@1294067735004971088> VP != NP confirmed
+InSync: VP is a subset of P problems relating to algebra
+InSync: bros getting death threats after proving RH
+Roger: 💀
+Roger: 😭
+InSync: yup
+Roger: 💀
+Roger: DEI is not working gng
+InSync: One thing i don’t get
+InSync: It’s not asians fault that African American students are in worser conditions, blame the 1800s slave owners
+InSync: Like i get slavery+civil rights is why their community is behind
+InSync: When did asians inflict that
+InSync: Why take away seats for diversity instead of increasing the amount of seats
+InSync: IS UC a top college or a diversity charity
+Roger: don't increase the amount of seats, the prestige gets lowered
+InSync: In the search for equity have we forgotten justice?
+InSync: the point of diversity is that minority communities thay would stay poor “forever” have a way out by getting higher education
+InSync: But thats what community college is for
+InSync: not UC
+Roger: why don't the blacks just stop blaming other races and join the community of people instead of complaining about their "bad" black community
+InSync: Asians be hating on asians be like
+Roger: blacks ain't asians though
+InSync: I mean tbf the actions of stuff like redlining and jim crow laws play a massive role in why their society is cooked
+InSync: It’s just,
+InSync: japanese people were interned in camps
+InSync: and i don’t see them bitching bout some socioeconomic factors
+InSync: (ik it’s complicated but)
+InSync: in ethnic studies we were told this is the “model minority myth”
+Roger: I mean yea but isn't aren't us asians used to build train tracks back then?
+InSync: Ig
+InSync: But this is the point of CSU and Community college
+InSync: like i get that offering education to groups that are marginalized helps them succeed
+InSync: why do we need to pull ts in a so called “prestigious” meritocratic UC school
+InSync: Obviously a person with a bajillion dollars has it easy but both you and allen made AIME
+InSync: And both of u have to put in effort in some form
+InSync: Income and zip code cannot be proportional to effort
+Roger: ig the famous and respectable black scientists didn't inspire them enough 🥀
+Roger: they gave too much to their community so now their community is expecting this for granted imo
+InSync: Oakland schools mad underfunded and cooked tho my mom subbed there it was funny ash
+InSync: Like it’s crazy
+InSync: Students be talking back every second
+InSync: Everyone wants to be the class clown
+Roger: tf
+Roger: where does bro get all of these math memes
+InSync: twitter
+Roger: ofc
+InSync: Colatz conjecture is false because 3 > 1/2 so at least one number goes to infinity probably 🫡
+InSync: https://klipy.com/gifs/i-was-looking-for-a-job
+Roger: ts is something I would find in the comment section of a reddit post 💀 (and the person is being deadass)
+Roger: yk for my thanksgiving break reading ms sato genuienly trying to make lives miserable 🫩 🥀
+InSync: 😭
+Roger: little-to-no gaps gng. There's no way u get pissed off at kids not doing enough labor 🥀
+InSync: 💀
+Roger: reminds me of the shoe stores I visited in vietnam
+InSync: 💀 💀 💀
+Roger: its true btw. Some kids there help their mom make stuff to help their store in the local market. U can also frequently see kids begging for money on the streets
+Roger: and yet all the white influencers glaze this country so much 🥀
+InSync: Have your parents ever threatened to sell you to the chinamen ever?
+InSync: 😭 😭
+Roger: yea many times. jk
+InSync: Same with pakistan the white tourists glaze so hard
+Roger: no, I came from middle-upper class (relative to Vietnam)
+Roger: which corresponds to shi in us
+InSync: Like there are generally actual begging gangs
+InSync: They will buy your kid if they have a disability
+InSync: And use your kid to beg for donations
+InSync: and earn money
+InSync: which is how they pay you
+Roger: new business idea unlocked
+InSync: w return on investment?
+Roger: uk let's do this. Gonna work really well in san francisco with all the liberals who think socialism > capitalism
+InSync: Enjoy your 85k medical bills
+Roger: 😭
+InSync: n = 4390572116893044128617
+W = 12.4817
+
+the Hilbert-Sahur conjecture is false
+Roger: 💀
+Roger: ts is evidence that ahsan watches too much brainrot on insta
+Roger: that's why I stay off it 😊
+InSync: Nu uh this is brain NOURISHMENT
+InSync: i don’t see you making a triple t graph
+Roger: https://klipy.com/gifs/our-brains-are-shrinking-meme
+InSync: They can’t even write a letter without AI and want to ban standardized testing 💀 💀 💀 💀
+InSync: LMFAOO
+Roger: Phonk gives u intellegence bro trust
+Roger: Mathcounts nats guy has a PHD in it somehow 💀
+Roger: Even Muhammad knows abt it lol
+InSync: Alr bro
+InSync: 💀 💀 💀 💀
+Roger: Yo search up how to represent cos(theta) = (e^(itheta) + e^(-itheta))/2 and I think u can understand this
+InSync: wat
+InSync: Uhhhhhhhhh
+Roger: btw if u didn't know 1 + 1/3 + 1/9 + ... = 3/2
+InSync: yea isn't htis one of eulers problems
+Roger: or use claude to explain like u 5 year old
+InSync: bazel problem or something
+InSync: wait no thats squares
+InSync: the infinite sum of the recipicals of all squares is somehow pi^2 over 6
+Roger: yea wut abt that
+Roger: nothing related to this problem
+InSync: this reminded me of that but with cubes
+Roger: anyways if u lazy just use claude to explain it
+InSync: im still confused which problem ur talking about "how to represent cos(theta) = (e^(itheta) + e^(-itheta))/2 a" or the one in the screenshot
+Roger: so do you know about the representation of e^ipi + 1 = 0
+InSync: yea
+Roger: so u know the unit circle right
+InSync: oiler identity
+InSync: on complex plane or normal
+Roger: complex plane
+InSync: very limited but i know a bit
+Roger: ok, e^itheta is the point on the circle that is theta degrees away from point (1, 0)
+InSync: oh wait is this cuz pi is radians
+Roger: yea
+InSync: therefore e^ipi +1 = 0
+InSync: ah i see
+Roger: alr so do u understand why cos(theta) = (e^itheta + e^(-itheta))/2
+InSync: nope 💀
+InSync: yea ur right maybe i should ask ai for help
+InSync: 1 hour of compiling btw 💀 💀
+InSync: watch my laptop just blow up now
+Roger: lol
+InSync: its frozen at 100%.....
+InSync: please
+Roger: u understand it now?
+InSync: im reading it rn
+InSync: laptop mad laggy cuz compiler
+Roger: 💀
+Roger: <@848254459409596496>
+Roger: U free rn
+InSync: gotta run outside for a bit sorry
+Roger: tf
+InSync: family matters
+Roger: u run outside for family matters?
+InSync: abt to leave
+Roger: oh ic
+Roger: Also u wanna know something. I'm doing 2019 Jan USACO Silver P1 and I know how to solve it but now I have to search up how to make a tree cause leet code isn't carrying me no more 😭
+Roger: Btw if u plan to do CP then u should get a codeforces account
+InSync: Yea
+InSync: nice
+InSync: i have one alr
+Roger: nice
+Roger: are u at someone's place rn
+InSync: car
+Roger: ic
+Roger: so u having a sleepover?
+InSync: nah
+InSync: yo i back home now
+Roger: yo
+Roger: u wanna call or nah
+Roger: https://aapt.org/physicsteam/upload/2025_FMA_solutions.pdf
+InSync: ahsan.ahmed3246
+Roger: rogerhuynh07
+Roger: Codeforces Round 1134 (Div. 4)
+Roger: uk I'm really lazy when I start naming my shit stuff 💀
+Roger: pass first try btw
+Roger: ik
+Roger: knowing u yea
+InSync: wow nice
+Roger: anyways too lazy to solve anything E+ rn
+InSync: -97 sounds arbitrary
+Roger: no u should read the problem first
+Roger: I'm converting char 'a' into an int
+Roger: so to make things simpler I -97 so that that the result is 0
+Roger: and the alphabet becomes 0-25
+InSync: ohhhh
+InSync: yea
+InSync: ik ascii
+Roger: uk Problem D had a relatively good insight. I somehow found it out in like 3 mins 💀
+InSync: you could also do like - 'a' isntead of - 97
+Roger: yea lol
+Roger: uk that's actually really smart
+Roger: also how do u think of the name "stuff"
+InSync: nah i swear how is it that you're this locked in at cp and can't do spring boot while i can do spring boot yet can't do basic codeforces 😭
+InSync: we're opposites
+Roger: lol
+InSync: just name it a b c and if its an index ijkl
+Roger: i'm on the logic side, ur on the syntax side
+Roger: also locked in bro I've not done any in the last 2 months 😭
+InSync: I mean there's higher level logic but the logic is less advanced
+InSync: well skills are retained
+InSync: like
+Roger: true but I've gotta get back to my prime in 1 month 💀
+InSync: a good example is my minecraft from scratch clone
+InSync: where there's multiple threads running chunk generation while at the same time there's a thread reading them and like rendering them
+InSync: and there's mutexes and a queue and stuff
+InSync: its implementation heavy
+InSync: but there is a logic part
+Roger: icic
+InSync: so its like a mix but i bet if u knew the syntax/graphics programming stuff you'd find the logic part way easier than i did
+Roger: maybe
+Roger: well no the problem with me is that I'm kinda in like tutorial hell and I really need to start understanding libraries better
+Roger: I need to like start connecting the dots
+InSync: Its really just abstraction from logic
+InSync: Yup
+InSync: You have the logical iq for it
+InSync: its js its not about memorizing syntax its learning how to learn syntax incredibly fast
+InSync: like seeing one example of a library and being able to guess another function
+InSync: that only comes from logical iq + experience
+Roger: I need to be able to fluently apply stuff like current math comp techniques
+InSync: yea i mean it def helps bc explaining spring boot to u is easier than to someone else
+InSync: and i use spring boot as an example because i don't even write spring boot often its js an example of when u know other examples you can infer things kinda situtation
+InSync: in the same way if u do many codeforces problems about trees
+Roger: yea
+InSync: u prob can do leetcode trees
+Roger: I feel like if u wanna become good programmer u gotta be able to adapt with different syntaxes and functions to different apps
+InSync: allat for ai to replace everyone
+Roger: <@848254459409596496> Yo u free today at like 2. I wanna come over
+InSync: my parents are a sleep rn but ill ask them when they wake up
+InSync: its chill with me tho
+InSync: im the only one up int he house rn
+Roger: kk just make sure ur parents are fine
+Roger: I'm usually the one who wakes up first lol
+InSync: does this look like a sphere to you
+InSync: aren't you also like the last one to bed too 💀 💀
+Roger: I sleep like 6 hours a day bro 💀
+Roger: and no doomscrolling after 9 btw
+InSync: w
+Roger: my parents are telling me to chill and have more fun these days which is rare from asian parents
+Roger: and somehow they're not that mad abt my 1 B+
+InSync: thats good
+Roger: also I've officially quit vietnamese volunteering at my catholic school so I can now roam around town without anyone tracking me 💀
+InSync: fun
+Roger: perks of not having a phone so that ur parents can't track u trust
+InSync: im still working on aquiring a faraday cage to put my phone in so gps signals cant reach it
+InSync: that way the find my app and cellular doesn't update
+Roger: 💀
+InSync: while i can still play gd
+InSync: on the phone
+Roger: well just make sure ur parents are fine. I'ma go and do some stuff now
+InSync: k
+Roger: <@848254459409596496> wut did they say?
+InSync: not up yet
+InSync: 💀
+InSync: its 12
+Roger: wtf
+Roger: they be practicing for ramadan 💀
+InSync: nah they get up early on ramadan
+InSync: i decided to use my loud ahh keybaord now
+InSync: they cant get mad at me now
+InSync: its 12
+Roger: lol
+InSync: i opened my door too so they can hear the loud typing
+Roger: 💀
+Roger: Tf ts was so random
+InSync: 😭
+InSync: when the testcases get so big you have to open a file
+Roger: no I did that cause old versions don't know cout << endl;
+InSync: oh
+InSync: blud uses namespace std to save 2 seconds writing std::
+Roger: it's already provided to you when I created the file
+Roger: this is on usaco ide
+InSync: i see
+Roger: now I'll be so used to this I can't switch to other namespaces
+Roger: are ur parents still sleeping lol
+InSync: ima go force wake them now
+Roger: alr
+InSync: i got a yes
+InSync: you are approved to enter the premises of my property at approximately 2:00 PM ish
+Roger: k nice
+Roger: oh I have to be approved? I thought I could just come in. Done it multiple times in ur backyard
+InSync: lol
+Roger: I'm the homeless guy trust
+InSync: ok bro
+Roger: Guess what I finished AP physics Unit 1 course in 1 hour
+Roger: didn't take the unit final yet though
+InSync: 💀
+InSync: employed activities
+InSync: this some INSANE cope 💀 💀 💀 💀
+InSync: it’s just a publicity stunt
+InSync: they didn’t solve the riemann hypothesis
+Roger: Let me say something:
+It solved it
+U didn't
+Roger: like dude results are results
+InSync: Comments are whining that linus torvalds uses AI as if hes not the founder of linux
+Roger: Nice
+Roger: bro has digital scratch paper
+Roger: all this just to flop on the next AP physics unit 🥀
+Roger: also have u done final exam for unit 1?
+InSync: yo this tablet is crazy
+InSync: i can write in bad handwriting on my laptop too
+InSync: yipee
+Roger: yay
+InSync: its so tripppy
+InSync: but its so intuitive too
+Roger: so my math teacher (gen z) went out and got ice cream and told me that they canceled precalc honors cause parents were saying that their kids are "mentally drained"
+Roger: like I've heard it's bad but like is it really cause of the course or is it just u doomscrolled 3 hours and now have to cram work
+Roger: ofc I didn't say this straight to her face btw
+InSync: 💀
+InSync: Dang
+InSync: Parents were complaining about "mentally drained"
+Roger: like gng lock in
+InSync: maybe this was a bad purchase 💀
+InSync: this handwriting is, questionable
+Roger: oof
+Roger: gonna take a while to adapt
+InSync: yea because the drawing tablet is cropped to the ENTIRE SCREEN
+InSync: meaning left on the trackpad, is MY LEFTMOST POINT ON THE LEFT MONITOR 💀
+InSync: so u have to write very very very tiny
+Roger: 💀
+InSync: which is, like, really hard
+InSync: attempt two but this time using the entire screen as a draw pad
+Roger: also u didn't come yesterday right?
+InSync: to robotics i didn't come
+InSync: 😭
+InSync: home lab
+Roger: By home they mean home FOR lab

@@ -1,0 +1,72 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Stack
+
+Python stdlib HTTP server plus vanilla HTML, CSS, and JavaScript, reading the
+harness SQLite database and log files. No build step. This follows the existing
+`eval/practice_server.py` pattern.
+
+## Users
+
+Ahsan, running the DM harness on his Mac. He checks it from the same machine or
+from a phone on the LAN. He wants to know what the harness saw, what it decided,
+what it sent, and how to stop it quickly.
+
+## Product Purpose
+
+Make the DM harness legible and steerable: held messages, the current thread
+per person, the lane goal, the reply or skip, and the notification trail.
+Success means answering "what needs me, and is it still running?" in a few
+seconds.
+
+## Positioning
+
+A local-first console where the model acts and the human audits. No cloud
+dashboard. The UI queues DMs and goals; the harness sends them. Every skipped
+reply carries a named reason.
+
+## Operating Context
+
+Discord DMs through a dedicated Playwright profile, macOS notifications, SQLite
+at `harness/harness.db`, and JSONL events at `harness/logs/events.jsonl`.
+Polling runs every 75 to 210 seconds with random skips and long breaks, and
+every 3 to 6 seconds on a viewed thread. The dashboard is reachable from other
+devices on the same network without a login.
+
+## Capabilities and Constraints
+
+Reads messages, decisions, replies, skips, notifications, and log events.
+Writes: pause polling, turn auto-replies on or off per lane, pause or resume
+the AI in one chat, set or clear a lane goal, and queue one opener after a
+confirmation step. It never sends directly;
+the harness sends queued messages. There is no authentication; anyone on the
+LAN can read message contents and queue a DM. That is the chosen trade. All
+data stays on the machine.
+
+## Evidence on Hand
+
+`harness/harness.db` holds real messages, decisions, and one sent reply.
+`harness/logs/` holds the readable log and JSONL events. `harness/README.md`
+documents the harness. `eval/practice/` carries the existing visual language.
+
+## Product Principles
+
+- Needs you is the headline. Held messages are one tap from their conversation.
+- One row per person, not one row per episode.
+- Show the reason, not just the verdict.
+- The console queues; the harness sends.
+- Any agent can drive the same state through the MCP server.
+- Lanes are a registry, not a hardcoded list. New people are onboarded from the
+  Lane settings tab and start with auto-replies off. A scan of the conversation
+  proposes traits, interests, keywords, tone, avoid notes, and questions.
+- State must be honest: live, paused, offline, stale.
+
+## Accessibility & Inclusion
+
+Keyboard reachable filters and pause control, visible focus, and AA contrast.

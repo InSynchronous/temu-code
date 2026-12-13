@@ -1,0 +1,2446 @@
+I found another hackathon
+stanghacks
+It a programming hackathon
+it’s a high school near San Ramon
+nums3
+answer is 1 2
+but
+its good i had like 3 attempts on leetcode before it worked
+oh wait
+lol
+ok ur good
+ok heres some tips
+java has a .containsKey
+js why bro
+yea
+this isnt the prettiest way to do it this is how i did it
+but yea other than the .containsKey and the useless valueof ur fine
+this is only a test to see if the new ppl r interested in actually learning
+also to get me from procrastinating learning more java
+bro i found my old scratch acc
+its so laggy
+i dont even want to look at this code
+bro what ws i doin
+i mean all i did was
+y = y/z
+x = x/z
+and i stole this equation off of google
+to make it spin
+temp 🥀
+scratch is the one job that ai cant take as of now
+is ts tuff
+its the one platformer i made
+its so laggy on chromebooks
+its cuz scratch is very weird
+6th grade me
+didnt know that opsec was a thing
+yk cloud variables on scratch are like really easy to change like anyone can change them
+so i got the bright idea
+to try to change some random leaderboard
+of some random game
+on scratch
+using python
+and i got banned
+on my alt
+ppl make python api wrappers for it nowdays
+its just a post request
+u just need a CSRF token, jwt login token, and then u can do anything u want
+W opsec am i right
+Yo i made a raytracer
+my computer is rendering rn, FOR THE LAST 20 MINUTES
+It’s multithreaded c++
+I see people render ts real-time using gpus 😭
+sample photos?
+Ic
+Not bad pretty cool
+How long to render
+Idk if i have
+theoretically the rays can bounce everywhere
+but i need to take 50000000 samples to get a not noisy image
+512 samples
+i can’t tell if this is bad programming, not enough samples, or lack of anti aliasing
+or all of them
+It’s js i’m running on a 8th gen i5 with 4 cores
+Wat
+I5-8250U
+I see
+Bru
+I want to buy a new laptop with 16gb
+I got a spreadsheet
+of cpu scores nd benchmarks
+ONLY 10 SAMPLES 💀
+I had my friend with a $5,000 macbook render
+At outpost by hack club rn
+might be cooked
+not on his team
+he is at the event yes
+but im not on his team
+Yyes
+Yes
+Frontier tower
+Except they have floor 2 3 and 4
+not just 3
+Floor 2 is for hackathon floor 3 is for girls sleeping and floor 4 is for mens sleeping
+As if anyone is going to sleep
+for a 48h
+Like thats stupid
+"yea bro I wrote all the code myself I don't use ai" bro's "website":
+I bought like 5 dollars worth of ai credits to mess around with
+ts is what the human coded version looks like
+Its a shitty drone i made that is failing to take off
+Its just a way for me to press wasd on my keyboard and like send that to the drone
+Yea those r probably cooler than whatever i have
+my drone is fat and obese
+and uses a smaller battery
+Thanks
+I learned EDA in like a week cuz of hack club
+(circuit boards)
+Cuz they cover the cost of the hardware
+And any money you have remaining u can spend on the ysws reward shop thingi
+Competitive Programming?
+Bro tk that taiwanese guy
+when i was like 12
+i was like
+why he got a CP folder on google chrome , then i learned it’s competitive programming 😭
+ray william or sm
+william
+lin
+that guy
+yo
+Not rn parents forcing me to sleep
+nice
+stuck in bed
+the mean sat score is 1029 95th percentile is 1400
+is america fried
+1 to 3/2
+On friday can you bring your windows laptop to school, nimish is busy using the driverstation laptop for the CNC machine
+Ill try to remind u
+friday is going to be so lit
+Im gonna program a vision system
+and use it to commit racism
+by making it chase yellow people
+Limelights make it easy because u just have to upload a file onto it as ur trained neural network
+and then just in code
+u get x y coordinates
+just like that
+and size
+so just point the robot towards the targett and drive forward
+you have to do slave labor where you teach the ai
+by drawing boxes around the target
+like 400 times
+maybe ill just do qr codes for the first iteration
+fr
+Would you like to assist me in making a robot detect nimish and drive into him at full speed on Friday? I'm planning on training a net and pushing it onto a limelight(CV module for FRC) to detect nimish's face and then make the swerve drivetrain fullsend towards his general direction.
+60 images is enough
+Genuinly
+Though it might not be nuanced enough and just fullsend any face 🤔
+I mean like i only need to train one classifier being nimish's face, the way we could stop it from hitting randoms would be to take pictures with nimish and others and only draw a box around nimish
+oh so basically it draws a bounding box, and i just drrive forward till it reaches a certain area (pixels)
+the other issue is that nimish may turn around
+friday
+well
+technically its a mech meeting but ive been doing programming preperations
+i have to host a workshop where i train sm ppl but honestly idk how far id get given most of them cant even write java or dont have any passion for comptuer science
+iphone is good enough
+we might have success
+if nimish wears a certain color t shirt
+because thtat would be incredibly easy for the CNN to detect
+exactly
+hmm
+it doesnt take long to train though like
+i managed to recruit william
+genius method ong
+Yea i read this
+theres good videos too
+we can use roboflow to label the data
+and then use colab to train it because roboflow uses slow wasm to train it
+See the thing is
+The robotics room kinda sucks bc we cant drive on it, we have to lure him to the grass
+the issue is
+training in a room with walls
+and then runing the model in the sun
+might cause issues
+On another note if nimish's wearing red and theres nothing red i bet the neural networrk doesnt need that many samples
+At the meeting we take pictures while he wears red standing next to ppl and sometimes not just random front and back
+quickly draw bounding boxes around the red part
+train
+easily lure him for a demo "he wants to supervise"
+and then hope it works
+2 hours
+tight window
+Labelling can be done quick, its like 10 seconds per image, 600 seconds is 10 minutes
+Training im gonna do research on rn, but hopefully not that bad
+ideally, we could get him to wear hack club shirt some other day
+and train that day
+but how to get him to wear same shirt twice lwk
+I'll do a test rn with some premade dataset and see
+wait he has a hack club outpost jacket
+he'd wear that 2 days in a week easy i can convince him
+Yo rmr that one AOPS integral that we did and it was hella hard or something long time ago
+I looked at the ap calc bc frq from 2012
+the problems are way easier
+Like wth
+Theoretically if u get a 100% on the MCQ u only need like a 30% on frq by AP standards
+cuz u need like 63 / 120 composite points for a 5 or some shi
+That’s crazy 😭 😭
+Remember “bagoon squad” from makerhacks
+of course they have an international math olympiad medalist on their team
+This is why english is a useless subject and provides no value  How on earth is #2 in any way better or more clear than #1
+english teachers smh
+em dash slop?
+ah yes-- the fear of da dash
+wow dc changed
+also roger
+are the seniors in ur precalc also restarted
+the ones in my class
+didn't know what sin pi/2 was
+we learned f(x)+k means the graph moves up k units in class today
+bet
+YOU CAN USE A CAS CALCULATOR ON THE AP EXAM ??????????
+Pay to win bro
+True but
+CAS can literally
+solve indefinite integrals
+for you
+Well actially
+thats why theres the no calc section
+On the mcq
+Hacks bro
+If the mean SAT score = 100iq
+reminder #1/67 bring laptop tomorrow
+bring laptop
+Bro was talking shit in a official discord server operated by the ASB about him not wanting to go to ASB events that every other club does
+Omfg
+I literally told him yesterday that talking shit about asb makes the entire team look bad and he didn’t fucking listen and did the exact opposite
+The ASB ppl r hella pissed at us now
+Someone died that my parents know i think and i have to attend something tomorrow for that
+I havent told anyone yet i learned rn
+Muslim funerals have to be done withhin 24h of someones death
+so
+"advanced algebra" section on Khan Academy SAT Math section 😭
+the calc can do u sub integrals
+i spent 2 hours for the fabled uv triangle on opengl
+its actually not that bad
+just verbose as hell
+stupid clang formatting but like
+you have to babysit it like hella
+you have to tell it to read 3 bytes, skip 5, so it doesnt read uv coords, etc
+Its really really hard
+Hours of work for 1 window and a triangle
+But then its more modern or sm
+Did u see Sebastian Lague's video where he makes sm in vulkan
+he makes a api in c++ that uses vulkan and then just compiles it to .dll and uses it with c#
+cuz he doesnt like c++
+im doing something similar but actually im considering porting to a minecraft clone
+cube
+how many hours
+what do you plan to buy with it
+phantom has a keybaord for 35 hours
+oh yea cutoff
+Damn nice
+Very easy
+especially if u have written java
+yo roger i found my dads old leetcode notebooks
+it’s mostly tree problems though
+WE JUST GOT MONEY FROM APPLE
+EZ
+Bro i filled the application in under a minute
+and we got thousands of dollars
+Ts is insane
+Richest clog at mhs?
+uhh am i blind or is there no more silicon valley district presented by apple
+Omg they did
+no more scv district
+apple dropped it
+i checked the website too
+Idk apple gave us a grant today too, and they literally expanded the program internally
+they expanded the grant to all teams including non usa teams this year
+why would they drop scv
+No but its really unexpected
+I could try to use my dads slack acc to ask why
+Lwk what’s harder: Chem Honors or Ms perkins
+i took a bio test that shit was lightwork compared to ms perkins
+quadratic equations
+you?
+damn we doing that next
+next next week
+our quadratic unit ends friday
+💀 💀
+quiz on monday, test on wed/friday
+no next week is quiz and test
+today was a lesson
+where i didnt pay attention and did the hw in class instead
+and its the most stupid work ever
+so repetitve
+i got a C- on my essay, ill have a 91 once it goes into gradebook
+like who doesn't want to do 7 equations per problem
+like this is useless work
+filler assignments
+Is hackatime down?
+It didn't track anything i did for the past hour
+odd
+oh
+for me it just said 0 hours on profile
+*today
+is this wallpaper worthy
+Kane and Bellingham scored
+damn
+everyone got 1 sided
+they just gave up prob
+Managed to run out of storage trying to compile the linux kernel
+98% storage use at the start
+i was trying to add a russian roulette module inbuilt to my kernel that writes to a random 64 bit address
+which has a 1/65536 chance of not kernel panicking
+(cpu only uses 48 of 64 bits for max 256tb ram anything more crashes)
+yo roger rmr this guy
+from all the calc parodies
+https://github.com/insynchronous/tungtungos  we yes we daily driving this now right?
+tbh that wasn’t so bad mostly followed an article for that part i cant write x86 either
+idk about locked in
+cool
+basically sdl but all u get is a framebuffer?
+so software rendering
+interesting
+thats pretty good
+it even has go compatibility 😭
+objective C 🤮
+its a cool project tho yea
+no wayland tho 💔
+bro turns out it wanst my fault it was stupid gcc using something i didnt enable 💀
+apparently this caused it
+Bruv
+cmon bro easy expected value problem
+yea the answer is about 18 time units
+just multiply all the dopamines by their chances and divide
+no
+bro in ela/ethnic studies we keep learning new slurs for asian people each day
+what did he choose
+Jap, Oriental, Chinamen, Nip, Gook, Coolie, Slants
+ranked lobbies bro 😭
+Chinese N word?
+Yea nah this is like USARacismOlympiad Platinum shit 😭
+I'm not cut out for this
+ofc u know mandrin slurs
+ok bro 💀
+Ok bro
+google says mom
+a certain action
+Why chiense got 50 definitions other than n word too
+like "Chinese nationals who return to mainland China after studying or working abroad"
+is also a definition
+but it also means
+"agentic engineering" yea wrap it up bro
+good job
+its ok roger ill always be with u on ur no CP journey
+jk
+did yk america is bringing back public executions
+december
+it was some doctor who killed 13 at a military base cuz he didnt want to go to afghanistan
+and pete hegseth wants to live stream it
+live stream
+"yo 20 gifted and i delay the shooting 5 minutes"
+"yo thanks for the dono"
+W inclusivity?
+Bro
+I cant even say plundeirng without any regard for the people
+because that implies that there is a plundering with regard for the people
+r we deadass
+English is bottom tier language
+no i mean objectively as a language compared to others
+english is really hard to compress
+Yo I got hyper chroma
+💀 💀 💀
+Damn it im in too deep to change frameworks
+oh shi ur right
+its that extension library i saw online
+welp its fine i alr stole someone elses circle code
+yo so the new macbook neos have a securley app on them and i got firefox installed on my friends one
+but securley hijacks all requests and shoves a redirect into them which redirects to a securley login page
+and also you can download any app as long as it works in userspace (~/Users/your user/Applications/) not /Applications/
+yea ik it’s wild
+my guess is cookie injection to verify if it’s logged in with securley or not
+hey how'd you get steam and homebrew on the macbooks.
+here's my findings on how the latest musd macos works
+how r u up at this time bro
+I guess bro
+opsec
+sure
+are you still interested in software?
+Honestly like its not just that my fear is most of the programming candidates other than william can't think programatically
+Java courses only teach them syntax not intuition
+and thats more a game of pattern recognition than coding
+its not something that can be taught or gamed easily its something usually aquired
+that doesn't translate into design patterns
+it helps with algorithmic thinking sure but it won't provide them with any industry insight
+Yea well then i have to waste time teaching spring boot or something
+are you refering to the time we took the robot over winter break?
+Its js for teaching new programmers the barrier is so high
+not only do you have to get them to learn java, you have to somehow get them programming intuition, and also teach them WPILib while also teaching them applications specific to FRC
+ur audio bugged
+i cant hear u
+THE BOOK QUIZ IS ON MONDAY 💀
+and the notes are due tmr 💀
+farewell to manzanar
+reading about some alcoholism
+roger
+i have returned
+Oof
+does this mean we win rookie all star 😭
+We got an entire 2026 bot for free
+And a reservation to pick up a 2025 bot later
+And a bunch of radios wheels etc
+dang holy gap
+125 to 57
+quite a drop
+"american high school"
+holy name
+why these all californian mostly 😭
+also who on earth in Pittsburgh is putting up numbers
+actually no nvm
+per capita wise we are quite equal
+ca has like 50 something million
+wai tno more
+wait even more
+wait no 50 is correct
+thats good
+Oh nice
+How's competitive math at mhs
+any upperclassmen who're locked in
+who're
+Anything for the college apps i guess
+also btw
+they’re moving away from big ideas math now
+next year it’ll hit rancho and russell
+at mhs inovation they use the new “imagine learning” book
+and my teacher said it’s coming to everyone next year
+Remedial math at college be like
+No bro they need AOPS Integrated Math 1
+Just email mister aops and ask he’ll send a copy for free
+just teach em young
+I wonder what book ap stats uses
+probably some random college statistics book
+💀 💀 💀 💀 💀
+Isnt that top 5% on amc10
+As a 4th grader
+🍚 muncher detected 🚨
+wow
+yea but what about doctors and shi they dont need math
+they just need memorization
+a better plan is to divide society at birth
+and make them destined to a job
+based on what the quota is for societal needs
+nobody: the giver
+wait i lwk forgot the point of the book
+how is the society in the giver bad
+all they did was kill old people
+and say no love
+in exchange perfect society with no homelessness
+no they get deleted same with kids who are underperforming
+std::unique_ptr<Child> c = std::make_unique<Child>(“60iq”);  if (!std::iq_good_enough(c)) delete c;
+Yo nice
+Free materials
+nah just upload to annas archive
+or seed the torrents and upload to piratebay
+or send to a telegram chat
+https://www.youtube.com/watch?v=8ue3PXu3W8Q  c++ anime
+Xi ++ is the final form of C++
+c++ strives so hard to be java
+if only java was as fast as c++
+like honestly c++ is good language but its so behind in some aspects especialy syntax
+or perhaps c# is the solution if it wasn't such microsoft slop
+c++ syntax vs java syntax
+did ants use any PWM hardware? or did yall just use canbus
+ts?
+is it like an expansion gpio thing or
+oh its an IMU board
+for like orientation?
+what's the point of having an IMU?
+we have like an expensive CTRE Pigeon that costs 200 bucks
+absolute motor encoders, shaft cencoders?
+wait like RAW accelerometer data integrated twice??
+or just for heading
+No way
+The drift must have been insane
+dang
+yea its js a bunch of math
+I actually have 0 idea
+ive only ever done it for tank style drivetrains
+this is for a 2 wheeled robot
+if l and r are the like amount of centimeters the wheels moved since last frame (like 0.05 cm and 0.05cm) then it will tell u how to update the position vector thigni
+so i can imagine that for swerve its wayyy more complex
+yea it is
+i checked online for swerve
+the forward kinematics math is complex
+i mean most things are literally euler integration but the real math is done through matricies according to chatgpt
+its quite rare to see something other than euler integration
+some people use RK4
+or like some fancy midpoint integration
+like its hard to explain on text but like imagine the curve with the rectangles under it but like different approximations of the rectangles by using different spots
+wcp swerve modules compatible with falcon500 and kraken x60
+i can try to find u a model name
+maybe swerve x2? (maybe)
+its hard to tell cuz ours is polished aluminium
+and the ones online are piano black
+ask nimish
+First of all, the kit bot doesn't use swerve, second of all WPILib provides a literal SwerveOdometry class, thirdly we have a swerve subsystem that you need to use the Command archetecture to talk to
+swerve code is generated by CTRE software
+its mostly stubs and tunerconstant files
+you'll notice all of the code is generated by the software when you input all your motor ids and stuff
+if you want to learn something right now just practice java syntax
+Operator overloading needs to be banned because in what world is this shit readable
+One of them does pivot motor and the other does roller motor
+Like this isn't readable in any world
+😭 😭
+ah
+Like actually everyone js leaves him on read
+No bro
+clearly all of society in ela 1a doesn't ever direct reply to him
+and if i break that rule
+i risk affiliating myself with his insane politics
+and also make me look bad
+so big no no
+andrew is socially sanctioned
+ppl are larping installing linux using a virtual machine im crine 😭 😭 😭
+ppl are me btw
+This is gonna go insane in class
+calm down it’s just a virtual machine
+i’m “emulating” another operating system
+Homebrew method and building from scratch
+most pre-built binaries
+require permissions for no reason
+even tho they don’t use them
+but if you compile them from scratch
+you don’t have to bake in permissions
+homebrew is a utility that builds those things from scratch
+homebrew normally requires sudo to install
+however, you can also literaly build homebrew itself from scratch, and add it to $PATH
+u did
+because normal homebrew saves to /opt/brew which is restricted
+but u can also just have it in /users/fhrrje/brew/bin
+and then add to $PATH
+If there is a homebrew cask for it yes
+try “brew install X”
+i got: - QEMU - HTOP - CAVA - CMATRIX  all working
+because that required accessibility settings
+only securley and the mosyle MDM have that
+which makes sense
+then yes
+but why?
+but again useless
+install qemu, find a random linux live iso to boot
+yea till your teacher turns on block mode
+mx barr has it so only chrome is allowlisted
+also xe used a very bad term “white listed” and “black listed” for it (not very inclusive)
+cuz they stupid - mx barr
+they whine about macbooks but won’t acknowledge they’re too stupid to use securley
+shoot
+u can say he over overinterrprets it
+what seth did is a micro aggression sort of
+“i forget you’re filipino” whenever something problematic comes up
+is an odd thing to say
+and the “white as a default” point is also something to note
+the more aggressive comment is “ you are basically white”
+which in a way implies the idea he is better than the Philippine identity, cuz he modes as white?
+U can see it both ways
+I don’t think Seth had that intention
+However
+From a purely language point of view, author is right
+you don’t have to fully agree with the sentiment, just need to understand where it comes from
+id argue it’s implicitly stated
+lmfao
+“i meant you act like EVERYONE ELSE at school” doesn’t help his case either
+You’re basically white What is “white” mean here? In the context of the conversation, it’s author shitting on filipino government
+So it does create a odd hiarchy which loosely implies that 1) white is default 2) is better than other
+read bro 😭
+executions in the street
+he is crazy as hell
+the president as described by author
+Yea it’s just him saying that white culture overall is better than filipino cuz of the actions of one politician  I know seth doesn’t mean this but
+Thats what author was enraged by
+“i forgot ur of the green race whose government does said fucked up things, you are basically purple race”
+makes more sense doesn’t it
+obv seth may not mean this
+prob cuz he hasn’t thought about it
+he was mad at the time and got ticked off
+like for example if a close friend said something stupid or slightly racist it would depend on my mood if i crash out kinda thing
+I don’t think the author in hindsight is trying to portray seth as bad but rather to highlight his state of mind at the time
+watch it be about— wait damn i really cant think of anything else
+actually i can
+over analyze parent conversation to beg for ticket
+can’t WAIT to cite a curse word tomorrow
+zombie dick, not as the phallus of a zombie, rather the behavior of a zombie and acting metaphorically like a dick. this chain of adjectives implies 😭 😭 😭 😭
+English 1 students be like
+who gets to say the n-word in to kill a mockingbird 😭
+yea lol 🥺
+Bro why cant something like the fire alarm go off again
+except nobody on the radio says some bs like “do not evacuate”
+yo wana call
+Tmr ima lore drop in ELA
+I got pulleed out by it and nothign happened
+Ah yes give me a 30 dollar nozzle for 12 dollar filament
+tentacle?
+frcsoftware.org people didn't even credit frcdesign.org (aka the site they forked)
+its written in astro so
+who's little kid is this bro 😭
+there r some clients that work on user mode surely
+believe me ik what im talking about i already got pulled out by IT
+User permissions aka nonsudo aka no admin password required
+why u running a linux virtual machine on your personal macbook
+I thought you were refering to sai using hacks on roblox
+Because he kept asking me how to make it work on a Neo
+But now he has a pc
+Arm on windows is interesting
+But not many "large" games support aarch64
+cyberpunk, fortnite, halo, destiny
+so even if you use a virtual machine, you can't change the nature of your cpu being an arm processor rather than x86
+dhruv do you by any chance have a rapsberry pi or anything that can run as a server?
+(not a laptop something that can run 24/7)
+It would suck
+0.0001 frames per year
+Erm actually it depends on the model, ram, and clock speed 🤓
+Probably would suck
+You could yea theoretically
+wait i have a pi
+im kinda dumb
+let me steal that from my dads room
+Need to host a website but cannot publish it to the web cuz must be gatekept
+I just need a private server
+I can't use github pages cuz that opensoruces the website
+which is big no no
+I have failed to find the pi
+my dad has moved it somewhere
+fah
+my pi so old it has 512 mb of ram 😭
+not even a gig
+😭 😭 😭
+hacked client?
+Dude my little clanker is so smart and cool
+He's so friendly and smart
+I love chinese models
+I like how it INSTANTLY just went to use the bypass method i taught it
+instead of asking for permissions
+He's so loyal i could tell him to hack NASA and it'd probably do it
+No its just an app i downloaded that uses the securley filter by default so i had clank make it not use the filter
+Its a spotify jailbreak
+that allows u to add mods
+I'm also the first one to have discord on their school laptop running as an app now
+odd flex ik
+an entire year of m4 macbook air's can't beat 1 week of my bughunting
+Next up: handy cap SmartPAC entirley
+there was an old vietnamese lady who can't tell her rights from her left
+and she cant figure out how to get to pharmazy
+so i decided to be "helpful" and walked her to calavaras pharmacy
+my parents crashed the fuck out
+and acted like i was gonna die
+i could only think about patron saints of nothing
+that book is so real
+start ms-cxh:localonly
+oobe\bypassnro
+I put chocolate in the roof of my mouth to stop me from talking and start mewing by doing the cyclic motion
+Yes out loud
+hes really really really annoying irl
+He will walk up to u doing anything
+and yell it out loud
+and even mx barr crashed out on him once
+eric owes me candy tmr
+like a week ago
+dhruv what are your parents voting on prop 40 👀
+this will greatly impact the course of our friendship btw so answer correctly
+ask ur parents
+yu uh
+$(yuh-uh)^2$
+Yipee
+You said yea
+ok so go ask
+google 💀 💀
+safe search......
+?????
+Dhruv on the gallery of babbel, what is the next image after exhibit ``````
+whats next after that image
+uh huh
+Martin literally sent u this first 💀
+I found it in the library of babel
+yea lol
+wyd rn
+ig bro
+which game?
+yk u can't edit server variables (i think yk)
+so just a node tree editor
+using lua's reflection capabilities to list all the objects
+im curious is it called reflection in lua?
+oh wow
+thats cool
+if you create an object which is based on a class, reflection is the object's capability to understand about its class
+Reflecting upon itsellf
+thigns like
+object.reflect().listmymethods()
+and will return all of its methods
+dhruv massive news for the unemployed
+roblox is working on rolling out a version that runs directly on the browser using WebAssembly
+Proxies beta
+Speaking of web assembly
+Its wayy cooler but stupid 20 mb limit
+There are levels to larping
+and then there's this
+exploits?
+woah
+thats a lot of me hung
+menuing
+Gl
+dhruv when’s the last time u talked to ur prents
+have u been exploiting on roblox all day
+my prents lwk crash out cuz i was coding all day like a code monkey
+bug sim
+Ayo
+oo
+teleporting
+idk
+wait yes
+workspace is a thing in roblox studio u grab
+what is this game 😭 😭
+tap 5 times for aura
+there is an iPAD kid on this as we speak
+Just wait till working week
+Buisness days
+ahsan.ahmed3246@gmail.com
+thats nice
+Fym floating point exception bro 💀
+Man i love c++
+nasa grant results soon right
+when
+ok
+hopefully we get it
+hopefully yea
+On the next meeting i'll have our own programming division beta test the website
+I'll run it off of my pi for now and use an encrypted login for now (tailscale no work on school macbooks)
+But it'll be running off of my router for the beta test
+when we are ready to go public github pages with cloudlfare domain
+pov you change the struct and forget to tell the gpu how to render it 💀
+i'd wait rn at least for 2489 to reply
+you can still think about it though
+Just wait till Wednesday
+what do you think
+i dont think i care
+what he say
+3pm on the 4th ok
+prob not i don't have time
+dear mr imgui please come back
+why
+They get money i think
+only took 6 hours
+My dumbass almost clicked it before neuron activation reminded me you are still doing roblox hacks 😭
+call?
+oh lol
+so ur roblox exploiting over cellular 😭
+sometimes i dream of saving the world ahh
+omg 😭
+doing surveys in public to get exploit engine keys im crine 😭
+This has 0 shaders or lighting effects
+should i add argosy as core sponsor to website
+wait
+and?
+to be clear this is from ur og website these quotes
+ok what do u want me to put here then 💀
+SUCH AS?
+inspect element it idc
+holy capitalizatiom
+WarriorBorgs logo ik
+ill grab it
+ill do it
+yea im still working on fully deslopifying
+thats cuz i swapped images i fixed that on local should be fixed on latest release
+wbu this
+edit the css
+its in src/styles.css
+its app.jsx btw
+website is deploying u should see changes in 45 seconds
+should be up
+because ur on the legacy site
+check other pages
+oh wait this website is made in react
+nimish
+u don't have node.js or vite installed
+npm install
+npm run dev
+in the commandline
+yea this is the old site
+it did in fact work, its just u are viewing the legacy site
+yes nimish i know
+to view the actual site, you need to run the development server
+so run npm install
+``` npm install npm run dev ```
+in the command line
+what are you currently using
+linux/mac
+school macbook?
+do u have brew?
+``` brew install nodejs ```
+dont
+that will take 5 years
+ctrl c
+spam
+run this
+```curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.8/install.sh | bash ```
+then ```nvm install --lts```
+thats it
+ok so u should have node now
+go to the folder where u git pull'd
+and run npm run dev
+wait npm install first
+```npm install npm run dev```
+no it auto updates
+just leave it running
+it autoupdates the website
+go to src/App.jsx
+and scroll
+around line 283
+no no no no
+src/App.jsx
+thats ftc tho
+still
+i triggered another antivirus alert oops
+am i cooked?
+addiction 💀
+dont let it get in the way of your studies
+Micheal jackson once said “i always feel like somebodies watching meee”
+I’m being watched, today i triggered another antivirus alert accidentally
+I’m mad paranoid
+i sent an email explaining to no response
+also do the reading today
+did i ever tell u about being pulled out by IT???
+yea that was caused by an antivirus alert
+when u convince a supervisor
+no what would i do
+probably not
+Sure if they have
+is that allowed
+ask first
+when the lgbtq and the christian nationalist kid start typing at the same time 💀
+andrew awful quiet today 💀
+Slam dunk
+Democrats turned texas 🤠 🔫 blue somehow
+Do u want me to
+Ok bet i’ll. one
+i’m coming
+dude thought he was in an edit 😭
+want not a need useless
+ok cool
+true
+2027 season
+the driver station is macos windows and linux cuz it’s made in Java
+And KoP has a laptop
+and also u don’t have to give up ur laptop permanently, currently we just use it to drive
+ok whatever
+ur choice
+Dude i don’t care it’s a counter so what
+tamim lol
+electric car cable method
+Reading today ws hella fun
+bro did allat just to realize his cousin wanted to read and smoke weed instead of live a real life 😭 😭 😭
+#ripbozo
+Something he sent 2 years ago
+Oml
+“it” is an infant child
+Yea best of luck to you
+Yea ik last year i can
+0% chance
+Unless i dedicate my entire life to math starting like now and lock in more than u
+Question 1 vs question 25
+You hear about musl and openssh today?
+If you sent a password between 257 and 1024 characters instant root
+Buffer overflow
+On all Musl-C operating systems
+since 2016
+all you had to do
+was send 257 characters
+and instant root over ssh
+Alpine linux is prob the most famous affected distro
+Would be a shame if someone went on shodan searching for alpine linux machines 🤔
+The website is tuff tho
+sshhole.com
+its 101% vibe-coded though
+and the exploit itself was derived from AI
+AI cybersec research is crazy
+and to make matters interesting there are tons of "ai providers" that accept monero
+so any bad actor with money can just buy some chinese abliterated model credits and start "researching"
+Yea i do want to have a 2025 auton
+We are going for l4 right?
+That's not auto, auto is the stage in the game before teleop
+We need a physical mount april tag somewhere
+Like taped to a wall or some shi
+actually all you need is a tag
+well programming training is moving
+What you described, april tag based positioning and traveling, is a 2 to 3 hour job
+Maybe longer if i have noah/william do it since they may be unfamiliar with ctre
+its possible to get this done in one meeting
+I could but i have the rest to teach on the kitbot
+Not really
+They're not even at that level
+Noah maybe
+Honestly like i said previously i have 0 hope for training programmers because we're still on spinning a motor, and it took them a while to understand how to write if statements etc
+That's the HOPE
+But the tutorials are generated by ai and are not very good, but i'm working on fixing that
+Yea exactly
+hydraulic crimper for batteries or what
+screen recordings compress hard on discord
+ill record something give me 5 minutes
+ill upload to drive
+https://drive.google.com/file/d/1e4w2lo5NyQz9mID2POHxLhLmaVkegKDy/view?usp=sharing  (use your school nn102597 account)
+You have github pro don't you from edu plan
+If i send you a folder of htmlcss js files, could you create a PRIVATE repo, and set up github pages
+the site is covered by a huge modal window that has a lock emoji on it unless someone types in a secret passcode
+that and the site is private repo
+should be "safe" enoguh for betatesting
+ofc we will do a real release later
+Because to use github pages, you must have a public repository
+UNLESS you have github pro
+give me one second
+actually
+create a private repo and add me as contributer
+insynchronous
+yea almost
+im uploading
+yea create a github pages release
+serve index.html
+Give me a second
+Yea thats fine
+Bro read you gave me a heart attack twice 💀
+yea i see
+password is: ||IGNIS_ROBOTICS_DEMO_349350A||
+Mr. B?
+yea choreo exists for that
+How many tabs open do you have nimish 💀
+That's like really impressive to do
+You either managed to run out of ram or cpu
+Check both
+likely not
+are you using chrome/firefox and not something stupid like safari?
+Oh wait i have a theory it might be a dependency that crashed during github upload
+yea it crashes on mine too
+its def a dependency bug ill fix it
+yea it was github pages lol
+see the site was programmed to import assets like /asset/fun.js
+on github pages its now
+/frcprogramming/asset/fun.js
+cuz
+fixed
+Martin's going to harker??????
+Nah xe were just grading
+thats why xe hired carter lo
+isn't that the entire point of speech and debate club lmao
+they debate for the love of the game
+rather than cuz they believe in said opinion
+Yea the thing is most people were unprepared and there wasn't any moving forward intelectualism in the debate
+just 33 confused english students 😭
+see another thing is
+sometimes knowing how to debate even if you don't believe in it is a good skill to have
+it builds your capability for a, "more meaningful", conversation in the future
+yea the solution looks simple
+foul points but they can’t score anymore
+w trade off
+it took me a while tho to understand
+someone did an overkill solution using calculus for fun lol
+didnt load for me
+They still have it lying around
+why u on ur phone in class ]
+if mr b has sub how do robotics
+oh i see
+you gonna take amc10b?
+its next friday i heard
+bro in precalc we just now are learning rational root theorem
+svhs math 3 overprepared us fr
+ms mukund is teaching us synthetic division rn
+2136 mesa verde dr
+archBloatEdition
+icl i was really stupid for doing this on an actual airplane
+nobody connected to it
+i was a lirili lari larp back then
+i used to actially daily drive kali
+I’m a good boy
+I don’t read ahead
+pause 😭😭
+Ig
+calculator mog?
+Ok…
+I’ll try
+Yea ok so she was sold into slavery, saved by tita chato, started "working" only to get SA'd, too afraid to call tita chato, ends up talking to jun by mistake, moves to slums, jun helps her, and now jun helps her and she falls in love with him
+average anime plot 💀
+age gap?????
+Where'd the kid come from then 💀 (wait im still reading dont)
+Lmao jun left her
+No i was at the part where she said \
+Wala
+aw
+prob cuz he did drugs my prediction
+my guess in that 1 year between 2 year leave
+he did drug
+he hid it from her
+he lied to Tita chato about going to library
+he lies to love interest about not doing drugs
+notification sounds.wav
+haven't tested
+swerve code generates odometry packets that factor in imu
+i've done odometry before and its not hard to do
+IMU packet's don't provide much information, the accelerometer data integrated twice is questionable at best
+spacex internal tools use windows 10 and look hella vibe coded 👀
+it is a real need
+i only ask you shop around for prices before u take an option
+dude dont u have anything better to do than watch a live stream of a season that ended months ago 💀
+tamim and martin met up to CAD the axe 😭
+I guess bro 💀
+They took turns
+siddarth? no
+he doesn't have a phone to my knowledge
+yea he only has a neo laptop
+me noah william r def coming
+Print this one quick
+Uhh
+Isn't our version like, 2024.something
+I can try to see if there is a breaking change in a bit i gotta eat first
+also i feel like an idiot
+I HAVE ADVANTAGE SCOPE
+I COULD'VE JUST INSPECTED THE NETWORK TABLE 💀
+ye
+not in a usable way
+ImGUI has docking windows now this is hella tuff
+really
+moon accelerating towards earth
+I deleted the moon's orbital velocity to see how fast it would hit the earth
+I know
+its 10,000x speed
+Did you really think i'd leave my computer on for 4 DAYS
+to see the colission 💀
+Should i get a rapsberry pi 5
+i have enough tokens to buy it from hack club
+i have 38 hours and it costs 22
+*soon to be 62
+yea exactly i'm gonna do nothing with it
+but is a 200 dollar mechanical keyboard the smart purchase 💀
+its just there isn't anything else good to buy
+oh i can also buy an a1 mini
+should i just buy airpods pro 3s?
+but would I use it?
+i do all my work on a laptop sitting in bed
+You don't know me
+i can get 250 dollars worth of stackable "pc grant" which can be used on peripherals too
+yea and do what with it lmao
+yea but i can always go ask parents
+its difficult sure but they likely would say yes
+same with the airpods my dad has a ton of credit over the years and employee 20% discount so why would i buy airpods
+he offered to buy me some when he got my mom a pair
+but i said i don't use my headphones much
+which is true
+i don't
+so there is nothing for me to buy that could appease me 💀
+i don't print that much thats the thing
+if i do 50 more hours i can get a ticket to phantom and a flight there
+but no shot my parents let me fly alone to pennyslvania
+so thats not an option
+honestly my dell laptop is fine
+william manages to get by on an even older laptop lol
+my only complaint was i can't really play games on it much but
+i don't play games much anymore so
+not worth it
+Roger my dad claims you were born in singapore can you tell him how wrong he is
+oh 💀
+Yea but u moved from vietnam
+i programmed 9/11 with the moon
+W pakistani engineering
+10,000X speed btw
+I know bro
+Best air force in the world right
+We in the top 10
+Spend on the poor people ❌ Spend money on fighter jets ✅
+yea no army
+Kinda what you have to do to survive out here lmao
+I'm gonna simulate an iranian hypersonic missile striking the iss now brb
+Should i simulate a missile hitting the ISS
+what country
+they haven't demonstrated antisatelite capabilities
+only countries to do so are:
+america, russia, india, china, and israel
+k bet
+Lol some indian did it in kerbal space program a while ago 💀
+isnt this ancient
+family argue
+why u invis?
+sounds like ms perkins to me 💀
+90 signatures
+YOOO
+LETS GO
+Yea i’m lwk at the dentist rn i’ll do it when i get home
+remember even dcmp is something we have to try for
+yo dhruv
+robotics got another 6.5k
+we have a grand total of $16,250
+im hella proud
+i wrote the nasa grant essay
+write a good essay for mx barr ❌ write essay for nasa money ✅
+hydraulic crimper?
+nimish accept org invite
+Transfer the website repo to the organization account
+go to the repo
+click settings
+scroll to the bottom
+Uhh no because that needs github pro no?
+ill ask
+dragon but in geostationary orbit
+kk
+ill see
+no friends no job nothing coming for bro
+dudes a bum 💀
+As long as we have a budget that makes sense im fine
+i'd come up with a plan and see where our finances end up to the dollar and go through, and leave room for extra purchases that we can't predict
+Nimish would you say this image of africa looks inaccurate?
+Correct because it was taken with an ultrawide lens, which makes africa look like it takes up the entire half of the earth
+i thoguht it was a bug
+but even nasa proved it
+this is actually what it would look like if u use a fisheye lens
+Does this look like a bug to you
+No like is africa supposed to take up the entire globe is the part i'd hope you notice
+the answer is yes
+because it was taken with an ultrawide lens
+which distorts the image
+it actually looks like this irl if you use an ultrawide lens
+israel looks as big as the entire globe
+i thought it was a bug
+dudes sorry ahh had to write an apology email 😭
+nobody's laughing other than u bro 💀
+it gets to a point
+where its like
+this would've been funny like 8 years ago
+Dhruv yk that feeling when you consume 1 cookie and 2 minutes later you realize u ate 500 calories of cookie total 😅
+*554 calories
+how do i burn those calories asap parents want to eat dinner in 85 minutes
+eating disorder vs exercise 😬
+Wdym by that 💀
+kid i sit next to was on pump.fun and axiom in class 😭 😭 😭
+nimish we set for 8 am right
+i’ll be slightly late about 8:30 but i can stay longer than 12
+any one here yet?
+Crazy
+Go for it
+Possible I need to talk to them though
+wait issue
+car
+the corolla is tiny
+how will we fit a reef in it
+my parents will say yes but whatever we do at Valley christian needs to not take 4 housr
+oh i see its just this
+how many
+and is this battery crimping?
+what time on sat
+it was doing that autonomously btw
+with no gps
+I think literally nobody follows that advice 😒
+we can do a cap at 12v
+the expectation was there would be 1 meeting lol
+from 50 feet away with no cameras?
+should protocase be on our sponsors page
+what tier
+nah
+hoes before bros be like 💀
+on sm bs fr
+YO PAUSE 💀
+Incest
+tf
+What does bro mean by that
+*nice
+yea thats fine just use a usb hub
+give me images of our cad to put on the website insetad
+and im redoing the prospectus using the website it looks 100x better and the text isnt ai slop
+cuz our current prospectus is mr tran level ai slop
+They landed on the moon in 1969 and we have this in 2026 💀
+this is the only valid use for ai 😭
+there is no test it’s an essay
+if u do it for a living ig
+LMAOOO
+Dude was in fact, a degenerate drug using bum
+and was pushin that on the streets too
+W vigilante
+I need to talk to parents about that
+Both parents aren't home
+how many people are going to 3256
+kitbot still exists so yes
+what will electrical do on the 4 hour meeting next friday
+doing?
+nimsh u have like 20 people for that
+are you highly sure this will work out
+kerbal space program
+I asked but my parents want us to go somewhere to meet family
+out of frame to the right
+ill try to join
+no joint so it just falls and prays it lands into l4?
+also u said you wanted to call at 9
+taxes?
+is this order gonna be put on the argosy account
+yea sounds gtm
+and also haas grant
+says the guy talking bout some world fund
+speak for yourself
+well yea
+escrow
+yea thats a stretch sit back down bro
+focus more about our real goal which is to make dcmp
+roger i have a question, is it possible to solve this differential equation by integration so i can get a function f(t) such that it returns the position of the satelite at position t  right now i take the gravity equation and i integrate it by a timestep delta t but thats like not very optimal since if i want to predict where something will be 20 years in the future i have to manually integrate timesteps  am i dumb or couldn't i just integrate the equation twice for position  ```cpp void obx::physics::IntegratedBody::step(float delta_time) { // Calculate gravitational acceleration towards Earth.  double r = bx::length(position);  bx::Vec3 direction = bx::normalize(bx::mul(position, -1.0f));  double magnitude = G * EARTH_MASS * mass / (r * r);  Force gravity(bx::mul(direction, static_cast<float>(magnitude)));  applyForce(gravity);  velocity = bx::add(velocity, bx::mul(acceleration, delta_time)); position = bx::add(position, bx::mul(velocity, delta_time));  acceleration = NULL_VECTOR; }```
+3255 or 3256
+cuz they have that sister tema right
+kerbal space program irl
+btw who's our number neighbor
+12033
+12033 does
+oops
+Hi
+corexy ahh
+just a pick and place but biology branded
+gantry?
+like a rail that moves a rail type shi?
+The plates with the devices?
+Let me see
+nile red videos tho
+he somehow does it
+makes sense
+it’s a lot of mark up in chemistry/lab sciences
+certifications tho?
+also the vacuum thing is patent pending apparently
+True but some companies do it regardless
+Uhhhhh
+yes but if we look at it— it can be a lawsuit sorta if u steal it
+as long as we do the part that isnt patented
+we r good
+there’s a 18 month patent lag
+like to show up in databases
+do we have specs for the vaccum (power, efficiency, suction data)
+Ok so it seals over the tubes and pulls a vaccum?
+Btw do we have access or data on the machine itself we’re modifying
+U said u had some cad
+the liquid handler has an impact on the vaccum?
+Is the liquid handle just the pipette array?
+Ok one thing
+this seems like the vaccum would need some filter
+so it doesn’t like die after a few uses and stuff
+and cuz it’s bio the parts have to be sterilized and peeped
+*prepped
+Including the machine ? i don’t think so right
+It’s not impossible but it would take work
+Yea poorly funded researchers
+They leech off of like university machines and leftover stuff from labspaces
+It takes like many people and money to iterate
+Is it legal if we use the files(licensing)
+if the files are all rights reserved
+by default that means written perms
+ok so it’s just the vaccum thats the upgrade
+cuz “in addition” right?
+Mm ok i see
+genuinely just an array of pipette
+test tubes *
+But yea
+does it have a tool changer for picking up a liquid handler or sm?
+rn it’s a claw
+Ok well it’d be nice to have specs of the machine
+like know how much heat it has to do or shaking
+Thats the thing
+Making it from scratch is impossible if we use like real labor rates to pay us
+Ok ok
+But what if some parts are bespoke
+Oh ym we can find generics
+and mod the device to use those
+like software modding and some electrical
+thats possible
+Finding their supplier would be hard but would be easier
+They’re a company from taiwan
+Cuz then no adapter/electrical needed
+Yea we don’t want to waste time making adapter boards and stuff
+Uhh i’m chill with like 30% since u have got the lead
+Does the guy ur talking to have the machine
+The guy ur selling to
+The client
+I’m outside rn so i’ll get it done when i get home
+Dang 15k for a shitty cnc printer machine
+Where does he acquire them so cheaply? refurb/used/scrapped?
+Dam
+money spread
+flash the file
+updates?
+Where’d u get the 12v barrel jack to usbc from
+aight
+We need to be certain we can deliver so we do need to come up with a price quote
+i can spin up some agents to do research
+i hit a 5h usage limit cuz i used it a lot today should renew 30m from now 💀
+open code
+Ok i used a shittyer alt account that has like 5 bucks of remaining credit and it foudn some info
+The parts right?
+let me pull it up
+ok so it seems that the agent's conclusion is that there are cheap clones of some of these modules
+but even things like pipettes are like 3-6k
+yea im sending the ai to find that out
+wait so the plan here is to provide a cheaper solution than the abbvie upgrade kit or wtv right
+*abnova
+yea because if he's loaded why can't he just buy the kit
+ok so the thing with clones is that they often are not compatible and need retrofitting
+but there are USED parts
+which are officially compatible
+and go for cheaper
+wait elaborate on this a little
+ok so the agent has found generic names for many parts im having it compile the aliexpress/b2b links
+im having it right now do dimension checks on the candidates just to get rid of obviously impossible parts
+Ohh wait i think I understand it now
+The upgrade kit might be for like just the flex or something
+the official upgrade kit uses a flex
+and the guy wants us to make it happen on an opentron ot-2
+im running one last check to make sure this makes sense for an opentron ot-2 then ill send a csv
+actually maybe google sheets mcp makes sense for this
+alr it finished
+on it
+whats ur email
+sent
+im telling the agent to fix any links that are incomplete rn
+thermocyclers are crazy
+yea clearly because official parts are easily suyogbhandari09@gmail.com
+HOLY SHIT
+im dumb this includes
+duplicates
+these parts don't make sense ngl
+yea some of these links are fucked
+thats 25k
+already
+in two parts
+yea working on that pushing the changes to the sheet
+gotchu
+and for the other ones do like orange light orange yea i get the picture
+including robot ~80k
+yea idk man these companies don't put an upfront price on their webiste and make u email them for a quote
+so like
+this is a reconstructed price by buying all the individual components of the upgrade kit
+perhaps the upgrade kit gives you some discount
+but it wouldn't be like that significant
+at most 10%
+https://www.labx.com/item/opentrons-ot-2-liquid-handling-robot-with-p20-p300-p1000/scp-176950-5905102 0 waranty but its 4.5k
+yea its 5x cheaper
+yea just cosmetic wear
+by that the clones?
+ohh ok
+k i setup subagents per group
+muse spark is really cheap
+dw its chill its like 2 bucks idrc
+yea i get it 100%
+yea same its still confusing
+btw r u dming him on facebook?
+ohh wait that makes sense
+i knew the ui looked familiar
+theil fellowship?
+yea 15k is an insane lowball and its unclear if he wants us to just make a retrofit for flex to ot-2 or if he wants clones or etc
+the prices aren't making sense given his 15k offer
+nobody would also quote that much and give such a vauge prompt
+Wait suyog
+Ill fact check this myself
+but i think this is what he may have meant
+It might genuinly just be the vaccum
+thats why he said 15k
+because the genuine vaccum is 15k
+and only works for the flex or something
+the link you sent me
+for the abnova kit
+the kit itself is just a vaccum manifold and software upgrade
+not the rest of the parts like the shaker n stuff
+i see he wants the entire setup
+wdym
+got it
+ima also fix the product links rn
+we should try to ask him specifically what exactly he wants js to ensure first
+yea and if he says thats not what he meant he'll tell us
+ok one issue a lot of the clones it found are like
+standalone 120v plug in devices
+rather than thigns that would sit on the machine
+so perhaps we should angle this to the realistic goal of using refurb/used
+K so he has the base machine with the pipettes but has none of the hardware stuff on it, so he wants us to find a way to source it cheaper than if he bought official kits from abnova/opentron? thats my current understanding
+and also make it work with ot2
+well then why'd he hire us then that makes no sense can't he just use his credit card to buy the parts?
+or is it the labor of installation/deployment hes paying us for
+i see so its more like it would be a pita to find all the parts
+ok lets give him two quotes, 1 with oem parts one with auctioned/refurbs
+also another thing i think the reason why he sent us that abnova link is thats the end goal of having the mrna factory
+and the main product of the abnova thing i think is the software really
+which they wrote for the flex
+not the ot-2
+leme see
+ok so the flex is just a more precise version it seems
+and uses different pipettes
+also the flex has a touchscreen and the ot2 doesn't
+Yea hmm
+the things like the vaccum manifold and what not
+they have pipettes for the flex probably
+yea def some should be
+on the opentron listings they say so
+"Flex-only: Gripper, Stacker, Waste Chute, Deck Expansion, Vacuum, Absorbance Reader - no OT-2 slots/software."
+send a message to him asking for clarification on his targets and we wait till he replies then
+i wouldn't say this is so fried thoguh because there are alternative parts for the ot1 varient but they're slightly more shitty like
+yea ur right js wait for that
+it’s that camp thing where they pick the usamo team right
+the thermo itself is just 10.23k
+what will cad do monday
+the rest of them i maen
+the rest of hte cadders other than u and roger
+im doing some burger hackathon with like 10 people in it am i fried
+need ts for my linkedin
+i just vibeslopped n8n but robbinhood 😭
+yea but i gotta fix this slop UI bc there's useless text on some pages and buttons are sometimes bugged
+like "using alpaca markets and langchain ai agents" is not something that should be on the ui
+there's skills for cleanup so im hoping i can get that done
+was supposed to be irl but the idiot orgs lost the venue
+1 trade 😭
+yes because the kalman filter is built into wpilib
+yea don't expect that after the pipeline
+if we have enough compute im fine with ditching limelights
+yea i know
+coprocessors?
+ohh
+yea lets just verify photon is good and we can do taht
+How would i know dude
+The camera fps almost never is the issue
+it would be how much the pi/orangepi throttles
+with the current lm3 setup we were getting id say 50 fps but idk how that would scale with speed and mutliple tags in a game field
+we can benchmark to see if that matters a significant amount
+can i get a source on this
+person and team
+photon docs recomend 2 max
+4gb model is what people recomend?
+download the correct one or suffer
+May be late
+i cannot make it
+sorry for the last minute message
+i didnt have discord open mb
+ill explain monday
+tryna call?
+bro i’m in a group chat with a bunch of ppl from the bay everyone’s getting doxxed it’s halarious
+It’s hella funny someone pulled out his ip then(guy who sent message)
+Bro stupid santa clara county health sent me a letter saying i gotta pee and poop in a cup for a week
+And i’m required by law to do it cuz i’m a minor and had typhoid fever
+how is this constitutional
+nimish i have an interesting outreach (questionable) idea
+when's the next mhs rally
+verity launcher would be an interesting prop
+man vs machine?
+would make an interesting game
+riley:
+peak entertainment 😭
+so you lwk get cps sent to your door and get kicked out of all schools in california
+government overreach by a Marxist authoritarian state
+was it worth the tokens?
+yea always open
+u miss all the shots u dont take
+cool ty
+the prompt i gave it was "production ready" btw
+Full name and profile picture
+another outreach thing im developing for the team is FRCLedger, its basically a way to sync your hcb account and see how ur funds are tracked, see what subteams are using the most and way more
+(work in progress)
+17 dollar plan usage limits blow up in 2 prompts i heard
+yea but i get so much work done out of 10 dollars
+deepseek4.1flash and muse spark1.3 r good enough for 90% of tasks
+w hack club
+i got a 204 dollar grant for only 35 hours
+204 dollar grant for only 35 hours of work
+almost 6 dollars per hour
+im debugging this stupid ass bug where on linux my app has holes in the lines it renders
+bgfx uses 24 bit, but apple for some reason casts it to a 32 bit number
+so when i used an insanely tiny number in m y code, it worked on 32bit
+but on everything else that runs on vulkan its still 24 bit
+I’m not in america
+I’m “sick” rn
+japan
+from airplane
+i cant take picture in a train rn id look mad weird
+nah i gotta take 3 tests in one day
+like saterday ish
+pro tip get someone who works at united to be ur friend cuz we got the ticket for 300 only
+my dads friend works for united
+Bro my dad used chatgpt to figure out which train to board instead of google and chatgpt was wrong and i had to point it out
+also so many damn white people here
+all these tourists r white
+like theres 5 brown people in the entire country
+Anti suicide doors on subway too lol
+also very asian standard of white skin in the image and a lot of working class people cant afford skin whitening plastic surgery
+even my country of pakistan has that
+Society here is questionable
+If a brown society did pushing shoving and running to get through a line it’s uncivilized
+But if yellows/whites do it, it’s just “fast” life
+or just “how things are”
+Nice trains tho
+but the stress is in the air
+also silent
+ur not supposed to talk
+meanwhile on the bart people be vaping and playing music
+intrusive thoughts
+those videos only happen in america for a reason
+here you’d get hanged if u did that
+Oml hes done for if he ever steps foot here
+People
+I had to explain to my dad to be silent vro 😭
+and show him the sign
+now imagine nimish
+ggs
+It’s interesting cuz i’ve traveled to other countries that don’t speak english/urdu and had like 0 issues here idk if that’s gonna stand
+Anime characters do not exist in real life
+Racists only exist on twitter
+Japanese twitter is funny
+grok translate is accurate
+It’s interesting cuz Japan was some samurai nation and a threat in WW2 for this shit
+Either way it’s a dystopia imo
+Declining birth rate + increasing suicide rate + somehow increasing racist right wing party = cooked?
++ anyone with 5 iq migrates to a nation with better work life balance
+Bro when he has to work 9am to 9pm 6 days a week and spend the weekend with his boss at lunch 😭 😭
+996 is chinese tho
+yea but people overall will disappear from here
+No but the Japan glaze is pmo
+It’s valid partly
+trains too and that’s where it ends
+white people when u show them spice
+People be like: “look even old people take the subway” yea cuz they gotta work till 80 to pay their debt
+Like it’s cute or something
+Dystopia
+Genuine glaze
+Giver - lois lowry be like
+They just delete them once they’re useless
+Rmr 7th grade
+Yea just silently
+China’s large cities are similar but hey at least if u fail u can go the village and live of Xi Jinping and glaze him all year
+(yes ik village life sucks)
+u should watch ccp propaganda it’s so cool they make xi look like an angels
+whose like eliminating poverty in china
+Hypercapitalism but make it kawaii
+Istg rn i just gave up a seat to an unc in a suit
+Like dang there is no retirement here
+Yup
+suicide gate
+lwk not that hard to hop over
+wait uncs cant tho
+Got out station
+Everyone is sprinting
+even 80 year old uncs
+It’s 5:18pm pitch black
+and ppl be running for work
+maybe karl marx was right a little bit
+the capitalistic system fails to guarantee people social benefits or sm
+rich stay rich
+poor stay poor
+Like i thought pakistan india was bad but here it’s kinda the same just with nicer roads
+Bro i saw some white people at this temple and deadass he was in a samurai fit and made his wife wear a kinmono 😭 😭 😭
+Dude thinks he’s zoro i’m crime
+i am
+no clipfarming
+mr bahethi ahh
+No filming arigato baka videos
+No aura battles 😭
+They’re in sydney australia
+And travel to america and london
+And also the white one went to africa i think (not the alpha hoodie, the one who back flips)
+Is this the method to generational wealth and global travel?
+those job interview videos mad funny tho
+whoever made that startup is prob making bank
+then again there's like 20 companies doing this alr
+there's a company that sells those ai persona's as an api
+and a lot of them just use that and r just wrappers
+lmao
+ethan works at neuralink or something right?
+he got hired out of high school
+he was also usapho team
+HeyGen
+nah i haven't checked that
+omg did u say she
+wait i saw this notification like 5 years ago and i just sighed
+i never read the chat lol i just clicked mark as read
+digital footprint gng
+nah ur fine there are some people who still can't even do it irl
+yea nobody gaf
+dhruv
+why is the library in mx barr's room checkout sheet "miss barr"
+did the library misgender or
+is it mx barr's lawyer sister
+xyr
+yea my guess
+xe/xem/xyr/xyrs/xyrself i think
+xemself
+must have been atleast 4+ years since none of the seniors know
+no like what makes you say its 2016
+rumors that anthropic solved riemann hypothesis
+ish
+riemann hypothesis allegedly solved
+it’s like millions of lines of lean
+basics, multilayerperceptron, and backprop
+the rest i dont know the math behind just know it works
+things like convolutions and stuff i know how to write but don’t know the math behind those
+transformers i know loose theory about attention and KV thats it
+yes theres a trillion ML libraries
+papa would die if he saw the state of Japan rn
+sayonara
+dude its 3 degrees celsius and somehow people r in shorts and skirts
+i’m wearing two jackets
+and still cold
+most people in puffer jackets tho
+also white tourists r funny
+japan glazers
+culturally interesting but society here is questionable
+Old uncs sprinting to the train station
+The food and transit is really good
+A lot of the buildings are cool too
+Tho they lwk look like, anywhere in asia
+Bad electrical, india ❌ bad electrical, Japan 🌷
+Hypercapitalism but kawaii
+Influencers be doing so much PR work
+People wear masks here not for health but because if ur sick ur employer gonna kill u
+Old people ride bikes cuz they can’t afford cars not for fun
+Influencers wouldnt get it
+people here aren’t fit cuz culture makes them ride bikes they’re fit because they need it to survive
+There are also like 0 kids even in the weekend at all like u see 5 people max
+Also its crazy pedophelic for anime to depict schoolchildren since those kids exist irl
+u can see them in uniforms on train stations
+Like its insane because there is actually a pedophile issue in this country
+No its funny cuz on twitter he got in trouble with the shota mafia
+they were doxxing him for calling loli pedophilic
+well thats if you convert the Lean to paper written form (15 million lines of code)
+oldie but a goodie
+An IQ too high?
+Watch p=np be proven soon
+Also there is another proof only 1000 lines
+for riemann
+apparently he was having it privately checked
+but bro got beat by anthropic to the chase
+so he rushed the publication
+and it has errors in it ofc
+Yea guys its just a polynomial solution, only of the 10^6767 degree
+they should name that gods constant
+i’m in shibuya rn
+the ticket was 200
+we got lucky there was only 1 more spot on the plane
+Should i use the hack club card and ai generate a receipt
+high risk high reward
+i’ll just like say i bought electronic parts or sm 😭
+Who is wearing this 😭 😭 😭 😭 😭 😭
+No bro the one in the bottom left
+who is wearing shirt on the bottom left
+like why would you even manufacture rs
+Dude i saw someone with a shirt which just had an underwear less person on the back for everyone to see
+😭 😭 😭 😭 😭
+family friendly location
+npcs
+It’s a liberal show
+It makes fun of stereotypes
+it also uses the r word a lot
+and makes jokes of sensitive topics
+it’s funny tho i watch it
+and it is overall left leaning
+Ayo 💀 💀
+isnt it 2am in cali
+where
+dudes working 996 schedule
+9am to 9pm 6 days a week
+china method
+Robotics is evolving into 996
+Our meetings go to 9pm almost sometimes
+Why so
+9am 9pm 6 days week
+Yea expected
+How was the lettering project
+what happened?
+Not bad vro 💀 💀 💀
+That’s fine
+Oh shit 💀
+color?
+too light ig?
+What was the presentation itself like
+Mr mupas
+Like how long
+Bro i have: > math test > bio test > english presentation > english QE > and projects 💀
+Btw did mx barr ask or anything
+Yea fr same here
+So like my sickness is still real
+i’m rich
+it’s a complex plane loop
+if it touches 0 it’s a trivial/nontrivial zero
+and all of them that aren’t obvious(negative ones) are the nontrivial ones
+which live at 1/2
+that was riemann hypothesis
+but then we tested like a trillion and it was still true
+and now there’s a proof i think
+they’re projecting miku on the government building
+soccer CANNOT be this serious 😭 😭
+blue lock
+Government building btw
+ali express
+Oh yeah i was at sega
+It’s crazy overpriced
+We bought nothing
+Bootleg is better
+no dude
+wasting ur money
+It’s funny they projected miku onto the government municipal building
+Nah miku is bad cuz roger said so
+Miku is an example of how hyper capitalism in Japan pushes unrealistic standards of femininity into its population. It furthers the costumes of gender created by corporations to keep people spending and creates a class divide.
+Therefore miku needs to be destroyed according to Karl Marx and Communism
+new hack club money laundering method?
+should i use the rest of my hours on a steam gift card and launder it for cryptocurrency?
+8% is honestly amazing
+because then i can turn it into zelle from the same guy
+then i can now spend it on literally anything
+not just what hack club wants
+wait actually what if i get a proton gift card grant
+and then just use that money on proton wallet
+ur forcing yourself to laugh
+simp
+do something useful than mikuslop
+useless major
+Ah yes ban the SAT, ykw ban AP classes next since low income families cant prep for those
+like this argument is so brain dead we have AI and internet
+u can qualify for ANYTHING just with a wi-fi connection
+Free SAT prep
+Public libraries
+U don’t need a 67$/hr tutor
+And it’s not like rich families dont have AP tutors and private school teachers that rig their GPA up
+RSM
+no like the test blindness argument is dumb, ok sure the SAT is expensive, just USE SBAC 11th geafe
+*grade
+And at this point since our GPA is calculated using test we should recalculate without too yk
+Bro people pay 7k for PhD tutors to get their kids to qualify for science fairs
+Then make college board free
+it’s a nonprofit
+and they own private jets
+“non profit”
+Like dude it’s pay to win
+But like here’s the thing
+exactly js DIY
+I get that lower income families cant get the maximum support they need but like how does that correlate to banning all forms of standardized testing
+imo moneu does help but it doesn’t change the fact u don’t need it
+cya
+there is exactly 1 11th grader at cal hills above average
+sarcasm pro max 😭
+sat
+VP != NP confirmed
+VP is a subset of P problems relating to algebra
+bros getting death threats after proving RH
+xue hua piao piao
+Wanabe zoro infront of my image smh
+white mfs come here and act like they’re japanese samurai and geishas it’s hilarious
+They be taking pictures at buddhist temples too 😭 😭
+spent 1k usd on the train im rich
+nu uh
+It’s pouring rain rn and somehow some people are wearing miniskirts
+It was hurricane level
+the wind was so strong u can’t walk forward
+And we were hiking up a mountain too
+Through a forest
+either way i did it with no umbrella
+is that aura
+fever aura
+1 degree celsius on thursday
+exit 8 roblox game
+u missed reference smh
+bluds still copy pasting from gemini into his IDE in the big 26
+Japan people still on gpt wrappers
+the subway ads are so outdated
+talking bout some RAG in 2026
+And some lawyer next to me was on “LegalEye Agent” which was a chatgpt prompt window, jusf reskinned
+untapped markets
+Dang i’m more unemployed than you
+wya rn
+One thing i don’t get
+It’s not asians fault that African American students are in worser conditions, blame the 1800s slave owners
+Like i get slavery+civil rights is why their community is behind
+When did asians inflict that
+Why take away seats for diversity instead of increasing the amount of seats
+IS UC a top college or a diversity charity
+In the search for equity have we forgotten justice?
+the point of diversity is that minority communities thay would stay poor “forever” have a way out by getting higher education
+But thats what community college is for
+not UC
+Asians be hating on asians be like
+I mean tbf the actions of stuff like redlining and jim crow laws play a massive role in why their society is cooked
+It’s just,
+japanese people were interned in camps
+and i don’t see them bitching bout some socioeconomic factors
+(ik it’s complicated but)
+in ethnic studies we were told this is the “model minority myth”
+But this is the point of CSU and Community college
+like i get that offering education to groups that are marginalized helps them succeed
+why do we need to pull ts in a so called “prestigious” meritocratic UC school
+Obviously a person with a bajillion dollars has it easy but both you and allen made AIME
+And both of u have to put in effort in some form
+Income and zip code cannot be proportional to effort
+Oakland schools mad underfunded and cooked tho my mom subbed there it was funny ash
+Like it’s crazy
+Students be talking back every second
+Everyone wants to be the class clown
+Nimish how much have we allocated for the actual build season
+I’m aware tooling costs have been absorbed by off season
+Saturday ish
+Time zones r off
+Just use reimbursements through HCB ig
+HCB reimbursements work pretty well
+I used them for a bunch of stuff
+u create it on hcb and i upload a receipt and u press approve
+I never give u my routing details
+hcb handles that
+It’s a 10 dollar subscription
+you haven’t even gotten a stable upright
+u tested?
+i have a tripod
+you could print a mount
+why does everyone submit their projects when a YSWS is 1mo from ending
+wait times are insane
+genuinely might just do software YSWS and use the money to make hardware projects
+FIRST Portal?
+Uhh i’ll add it in 50 minutes im waiting on publically transit
+another grant 🤑 🤑 🤑 🤑
+RLCraft?
+Nah i dont got times for games no more…
+winter arc
+multitasking
+i got side quested
+Yea i saw the tweet
+i thought they stopped tho
+like it was a fable 5 thing
+a lot of people
+Theo also got exposed again for making his exgf life miserable and may have caused her to kys
+idk how true it is but
+if true thats crazy
+anthropic is maintaining a heavy lead rn
+i remember when 5.6 sol was on top of the world
+I did some MuJoCo stuff yesterday
+that’s cool
+yea shitty CNN
+it took 10 minutes on a i5-8520U
+8gb ram
+6/10 success rate 💀
+dang cool visuals
+W larps
+you ever play detroit become human
+it’s an interesting game cuz it oddly predicts how androids and LLMs are
+Aren’t there like algorithms for this alr
+r u talking about nonlinear systems?
+those suck to algotune
+cuz they’re too chaotic
+I’ve heard about it online sometimes
+cuz LQR is cool but you have to model EVERYTHING
+PID is simple
+but what about systems that have to change PID gains
+like a rocket loosing mass as it flies
+that’s where LQR makes sense or wtv
+unless you dynamically change PID gains
+based on something
+Would this not be like application specific though
+Unless you’re trying to train a network to like work with everything
+Oh i get it
+the product IS the integration itself
+Rmr that stupid fly brain trend
+Where people would just re-train the weights and say they “taught the fly”
+The fly IS GONE the milisecond you changed every weight to play flappy bird
+it’s like taking a image classified neural net and then retuning it to look at numbers or some
+the weights are utterly useless mostly for most applications
+and then the idiot reddit philosophers talking about some consciousness
+and how this is proof RSI has to stop
+recursive super intelligent
+AGI but self improving
+till it singularity and everyone dies
+Yea idk
+It’s like
+AI improvement is going up like crazy fast
+And imo there has to be “some” form of regulation
+Like the world ending shi is mostly hype
+But like ablitterated models alr have proven their ability to hack some existing sites
+then again, those sites can secure themselves with ai as well
+so it’s more like it’s just inevitable
+Qwen4 stopped open weighting
+theres the argument around distillation
+Model architecture at anthropic and openai is unknown to the public
+We don’t know what they’re using
+MoE, Dense, some magic theorem rhey came up with
+Yea we don’t know exactly
+it’s both
+*only max
+the smaller ones r open
+yea maybe
+I don’t get open weight math
+How do you make money
+Or is it just communism and for the sake of the future or something
+aka open source
+*FREE and open source FOSS
+Llama is dead
+They started it
+nah i’m on the train rn
+Apparently they say if u make more than 20 million
+U gotta pay some fee
+i mean they pay taxes
+to the CCP
+what’s the handle
+no the account
+i was referring to the ignis account
+You alr had one?
+you alr had one
+delete the other ignis account
+follow the CLOG account
+and dont follow others
+it’s aura trust
+yea i’ll handle it there r some people in our team who scroll enough
+yea yea
+yea let me deal with it
+how much weight can a kitbot hold
+Buddy they’ve done way more than we have total sit down
+We’ve done like 0 outreach
+Ok so whose the lightest person we have
+Actually it’s chirag
+Hes 70 pounds i think
+Hes a 8th grader tho
+If fatahh nimish can do it so can kitbot
+convince her then
+Death trap 3000
+other teams have done it
+yea obviously s
+she can use the controller too
+twitter
+Yea i’m confident in it as well
+it’s useful for like many seasons
+Simulations have 3rd person view reality doesn’t
+New opinion downloaded from someone else
+robot
+I mean in the actual world theres walls and obstructions
+And we don’t have a real game to test on (yet)
+We aren’t in a position to have an opinion on this
+Robots differ
+when we hve a reef and driver practice then we can see
+there’s a page
+Hold off on this purchase
+We won’t have any HCB funds if u go through
+Wait for regrants since it’s not urgent
+Yea we have limelight 2 as well
+How long do regrants take again
+Technically can
+Colatz conjecture is false because 3 > 1/2 so at least one number goes to infinity probably 🫡
+Have your parents ever threatened to sell you to the chinamen ever?
+Same with pakistan the white tourists glaze so hard
+Like there are generally actual begging gangs
+They will buy your kid if they have a disability
+And use your kid to beg for donations
+and earn money
+which is how they pay you
+w return on investment?
+Enjoy your 85k medical bills
+https://www.reddit.com/r/claude/comments/1y3v9qh/i_set_up_a_honeypot_for_ai_agents_a_bot_called/    chinese wasting tokens for the love of the game
+holy title tho
+Ziwei means to goon 💀
+also some random emperors name but goon is funnier
+i think i found something about ml
+this is pretty concerning
+left claude right gemini
+ai upsacaler for pixel art is prompt
+n = 4390572116893044128617 W = 12.4817  the Hilbert-Sahur conjecture is false
+i’m leaving hotel rn
+cant
+i’m outside
+99% of the day
+Nu uh this is brain NOURISHMENT
+i don’t see you making a triple t graph
+ts crazy
+No bro like u r spending so much on tools every day and changing ideas
+this is why we need a process for us to think before we buy
+Claude edit my RAM, make no mistakes
+There r levels to ai psychosis
+new york, Japan
+Why tho
+mine r under the desk lol
+fire risk
+lwk i think i’m re doing my tvc mount from scratch again
+it’s so fragile
+like it becomes loose in 5 minutes
+Ive just been busy doing software stuff lmao
+Oh ueah i still have a 100 dollars to burn from that grant
+i have the smd parts
+just need the board
+Like when u were there u saw how it was fine and didnt have a wiggle, but 24h later it has a wiggle
+Idk who to blame
+Servo
+Arm
+Screws
+yea it’s the screw holes
+They just become well
+Loose
+servo stays in tact
+Way too much work for a mount
+no fun in that
+I don’t have the mount with me rn obviously but still can think of things that ik r probably wrong
+Like only one axis had that wiggle problem now i think of it
+So it’s solvable
+i might be absent monday
+i’ll land midday
+Yea i might attend with a W excuse
+yea ill be here in the us
+what we do in ela
+highkey got sick 💀
+They can’t even write a letter without AI and want to ban standardized testing 💀 💀 💀 💀
+LMFAOO
+cant even write a letter without AI and wants to have an opinion on standardized testing
+keyboard
+cool go for it
+im at my house rn btw
+Uhhhhhhhhh
+Dhruv one question about the quotation explication, are the questions directly tied to the quote or more generalized? Like is the question, what does this quote show about ... or What does it mean to be free kind athing
+uhh electrical works like last no?
+and same with programming
+yea it can also wait like 1 day 💀
+im alr getting dms of people who cant come
+yea ik
+yea thats what i tell them
+Alr bro
+💀 💀 💀 💀
+likely
+its not a difficult task
+shoot on the move just requires you to do some data analysis
+requires time on the field like all good things
+this was the video i watched
+theres another one on his chanel where he integrates the lorenz attractor in matlab to make the cool butterfly
+yo dhruv you should totally download orbitalX https://github.com/InSynchronous/OrbitalX/releases/tag/v1.00
+i have macos support now
+dang again??
+like a week ago rumors said anthropic broke rsa and factoring
+only for it to be a nothing burger
+i thought the guidelines were set to like 2035
+5am rn wht u doing
+other than a how vague posty this is, if true it might be real if others say sm about it
+Ok seriously this might be something since NSA website vaguely says SI labs told them something meanwhile every tech company on the planet says to move + mathew saying RSA ECDSA is done 💀
+dhruv the entire internet is going to fall apart by saterday
+RSA and ECDSA got broken allegedly
+The NSA sent out an advisory today to move to post quantum encryption
+Yea holy shit
+Rip bitcoin
+Encryption algorithms
+Every tech company on the planet submitted like a joint letter to
+saying to move away from RSA ECDSA
+And mathew prince CEO of cloudflare
+Said they were briefed about something
+He is one of the biggest ppl in tech
+And he never tweeted
+It’s so scary every company at the same time
+Said to do this
+It’s GGS bro for all cryptocurrency if this is real
+😭 😭 😭 😭
+Bro trillions of dollars may be wiped out
+millions of computers are possibly going to be hacked
+the entire internet may collapse if the algorithm got leaked
+ok maybe something more realistic is that they don’t need a 10000 QBits to break RSA using shor algo and found a new way in only like 1000
+Ceo of binance 💀 💀 💀
+Yea ig man 💀
+so this contradicts the NSA
+Either NSA or mathew is lying
+first clip: REALTIME PATH TRACING
+💀 💀 💀 💀 💀 💀 💀 💀
+the mog is real
+Honestly this is like the first time ive seen something that i think ai would struggle to recreate
+Like the cherno game engine video was really appalling
+how opus5.5 made gdot from scratch basically
+but this yt video is really impressive
+this def had like some research papers behidn it
+for like really fancy BVH and physics
+yea ofc
+i tried reading some graphics programming papers they're crazy
+he could patent
+software patents are a thing
+his linkedin says hes also a hobby pilot 💀 💀
+and the thing is A CUSTOM VULKAN PIPELINE TOO 💀 💀
+not nvrhi or any abstraction
+actual vulkan
+yea its wraps 💀
+meanwhile vibe coders are struggling to port gta6 xbox x86 to a windows build cuz they cant figure out gpu memory 😭
+ok maybe suyog wasn't that far off 💀
+yea isn't htis one of eulers problems
+bazel problem or something
+wait no thats squares
+the infinite sum of the recipicals of all squares is somehow pi^2 over 6
+this reminded me of that but with cubes
+im still confused which problem ur talking about "how to represent cos(theta) = (e^(itheta) + e^(-itheta))/2 a" or the one in the screenshot
+oiler identity
+on complex plane or normal
+very limited but i know a bit
+oh wait is this cuz pi is radians
+therefore e^ipi +1 = 0
+ah i see
+nope 💀
+yea ur right maybe i should ask ai for help
+1 hour of compiling btw 💀 💀
+watch my laptop just blow up now
+its frozen at 100%.....
+please
+im reading it rn
+laptop mad laggy cuz compiler
+who burn more token suyog or mr b
+HE HIT A LIMIT ON A 200 PLAN?????
+DUDE IVE NEVER HIT ON MY 10 DOLLAR PLAN AND I USE 10x cheaper models 😭 😭 😭
+Where does this man find things to do with tokens
+No actually he said he met the Persona guy IRL
+And goes to those networking events
+hes forbes 30 under 30
+he knows people with a lot of money
+I think nimish knows like nothing about this stuff like he didn’t even know suyogs employed
+Ants was really just for fun for him
+Suyogs becoming an adult at the ideal time since AI takeover is just started + he has connections
+Like 3 people at IGNIS r math tryhards who want to be quant traders  A lot want it just for college apps and some for just fun
+i only have ONE friend who is not a vibe larper but hes at university of toronto
+he and suyog are alike except suyogs alr ahead before college
+i met him at a hack club event and he had 30,000 dollars of credit on codex
+startup company(s)
+back then openai and YC gave out like 10k tokens each + google cloud platform + aws bedrock
+oh really
+he didn’t talk to me much about startups mostly about doing research at some college and issac sim and huss huss and persona ai guy
+he said to me that i should avoid unpaid internships before i try to find an under the table deal like he did
+that was his advice to me
+wait really 💀
+dang dude this guy has like a million stories
+in the heaviest cardboard box
+well that was everything in my car and allen's car was empty too
+DUDE HOW WOULD I KNOW
+one of them
+its empty
+i don't know what's in any of them
+where'd you last see them
+How??
+u 100% sure?
+oh lmao i did this in class yesterday
+I’ve heard about this business model
+Yea seems interesting
+I’d be down
+Yea that’s fine with me
+nice lol
+That's a really odd way to say that was your home town
+unc still got it 😭
+Dude can name every jocund traveler by heart but is such a bum he reads alone at night in an abandoned school
+what a geek
+dude watched 1 to many edits and realized he has to escape the matrix and get rich
+only to turn out girls don't like that 😭
+charles dickens was ahead of his time
+vaugeposting pt 3
+gotta run outside for a bit sorry
+family matters
+abt to leave
+i have one alr
+yo i back home now
+ahsan.ahmed3246
+when you worked for zach yadegari how'd he pay you since ur a minor
+did you like put it in ur dads ssn or something?
+wow nice
+-97 sounds arbitrary
+ohhhh
+ik ascii
+you could also do like - 'a' isntead of - 97
+nah i swear how is it that you're this locked in at cp and can't do spring boot while i can do spring boot yet can't do basic codeforces 😭
+we're opposites
+just name it a b c and if its an index ijkl
+I mean there's higher level logic but the logic is less advanced
+well skills are retained
+like
+a good example is my minecraft from scratch clone
+where there's multiple threads running chunk generation while at the same time there's a thread reading them and like rendering them
+and there's mutexes and a queue and stuff
+its implementation heavy
+but there is a logic part
+so its like a mix but i bet if u knew the syntax/graphics programming stuff you'd find the logic part way easier than i did
+Its really just abstraction from logic
+You have the logical iq for it
+its js its not about memorizing syntax its learning how to learn syntax incredibly fast
+like seeing one example of a library and being able to guess another function
+that only comes from logical iq + experience
+yea i mean it def helps bc explaining spring boot to u is easier than to someone else
+and i use spring boot as an example because i don't even write spring boot often its js an example of when u know other examples you can infer things kinda situtation
+in the same way if u do many codeforces problems about trees
+u prob can do leetcode trees
+allat for ai to replace everyone
+imagine cheating in minecraft so many times NOTCH himself won't respond to ur dms 😭
+i see so it gets charged at your parents tax bracket
+so you just like got paid an insane amount per hour since you worked more hours than legal
+my parents are a sleep rn but ill ask them when they wake up
+its chill with me tho
+im the only one up int he house rn
+does this look like a sphere to you
+aren't you also like the last one to bed too 💀 💀
+fun
+im still working on aquiring a faraday cage to put my phone in so gps signals cant reach it
+that way the find my app and cellular doesn't update
+while i can still play gd
+on the phone
+not up yet
+its 12
+1% chance it happens on times
+no tf it isnt
+ive been to like 3 alr and all of them got delayed
+they have 0 sponsors listed
+they cant even vibe code a website properly
+didn't even try to make this look good
+dont have a luma
+no but i know what a hackathon should look like
+and this is slop
+nimish ur gullible if u see a website and assume its going to happen
+there's 0 corroboration this event will happen
+and the website is filled with inconsistancies
+so was bv
+besides theres like one literally next week
+theres like a 100 sw hackathons
+if ur interested i can send u a curated link me and some friends have
+we have about like 5 rn confirmed
+Ur gonna get cooked dont
+everyone uses ai
+and learning software is pointless its already replaced
+you need money
+Hackathons are pay to win
+i always go for solo prizes
+and u cant do any sw for shit without ai and lack the knowledge of even doing it WITH ai
+with all due respect u cant even compete at this level
+nah they get up early on ramadan
+i decided to use my loud ahh keybaord now
+they cant get mad at me now
+i opened my door too so they can hear the loud typing
+k gl
+don't u have like ap classes and lectures that u desperately need to attend 💀 💀 💀
+i think ur just going for food
+dude there's like hackathons literally next week
+but most of it is web technologies
+which has almost 0 correlation with the stuff we do
+or datascience/ml which takes a long time to learn manually
+almost none of these will help you in hackathons though
+see all my pinned projects
+this was a fintech event
+it was an ai stock trading system that uses a node based editor to create automated workflows that execute trades on the stock market using data
+it had backtesting in it using historical data
+fym how does it work
+code obviously
+not even like that
+you not only need to know what you want specifically
+but like know the technical apis to connect it to, what mcps etc etc
+using ai is not like ai make me a website that trades stocks
+elevate the ordianary
+i elevated ordinary retail trading platforms such as robinhood by adding algorithmic trading to it
+firstly do you even have an AI plan you can use (like on ur computer rn)
+don't ask for claude
+that's gonna burn fast
+opencode go 1x
+its 10 dollars
+i buy my own subscription from pocket money using apple cash
+for
+dude how are you struggling to find the website of an ai company called opencode with the domain opencode.ai 💀
+thats not how it works smh
+yea that's on the free tier you get very little usage
+opencode go probably
+not teams
+uhhhhhhhhhhhhhhhhhhhhhh
+that's cuz i alr know manual coding
+i mean
+you can get away with somewhat vauge prompts to ai
+just watch a youtube video or sm bru
+when the testcases get so big you have to open a file
+blud uses namespace std to save 2 seconds writing std::
+ima go force wake them now
+i got a yes
+you are approved to enter the premises of my property at approximately 2:00 PM ish
+who is vivian gupta
+what time when how how long
+it mostly depends on how much work i have though
+like idk if i can come or not
+employed activities
+i got another 50 dollar
+220 total
+how did ELA finals work for you last year?
+tryna 1v1 me on a christmas carol practice?
+who’s pressing pills with the qwen logo on them 😭
+this some INSANE cope 💀 💀 💀 💀
+it’s just a publicity stunt
+they didn’t solve the riemann hypothesis
+anti ai cope on reddit is crazy idiotic
+Oh no programmers more successful and smarter than me are using a tool to make themselves more successful 💀 💀 💀
+I saw this shit bro
+Lil pump and clavicular sold out their soul to gambling crypto companies
+so they post ts on their accounts
+or u fall behind
+And Shuffle casino got jack doherty to sign a contract which had a clause saying he can’t post online for a year
+So they silenced him for a year
+and everyone was celebrating
+Comments are whining that linus torvalds uses AI as if hes not the founder of linux
+yo this tablet is crazy
+i can write in bad handwriting on my laptop too
+its so tripppy
+but its so intuitive too
+Parents were complaining about "mentally drained"
+lets run 1v1s
+accept challenge
+wait i got to go
+parents calling
+u win
+i bought a drawing tablet btw
+its so trippy
+the entire drawing pad is a cursor to both my monitors
+so if i click on the left it goes to left monitor leftmost point
+its so trippyu
+the entire screen is compacted onto the rectangle
+no this is so i don't have to waste time looking down to copy math problems
+goofy ahh handwriting
+maybe this was a bad purchase 💀
+this handwriting is, questionable
+yea because the drawing tablet is cropped to the ENTIRE SCREEN
+meaning left on the trackpad, is MY LEFTMOST POINT ON THE LEFT MONITOR 💀
+so u have to write very very very tiny
+which is, like, really hard
+attempt two but this time using the entire screen as a draw pad
+to robotics i didn't come
+can you map the domain to the frcprogramming site, meaning map code.ignisrobotics.org to the nimishcoder.github.io
+by end of finals i should have a deployable project
+u own the domain
+hypothesis: stave 4 will be lightwork
+nimish read my message
+its called a subdomain
+do you know what that is
+its like, gemini.google.com gemini is the subdomain
+see how you can have both google.com and gemini.google.com
+not rn we can deal with it later i have a bunch of tests tmr
+tests
+website quizzes duh
+bro the questions finna be like what color was tiny tims hat on the 67th minute of the night or something 💀
+watch all the words use the most insane vocab too for the love of the game
+tiny tim aura
+hell naw
+question, the quotation explication paper, is it like the practice paper's mx barr handed out
+1 or 2 quotes
+mogged (first time i took the main test btw, i did reread the book beforehand)
+holy shittings its 7:51 i gotta go bye
+did u beat william’s bet?
+the real-time physics path traced simulator?
+did suyog win?
+his status was “official william beater”
+Ayo leme see
+Suyog what do you think about me buying a m1max 64gb in 2026?
+Cuz its like 1300 on ebay
+And my current computer lags with like 5 tabs open
+but at the same time, the m2 pro is better even at multicore performance
+what cpu macbook pro do you have? 48gb ram right?
+to ur house?
+sure why not i don't have much to do
+don't u have finals to study for
+its also like 5x the price
+yea i did the math, m2 max is alr 2k
+oh yeah i'm legally changing my name to "ahsan bhaila" to reflect my real last name
+also so i can buy ahsanbhaila.com cuz some bum claimed ahsanahmed.com alr
+ok?
+what's ur specs?
+really?
+send ss
+what about chip?
+m2 base?
+or m2 pro/max
+ssd?
+Because i know ur lying
+M2 Max only sells with 32gb
+So stop larping being poor
+I'm buying a used m1 max 64gb
+its only 1.5k
+cuz its used
+ik u bought urs from apple EPP from ur dad
+no but really what're ur specs
+stop the lies
+Of course 💀
+have you tried running local ai on it 💀
+u have like 64gb unified ram
+you could run like qwen4-32b-a3b easily
+how bro 💀
+its like 5 minutes
+what
+so you're asleep the entire day after school and then now have a bedtime
+right
+unnocturnal urself
+no limit to the larp
+i was at his house irl and saw his computer
+so he's not lying
+his dad bought him at launch the m4 max 64gb
+and he never ran ai on it
+plays roblox only
+python skid who has never touched a coding agent in his life
+and plays roblox (doesn't make games)
+qwen4-32b-a3b-ablitterated can run on a 64gb laptop at usable tps
+yea insane bandwidth
+ik gpus are better
+i was at someones house and they had a steinway piano
+did i get flexed on?
+I asked mx barr like many times about it in ethnic studies
+I had test C and 90% of answers were A (or were partly A)
+Nope
+And I'm quite confident I did not get a 25% on the test of course
+I asked Mx. Barr if xe scrambled it
+Mx. Barr said yes, but when xe clarified xyr method, it was not involving the use of a true pseudorandom generation
+mx. barr, manually took google forms stuff, and put it onto a google doc, and scrambled it xemselves
+Now, its like, really odd however, that everyone who had test A had a quite scrambled answer sheet
+but B was mostly A's while C was almost ALL A
+Sahare to the left of me had test A and person to the right of me had test B
+and i had test C
+i think it was row oriented or something
+I'm not the only one at least, that saw an unnatural distrobution of answers
+Because Mx. Barr when I asked basically implied that "how can you be sure you got the correct answer"
+Which is like, not great to hear, because it implies I screwed up collosally, but everyone else also agrees with me that it was A
+ts why claude doesn't have ads
+home lab
+chatgpt is recomending me to buy a 19k server in ads
+i asked it a question about wire guard vs tailscale 💀
+but 0% chance i got a 25%
+ugh this is what happens when u have non math background teachers
+in ethnic studies try using the word permutation and see what happens
+u get slimed out
+don't even MENTION math infront of mx barr
+idk xe has some kind of ptsd
+ai
+like i said irl
+and some i write myself
+The book is about 100k context tokens
+and the ai i have access to has about 1m max
+so I can tell it to generate me json files
+on each stave
+won't fit in chatgpt and also the free models in chatgpt are dookie i have a paid ai subscription that gives me access to better ones
+i pay for this myself
+1.1 billion tokens so far
+10 bucks a month starting but about 40 for go plus
+and machine learning
+i do a lot of stuff
+compared to what?
+your laptop? its about 1.7x faster
+Like a 100x
+yea not even lying
+current laptop i have plugged into the monitors and stuff irl is
+intel i5-8205U, 8gb, 256 ssd
+dell inspiron 7373 1300
+which is an ANCIENT laptop
+which is quite slow
+even running linux
+and now i'm doing a lot of ML and simulation work
+it's no longer my shitty code that's slow
+its the laptop
+no thats not the purpose
+say you need to train an ai model to pick up a cube or something
+wait i have examples
+its no longer my computer that's slow
+this is using mujoco physics engine by google
+training the pytorch policy was so slow that i had to offload the task onto a vm in the cloud
+except that costs money
+and is a pain to do
+it's a server in the cloud with more ram and a bigger gpu
+its not a vm on MY computer, its a VM on google's computer
+see this was like the first ML policy i trained on it
+the AI i trained sees a 128x128 image, goes through a convolutional neural network, through a few dense layers, and then outputs motor joint velocities
+except it took 90 minutes to train this on the cloud (and 4 hours to train on the real laptop)
+if i had a 64gb laptop m1 max it would take like 5 minutes
+yo quick question
+how good is training pytorch ml policies on the m1 max
+cuz it takes me like 90 minutes on google collab t4
+no but it looks like you must've done an ml workload at some point
+im thinking about having all my agents run on my old laptop and my mac just be used as the interface
+and like use a wireguard vpn so i can always tap into my local network wherever
+true but most tasks don't do that much
+its mostly cuz at school i gotta open shut laptop and if i disable sleep its gonna drain battery
+so ur sessions keep running
+the free tier is trash
+nvidia t4 gpu
+u can get like an
+a h100
+dinasour age
+nimish can i hitchhike
+i'm vibeslopping a app called foidmaster that replies to all the kids that send me reels at school so i dont have to watch them
+automating my social life

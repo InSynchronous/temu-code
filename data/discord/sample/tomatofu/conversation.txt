@@ -1,0 +1,235 @@
+InSync: like its hard to explain on text but like imagine the curve with the rectangles under it but like different approximations of the rectangles by using different spots
+InSync: Operator overloading needs to be banned because in what world is this shit readable
+InSync: One of them does pivot motor and the other does roller motor
+InSync: Like this isn't readable in any world
+Tomatofu: 💀
+Tomatofu: i compiled on x86_64 macOS
+Tomatofu: i checked their video and the reason they got compile errors was because they didn't install sdl3
+Tomatofu: which i said to do in the readme
+Tomatofu: ts pmo icl
+InSync: 😭 😭
+InSync: ah
+InSync: ppl are larping installing linux using a virtual machine im crine 😭 😭 😭
+InSync: ppl are me btw
+Tomatofu: 💀
+Tomatofu: did you use utm
+InSync: yo
+InSync: frcsoftware.org people didn't even credit frcdesign.org (aka the site they forked)
+InSync: https://github.com/frcsoftware/frcsoftware.org
+InSync: its written in astro so
+InSync: pov you change the struct and forget to tell the gpu how to render it 💀
+InSync: dear mr imgui please come back
+Tomatofu: 💀
+Tomatofu: some person got 3 stardust
+InSync: i triggered another antivirus alert oops
+InSync: am i cooked?
+Tomatofu: wtf
+InSync: Micheal jackson once said “i always feel like somebodies watching meee”
+Tomatofu: my greatest fear came trrue
+Tomatofu: i got a 2x multiplier
+InSync: Woah
+Tomatofu: https://crackstation.net/hashing-security.htm
+Tomatofu: interesting article
+InSync: You hear about musl and openssh today?
+Tomatofu: nope
+Tomatofu: fill me in
+InSync: If you sent a password between 257 and 1024 characters instant root
+InSync: Buffer overflow
+Tomatofu: wait
+Tomatofu: WHAT
+InSync: On all Musl-C operating systems
+InSync: since 2016
+InSync: all you had to do
+InSync: was send 257 characters
+InSync: and instant root over ssh
+InSync: Alpine linux is prob the most famous affected distro
+Tomatofu: 💀
+Tomatofu: i just checked hacker news
+Tomatofu: and it already has 2300 upvotes
+Tomatofu: https://news.ycombinator.com/item?id=50378228
+InSync: Would be a shame if someone went on shodan searching for alpine linux machines 🤔
+InSync: dang
+InSync: The website is tuff tho
+InSync: sshhole.com
+InSync: its 101% vibe-coded though
+Tomatofu: yeah
+InSync: and the exploit itself was derived from AI
+InSync: AI cybersec research is crazy
+InSync: and to make matters interesting there are tons of "ai providers" that accept monero
+InSync: so any bad actor with money can just buy some chinese abliterated model credits and start "researching"
+InSync: 2136 mesa verde dr
+Tomatofu: thanks
+InSync: archBloatEdition
+InSync: icl i was really stupid for doing this on an actual airplane
+InSync: nobody connected to it
+Tomatofu: no way
+InSync: i was a lirili lari larp back then
+InSync: i used to actially daily drive kali
+InSync: spacex internal tools use windows 10 and look hella vibe coded 👀
+InSync: <@1078816595352240229>
+InSync: Uhh
+InSync: Isn't our version like, 2024.something
+InSync: I can try to see if there is a breaking change in a bit i gotta eat first
+InSync: also i feel like an idiot
+InSync: I HAVE ADVANTAGE SCOPE
+InSync: I COULD'VE JUST INSPECTED THE NETWORK TABLE 💀
+Tomatofu: interesting
+InSync: ImGUI has docking windows now this is hella tuff
+Tomatofu: 💀
+InSync: They landed on the moon in 1969 and we have this in 2026 💀
+InSync: this is the only valid use for ai 😭
+InSync: Claude edit my RAM, make no mistakes
+InSync: There r levels to ai psychosis
+Tomatofu: nimish is wondering when you're going to come
+InSync: Uhhhhhhhhh
+InSync: Likely not
+Tomatofu: 💀
+Tomatofu: this guy forgot about my bug report for two years
+InSync: 😭 😭
+InSync: https://www.youtube.com/watch?v=HOWJp8NV5xU
+InSync: this was the video i watched
+InSync: theres another one on his chanel where he integrates the lorenz attractor in matlab to make the cool butterfly
+Tomatofu: https://news.ycombinator.com/item?id=50730738
+Tomatofu: https://x.com/eastdakota/status/2128329678633287903
+Tomatofu: wtf
+Tomatofu: a conspiracy theorist would say that the nsa cracked pqc and wants more people to switch to have more attack area
+InSync: dang again??
+InSync: like a week ago rumors said anthropic broke rsa and factoring
+InSync: only for it to be a nothing burger
+InSync: i thought the guidelines were set to like 2035
+InSync: other than a how vague posty this is, if true it might be real if others say sm about it
+InSync: Ok seriously this might be something since NSA website vaguely says SI labs told them something meanwhile every tech company on the planet says to move + mathew saying RSA ECDSA is done 💀
+Tomatofu: no way
+Tomatofu: so uh
+Tomatofu: the world might be cooked
+InSync: Yea holy shit
+InSync: Rip bitcoin
+InSync: ok maybe something more realistic is that they don’t need a 10000 QBits to break RSA using shor algo and found a new way in only like 1000
+InSync: 💀 💀 💀 💀 💀
+InSync: Ceo of binance 💀 💀 💀
+Tomatofu: 💀
+Tomatofu: it's an exciting time in the world right now
+InSync: Yea ig man 💀
+InSync: so this contradicts the NSA
+InSync: Either NSA or mathew is lying
+Tomatofu: https://www.youtube.com/watch?v=xIOm2qzDXF4
+Tomatofu: no way ts is realtime
+InSync: first clip: REALTIME PATH TRACING
+InSync: 💀 💀 💀 💀 💀 💀 💀 💀
+Tomatofu: with full rigid and soft body dynamics
+InSync: 😭 😭 😭
+InSync: the mog is real
+Tomatofu: i sent this to suyog
+Tomatofu: and he said he could claude that
+InSync: Honestly this is like the first time ive seen something that i think ai would struggle to recreate
+InSync: Like the cherno game engine video was really appalling
+InSync: how opus5.5 made gdot from scratch basically
+InSync: but this yt video is really impressive
+InSync: this def had like some research papers behidn it
+Tomatofu: yeah
+Tomatofu: i read the ocmments
+Tomatofu: and he said it's a custom algorithm
+InSync: for like really fancy BVH and physics
+InSync: yea ofc
+Tomatofu: and he has a paper almost fully written
+InSync: yea
+InSync: i tried reading some graphics programming papers they're crazy
+Tomatofu: but he's not releasing it yet because he might sell it to a game dev company
+InSync: yea
+InSync: he could patent
+InSync: software patents are a thing
+InSync: his linkedin says hes also a hobby pilot 💀 💀
+Tomatofu: like
+Tomatofu: full mogged
+InSync: and the thing is A CUSTOM VULKAN PIPELINE TOO 💀 💀
+InSync: not nvrhi or any abstraction
+InSync: actual vulkan
+InSync: yea its wraps 💀
+InSync: meanwhile vibe coders are struggling to port gta6 xbox x86 to a windows build cuz they cant figure out gpu memory 😭
+InSync: ok maybe suyog wasn't that far off 💀
+InSync: https://x.com/Deebs_DeFi/status/2128875333310943674?a=K5pW9O5tJM4MMblXSdQ&s=20
+InSync: <@1078816595352240229> who burn more token suyog or mr b
+Tomatofu: suyog
+Tomatofu: suyog is like a supervibecoder
+Tomatofu: he told me he's awaiting for his claude to reset tomorrow
+InSync: HE HIT A LIMIT ON A 200 PLAN?????
+Tomatofu: yes
+Tomatofu: he's currently moonlighting two startup jobs
+Tomatofu: one 130k salary
+Tomatofu: other >=80k
+Tomatofu: like
+Tomatofu: megavibecoding
+InSync: DUDE IVE NEVER HIT ON MY 10 DOLLAR PLAN AND I USE 10x cheaper models 😭 😭 😭
+InSync: dang
+Tomatofu: 💀
+Tomatofu: yeah idk how he got that
+InSync: Where does this man find things to do with tokens
+Tomatofu: he's like really good at emailing
+InSync: Yea
+InSync: No actually he said he met the Persona guy IRL
+InSync: And goes to those networking events
+Tomatofu: he told me that as well
+Tomatofu: zach yadegari is like mega rich
+InSync: hes forbes 30 under 30
+Tomatofu: he sold his other company for like 50m
+InSync: yup
+Tomatofu: like
+Tomatofu: suyog is in the big leagues
+InSync: fr
+InSync: he knows people with a lot of money
+InSync: I think nimish knows like nothing about this stuff like he didn’t even know suyogs employed
+InSync: Ants was really just for fun for him
+Tomatofu: yeah
+InSync: Suyogs becoming an adult at the ideal time since AI takeover is just started + he has connections
+InSync: Like 3 people at IGNIS r math tryhards who want to be quant traders 
+
+A lot want it just for college apps and some for just fun
+Tomatofu: suyog's friend got into a16z academy
+Tomatofu: and suyog wanted to apply
+InSync: i only have ONE friend who is not a vibe larper but hes at university of toronto
+InSync: he and suyog are alike except suyogs alr ahead before college
+InSync: i met him at a hack club event and he had 30,000 dollars of credit on codex
+Tomatofu: what
+Tomatofu: how
+InSync: startup company(s)
+InSync: back then openai and YC gave out like 10k tokens each + google cloud platform + aws bedrock
+Tomatofu: hmm
+Tomatofu: did suyog tell you he got rejected from yc s26
+Tomatofu: i was kinda part of it
+InSync: oh really
+InSync: he didn’t talk to me much about startups mostly about doing research at some college and issac sim and huss huss and persona ai guy
+InSync: he said to me that i should avoid unpaid internships before i try to find an under the table deal like he did
+InSync: that was his advice to me
+Tomatofu: oh yeah
+Tomatofu: he got scammed by some guy in sf
+Tomatofu: in an unpaid internship
+Tomatofu: his name is ryan deng
+Tomatofu: https://x.com/ryandengg
+InSync: wait really 💀
+Tomatofu: yeah
+InSync: dang dude this guy has like a million stories
+Tomatofu: yeah
+Tomatofu: his dad lore is going to be insane
+InSync: 😭 😭 😭
+Tomatofu: yo
+Tomatofu: these basis kids are too confident
+InSync: Oof
+InSync: https://www.anthropic.com/news/joint-statement-cryptography
+InSync: vaugeposting pt 3
+Tomatofu: 💀☠️
+InSync: I saw this shit bro
+InSync: Lil pump and clavicular sold out their soul to gambling crypto companies
+InSync: so they post ts on their accounts
+Tomatofu: oh
+Tomatofu: 💀
+Tomatofu: i guess i'm washed at detecting scams
+InSync: And Shuffle casino got jack doherty to sign a contract which had a clause saying he can’t post online for a year
+InSync: So they silenced him for a year
+InSync: and everyone was celebrating
+InSync: did suyog win?
+InSync: his status was “official william beater”
+Tomatofu: yeah so
+Tomatofu: he kinda did
+InSync: 💀 💀 💀
+Tomatofu: hacking news from 1986
+InSync: dinasour age

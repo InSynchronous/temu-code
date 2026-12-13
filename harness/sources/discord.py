@@ -1,0 +1,456 @@
+#!/usr/bin/env python3
+"""Read-only Discord DM poller through a dedicated Playwright profile."""
+
+import hashlib
+import json
+import logging
+import mimetypes
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+from notify import send as notify_send
+from store import ai_ids, complete_goal, get_state, hot_thread, paused_source, save_thread_messages, set_hot, set_thread_paused, standing_goal, set_state, thread_paused
+
+log = logging.getLogger("harness.discord")
+MEDIA = Path(__file__).resolve().parent.parent / "media"
+
+
+def cache_image(item):
+    url = item.get("url") or ""
+    if not (item.get("type") or "").startswith("image/") or not url:
+        return ""
+    ident = str(item.get("id") or hashlib.sha1(url.encode()).hexdigest()[:16])
+    ext = mimetypes.guess_extension(item.get("type") or "") or ".img"
+    name = f"{ident}{ext}"
+    path = MEDIA / name
+    if path.exists() and path.stat().st_size > 0:
+        return f"/media/{name}"
+    MEDIA.mkdir(parents=True, exist_ok=True)
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=8) as response:
+            data = response.read(8_000_000)
+        if not data:
+            return ""
+        path.write_bytes(data)
+        return f"/media/{name}"
+    except Exception as exc:  # noqa: BLE001
+        log.warning("media cache failed: %s", str(exc)[:120])
+        return ""
+
+JS = """
+async (args) => {
+  const token = args.token || "";
+  if (!token) return { login: false, error: "no token" };
+  const headers = { Authorization: token };
+  const mapMsg = (m) => ({
+    id: m.id,
+    ts: m.timestamp,
+    text: m.content || "",
+    sender_id: (m.author || {}).id || "",
+    sender: (m.author || {}).global_name || (m.author || {}).username || "?",
+    type: m.type || 0,
+    call: m.call ? {
+      participants: (m.call.participants || []).length,
+      ended: m.call.ended_timestamp || null
+    } : null,
+    reply_to_id: (m.message_reference || {}).message_id || "",
+    reply_to_author_id: ((m.referenced_message || {}).author || {}).id || "",
+    reply_to_author: ((m.referenced_message || {}).author || {}).global_name
+      || ((m.referenced_message || {}).author || {}).username || "",
+    reply_to_text: ((m.referenced_message || {}).content || "").slice(0, 300),
+    attachments: (m.attachments || []).map(a => ({
+      id: a.id || "",
+      url: a.url || "",
+      proxy: a.proxy_url || "",
+      type: a.content_type || "",
+      name: a.filename || "",
+      width: a.width || 0,
+      height: a.height || 0,
+      size: a.size || 0
+    })),
+    embeds: (m.embeds || []).map(e => ({
+      type: e.type || "",
+      title: e.title || "",
+      description: e.description || "",
+      url: e.url || "",
+      image: ((e.image || {}).url) || "",
+      thumbnail: ((e.thumbnail || {}).url) || "",
+      video: ((e.video || {}).url) || ""
+    }))
+  });
+  try {
+    const ids = Array.isArray(args.channels) ? args.channels : [];
+    if (args.me && ids.length) {
+      const out = [];
+      for (const id of ids) {
+        const messages = await fetch(`/api/v9/channels/${id}/messages?limit=${args.limit}`, { headers }).then(r => r.json());
+        if (!Array.isArray(messages)) {
+          return { login: false, error: JSON.stringify(messages).slice(0, 200) };
+        }
+        out.push({
+          id,
+          type: 1,
+          name: (args.names || {})[id] || "",
+          messages: messages.map(mapMsg)
+        });
+      }
+      return { login: true, me: { id: args.me }, channels: out };
+    }
+    const me = await fetch("/api/v9/users/@me", { headers }).then(r => r.json());
+    if (!me || !me.id) return { login: false, error: "bad token" };
+    let channels = await fetch("/api/v9/users/@me/channels", { headers }).then(r => r.json());
+    if (!Array.isArray(channels)) return { login: false, error: "channels failed" };
+    channels = channels.filter(c => c.type === 1 || c.type === 3);
+    channels.sort((a, b) => String(b.last_message_id || "").localeCompare(String(a.last_message_id || "")));
+    const slice = channels.slice(0, args.max);
+    const out = [];
+    for (const c of slice) {
+      const messages = await fetch(`/api/v9/channels/${c.id}/messages?limit=${args.limit}`, { headers }).then(r => r.json());
+      const recipients = (c.recipients || [])
+        .filter(u => u.id !== me.id)
+        .map(u => u.global_name || u.username)
+        .filter(Boolean);
+      out.push({
+        id: c.id,
+        type: c.type,
+        name: c.name || recipients.join(", "),
+        recipients,
+        messages: (Array.isArray(messages) ? messages : []).map(mapMsg)
+      });
+      await new Promise(r => setTimeout(r, 700 + Math.random() * 1100));
+    }
+    return { login: true, me: { id: me.id, username: me.username }, channels: out };
+  } catch (e) {
+    return { login: false, error: String(e) };
+  }
+}
+"""
+
+
+def parse_ts(value):
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+SEND_JS = """
+async (args) => {
+  const token = args.token || "";
+  if (!token) return { ok: false, error: "no token" };
+  try {
+    const r = await fetch(`/api/v9/channels/${args.channel}/messages`, {
+      method: "POST",
+      headers: { Authorization: token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        content: args.text.slice(0, 2000),
+        tts: false,
+        nonce: String(Date.now()) + Math.floor(Math.random() * 1000),
+        ...(args.reply_to ? {
+          message_reference: {
+            message_id: args.reply_to,
+            channel_id: args.channel,
+            fail_if_not_exists: false
+          }
+        } : {})
+      })
+    });
+    const body = await r.json().catch(() => null);
+    return { ok: r.ok, status: r.status, id: body && body.id, error: body && body.message };
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  }
+}
+"""
+
+
+TYPING_JS = """
+async (args) => {
+  const token = args.token || "";
+  if (!token) return { ok: false };
+  try {
+    const r = await fetch(`/api/v9/channels/${args.channel}/typing`, {
+      method: "POST",
+      headers: { Authorization: token }
+    });
+    return { ok: r.ok, status: r.status };
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  }
+}
+"""
+
+
+class DiscordSource:
+    name = "discord"
+
+    def __init__(self, context, lookback_minutes=30):
+        self.context = context
+        self.page = context.pages[0] if context.pages else context.new_page()
+        self.page.set_default_timeout(45000)
+        self.lookback = lookback_minutes * 60
+        self._token = None
+        self._me = None
+        self._channels = {}
+
+    def auth(self):
+        """Return a user token for the logged-in session.
+
+        This Chromium build hides window.localStorage on discord.com, so the
+        token cannot be read from storage. The app still sends it on its own
+        API calls, so capture the Authorization header with CDP.
+        """
+        if self._token:
+            return self._token
+        try:
+            raw = self.page.evaluate(
+                "() => { try { return localStorage.getItem('token'); } catch (e) { return null; } }"
+            )
+        except Exception:
+            raw = None
+        if raw:
+            self._token = str(raw).strip('"')
+            log.info("token from storage len=%s", len(self._token))
+            return self._token
+
+        found = {}
+
+        def on_request(event):
+            if found:
+                return
+            request = event.get("request") or {}
+            if "discord.com/api/v9" not in request.get("url", ""):
+                return
+            for key, value in (request.get("headers") or {}).items():
+                if key.lower() == "authorization" and value and not value.startswith(("Bot ", "MFA ")):
+                    found["token"] = value
+
+        cdp = self.context.new_cdp_session(self.page)
+        try:
+            cdp.send("Network.enable")
+            cdp.on("Network.requestWillBeSent", on_request)
+            for attempt in range(2):
+                if "discord.com" in self.page.url:
+                    self.page.reload(wait_until="domcontentloaded")
+                else:
+                    self.page.goto("https://discord.com/channels/@me", wait_until="domcontentloaded")
+                for _ in range(24):
+                    self.page.wait_for_timeout(500)
+                    if found:
+                        break
+                if found:
+                    break
+                log.warning("token capture attempt %s found nothing", attempt + 1)
+        finally:
+            try:
+                cdp.send("Network.disable")
+            except Exception:
+                pass
+            try:
+                cdp.detach()
+            except Exception:
+                pass
+        self._token = found.get("token")
+        if self._token:
+            log.info("token captured from traffic len=%s", len(self._token))
+            try:
+                self.page.wait_for_load_state("domcontentloaded")
+                self.page.wait_for_timeout(3000)
+            except Exception:
+                pass
+        else:
+            log.warning("no token captured from traffic")
+        return self._token
+
+    def start(self):
+        if "discord.com" not in self.page.url:
+            log.info("navigate %s", self.page.url[:80])
+            self.page.goto("https://discord.com/channels/@me", wait_until="domcontentloaded")
+            try:
+                self.page.wait_for_load_state("load")
+            except Exception:
+                pass
+            self.page.wait_for_timeout(2500)
+        ok = self.logged_in()
+        log.info("session discord=%s url=%s", "yes" if ok else "no", self.page.url[:120])
+        return ok
+
+    def logged_in(self):
+        try:
+            return bool(self.auth())
+        except Exception:
+            return False
+
+    def typing(self, thread_id):
+        token = self._token
+        if not token:
+            return
+        channel = thread_id.split(":", 1)[-1]
+        try:
+            self.page.evaluate(TYPING_JS, {"channel": channel, "token": token})
+        except Exception:  # noqa: BLE001
+            pass
+
+    def send(self, thread_id, text, reply_to=None):
+        if not self.start():
+            return {"ok": False, "error": "login"}
+        token = self.auth()
+        if not token:
+            return {"ok": False, "error": "no token"}
+        channel = thread_id.split(":", 1)[-1]
+        args = {"channel": channel, "text": text, "token": token, "reply_to": reply_to or ""}
+        result = self.page.evaluate(SEND_JS, args)
+        if not result.get("ok") and result.get("status") == 401:
+            self._token = None
+            token = self.auth()
+            if token:
+                args["token"] = token
+                result = self.page.evaluate(SEND_JS, args)
+        log.info("send channel=%s ok=%s status=%s id=%s", channel, result.get("ok"),
+                 result.get("status"), result.get("id"))
+        return result
+
+    def poll(self):
+        if not self.start():
+            log.warning("poll skipped: no session")
+            return {"login": False, "messages": []}
+        token = self.auth()
+        if not token:
+            return {"login": False, "messages": []}
+        data = {}
+        args = {"limit": 25, "max": 10, "token": token}
+        hot = hot_thread()
+        if hot and hot.startswith("discord:") and self._me:
+            cid = hot.split(":", 1)[1]
+            if cid in self._channels:
+                args["channels"] = [cid]
+                args["me"] = self._me
+                args["names"] = {cid: self._channels[cid]}
+                args["limit"] = 40
+        for attempt in range(3):
+            try:
+                data = self.page.evaluate(JS, args)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("poll evaluate failed (%s): %s", attempt + 1, str(exc)[:120])
+                data = {"login": False, "error": str(exc)}
+            if data.get("login"):
+                break
+            if "401" in str(data.get("error", "")):
+                self._token = None
+                token = self.auth()
+                if not token:
+                    break
+            self.page.wait_for_timeout(3000)
+        if not data.get("login"):
+            log.warning("poll unauthorized: %s", data.get("error"))
+            return {"login": False, "messages": []}
+
+        me = data.get("me", {}).get("id")
+        if me:
+            self._me = me
+        now = datetime.now(timezone.utc).timestamp()
+        messages = []
+        for channel in data.get("channels", []):
+            chan = channel.get("id")
+            if not chan:
+                continue
+            key = f"discord:{chan}"
+            if channel.get("name"):
+                self._channels[chan] = channel.get("name")
+            since = get_state(key)
+            since_ts = parse_ts(since) if since else now - self.lookback
+            rows = sorted(channel.get("messages") or [], key=lambda m: parse_ts(m.get("ts")))
+            log.debug("channel %s since=%r cutoff=%s rows=%s newest=%s", key, since, since_ts,
+                      len(rows), max((parse_ts(m.get("ts")) for m in rows), default=0))
+            ai_seen = ai_ids(key)
+            def media_for(m):
+                attachments = []
+                for item in m.get("attachments") or []:
+                    copy = dict(item)
+                    local = cache_image(copy)
+                    if local:
+                        copy["local"] = local
+                    attachments.append(copy)
+                media = {
+                    "attachments": attachments,
+                    "embeds": m.get("embeds") or [],
+                }
+                return media if (media["attachments"] or media["embeds"]) else {}
+            def display_text(m):
+                text = m.get("text") or ""
+                if not text.strip() and (m.get("type") == 3 or m.get("call")):
+                    return "[call]"
+                return text
+
+            save_thread_messages([{
+                "id": m.get("id"),
+                "thread_id": key,
+                "thread_name": channel.get("name") or "DM",
+                "author_id": m.get("sender_id"),
+                "author": m.get("sender"),
+                "text": display_text(m),
+                "ts": m.get("ts"),
+                "is_me": m.get("sender_id") == me,
+                "is_ai": m.get("id") in ai_seen,
+                "media": media_for(m),
+            } for m in rows])
+            if any(
+                m.get("sender_id") == me
+                and m.get("id") not in ai_seen
+                and parse_ts(m.get("ts")) > since_ts
+                for m in rows
+            ):
+                if not thread_paused(key) or paused_source(key) != "human":
+                    set_thread_paused(key, True, "human")
+                    log.info("human message: paused AI in %s", key)
+            if any(m.get("type") == 3 or m.get("call") for m in rows):
+                if complete_goal(key, "call"):
+                    row = standing_goal(key)
+                    label = channel.get("name") or "DM"
+                    notify_send("Goal complete", label, (row or {}).get("goal") or "call detected")
+                    log.info("goal complete: %s (call)", key)
+            recent = [{
+                "who": "me" if m.get("sender_id") == me else m.get("sender"),
+                "text": (m.get("text") or "")[:500],
+                "ts": m.get("ts"),
+                "ai": m.get("id") in ai_seen,
+                "media": bool(media_for(m)),
+            } for m in rows[-8:]]
+            newest = since_ts
+            for m in rows:
+                ts = parse_ts(m.get("ts"))
+                newest = max(newest, ts)
+                if m.get("sender_id") == me:
+                    continue
+                if m.get("type") == 3 or m.get("call"):
+                    continue
+                if ts <= since_ts:
+                    continue
+                text = (m.get("text") or "").strip()
+                if not text:
+                    continue
+                set_hot(key)
+                messages.append({
+                    "is_group": channel.get("type") == 3,
+                    "id": f"discord:{m.get('id')}",
+                    "platform": "discord",
+                    "thread_id": key,
+                    "thread_name": channel.get("name") or "DM",
+                    "sender": m.get("sender") or "?",
+                    "sender_id": m.get("sender_id") or "",
+                    "text": text,
+                    "ts": m.get("ts"),
+                    "recent": recent,
+                    "reply_to_me": 1 if m.get("reply_to_author_id") == me else 0,
+                    "reply_to_ai": 1 if m.get("reply_to_id") in ai_seen else 0,
+                    "reply_to_author": m.get("reply_to_author") or "",
+                    "reply_to_text": m.get("reply_to_text") or "",
+                    "media": media_for(m),
+                    "has_media": bool(media_for(m)),
+                })
+            if newest > since_ts:
+                set_state(key, datetime.fromtimestamp(newest, tz=timezone.utc).isoformat())
+        log.info("poll channels=%s messages=%s", len(data.get("channels", [])), len(messages))
+        return {"login": True, "messages": messages}

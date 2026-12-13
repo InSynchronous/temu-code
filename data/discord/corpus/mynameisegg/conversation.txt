@@ -1,0 +1,1424 @@
+InSync: 😭
+MyNameIsEgg: LOL
+InSync: Like actually everyone js leaves him on read
+MyNameIsEgg: ask him who they are
+InSync: No bro
+MyNameIsEgg: 😂
+InSync: clearly all of society in ela 1a doesn't ever direct reply to him
+InSync: and if i break that rule
+InSync: i risk affiliating myself with his insane politics
+MyNameIsEgg: It'll send u into an unskippable cutscene
+InSync: and also make me look bad
+InSync: so big no no
+InSync: andrew is socially sanctioned
+MyNameIsEgg: other people in ELA communicating without communication
+MyNameIsEgg: this is the true study of language
+MyNameIsEgg: WHATTTTT HAHAHA
+MyNameIsEgg: WHAT DAT
+InSync: This is gonna go insane in class
+MyNameIsEgg: what does that do 😭
+InSync: calm down it’s just a virtual machine
+InSync: i’m “emulating” another operating system
+MyNameIsEgg: OHHH
+MyNameIsEgg: Like the windows thing
+MyNameIsEgg: how did u get that to work
+MyNameIsEgg: surely u need to grant it some permissions
+InSync: Homebrew method and building from scratch
+InSync: most pre-built binaries
+InSync: require permissions for no reason
+InSync: even tho they don’t use them
+InSync: but if you compile them from scratch
+InSync: you don’t have to bake in permissions
+InSync: homebrew is a utility that builds those things from scratch
+InSync: homebrew normally requires sudo to install
+MyNameIsEgg: yoooooo
+MyNameIsEgg: holy tuff
+MyNameIsEgg: i used sudo and it installed
+InSync: however, you can also literaly build homebrew itself from scratch, and add it to $PATH
+MyNameIsEgg: or maybe i used something else that chatgpt gave me
+MyNameIsEgg: i forgot
+MyNameIsEgg: i think this
+InSync: u did
+MyNameIsEgg: so if i do this
+MyNameIsEgg: I can get pycharm to work?
+InSync: because normal homebrew saves to /opt/brew which is restricted
+InSync: but u can also just have it in /users/fhrrje/brew/bin
+InSync: and then add to $PATH
+InSync: If there is a homebrew cask for it yes
+InSync: try “brew install X”
+MyNameIsEgg: but like
+MyNameIsEgg: it's already downloaded and stuff
+MyNameIsEgg: it's just the permissions
+InSync: i got:
+ - QEMU
+ - HTOP
+ - CAVA
+ - CMATRIX
+
+all working
+MyNameIsEgg: oohh
+MyNameIsEgg: can u get pynput to work
+InSync: no
+MyNameIsEgg: 😔
+InSync: because that required accessibility settings
+InSync: only securley and the mosyle MDM have that
+InSync: which makes sense
+MyNameIsEgg: what if u download it on the emulator
+InSync: then yes
+InSync: but why?
+MyNameIsEgg: and it'll have mouse permissions and everything?
+InSync: yea
+MyNameIsEgg: pls
+InSync: but again useless
+MyNameIsEgg: help me
+MyNameIsEgg: nonono
+MyNameIsEgg: think about the all power u could have with a macro on blooket
+MyNameIsEgg: or kahoot
+InSync: install qemu, find a random linux live iso to boot
+InSync: yea till your teacher turns on block mode
+InSync: mx barr has it so only chrome is allowlisted
+MyNameIsEgg: none of my teachers do that lol
+InSync: also xe used a very bad term “white listed” and “black listed” for it (not very inclusive)
+MyNameIsEgg: the humble notes:
+MyNameIsEgg: 😭
+InSync: cuz they stupid - mx barr
+MyNameIsEgg: OHHH
+MyNameIsEgg: THAT REMI
+MyNameIsEgg: 💀
+MyNameIsEgg: that's actually crazy LOL
+MyNameIsEgg: that reminded me
+MyNameIsEgg: i wish to debate with you
+MyNameIsEgg: on something
+InSync: they whine about macbooks but won’t acknowledge they’re too stupid to use securley
+InSync: shoot
+MyNameIsEgg: since ur an ethnic studies student
+InSync: 💀
+MyNameIsEgg: here
+InSync: oh
+MyNameIsEgg: his crash out with the stuff about everyone not caring is valid
+MyNameIsEgg: but is it just me or bro was over reacting just a lil after that "you're basically white" comment
+MyNameIsEgg: thoughts?
+InSync: u can say he over overinterrprets it
+InSync: but
+InSync: what seth did is a micro aggression sort of
+MyNameIsEgg: how
+InSync: “i forget you’re filipino” whenever something problematic comes up
+InSync: is an odd thing to say
+MyNameIsEgg: huuuu
+MyNameIsEgg: But if it's like
+MyNameIsEgg: he actually forgets
+MyNameIsEgg: then it makes sense no?
+InSync: and the “white as a default” point is also something to note
+InSync: the more aggressive comment is “ you are basically white”
+MyNameIsEgg: but like he sorta led him into saying that yk
+MyNameIsEgg: cuz he didn't intentionally directly say that
+MyNameIsEgg: by his behavior since he lives in america
+InSync: which in a way implies the idea he is better than the Philippine identity, cuz he modes as white?
+MyNameIsEgg: which also makes sense
+InSync: U can see it both ways
+InSync: I don’t think Seth had that intention
+InSync: However
+MyNameIsEgg: yes
+InSync: From a purely language point of view, author is right
+MyNameIsEgg: but theres a lot of interpretation you have to do
+MyNameIsEgg: he'd have to elaborate more that Seth meant to convey that he was above the filipino identity
+InSync: you don’t have to fully agree with the sentiment, just need to understand where it comes from
+MyNameIsEgg: true
+MyNameIsEgg: but if Mx. barr makes us do a response on it
+InSync: id argue it’s implicitly stated
+MyNameIsEgg: i might lowkey be on seth's side 😭
+InSync: lmfao
+MyNameIsEgg: pls elaborate
+MyNameIsEgg: as in like
+MyNameIsEgg: which part of it implies that
+InSync: “i meant you act like EVERYONE ELSE at school” doesn’t help his case either
+InSync: Sure
+MyNameIsEgg: He acts like everyone else at the school as in he acts like every other white person
+MyNameIsEgg: ?
+InSync: You’re basically white
+What is “white” mean here? In the context of the conversation, it’s author shitting on filipino government
+MyNameIsEgg: how can u prove it is the author shitting on filipino government
+InSync: So it does create a odd hiarchy which loosely implies that 1) white is default 2) is better than other
+InSync: read bro 😭
+MyNameIsEgg: me read
+InSync: executions in the street
+MyNameIsEgg: ohhh
+InSync: he is crazy as hell
+MyNameIsEgg: ok ok
+MyNameIsEgg: wait wait
+InSync: the president as described by author
+MyNameIsEgg: i thought u meant saying filipino was inferior
+MyNameIsEgg: lowkey
+MyNameIsEgg: its cuz he said the thing about being white
+MyNameIsEgg: and THEN
+MyNameIsEgg: after that
+MyNameIsEgg: he said "the human race"
+MyNameIsEgg: if he didn't say the white part he'd be in the clear
+MyNameIsEgg: except
+MyNameIsEgg: this part felt forced as an excuse to what he was saying before that
+MyNameIsEgg: yk
+InSync: Yea it’s just him saying that white culture overall is better than filipino cuz of the actions of one politician 
+
+I know seth doesn’t mean this but
+InSync: Thats what author was enraged by
+MyNameIsEgg: Mmmmmmm
+MyNameIsEgg: I see it
+InSync: “i forgot ur of the green race  whose government does said fucked up things, you are basically purple race”
+MyNameIsEgg: 😭 🙏
+MyNameIsEgg: OHHH
+MyNameIsEgg: WAIT
+MyNameIsEgg: NOW I REALLY SEE IT
+MyNameIsEgg: LOL
+InSync: makes more sense doesn’t it
+InSync: yea
+MyNameIsEgg: yes
+InSync: obv seth may not mean this
+InSync: prob cuz he hasn’t thought about it
+MyNameIsEgg: but in his head he would've made the connection ?
+InSync: he was mad at the time and got ticked off
+MyNameIsEgg: mmm
+InSync: like for example if a close friend said something stupid or slightly racist it would depend on my mood if i crash out kinda thing
+MyNameIsEgg: True true
+MyNameIsEgg: But i feel like intention would matter too
+MyNameIsEgg: cuz based on the text
+MyNameIsEgg: this is like the most caring seth has been
+MyNameIsEgg: at least visibly
+InSync: Yea
+MyNameIsEgg: 🤔
+InSync: I don’t think the author in hindsight is trying to portray seth as bad but rather to highlight his state of mind at the time
+MyNameIsEgg: holy crap we're locked
+MyNameIsEgg: tmr is gonna be lightwork on that response
+MyNameIsEgg: i'm calling it
+InSync: watch it be about— wait damn i really cant think of anything else
+MyNameIsEgg: LOL
+MyNameIsEgg: most significant part of this section
+InSync: actually i can
+MyNameIsEgg: which part?
+InSync: over analyze parent conversation to beg for ticket
+MyNameIsEgg: 😭
+MyNameIsEgg: but Mx. barr would include something like
+MyNameIsEgg: "How does this relate to..."
+MyNameIsEgg: hmmm
+MyNameIsEgg: ig it could be like ur personal experiences
+InSync: can’t WAIT to cite a curse word tomorrow
+MyNameIsEgg: LOL
+MyNameIsEgg: This book has legendary vocabulary
+InSync: zombie dick, not as the phallus of a zombie, rather the behavior of a zombie and acting metaphorically like a dick. this chain of adjectives implies 😭 😭 😭 😭
+MyNameIsEgg: HAHAHAHAHA
+MyNameIsEgg: 😭
+MyNameIsEgg: If only we had people read out-loud
+InSync: English 1 students be like
+MyNameIsEgg: yk one sentence you'll NEVER hear in E1A
+MyNameIsEgg: "Today we're just gonna watch a movie."
+InSync: who gets to say the n-word in to kill a mockingbird 😭
+InSync: yea lol 🥺
+MyNameIsEgg: 🤧
+MyNameIsEgg: you're more likely to have that happen in PE than in english
+InSync: Bro why cant something like the fire alarm go off again
+InSync: except nobody on the radio says some bs like “do not evacuate”
+MyNameIsEgg: 💀
+MyNameIsEgg: intruder drill vs E1A
+InSync: Tmr ima lore drop in ELA
+MyNameIsEgg: 👀
+MyNameIsEgg: time flew
+MyNameIsEgg: im so tired
+InSync: I got pulleed out by it and nothign happened
+InSync: Ah yes give me a 30 dollar nozzle for 12 dollar filament
+MyNameIsEgg: 💀
+MyNameIsEgg: Funnier that anyone with a 3D printer would know that a nozzle costs more than the filament
+MyNameIsEgg: https://youtube.com/shorts/iS5HjnvaWzY?si=sV61jAY_bBUo2hWH
+MyNameIsEgg: Bro bro
+MyNameIsEgg: btw
+MyNameIsEgg: all this for a halloween costume
+InSync: tentacle?
+InSync: https://www.youtube.com/shorts/LSw3NSafF8c
+InSync: who's little kid is this bro 😭
+MyNameIsEgg: when im in a shallow competition and my opponent is this guy 😰
+MyNameIsEgg: ahsan
+MyNameIsEgg: running an emulator on an emulator to use hack clients on roblox
+MyNameIsEgg: 😂
+InSync: 😭
+InSync: there r some clients that work on user mode surely
+MyNameIsEgg: User mode?
+InSync: believe me ik what im talking about i already got pulled out by IT
+MyNameIsEgg: what is user mode
+MyNameIsEgg: 😭
+InSync: User permissions aka nonsudo aka no admin password required
+MyNameIsEgg: holy windows experience
+MyNameIsEgg: Wdym?
+InSync: why u running a linux virtual machine on your personal macbook
+MyNameIsEgg: oh
+InSync: I thought you were refering to sai using hacks on roblox
+InSync: Because he kept asking me how to make it work on a Neo
+MyNameIsEgg: Nono lol
+InSync: But now he has a pc
+InSync: Arm on windows is interesting
+InSync: But not many "large" games support aarch64
+InSync: cyberpunk, fortnite, halo, destiny
+InSync: so even if you use a virtual machine, you can't change the nature of your cpu being an arm processor rather than x86
+MyNameIsEgg: bet
+InSync: dhruv do you by any chance have a rapsberry pi or anything that can run as a server?
+InSync: (not a laptop something that can run 24/7)
+MyNameIsEgg: I do not have a raspberry pie
+MyNameIsEgg: wait
+MyNameIsEgg: if u have one can u run roblox on it?
+InSync: NO
+InSync: It would suck
+InSync: 0.0001 frames per year
+InSync: Erm actually it depends on the model, ram, and clock speed 🤓
+InSync: But
+InSync: Probably would suck
+MyNameIsEgg: what if i run it just to run a grinder on it
+MyNameIsEgg: and i turn off all the graphics
+InSync: You could yea theoretically
+InSync: wait i have a pi
+InSync: im kinda dumb
+InSync: let me steal that from my dads room
+MyNameIsEgg: What r u using it to do?
+InSync: Need to host a website but cannot publish it to the web cuz must be gatekept
+InSync: I just need a private server
+InSync: I can't use github pages cuz that opensoruces the website
+InSync: which is big no no
+MyNameIsEgg: mmmmm
+InSync: I have failed to find the pi
+InSync: my dad has moved it somewhere
+InSync: fah
+MyNameIsEgg: fahhh
+InSync: my pi so old it has 512 mb of ram 😭
+InSync: not even a gig
+MyNameIsEgg: o hail nah
+MyNameIsEgg: mine has 512 gb
+InSync: 😭 😭 😭
+MyNameIsEgg: les go
+InSync: ?
+MyNameIsEgg: i got it to work
+InSync: hacked client?
+InSync: Dude my little clanker is so smart and cool
+InSync: He's so friendly and smart
+InSync: I love chinese models
+MyNameIsEgg: 💀 😭
+InSync: I like how it INSTANTLY just went to use the bypass method i taught it
+InSync: instead of asking for permissions
+MyNameIsEgg: will this let u change permissions?
+InSync: He's so loyal i could tell him to hack NASA and it'd probably do it
+InSync: No its just an app i downloaded that uses the securley filter by default so i had clank make it not use the filter
+InSync: Its a spotify jailbreak
+InSync: that allows u to add mods
+MyNameIsEgg: spotify 😂
+InSync: I'm also the first one to have discord on their school laptop running as an app now
+InSync: odd flex ik
+InSync: an entire year of m4 macbook air's can't beat 1 week of my bughunting
+InSync: Next up: handy cap SmartPAC entirley
+InSync: there was an old vietnamese lady who can't tell her rights from her left
+InSync: and she cant figure out how to get to pharmazy
+InSync: so i decided to be "helpful" and walked her to calavaras pharmacy
+InSync: my parents crashed the fuck out
+InSync: and acted like i was gonna die
+InSync: i could only think about patron saints of nothing
+InSync: that book is so real
+InSync: start ms-cxh:localonly
+InSync: oobe\bypassnro
+MyNameIsEgg: windows method
+InSync: I put chocolate in the roof of my mouth to stop me from talking and start mewing by doing the cyclic motion
+MyNameIsEgg: mage
+MyNameIsEgg: FREE_1fd6a27959485ca0afa5c7846c9e02c1
+MyNameIsEgg: bro u gotta see this
+MyNameIsEgg: <@848254459409596496>
+MyNameIsEgg: Bro 😭
+MyNameIsEgg: ashsan
+MyNameIsEgg: did eric say
+MyNameIsEgg: "Why aren't you using the school macbook"
+MyNameIsEgg: 😭
+InSync: Yes out loud
+InSync: hes really really really annoying irl
+MyNameIsEgg: LMFAOOO
+MyNameIsEgg: 😭
+InSync: He will walk up to u doing anything
+InSync: and yell it out loud
+InSync: and even mx barr crashed out on him once
+InSync: eric owes me candy tmr
+MyNameIsEgg: when did he do it
+InSync: like a week ago
+InSync: dhruv what are your parents voting on prop 40 👀
+MyNameIsEgg: 😭 🙏
+InSync: this will greatly impact the course of our friendship btw so answer correctly
+MyNameIsEgg: i don't know what that is
+InSync: ask ur parents
+MyNameIsEgg: nuh uh
+InSync: yu uh
+MyNameIsEgg: nuh uh
+InSync: $(yuh-uh)^2$
+MyNameIsEgg: $(nuh-uh)^4$
+InSync: Yipee
+InSync: You said yea
+InSync: ok so go ask
+InSync: google 💀 💀
+MyNameIsEgg: o
+InSync: safe search......
+InSync: ?????
+MyNameIsEgg: 😂
+MyNameIsEgg: its not safe for unintelligent minds
+InSync: Dhruv on the gallery of babbel, what is the next image after exhibit ``````
+InSync: https://www.galleryofbabel.com/s
+MyNameIsEgg: hmmm
+MyNameIsEgg: is that
+MyNameIsEgg: the 👌 hand symbol?
+InSync: whats next after that image
+MyNameIsEgg: i did
+InSync: uh huh
+MyNameIsEgg: wat is dis
+InSync: Martin literally sent u this first 💀
+MyNameIsEgg: what 😭
+MyNameIsEgg: i can't tell what that is
+MyNameIsEgg: WAHSHDASHDHAS
+MyNameIsEgg: HOW DID U GET THAT
+MyNameIsEgg: LOL
+InSync: I found it in the library of babel
+MyNameIsEgg: 😭
+MyNameIsEgg: that's insane
+MyNameIsEgg: if she said yes i would have sent to martin
+MyNameIsEgg: but we shalln't sadden him
+InSync: yea lol
+InSync: wyd rn
+MyNameIsEgg: coding my own script to let me access everything in a game from client view
+InSync: ig bro
+MyNameIsEgg: it is truly that deep
+InSync: which game?
+InSync: yk u can't edit server variables (i think yk)
+MyNameIsEgg: every game
+MyNameIsEgg: yes
+MyNameIsEgg: but imagine a game where u have to collect currency
+MyNameIsEgg: that is the ground
+MyNameIsEgg: like gems
+MyNameIsEgg: and they are scattered across the map
+InSync: so just a node tree editor
+MyNameIsEgg: Yes
+MyNameIsEgg: BUT
+MyNameIsEgg: it'll have extra features
+InSync: using lua's reflection capabilities to list all the objects
+MyNameIsEgg: yes
+MyNameIsEgg: exactly ✅
+InSync: im curious is it called reflection in lua?
+MyNameIsEgg: i'll bring them to me
+MyNameIsEgg: reflectionservice yes
+InSync: oh wow
+InSync: thats cool
+MyNameIsEgg: game:GetService("ReflectionService")
+MyNameIsEgg: why is it called that
+InSync: if you create an object which is based on a class, reflection is the object's capability to understand about its class
+InSync: Reflecting upon itsellf
+InSync: thigns like
+InSync: object.reflect().listmymethods()
+InSync: and will return all of its methods
+MyNameIsEgg: OhhhhHHh
+MyNameIsEgg: that makes sense
+MyNameIsEgg: 🧠
+InSync: dhruv massive news for the unemployed
+InSync: roblox is working on rolling out a version that runs directly on the browser using WebAssembly
+MyNameIsEgg: 😮
+MyNameIsEgg: they are encouraging students playing roblox
+InSync: exactly
+MyNameIsEgg: nvm gotta get blocked in 0.1 seconds anyway
+InSync: Proxies beta
+MyNameIsEgg: 😭
+MyNameIsEgg: OHHH U RIGHT
+InSync: Speaking of web assembly
+MyNameIsEgg: OHHHHhhhh
+InSync: Its wayy cooler but stupid 20 mb limit
+MyNameIsEgg: 😭
+MyNameIsEgg: fr
+InSync: There are levels to larping
+InSync: and then there's this
+MyNameIsEgg: Who that 😭 🙏
+MyNameIsEgg: roblox game accessor 9000 deluxe edition
+InSync: exploits?
+MyNameIsEgg: yes
+MyNameIsEgg: sorry
+MyNameIsEgg: roblox game accessor 9000 deluxe edition pro max
+InSync: woah
+InSync: thats a lot of me hung
+InSync: menuing
+MyNameIsEgg: Indeed
+MyNameIsEgg: Now I shall test in an actual game
+InSync: Gl
+MyNameIsEgg: thank u
+InSync: dhruv when’s the last time u talked to ur prents
+InSync: have u been exploiting on roblox all day
+MyNameIsEgg: yesterday
+MyNameIsEgg: JKJK
+InSync: 💀
+InSync: 😭
+MyNameIsEgg: LMFAO
+InSync: my prents lwk crash out cuz i was coding all day like a code monkey
+MyNameIsEgg: code monkey good
+MyNameIsEgg: me when the first line of my script doesn't work because the developer renamed game.localplayers to some random crap
+MyNameIsEgg: gotta fix that ig
+InSync: 😭 😭 😭
+MyNameIsEgg: 😭
+MyNameIsEgg: i hope this work now
+MyNameIsEgg: frick
+InSync: bug sim
+MyNameIsEgg: yes
+MyNameIsEgg: why it not work anywhere
+InSync: 😭 😭
+MyNameIsEgg: it is giving me nothing 💀 🙏
+MyNameIsEgg: "hold on a sec" 😭
+MyNameIsEgg: bro what
+MyNameIsEgg: they put their workspace in game.getservice 💀
+MyNameIsEgg: holy craps
+InSync: 😭 😭
+MyNameIsEgg: me when i forget i can teleport
+MyNameIsEgg: WAIT
+MyNameIsEgg: I HAVE COPY TOOLS
+MyNameIsEgg: yo
+InSync: Ayo
+InSync: oo
+InSync: teleporting
+MyNameIsEgg: does every game use game:getservice("workspace")?
+MyNameIsEgg: we find out
+InSync: idk
+InSync: wait yes
+InSync: workspace is a thing in roblox studio u grab
+MyNameIsEgg: ah
+MyNameIsEgg: indeed it is true
+MyNameIsEgg: 😭
+InSync: what is this game 😭 😭
+MyNameIsEgg: I may be the idiot
+MyNameIsEgg: LOL
+InSync: tap 5 times for aura
+MyNameIsEgg: 😂
+InSync: there is an iPAD kid on this as we speak
+InSync: Fym floating point exception bro 💀
+InSync: Man i love c++
+MyNameIsEgg: Wow you already added supernovae?? 😮
+InSync: yea
+MyNameIsEgg: 😂
+InSync: only took 6 hours
+MyNameIsEgg: https://auth.platorelay.com/a?d=15zaGc322U3SroJ0zqL4aEg6lAcDF97gZogmZZJB5Cou70zdqB0fiFg4iyqvFlsfouk4lfMXLZMaAF0dN9JmceJH0ydFTEX1NlimYJaKE205q4UOmU1mkD6RmOJbLZWcmkq5K6fNB0uj2cCFatRtIsSf6ULh091CBcIKUpZcUH8BGuy29AChHRpHKURbX7qhn5gA5BZ349sVjKKaqGEEghwitRmtiwrkpvvipXghiXXyJkO3JtpUHSUwKzyQwUmqG0Nll4KNGOJSuhq3dfUyquTygyEQZmLlCsEs7Ce46EDSSqJyNT0HDyBNvg6seUbfJu3sF7aRcGMzOsuV6Z625aHG2zW3OfMOVwPDsBNWvALT7vnVk0sQWj7N0Al9k1WdbMS7JXOdohQSBrggnjpUIqKYItuViHCoM3JSVKSspW21bFBwAp8yLb3I1u77wr7HnA2uDfzt9oXNgyVbDYsSV7LlZ3qYoRRGviJtbB3rWnftANK2ETF
+MyNameIsEgg: dont mind
+InSync: My dumbass almost clicked it before neuron activation reminded me you are still doing roblox hacks 😭
+MyNameIsEgg: LMAO
+MyNameIsEgg: the viruses on my computer are competing for space
+MyNameIsEgg: long ahh survey bro
+MyNameIsEgg: 50 redirects
+InSync: call?
+MyNameIsEgg: outside rn
+MyNameIsEgg: but im siting ona bench
+InSync: oh lol
+MyNameIsEgg: and i cant be slacking
+InSync: so ur roblox exploiting over cellular 😭
+MyNameIsEgg: there shalln't be a single moment where I'm not hacking
+MyNameIsEgg: indeed
+InSync: https://klipy.com/gifs/100-256
+InSync: sometimes i dream of saving the world ahh
+MyNameIsEgg: FREE_98f027bfa9c717e3ded131edcef80573
+InSync: omg 😭
+MyNameIsEgg: https://klipy.com/gifs/man-looking-through-magnifying-glass
+InSync: doing surveys in public to get exploit engine keys im crine 😭
+MyNameIsEgg: LOL
+MyNameIsEgg: and im exploiting in legends of speed
+MyNameIsEgg: 🤑
+MyNameIsEgg: bluestacks doesn't work over cellular
+MyNameIsEgg: painfully slow 💔
+InSync: i guess bro
+MyNameIsEgg: WHAT
+MyNameIsEgg: IS THAT FR??
+MyNameIsEgg: damn adding textures gives it a whole other vibe
+MyNameIsEgg: insane
+MyNameIsEgg: even without crazy shaders
+InSync: This has 0 shaders or lighting effects
+MyNameIsEgg: sorry meant textures
+MyNameIsEgg: 😭
+InSync: yea
+MyNameIsEgg: FREE_79b9017552ae2ffbe677e8343523ecb9
+MyNameIsEgg: I can't put down the cup
+InSync: addiction 💀
+InSync: dont let it get in the way of your studies
+MyNameIsEgg: I'd uninstall roblox 😭
+MyNameIsEgg: who is clicking allow 😂 ✌️
+MyNameIsEgg: "Can I rob u pls" ahh
+InSync: I’m being watched, today i triggered another antivirus alert accidentally
+InSync: I’m mad paranoid
+InSync: i sent an email explaining to no response
+InSync: also do the reading today
+MyNameIsEgg: wut antiviru
+MyNameIsEgg: havent done it yet
+InSync: did i ever tell u about being pulled out by IT???
+MyNameIsEgg: yes
+InSync: yea that was caused by an antivirus alert
+MyNameIsEgg: 💀 😭
+InSync: when the lgbtq and the christian nationalist kid start typing at the same time 💀
+InSync: https://klipy.com/gifs/michael-jackson-comendo-picoca-1
+MyNameIsEgg: 😭 😭 😭
+MyNameIsEgg: https://klipy.com/gifs/gojo-satoru-sukuna-1
+InSync: andrew awful quiet today 💀
+MyNameIsEgg: why?
+InSync: Slam dunk
+InSync: Democrats turned texas 🤠 🔫 blue somehow
+MyNameIsEgg: 😱
+MyNameIsEgg: LOL
+MyNameIsEgg: dayum
+MyNameIsEgg: this chapter is an emotional roller coaster
+MyNameIsEgg: dude that jaw twitching muscle description made me feel weird 😭
+MyNameIsEgg: def going to be a question tmr
+MyNameIsEgg: here is my guess so far :
+MyNameIsEgg: Him not having his jaw symbolizes his inability to express his words and have them heard
+MyNameIsEgg: Jason dreams it because he regrets not responding to Jun's letters, believing that Jun must've felt unheard and miserable
+MyNameIsEgg: This is supported by him writing gibberish onto the papers; he spends his time writing letters which Jason never reads or takes time to understand
+MyNameIsEgg: These events emphasize Jason's idea that he could've prevented Jun's death or at the very least helped him if he had just taken the time to read his letters
+MyNameIsEgg: https://klipy.com/gifs/tesla-and-einstein-luma-ai
+MyNameIsEgg: Yeah I'm locked in
+MyNameIsEgg: too bad I'm not taking any notes (yet)
+InSync: dude thought he was in an edit 😭
+MyNameIsEgg: who is that 😭
+MyNameIsEgg: idk how i havent gotten banned yet
+InSync: tamim lol
+MyNameIsEgg: OH
+MyNameIsEgg: how did bro get banned
+MyNameIsEgg: bro this part was lowkey funny btw
+MyNameIsEgg: he didn't get his letters back tho 😂
+InSync: Reading today ws hella fun
+InSync: bro did allat just to realize his cousin wanted to read and smoke weed instead of live a real life 😭 😭 😭
+InSync: #ripbozo
+InSync: Something he sent 2 years ago
+MyNameIsEgg: WHAT
+MyNameIsEgg: 💀
+MyNameIsEgg: fr bro 😭
+MyNameIsEgg: FREE_6c1deb915a8699ac9055cb7a89bba63a
+InSync: Oml
+MyNameIsEgg: LOL
+MyNameIsEgg: I have a streak to run bro
+InSync: https://klipy.com/gifs/the-cup-dave-blunts-1
+MyNameIsEgg: HAHAHAHAAHAHAH
+InSync: “it” is an infant child
+MyNameIsEgg: 💀
+MyNameIsEgg: 😭
+MyNameIsEgg: ranting about ela because I can't sleep 🤧
+MyNameIsEgg: today felt very uncomfortable
+MyNameIsEgg: I did not enjoy it
+MyNameIsEgg: Listening and being part of it felt weird
+MyNameIsEgg: not a strong feeling of "ew" but more like a lingering feeling of me no like
+MyNameIsEgg: Why argue about what you don't believe
+MyNameIsEgg: We all had to choose something to argue for because it was the task assigned, but if you didn't truly believe what you said how was it beneficial to your understanding of what the world should be like?
+MyNameIsEgg: It was odd because all of the answers were sort of right in a way which you could argue about it
+MyNameIsEgg: but it all felt so superficial and sort of fake
+MyNameIsEgg: and yet almost everyone wanted to participate because we saw mx barr writing something onto the computer 😭
+MyNameIsEgg: honestly not a huge problem at all but just something to think about
+MyNameIsEgg: oh why did it split my message
+MyNameIsEgg: if you can't speak for something you side with off the top of your head, how well do you truly know it?
+MyNameIsEgg: if you're spending time thinking of what to say instead of listening to and digesting other people's arguments, what are you really gaining from the debate?
+MyNameIsEgg: different from a debate from last year cuz last year there was so much more progression in the conversation
+MyNameIsEgg: i swear everyone yesterday was just repeating the same thing over and over 😭
+MyNameIsEgg: but it's lowkey fair since the topic was so unusual and there wasn't much room to stretch it
+MyNameIsEgg: at the same time i do hope we revisit this debate or do future debates
+MyNameIsEgg: cuz its a highly engaging experience, but it has more potential ykyk
+InSync: <@979145365410439198> <@979145365410439198> <@979145365410439198>
+InSync: Martin's going to harker??????
+InSync: I guess bro
+InSync: Yea
+InSync: Nah xe were just grading
+InSync: thats why xe hired carter lo
+InSync: isn't that the entire point of speech and debate club lmao
+InSync: they debate for the love of the game
+InSync: rather than cuz they believe in said opinion
+InSync: yea
+InSync: Yea the thing is most people were unprepared and there wasn't any moving forward intelectualism in the debate
+InSync: just 33 confused english students 😭
+InSync: see another thing is
+InSync: sometimes knowing how to debate even if you don't believe in it is a good skill to have
+InSync: it builds your capability for a, "more meaningful", conversation in the future
+MyNameIsEgg: is that a diff hs?
+MyNameIsEgg: everything else makes sense but it didn't feel like there was any listening yk
+MyNameIsEgg: it was more like waiting to talk
+InSync: bro in precalc we just now are learning rational root theorem
+InSync: svhs math 3 overprepared us fr
+InSync: ms mukund is teaching us synthetic division rn
+InSync: 😭
+MyNameIsEgg: RRT in precalc 😂 ✌️
+MyNameIsEgg: BRO BRO
+MyNameIsEgg: <@848254459409596496>
+MyNameIsEgg: DID YOU READ THE CHAPTER
+InSync: ?
+MyNameIsEgg: pages after 201
+MyNameIsEgg: did u read them
+InSync: No
+MyNameIsEgg: bro 😭
+MyNameIsEgg: it's actually insane
+InSync: I’m a good boy
+InSync: I don’t read ahead
+MyNameIsEgg: well I'm a not good boy
+InSync: pause 😭😭
+MyNameIsEgg: https://klipy.com/gifs/ahh-dance-1
+MyNameIsEgg: 😭
+MyNameIsEgg: LOL
+MyNameIsEgg: it's sad
+MyNameIsEgg: like
+MyNameIsEgg: not like sad event but
+MyNameIsEgg: just what they're talking about is genuinely sad and lowkey messed up
+MyNameIsEgg: read it and twisted my stomach 💀
+MyNameIsEgg: BUT AT THE SAME TIME
+MyNameIsEgg: It's actually so diabolical bro 😭
+InSync: Ig
+InSync: calculator mog?
+MyNameIsEgg: Absolutely mogged
+MyNameIsEgg: not gonna say it'll be worth reading if u read it now but when you do read it you might make some funny faces
+InSync: Hmm
+InSync: Ok…
+InSync: I’ll try
+MyNameIsEgg: ur gonna read it now?
+InSync: yea
+MyNameIsEgg: okay okay 😭
+MyNameIsEgg: 🙏
+MyNameIsEgg: Tell me when u find the part
+MyNameIsEgg: u won't have to go further than 220
+InSync: Yea ok so she was sold into slavery, saved by tita chato, started "working" only to get SA'd, too afraid to call tita chato, ends up talking to jun by mistake, moves to slums, jun helps her, and now jun helps her and she falls in love with him
+InSync: average anime plot 💀
+InSync: age gap?????
+MyNameIsEgg: Yes bro 😭
+MyNameIsEgg: where is my book
+InSync: Yea i read this
+InSync: Where'd the kid come from then 💀  (wait im still reading dont)
+MyNameIsEgg: Okay okay lol
+InSync: Lmao jun left her
+InSync: 💀
+MyNameIsEgg: FR
+MyNameIsEgg: How is bro reading so fast
+MyNameIsEgg: I was reading at like 1 page per 2 mins
+MyNameIsEgg: 😭
+InSync: No i was at the part where she said \
+InSync: Wala
+MyNameIsEgg: Wala
+InSync: aw
+MyNameIsEgg: 🙏
+MyNameIsEgg: Fr
+MyNameIsEgg: Why Jun leave like that
+InSync: prob cuz he did drugs my prediction
+InSync: my guess in that 1 year between 2 year leave
+InSync: he did drug
+MyNameIsEgg: but they say he no did drugs
+InSync: he hid it from her
+InSync: he lied to Tita chato about going to library
+InSync: he lies to love interest about not doing drugs
+MyNameIsEgg: 👀
+MyNameIsEgg: https://klipy.com/gifs/red-hearing-peak
+InSync: notification sounds.wav
+MyNameIsEgg: LMAO
+InSync: tamim and martin met up to CAD the axe 😭
+InSync: I guess bro 💀
+InSync: They took turns
+MyNameIsEgg: 💀
+MyNameIsEgg: Is that martin's house 😭
+MyNameIsEgg: also
+MyNameIsEgg: FREE_43e0cd2c50d3a236a8dfb355a6095c3d
+InSync: ye
+InSync: 😭 😭 😭
+MyNameIsEgg: wait one sec
+InSync: moon accelerating towards earth
+MyNameIsEgg: OOO
+MyNameIsEgg: https://www.youtube.com/shorts/9jdnACXiq38
+InSync: isnt this ancient
+MyNameIsEgg: hi
+MyNameIsEgg: how u awake
+InSync: family argue
+InSync: why u invis?
+MyNameIsEgg: sorry i fell asleep afer that 😭
+InSync: 😂
+MyNameIsEgg: another monday 😔
+InSync: fr
+InSync: https://c.org/tBv2BbmnwZ
+InSync: sounds like ms perkins to me 💀
+MyNameIsEgg: every teacher 😭
+InSync: 90 signatures
+MyNameIsEgg: what is that
+InSync: yo dhruv
+InSync: robotics got another 6.5k
+InSync: we have a grand total of $16,250
+MyNameIsEgg: ohhh
+MyNameIsEgg: 🥳 🥳 🥳
+InSync: im hella proud
+InSync: i wrote the nasa grant essay
+MyNameIsEgg: heh
+InSync: write a good essay for mx barr ❌ 
+write essay for nasa money ✅
+MyNameIsEgg: e1a impossible
+InSync: no friends no job nothing coming for bro
+InSync: dudes a bum 💀
+MyNameIsEgg: why did bro skip over his parents
+InSync: dudes sorry ahh had to write an apology email 😭
+MyNameIsEgg: LOL
+MyNameIsEgg: https://www.youtube.com/shorts/pwikUssopSU
+InSync: Dhruv yk that feeling when you consume 1 cookie and 2 minutes later you realize u ate 500 calories of cookie total 😅
+InSync: *554 calories
+InSync: how do i burn those calories asap parents want to eat dinner in 85 minutes
+MyNameIsEgg: no eat tomorrow
+MyNameIsEgg: sleep without blanket
+MyNameIsEgg: drink ton of water and force throw up
+MyNameIsEgg: or you could
+MyNameIsEgg: exercise 😬
+InSync: eating disorder vs exercise 😬
+MyNameIsEgg: fr
+MyNameIsEgg: one is reliable and the other one isn't
+InSync: Wdym by that 💀
+MyNameIsEgg: certain people in precalc https://youtube.com/shorts/IIgC6KpiQd8?si=SBf8mqiRz8Bl_Yyx
+InSync: kid i sit next to was on pump.fun and axiom in class 😭 😭 😭
+MyNameIsEgg: pump.fun?? 😭
+MyNameIsEgg: mmmm
+InSync: it was doing that autonomously btw
+InSync: with no gps
+MyNameIsEgg: i bet i could drive it better
+InSync: from 50 feet away with no cameras?
+InSync: no
+MyNameIsEgg: Yes
+MyNameIsEgg: brb showering
+InSync: hoes before bros be like 💀
+MyNameIsEgg: bro😭 😭 😭
+MyNameIsEgg: talking bout sum i care about jun
+InSync: Fr
+InSync: on sm bs fr
+InSync: YO PAUSE 💀
+InSync: Incest
+InSync: tf
+InSync: What does bro mean by that
+MyNameIsEgg: Yo 😭
+MyNameIsEgg: bro btw
+MyNameIsEgg: his hair lowkey looks like light yagami's
+MyNameIsEgg: hol up
+MyNameIsEgg: deathnote reference?
+MyNameIsEgg: bro I swear the test at the end of the book better not ask me sumthing stupid like "What was the name of Jun's website?"
+MyNameIsEgg: I can already feel it 😭
+MyNameIsEgg: ASMR video creators cannot be human bro
+MyNameIsEgg: https://www.youtube.com/watch?v=LZh4ioW31J8
+MyNameIsEgg: can this be considered a job 😭
+InSync: omg 😭
+InSync: there is no test it’s an essay
+InSync: if u do it for a living ig
+InSync: LMAOOO
+InSync: https://klipy.com/gifs/packwatch-ripbozo-1
+InSync: Dude was in fact, a degenerate drug using bum
+InSync: and was pushin that on the streets too
+InSync: W vigilante
+InSync: kerbal space program
+MyNameIsEgg: wgere is the moon
+InSync: out of frame to the right
+MyNameIsEgg: show show
+InSync: kerbal space program irl
+InSync: bro i’m in a group chat with a bunch of ppl from the bay everyone’s getting doxxed it’s halarious
+MyNameIsEgg: show
+MyNameIsEgg: 💀
+InSync: It’s hella funny someone pulled out his ip then(guy who sent message)
+MyNameIsEgg: bro did a horrible job at censoring 😭
+MyNameIsEgg: LOL
+MyNameIsEgg: 💀 😭
+MyNameIsEgg: 💀 💀 💀 💀 💀 💀 💀
+InSync: Bro stupid santa clara county health sent me a letter saying i gotta pee and poop in a cup for a week
+InSync: And i’m required by law to do it cuz i’m a minor and had typhoid fever
+InSync: how is this constitutional
+InSync: peak entertainment 😭
+MyNameIsEgg: 💀 💀 💀
+MyNameIsEgg: yo 😭
+MyNameIsEgg: so then u lowkey artificially synthesize it to one-up them
+InSync: so you lwk get cps sent to your door and get kicked out of all schools in california
+MyNameIsEgg: 💀 😭 😭
+MyNameIsEgg: Tell Mx. Barr about this one
+MyNameIsEgg: Xe (maybe) will find it funny
+InSync: government overreach by a Marxist authoritarian state
+MyNameIsEgg: Yes
+InSync: Full name and profile picture
+MyNameIsEgg: 💀 💀 💀
+MyNameIsEgg: 💀
+MyNameIsEgg: ahsan
+MyNameIsEgg: did u see my fumble in the public server
+InSync: ?
+MyNameIsEgg: e1a gc
+InSync: nah i haven't checked that
+MyNameIsEgg: o ok lol
+InSync: omg did u say she
+InSync: wait i saw this notification like 5 years ago and i just sighed
+MyNameIsEgg: yes bro 😭
+InSync: i never read the chat lol i just clicked mark as read
+MyNameIsEgg: aergh
+MyNameIsEgg: holy fumble
+InSync: digital footprint gng
+MyNameIsEgg: its almost been a whole semester 😭
+InSync: nah ur fine there are some people who still can't even do it irl
+MyNameIsEgg: 💀
+MyNameIsEgg: 🙏
+MyNameIsEgg: Is okay
+InSync: yea nobody gaf
+MyNameIsEgg: It shalln't happen again
+MyNameIsEgg: yes
+InSync: dhruv
+InSync: why is the library in mx barr's room checkout sheet "miss barr"
+MyNameIsEgg: ahsan
+InSync: did the library misgender or
+MyNameIsEgg: i think xe changed xyr pronouns after that
+InSync: is it mx barr's lawyer sister
+InSync: xyr
+InSync: yea my guess
+MyNameIsEgg: yes
+InSync: xe/xem/xyr/xyrs/xyrself i think
+MyNameIsEgg: 5
+InSync: xemself
+MyNameIsEgg: ohhhh
+InSync: must have been atleast 4+ years since none of the seniors know
+MyNameIsEgg: o ye
+MyNameIsEgg: the paper is from 2016 right?
+InSync: ?
+MyNameIsEgg: the library paper
+InSync: no like what makes you say its 2016
+MyNameIsEgg: the paper said it i think
+InSync: papa would die if he saw the state of Japan rn
+MyNameIsEgg: konichiwa
+MyNameIsEgg: https://klipy.com/gifs/osaka-spin-3
+InSync: sayonara
+InSync: dude its 3 degrees celsius and somehow people r in shorts and skirts
+InSync: i’m wearing two jackets
+InSync: and still cold
+MyNameIsEgg: skirts in 3 degree weather is insane
+InSync: most people in puffer jackets tho
+InSync: also white tourists r funny
+InSync: japan glazers
+MyNameIsEgg: How is Japan?
+MyNameIsEgg: are ur footsteps electricity yet?
+InSync: culturally interesting but society here is questionable
+InSync: Old uncs sprinting to the train station
+InSync: The food and transit is really good
+InSync: A lot of the buildings are cool too
+InSync: Tho they lwk look like, anywhere in asia
+MyNameIsEgg: ooo
+MyNameIsEgg: kawaii desu
+InSync: Bad electrical, india ❌ 
+bad electrical, Japan 🌷
+MyNameIsEgg: Fr
+InSync: Hypercapitalism but kawaii
+InSync: Influencers be doing so much PR work
+MyNameIsEgg: No bro look at the japanese symbols it clearly makes it better electricity
+MyNameIsEgg: Electricity so good it comes straight outta ur feet
+InSync: People wear masks here not for health but because if ur sick ur employer gonna kill u
+MyNameIsEgg: 💀
+MyNameIsEgg: work oriented
+InSync: Old people ride bikes cuz they can’t afford cars not for fun
+InSync: Influencers wouldnt get it
+MyNameIsEgg: 😭
+InSync: people here aren’t fit cuz culture makes them ride bikes they’re fit because they need it to survive
+InSync: There are also like 0 kids even in the weekend at all like u see 5 people max
+MyNameIsEgg: Where are all the anime plots 😢
+InSync: Also its crazy pedophelic for anime to depict schoolchildren since those kids exist irl
+InSync: u can see them in uniforms on train stations
+InSync: Like its insane because there is actually a pedophile issue in this country
+MyNameIsEgg: 💀 💀 💀 💀 💀 💀
+MyNameIsEgg: Someone invite JDion to japan
+MyNameIsEgg: wait no he doesn't have any law help
+InSync: No its funny cuz on twitter he got in trouble with the shota mafia
+InSync: they were doxxing him for calling loli pedophilic
+MyNameIsEgg: Doxxing? 💀
+InSync: who is wearing shirt on the bottom left
+InSync: like why would you even manufacture rs
+MyNameIsEgg: 💀
+MyNameIsEgg: WAIT
+MyNameIsEgg: I'VE SEENA DUDE WEAR THAT BEFORE
+MyNameIsEgg: IN PUBLIC
+MyNameIsEgg: it was atttt
+MyNameIsEgg: uhhhhh
+InSync: 💀 💀
+MyNameIsEgg: crap whats the place called
+MyNameIsEgg: UNIVERSAL STUDIOS
+MyNameIsEgg: YEAH
+InSync: Dude i saw someone with a shirt which just had an underwear less person on the back for everyone to see
+InSync: 😭 😭 😭 😭 😭
+MyNameIsEgg: 💀
+InSync: family friendly location
+MyNameIsEgg: roblox ahh shirt
+MyNameIsEgg: Ahsan
+InSync: fr
+InSync: npcs
+MyNameIsEgg: What do you think Mx. Barr thinks of South Park?
+InSync: It’s a liberal show
+InSync: It makes fun of stereotypes
+InSync: but
+InSync: it also uses the r word a lot
+InSync: and makes jokes of sensitive topics
+InSync: it’s funny tho i watch it
+MyNameIsEgg: 👀
+MyNameIsEgg: bro
+InSync: and it is overall left leaning
+MyNameIsEgg: i spat my toothpaste
+MyNameIsEgg: on my befd
+InSync: Ayo 💀 💀
+InSync: isnt it 2am in cali
+MyNameIsEgg: ok back
+MyNameIsEgg: indeed
+MyNameIsEgg: i am packing for a trip tmr
+MyNameIsEgg: at 8 am
+InSync: where
+MyNameIsEgg: to frezno
+MyNameIsEgg: marching band
+InSync: lol
+MyNameIsEgg: will be fun tho
+MyNameIsEgg: i hope
+InSync: dudes working 996 schedule
+MyNameIsEgg: 😭
+InSync: 9am to 9pm 6 days a week
+MyNameIsEgg: we are staying until sunday night
+InSync: china method
+MyNameIsEgg: YES
+MyNameIsEgg: well
+MyNameIsEgg: 3–4 days a week
+MyNameIsEgg: ahsan
+InSync: Robotics is evolving into 996
+MyNameIsEgg: u may be cooked for QE
+InSync: Our meetings go to 9pm almost sometimes
+MyNameIsEgg: what is 996
+InSync: Why so
+MyNameIsEgg: It was lowkey hard
+InSync: 9am 9pm 6 days week
+InSync: Yea expected
+MyNameIsEgg: 💀
+MyNameIsEgg: and she said
+InSync: ?
+MyNameIsEgg: she as in my friend
+MyNameIsEgg: my friend said
+MyNameIsEgg: uh
+MyNameIsEgg: my friend said that it was hard
+MyNameIsEgg: unrelated tho
+MyNameIsEgg: BUT
+MyNameIsEgg: XE SAID
+MyNameIsEgg: —Mx. Barr said
+MyNameIsEgg: those who didn't take it yesterday will have a harder one when they make it up
+InSync: lol
+MyNameIsEgg: 😬
+InSync: How was the lettering project
+MyNameIsEgg: My hands were shaking by the end of it
+MyNameIsEgg: BROOOOO
+MyNameIsEgg: OMG
+MyNameIsEgg: I FEEL LIKE MX. BARR MAY SECRETLY HATE ME
+MyNameIsEgg: 😔
+InSync: 💀
+MyNameIsEgg: I kid u not
+MyNameIsEgg: I saw my grade on it in 1st period
+MyNameIsEgg: suddenly i felt super sick
+InSync: 💀 💀 💀
+MyNameIsEgg: i asked my teacher
+MyNameIsEgg: can i go outside to get water
+MyNameIsEgg: the very second i stepped outside the classroom i started crying
+MyNameIsEgg: 😭 😭 😭
+InSync: Dang
+MyNameIsEgg: argh
+InSync: what happened?
+MyNameIsEgg: yes bro
+MyNameIsEgg: 18/20 🥲
+InSync: Not bad vro 💀 💀 💀
+InSync: That’s fine
+MyNameIsEgg: Nonono
+MyNameIsEgg: But the thing is
+MyNameIsEgg: everyone else
+MyNameIsEgg: got 20/20
+MyNameIsEgg: the reason i lost 2 points
+InSync: Oh shit 💀
+MyNameIsEgg: look look
+MyNameIsEgg: can u tell me what is wrong with it?
+InSync: color?
+MyNameIsEgg: what about the color?
+InSync: too light ig?
+MyNameIsEgg: yes
+MyNameIsEgg: 🥲
+MyNameIsEgg: brurururu
+InSync: What was the presentation itself like
+MyNameIsEgg: I always color things liek that tho
+MyNameIsEgg: hgrghh
+InSync: Mr mupas
+MyNameIsEgg: the presentation was easy
+MyNameIsEgg: Yes
+MyNameIsEgg: I never color dark lines
+InSync: Like how long
+MyNameIsEgg: because it looks unpleasant
+MyNameIsEgg: 20–30 seconds
+MyNameIsEgg: it was very light
+MyNameIsEgg: hahdhshfhdsf
+MyNameIsEgg: I hate english with every piece of my soul
+InSync: Bro i have:
+ > math test
+> bio test
+> english presentation 
+> english QE
+> and projects 💀
+MyNameIsEgg: the very moment I start to think I'm starting to like it, my grade bites me
+InSync: Btw did mx barr ask or anything
+MyNameIsEgg: no
+InSync: Yea fr same here
+MyNameIsEgg: holy craps
+MyNameIsEgg: Wait i gotta sleep
+MyNameIsEgg: parents r mad lol
+InSync: So like my sickness is still real
+MyNameIsEgg: n gotta wake up at 7 tmr
+InSync: lol
+MyNameIsEgg: gn 🌊
+MyNameIsEgg: yes
+MyNameIsEgg: ✅
+InSync: soccer CANNOT be this serious 😭 😭
+InSync: Government building btw
+MyNameIsEgg: LOL
+MyNameIsEgg: is that japan
+MyNameIsEgg: bluelock reference
+InSync: there is exactly 1 11th grader at cal hills above average
+MyNameIsEgg: 😭
+MyNameIsEgg: ahsan when u coming back?
+InSync: sat
+MyNameIsEgg: wanna play mc?
+InSync: xue hua piao piao
+InSync: Wanabe zoro infront of my image smh
+MyNameIsEgg: LMFAO
+MyNameIsEgg: Wo yao bing chilling 😔
+InSync: white mfs come here and act like they’re japanese samurai and geishas it’s hilarious
+InSync: They be taking pictures at buddhist temples too 😭 😭
+MyNameIsEgg: they all trynna be like me smh
+MyNameIsEgg: Gei wo, wo yao chi bing chilling
+InSync: 😭 😭 😭
+MyNameIsEgg: Im 50% chinese
+InSync: spent 1k usd on the train im rich
+MyNameIsEgg: Yen 😭
+InSync: nu uh
+InSync: It’s pouring rain rn and somehow some people are wearing miniskirts
+InSync: It was hurricane level
+InSync: the wind was so strong u can’t walk forward
+MyNameIsEgg: Kawaii desu
+InSync: And we were hiking up a mountain too
+InSync: Through a forest
+InSync: 💀
+InSync: either way i did it with no umbrella
+InSync: is that aura
+MyNameIsEgg: maximum aura
+InSync: fever aura
+InSync: 1 degree celsius on thursday
+MyNameIsEgg: 😭
+MyNameIsEgg: almost as cold as fresno
+MyNameIsEgg: o
+InSync: exit 8 roblox game
+InSync: u missed reference smh
+MyNameIsEgg: Wait wut
+MyNameIsEgg: I don't get it lol
+InSync: https://www.roblox.com/games/16894230496/The-Exit-8
+MyNameIsEgg: What 😭
+MyNameIsEgg: We never played this
+InSync: Dang i’m more unemployed than you
+MyNameIsEgg: LOL
+InSync: wya rn
+MyNameIsEgg: home
+InSync: another grant 🤑 🤑 🤑 🤑
+MyNameIsEgg: 🤑
+MyNameIsEgg: bro ahsan
+MyNameIsEgg: we gotta play realistic winter survival mod in minecraft
+InSync: RLCraft?
+MyNameIsEgg: 😭
+MyNameIsEgg: Yes we must do it
+MyNameIsEgg: it looks very hard but fun
+InSync: Nah i dont got times for games no more…
+InSync: winter arc
+MyNameIsEgg: what happened to the planet simulator 😭
+InSync: multitasking
+InSync: i got side quested
+MyNameIsEgg: ofc lol
+InSync: https://www.reddit.com/r/claude/comments/1y3v9qh/i_set_up_a_honeypot_for_ai_agents_a_bot_called/
+
+
+
+chinese wasting tokens for the love of the game
+MyNameIsEgg: people simulation
+InSync: n = 4390572116893044128617
+W = 12.4817
+
+the Hilbert-Sahur conjecture is false
+MyNameIsEgg: what the heckies
+MyNameIsEgg: <@848254459409596496>
+InSync: ?
+MyNameIsEgg: hop on mc
+MyNameIsEgg: 😭 🙏
+InSync: i’m leaving hotel rn
+MyNameIsEgg: 2 day phase
+MyNameIsEgg: oh
+InSync: cant
+InSync: i’m outside
+MyNameIsEgg: 🤧
+MyNameIsEgg: okay
+InSync: 99% of the day
+InSync: new york, Japan
+MyNameIsEgg: Woah what the heck thats trippy 😭
+MyNameIsEgg: 2 horizons
+InSync: what we do in ela
+InSync: highkey got sick 💀
+InSync: keyboard
+InSync: Dhruv one question about the quotation explication, are the questions directly tied to the quote or more generalized? Like is the question, what does this quote show about ... or What does it mean to be free kind athing
+MyNameIsEgg: fr? 😭
+MyNameIsEgg: its more like free ngl 💀
+InSync: yo dhruv you should totally download orbitalX 
+https://github.com/InSynchronous/OrbitalX/releases/tag/v1.00
+InSync: i have macos support now
+InSync: 💀 💀 💀 💀
+MyNameIsEgg: ooo is it the ksp thing?
+MyNameIsEgg: WHAT THE SHARTS 😭
+MyNameIsEgg: Bro i swear this guy needs a filter
+MyNameIsEgg: ahsan can we compare posters
+MyNameIsEgg: also I am nocturnal rn
+MyNameIsEgg: sleep as soon as I get back from school and my day starts at 12 AM
+InSync: 5am rn wht u doing
+MyNameIsEgg: music practice
+InSync: dhruv the entire internet is going to fall apart by saterday
+MyNameIsEgg: why?
+InSync: RSA and ECDSA got broken allegedly
+MyNameIsEgg: whats that?
+InSync: The NSA sent out an advisory today to move to post quantum encryption
+InSync: Encryption algorithms
+InSync: Every tech company on the planet submitted like a joint letter to
+InSync: saying to move away from RSA ECDSA
+InSync: And mathew prince CEO of cloudflare
+InSync: Said they were briefed about something
+InSync: He is one of the biggest ppl in tech
+InSync: And he never tweeted
+InSync: It’s so scary every company at the same time
+InSync: Said to do this
+MyNameIsEgg: the mortals 😭
+InSync: It’s GGS bro for all cryptocurrency if this is real
+MyNameIsEgg: 👀
+MyNameIsEgg: yk whats even scarier tho?
+InSync: ?
+MyNameIsEgg: posters due on friday 😰
+MyNameIsEgg: this like jay telling seth something important and seth talking about something totally insignificant 😭 😂
+InSync: 😭 😭 😭 😭
+InSync: Bro trillions of dollars may be wiped out
+InSync: millions of computers are possibly going to be hacked
+InSync: the entire internet may collapse if the algorithm got leaked
+MyNameIsEgg: that sounds not good
+MyNameIsEgg: bro is my attention span cooked?
+InSync: oh lmao i did this in class yesterday
+InSync: That's a really odd way to say that was your home town
+MyNameIsEgg: bro every ghost just clowns on him 😭
+InSync: I know bro
+MyNameIsEgg: lowkey feel bad for bro
+MyNameIsEgg: he's just a duck
+InSync: unc still got it 😭
+MyNameIsEgg: https://klipy.com/gifs/dive-into-money-money-bin
+InSync: Dude can name every jocund traveler by heart but is such a bum he reads alone at night in an abandoned school
+InSync: what a geek
+MyNameIsEgg: 😭 😭 😭
+InSync: dude watched 1 to many edits and realized he has to escape the matrix and get rich
+InSync: only to turn out girls don't like that 😭
+InSync: charles dickens was ahead of his time
+MyNameIsEgg: it's okay because he has a change of heart
+MyNameIsEgg: his heart will grow 10 times bigger
+InSync: 😭
+InSync: yea
+InSync: imagine cheating in minecraft so many times NOTCH himself won't respond to ur dms 😭
+MyNameIsEgg: 💀
+InSync: <@979145365410439198> tryna 1v1 me on a christmas carol practice?
+MyNameIsEgg: sure lol
+InSync: yo
+InSync: lets run 1v1s
+MyNameIsEgg: ok lets do it
+InSync: https://insynchronous.github.io/quizletbutfree/
+MyNameIsEgg: how to 1v1
+InSync: accept challenge
+MyNameIsEgg: 💀
+MyNameIsEgg: OH
+MyNameIsEgg: MULKYIPLE
+InSync: wait i got to go
+InSync: parents calling
+InSync: u win
+MyNameIsEgg: AYYYy
+InSync: i bought a drawing tablet btw
+InSync: its so trippy
+MyNameIsEgg: OHHHHhhhh
+MyNameIsEgg: NICEE
+InSync: the entire drawing pad is a cursor to both my monitors
+InSync: so if i click on the left it goes to left monitor leftmost point
+InSync: its so trippyu
+InSync: the entire screen is compacted onto the rectangle
+MyNameIsEgg: I like the ones that feel like paper
+InSync: no this is so i don't have to waste time looking down to copy math problems
+MyNameIsEgg: 😭
+InSync: goofy ahh handwriting
+InSync: hypothesis: stave 4 will be lightwork
+MyNameIsEgg: where did bro source these numbers
+InSync: website quizzes duh
+MyNameIsEgg: ohhhh
+InSync: bro the questions finna be like what color was tiny tims hat on the 67th minute of the night or something 💀
+MyNameIsEgg: LMFAOOO FRRR
+MyNameIsEgg: BRO I SWEAR
+MyNameIsEgg: there will be at 5 tiny tim questions
+MyNameIsEgg: What was the significance of Tiny Tim's quote, "God bless us all" in the story?
+InSync: watch all the words use the most insane vocab too for the love of the game
+MyNameIsEgg: 💔
+MyNameIsEgg: The unimperceivably evident yet naunced description of Tiny Tim in juxtaposition with the inexorable financial hardships that the Cratchits must unwillingly endeavor highlight Tiny Tim's long lasting positive impact on a society that undermines the importance of not choosing ignorance in the face of the adversities of human nature
+InSync: tiny tim aura
+MyNameIsEgg: bro is this peak thematic statement?
+InSync: hell naw
+MyNameIsEgg: going straight into the assignment spreadsheet fr
+InSync: <@979145365410439198> question, the quotation explication paper, is it like the practice paper's mx barr handed out
+MyNameIsEgg: yes
+InSync: 1 or 2 quotes
+MyNameIsEgg: Holy crap bro 😭
+MyNameIsEgg: and then i realized it got the wrong person
+MyNameIsEgg: decent
+MyNameIsEgg: locked in
+InSync: cool
+InSync: mogged (first time i took the main test btw, i did reread the book beforehand)
+InSync: holy shittings its 7:51 i gotta go bye
+InSync: <@979145365410439198> what cpu macbook pro do you have? 48gb ram right?
+MyNameIsEgg: false
+InSync: what's ur specs?
+MyNameIsEgg: 12 gb ram
+InSync: really?
+InSync: send ss
+MyNameIsEgg: yes
+MyNameIsEgg: ok
+MyNameIsEgg: 16
+InSync: what about chip?
+MyNameIsEgg: m2
+InSync: m2 base?
+InSync: or m2 pro/max
+MyNameIsEgg: max
+InSync: ssd?
+MyNameIsEgg: 😭
+InSync: Because i know ur lying
+InSync: M2 Max only sells with 32gb
+MyNameIsEgg: mine is special bro trust
+InSync: So stop larping being poor
+InSync: I'm buying a used m1 max 64gb
+MyNameIsEgg: OOO
+MyNameIsEgg: NICE
+InSync: its only 1.5k
+InSync: cuz its used
+InSync: ik u bought urs from apple EPP from ur dad
+InSync: no but really what're ur specs
+InSync: stop the lies
+MyNameIsEgg: m4max64gb
+InSync: Of course 💀
+InSync: have you tried running local ai on it 💀
+MyNameIsEgg: no 😭
+InSync: really?
+InSync: u have like 64gb unified ram
+InSync: you could run like qwen4-32b-a3b easily
+MyNameIsEgg: too much work
+InSync: how bro 💀
+InSync: its like 5 minutes
+MyNameIsEgg: also is past my bed time
+MyNameIsEgg: i must sleep
+InSync: what
+InSync: so you're asleep the entire day after school and then now have a bedtime
+InSync: right
+MyNameIsEgg: im nocturnal now
+InSync: unnocturnal urself
+MyNameIsEgg: no was at concert
+InSync: ic
+MyNameIsEgg: sleigh ride
+MyNameIsEgg: wanna see
+InSync: i was at someones house and they had a steinway piano
+InSync: did i get flexed on?
+MyNameIsEgg: oooo piano
+MyNameIsEgg: thoughts on ela quiz btw?
+InSync: I asked mx barr like many times about it in ethnic studies
+MyNameIsEgg: "Wrong class ahsan"
+InSync: I had test C and 90% of answers were A (or were partly A)
+InSync: Nope
+InSync: And I'm quite confident I did not get a 25% on the test of course
+MyNameIsEgg: BRO YES
+InSync: I asked Mx. Barr if xe scrambled it
+MyNameIsEgg: oh what was that u were saying in class
+InSync: Mx. Barr said yes, but when xe clarified xyr method, it was not involving the use of a true pseudorandom generation
+MyNameIsEgg: something about the format
+InSync: mx. barr, manually took google forms stuff, and put it onto a google doc, and scrambled it xemselves
+InSync: Now, its like, really odd however, that everyone who had test A had a quite scrambled answer sheet
+InSync: but B was mostly A's while C was almost ALL A
+MyNameIsEgg: i had this one
+MyNameIsEgg: mine looked like a singing person
+InSync: Sahare to the left of me had test A and person to the right of me had test B
+InSync: and i had test C
+InSync: i think it was row oriented or something
+MyNameIsEgg: ohhhh smart
+InSync: I'm not the only one at least, that saw an unnatural distrobution of answers
+InSync: Because Mx. Barr when I asked basically implied that "how can you be sure you got the correct answer"
+InSync: Which is like, not great to hear, because it implies I screwed up collosally, but everyone else also agrees with me that it was A
+MyNameIsEgg: impossible
+MyNameIsEgg: Mx barr tests are very
+MyNameIsEgg: tricky
+InSync: but 0% chance i got a 25%
+MyNameIsEgg: there is a better word to encapsulate the exact magnitude of it
+InSync: ugh this is what happens when u have non math background teachers
+MyNameIsEgg: yes
+MyNameIsEgg: 😭
+InSync: in ethnic studies try using the word permutation and see what happens
+InSync: u get slimed out
+MyNameIsEgg: why
+MyNameIsEgg: 💀
+InSync: don't even MENTION math infront of mx barr
+InSync: idk xe has some kind of ptsd
+MyNameIsEgg: LOL
+MyNameIsEgg: Ahsan
+InSync: ?
+MyNameIsEgg: may I please know
+MyNameIsEgg: how do u make the testing questions
+InSync: ai
+InSync: like i said irl
+InSync: and some i write myself
+MyNameIsEgg: yes but do u just feed the entire book
+MyNameIsEgg: and say
+MyNameIsEgg: make me 200 questions
+MyNameIsEgg: ?
+InSync: The book is about 100k context tokens
+InSync: and the ai i have access to has about 1m max
+InSync: so I can tell it to generate me json files
+MyNameIsEgg: why not chatgpt?
+InSync: on each stave
+InSync: won't fit in chatgpt and also the free models in chatgpt are dookie i have a paid ai subscription that gives me access to better ones
+MyNameIsEgg: ohhhhh
+InSync: i pay for this myself
+MyNameIsEgg: DAYUM
+InSync: 1.1 billion tokens so far
+MyNameIsEgg: how much is it
+InSync: 10 bucks a month starting but about 40 for go plus
+MyNameIsEgg: what are u planning to use 64 gb ram for?
+InSync: ai
+MyNameIsEgg: ooo
+InSync: and machine learning
+MyNameIsEgg: how good is it in conparison?
+InSync: i do a lot of stuff
+InSync: compared to what?
+InSync: your laptop? its about 1.7x faster
+MyNameIsEgg: the one ur using rn
+InSync: Like a 100x
+MyNameIsEgg: speed and efficiency
+MyNameIsEgg: FR??
+InSync: yea not even lying
+InSync: current laptop i have plugged into the monitors and stuff irl is
+InSync: intel i5-8205U, 8gb, 256 ssd
+InSync: dell inspiron 7373 1300
+InSync: which is an ANCIENT laptop
+InSync: which is quite slow
+InSync: even running linux
+InSync: and now i'm doing a lot of ML and simulation work
+InSync: it's no longer my shitty code that's slow
+InSync: its the laptop
+MyNameIsEgg: how is it faster than big ai tho
+InSync: no thats not the purpose
+InSync: say you need to train an ai model to pick up a cube or something
+InSync: wait i have examples
+MyNameIsEgg: ok
+MyNameIsEgg: showshow
+InSync: its no longer my computer that's slow
+InSync: this is using mujoco physics engine by google
+InSync: training the pytorch policy was so slow that i had to offload the task onto a vm in the cloud
+InSync: except that costs money
+InSync: and is a pain to do
+MyNameIsEgg: hmmmm
+MyNameIsEgg: how does using vm fix tho
+InSync: it's a server in the cloud with more ram and a bigger gpu
+InSync: its not a vm on MY computer, its a VM on google's computer
+MyNameIsEgg: ohh
+MyNameIsEgg: 😮
+InSync: see this was like the first ML policy i trained on it
+InSync: the AI i trained sees a 128x128 image, goes through a convolutional neural network, through a few dense layers, and then outputs motor joint velocities
+InSync: except it took 90 minutes to train this on the cloud (and 4 hours to train on the real laptop)
+MyNameIsEgg: wait sorry
+MyNameIsEgg: have class
+InSync: kk
+MyNameIsEgg: aee u in 2nd
+InSync: if i had a 64gb laptop m1 max it would take like 5 minutes

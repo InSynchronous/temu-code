@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "dispatch": {
+      "command": "/Users/aa103869/Documents/ahsan-clone/mcp_server/run.sh",
+      "env": {
+        "DISPATCH_URL": "http://127.0.0.1:8789"
+      }
+    }
+  }
+}

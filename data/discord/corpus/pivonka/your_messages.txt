@@ -1,0 +1,405 @@
+Hi
+yea
+corexy ahh
+just a pick and place but biology branded
+really
+gantry?
+dang
+like a rail that moves a rail type shi?
+ic
+The plates with the devices?
+Oh
+Let me see
+nile red videos tho
+he somehow does it
+damn
+makes sense
+it’s a lot of mark up in chemistry/lab sciences
+certifications tho?
+also the vacuum thing is patent pending apparently
+True but some companies do it regardless
+Uhhhhh
+yes but if we look at it— it can be a lawsuit sorta if u steal it
+but
+as long as we do the part that isnt patented
+we r good
+there’s a 18 month patent lag
+like to show up in databases
+Ok
+do we have specs for the vaccum (power, efficiency, suction data)
+Ok so it seals over the tubes and pulls a vaccum?
+Btw do we have access or data on the machine itself we’re modifying
+U said u had some cad
+the liquid handler has an impact on the vaccum?
+Is the liquid handle just the pipette array?
+Ok one thing
+this seems like the vaccum would need some filter
+so it doesn’t like die after a few uses and stuff
+and cuz it’s bio the parts have to be sterilized and peeped
+*prepped
+Including the machine ? i don’t think so right
+It’s not impossible but it would take work
+Yea poorly funded researchers
+They leech off of like university machines and leftover stuff from labspaces
+It takes like many people and money to iterate
+Ig
+Is it legal if we use the files(licensing)
+if the files are all rights reserved
+by default that means written perms
+ok so it’s just the vaccum thats the upgrade
+cuz “in addition” right?
+Mm ok i see
+genuinely just an array of pipette
+test tubes *
+But yea
+does it have a tool changer for picking up a liquid handler or sm?
+rn it’s a claw
+Ok well it’d be nice to have specs of the machine
+Hmm
+like know how much heat it has to do or shaking
+Thats the thing
+Making it from scratch is impossible if we use like real labor rates to pay us
+I see
+Ok ok
+But what if some parts are bespoke
+Oh ym we can find generics
+and mod the device to use those
+like software modding and some electrical
+thats possible
+Finding their supplier would be hard but would be easier
+They’re a company from taiwan
+Cuz then no adapter/electrical needed
+Yea we don’t want to waste time making adapter boards and stuff
+Uhh i’m chill with like 30% since u have got the lead
+Does the guy ur talking to have the machine
+The guy ur selling to
+The client
+Bet
+sure
+I’m outside rn so i’ll get it done when i get home
+Dang 15k for a shitty cnc printer machine
+Interesting
+Where does he acquire them so cheaply? refurb/used/scrapped?
+ah
+updates?
+aight
+We need to be certain we can deliver so we do need to come up with a price quote
+i can spin up some agents to do research
+i hit a 5h usage limit cuz i used it a lot today should renew 30m from now 💀
+open code
+nah
+Ok i used a shittyer alt account that has like 5 bucks of remaining credit and it foudn some info
+The parts right?
+let me pull it up
+ok so it seems that the agent's conclusion is that there are cheap clones of some of these modules
+but even things like pipettes are like 3-6k
+yea im sending the ai to find that out
+wait so the plan here is to provide a cheaper solution than the abbvie upgrade kit or wtv right
+*abnova
+yea because if he's loaded why can't he just buy the kit
+yes
+ok so the thing with clones is that they often are not compatible and need retrofitting
+but there are USED parts
+which are officially compatible
+and go for cheaper
+wait elaborate on this a little
+ok so the agent has found generic names for many parts im having it compile the aliexpress/b2b links
+im having it right now do dimension checks on the candidates just to get rid of obviously impossible parts
+Ohh wait i think I understand it now
+The upgrade kit might be for like just the flex or something
+the official upgrade kit uses a flex
+and the guy wants us to make it happen on an opentron ot-2
+no
+im running one last check to make sure this makes sense for an opentron ot-2 then ill send a csv
+actually maybe google sheets mcp makes sense for this
+alr it finished
+on it
+whats ur email
+sent
+im telling the agent to fix any links that are incomplete rn
+thermocyclers are crazy
+yea clearly because official parts are easily suyogbhandari09@gmail.com
+HOLY SHIT
+wait
+im dumb this includes
+duplicates
+these parts don't make sense ngl
+yea some of these links are fucked
+thats 25k
+already
+in two parts
+yea working on that pushing the changes to the sheet
+gotchu
+and for the other ones do like orange light orange yea i get the picture
+including robot ~80k
+yea idk man these companies don't put an upfront price on their webiste and make u email them for a quote
+so like
+this is a reconstructed price by buying all the individual components of the upgrade kit
+perhaps the upgrade kit gives you some discount
+but it wouldn't be like that significant
+at most 10%
+https://www.labx.com/item/opentrons-ot-2-liquid-handling-robot-with-p20-p300-p1000/scp-176950-5905102 0 waranty but its 4.5k
+yea its 5x cheaper
+yea just cosmetic wear
+exactly
+by that the clones?
+ohh ok
+k i setup subagents per group
+muse spark is really cheap
+dw its chill its like 2 bucks idrc
+yea i get it 100%
+yea same its still confusing
+btw r u dming him on facebook?
+ohh wait that makes sense
+i knew the ui looked familiar
+oh lol
+theil fellowship?
+yea 15k is an insane lowball and its unclear if he wants us to just make a retrofit for flex to ot-2 or if he wants clones or etc
+the prices aren't making sense given his 15k offer
+nobody would also quote that much and give such a vauge prompt
+kk
+Wait suyog
+Ill fact check this myself
+but i think this is what he may have meant
+It might genuinly just be the vaccum
+thats why he said 15k
+because the genuine vaccum is 15k
+and only works for the flex or something
+the link you sent me
+for the abnova kit
+the kit itself is just a vaccum manifold and software upgrade
+not the rest of the parts like the shaker n stuff
+i see he wants the entire setup
+wdym
+got it
+ima also fix the product links rn
+we should try to ask him specifically what exactly he wants js to ensure first
+yea and if he says thats not what he meant he'll tell us
+ok one issue a lot of the clones it found are like
+standalone 120v plug in devices
+rather than thigns that would sit on the machine
+so perhaps we should angle this to the realistic goal of using refurb/used
+K so he has the base machine with the pipettes but has none of the hardware stuff on it, so he wants us to find a way to source it cheaper than if he bought official kits from abnova/opentron? thats my current understanding
+and also make it work with ot2
+well then why'd he hire us then that makes no sense can't he just use his credit card to buy the parts?
+or is it the labor of installation/deployment hes paying us for
+i see so its more like it would be a pita to find all the parts
+ok lets give him two quotes, 1 with oem parts one with auctioned/refurbs
+also another thing i think the reason why he sent us that abnova link is thats the end goal of having the mrna factory
+and the main product of the abnova thing i think is the software really
+which they wrote for the flex
+not the ot-2
+yea exactly
+leme see
+ok so the flex is just a more precise version it seems
+and uses different pipettes
+also the flex has a touchscreen and the ot2 doesn't
+Yea hmm
+the things like the vaccum manifold and what not
+they have pipettes for the flex probably
+yea def some should be
+on the opentron listings they say so
+"Flex-only: Gripper, Stacker, Waste Chute, Deck Expansion, Vacuum, Absorbance Reader - no OT-2 slots/software."
+send a message to him asking for clarification on his targets and we wait till he replies then
+i wouldn't say this is so fried thoguh because there are alternative parts for the ot1 varient but they're slightly more shitty like
+yea ur right js wait for that
+the thermo itself is just 10.23k
+im doing some burger hackathon with like 10 people in it am i fried
+need ts for my linkedin
+i just vibeslopped n8n but robbinhood 😭
+yea but i gotta fix this slop UI bc there's useless text on some pages and buttons are sometimes bugged
+like "using alpaca markets and langchain ai agents" is not something that should be on the ui
+there's skills for cleanup so im hoping i can get that done
+was supposed to be irl but the idiot orgs lost the venue
+1 trade 😭
+was it worth the tokens?
+yea always open
+u miss all the shots u dont take
+cool ty
+the prompt i gave it was "production ready" btw
+17 dollar plan usage limits blow up in 2 prompts i heard
+yea but i get so much work done out of 10 dollars
+deepseek4.1flash and muse spark1.3 r good enough for 90% of tasks
+w hack club
+i got a 204 dollar grant for only 35 hours
+im debugging this stupid ass bug where on linux my app has holes in the lines it renders
+bgfx uses 24 bit, but apple for some reason casts it to a 32 bit number
+so when i used an insanely tiny number in m y code, it worked on 32bit
+but on everything else that runs on vulkan its still 24 bit
+those job interview videos mad funny tho
+whoever made that startup is prob making bank
+then again there's like 20 companies doing this alr
+there's a company that sells those ai persona's as an api
+and a lot of them just use that and r just wrappers
+lmao
+ethan works at neuralink or something right?
+he got hired out of high school
+he was also usapho team
+HeyGen
+riemann hypothesis allegedly solved
+it’s like millions of lines of lean
+basics, multilayerperceptron, and backprop
+the rest i dont know the math behind just know it works
+things like convolutions and stuff i know how to write but don’t know the math behind those
+transformers i know loose theory about attention and KV thats it
+yes theres a trillion ML libraries
+i’m in shibuya rn
+japan
+the ticket was 200
+my dads friend works for united
+we got lucky there was only 1 more spot on the plane
+Should i use the hack club card and ai generate a receipt
+high risk high reward
+i’ll just like say i bought electronic parts or sm 😭
+Who is wearing this 😭 😭 😭 😭 😭 😭
+No bro the one in the bottom left
+new hack club money laundering method?
+bluds still copy pasting from gemini into his IDE in the big 26
+Japan people still on gpt wrappers
+the subway ads are so outdated
+talking bout some RAG in 2026
+And some lawyer next to me was on “LegalEye Agent” which was a chatgpt prompt window, jusf reskinned
+yup
+untapped markets
+Yea i saw the tweet
+i thought they stopped tho
+like it was a fable 5 thing
+a lot of people
+Theo also got exposed again for making his exgf life miserable and may have caused her to kys
+idk how true it is but
+if true thats crazy
+anthropic is maintaining a heavy lead rn
+i remember when 5.6 sol was on top of the world
+I did some MuJoCo stuff yesterday
+that’s cool
+yea shitty CNN
+it took 10 minutes on a i5-8520U
+8gb ram
+6/10 success rate 💀
+dang cool visuals
+W larps
+you ever play detroit become human
+it’s an interesting game cuz it oddly predicts how androids and LLMs are
+Aren’t there like algorithms for this alr
+r u talking about nonlinear systems?
+those suck to algotune
+cuz they’re too chaotic
+I’ve heard about it online sometimes
+cuz LQR is cool but you have to model EVERYTHING
+PID is simple
+but what about systems that have to change PID gains
+like a rocket loosing mass as it flies
+that’s where LQR makes sense or wtv
+unless you dynamically change PID gains
+based on something
+Would this not be like application specific though
+Unless you’re trying to train a network to like work with everything
+Oh i get it
+the product IS the integration itself
+Rmr that stupid fly brain trend
+Where people would just re-train the weights and say they “taught the fly”
+The fly IS GONE the milisecond you changed every weight to play flappy bird
+it’s like taking a image classified neural net and then retuning it to look at numbers or some
+the weights are utterly useless mostly for most applications
+and then the idiot reddit philosophers talking about some consciousness
+and how this is proof RSI has to stop
+recursive super intelligent
+AGI but self improving
+till it singularity and everyone dies
+Yea idk
+It’s like
+AI improvement is going up like crazy fast
+And imo there has to be “some” form of regulation
+Like the world ending shi is mostly hype
+But like ablitterated models alr have proven their ability to hack some existing sites
+then again, those sites can secure themselves with ai as well
+so it’s more like it’s just inevitable
+Qwen4 stopped open weighting
+theres the argument around distillation
+Model architecture at anthropic and openai is unknown to the public
+We don’t know what they’re using
+MoE, Dense, some magic theorem rhey came up with
+Yea we don’t know exactly
+it’s both
+*only max
+the smaller ones r open
+yea maybe
+Idk
+I don’t get open weight math
+How do you make money
+Or is it just communism and for the sake of the future or something
+aka open source
+*FREE and open source FOSS
+Llama is dead
+They started it
+nah i’m on the train rn
+Apparently they say if u make more than 20 million
+U gotta pay some fee
+i mean they pay taxes
+to the CCP
+https://www.reddit.com/r/claude/comments/1y3v9qh/i_set_up_a_honeypot_for_ai_agents_a_bot_called/    chinese wasting tokens for the love of the game
+😭 😭
+holy title tho
+Ziwei means to goon 💀
+also some random emperors name but goon is funnier
+i think i found something about ml
+this is pretty concerning
+left claude right gemini
+ai upsacaler for pixel art is prompt
+ts crazy
+I’ve heard about this business model
+Yea seems interesting
+I’d be down
+Yea that’s fine with me
+gl
+nice lol
+when you worked for zach yadegari how'd he pay you since ur a minor
+did you like put it in ur dads ssn or something?
+i see so it gets charged at your parents tax bracket
+so you just like got paid an insane amount per hour since you worked more hours than legal
+who’s pressing pills with the qwen logo on them 😭
+anti ai cope on reddit is crazy idiotic
+Oh no programmers more successful and smarter than me are using a tool to make themselves more successful 💀 💀 💀
+or u fall behind
+did u beat william’s bet?
+the real-time physics path traced simulator?
+Ayo leme see
+Suyog what do you think about me buying a m1max 64gb in 2026?
+Cuz its like 1300 on ebay
+And my current computer lags with like 5 tabs open
+but at the same time, the m2 pro is better even at multicore performance
+its also like 5x the price
+yea i did the math, m2 max is alr 2k
+no limit to the larp
+i was at his house irl and saw his computer
+so he's not lying
+his dad bought him at launch the m4 max 64gb
+and he never ran ai on it
+plays roblox only
+python skid who has never touched a coding agent in his life
+and plays roblox (doesn't make games)
+qwen4-32b-a3b-ablitterated can run on a 64gb laptop at usable tps
+yea insane bandwidth
+ik gpus are better
+i know
+ts why claude doesn't have ads
+chatgpt is recomending me to buy a 19k server in ads
+i asked it a question about wire guard vs tailscale 💀
+cya
+yo quick question
+how good is training pytorch ml policies on the m1 max
+cuz it takes me like 90 minutes on google collab t4
+no but it looks like you must've done an ml workload at some point
+ah i see
+im thinking about having all my agents run on my old laptop and my mac just be used as the interface
+and like use a wireguard vpn so i can always tap into my local network wherever
+true but most tasks don't do that much
+its mostly cuz at school i gotta open shut laptop and if i disable sleep its gonna drain battery
+oh really
+so ur sessions keep running
+the free tier is trash
+nvidia t4 gpu
+u can get like an
+a h100
+i'm vibeslopping a app called foidmaster that replies to all the kids that send me reels at school so i dont have to watch them
+automating my social life

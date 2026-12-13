@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f7f4ed">
+  <link rel="icon" href="data:,">
+  <title>real or clone</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="topline">
+      <a class="wordmark" href="/">real or clone</a>
+      <label class="grader">
+        <span class="grader-label">grader</span>
+        <input id="grader" name="grader" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="anon" value="anon">
+      </label>
+    </div>
+    <h1 class="subhead">which one did ahsan actually write?</h1>
+  </header>
+
+  <main class="wrap">
+    <section id="boot-view" class="view boot-view" aria-live="polite">
+      <p class="kicker">blind test</p>
+      <p id="boot-text" class="boot-text">loading items</p>
+      <button id="boot-retry" class="btn" type="button" hidden>try again</button>
+    </section>
+
+    <section id="quiz-view" class="view" aria-label="blind grading" hidden>
+      <div class="progress-block">
+        <div class="progress-labels">
+          <span id="progress-text" class="progress-text">0 / 0</span>
+          <span class="progress-note">answered</span>
+        </div>
+        <div id="progress-track" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-label="items answered">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <article class="item" aria-labelledby="item-question">
+        <div id="context" class="context"></div>
+
+        <div class="prompt-head">
+          <h2 id="item-question" class="item-question">pick his reply</h2>
+          <span class="prompt-note">one is real</span>
+        </div>
+
+        <div id="options" class="options"></div>
+
+        <div id="actions" class="actions" role="group" aria-label="which option is real">
+          <button class="btn" type="button" data-choice="A">A is real</button>
+          <button class="btn" type="button" data-choice="B">B is real</button>
+          <button class="btn btn-tie" type="button" data-choice="tie">can't tell</button>
+        </div>
+
+        <p class="keys">
+          <kbd>1</kbd> or <kbd>A</kbd> pick A
+          <span class="keys-sep">/</span>
+          <kbd>2</kbd> or <kbd>B</kbd> pick B
+          <span class="keys-sep">/</span>
+          <kbd>3</kbd> or <kbd>T</kbd> can't tell
+        </p>
+
+        <p id="vote-error" class="alert" role="alert" hidden></p>
+      </article>
+
+      <p id="sr-status" class="sr-only" aria-live="polite"></p>
+    </section>
+
+    <section id="results-view" class="view" aria-label="results" hidden>
+      <div id="results-loading" class="boot-view" aria-live="polite">
+        <p class="kicker">results</p>
+        <p class="boot-text">loading results</p>
+      </div>
+
+      <div id="results-error" class="state-panel" hidden>
+        <p class="kicker">results</p>
+        <p id="results-error-text" class="state-text" role="alert"></p>
+        <div class="state-actions">
+          <button id="results-retry" class="btn" type="button">try again</button>
+          <a class="text-link" href="/">reload</a>
+        </div>
+      </div>
+
+      <div id="results-content" hidden>
+        <header class="result-hero">
+          <div class="hero-head">
+            <p class="kicker">run complete</p>
+            <a class="text-link" href="/api/export" download="votes.json">export votes</a>
+          </div>
+          <p id="results-accuracy" class="hero-accuracy">0.0%</p>
+          <p id="hero-note" class="hero-note"></p>
+          <div class="verdict-block">
+            <span class="verdict-label">verdict</span>
+            <p id="verdict" class="verdict"></p>
+          </div>
+          <dl id="result-stats" class="stats"></dl>
+          <p class="fine">p is the chance of a score this lopsided if the picks were a coin flip.</p>
+        </header>
+
+        <section class="result-section" aria-labelledby="breakdown-title">
+          <div class="section-head">
+            <h2 id="breakdown-title" class="section-title">breakdown</h2>
+            <p class="section-note">accuracy on decided picks. n counts every item. tick at 50%.</p>
+          </div>
+          <div id="groups" class="groups"></div>
+        </section>
+
+        <section class="result-section" aria-labelledby="review-title">
+          <div class="section-head">
+            <h2 id="review-title" class="section-title">item review</h2>
+            <p class="section-note">real side, your pick, and both texts.</p>
+          </div>
+          <div id="review-list" class="review-list"></div>
+        </section>
+
+        <section class="result-actions" aria-label="results actions">
+          <div class="result-action-row">
+            <a class="btn btn-solid" href="/api/export" download="votes.json">export votes</a>
+            <a class="btn" href="/">reload page</a>
+          </div>
+          <p class="fine">votes are saved to this run. clearing them is manual; reloading keeps them.</p>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>local only. no accounts. votes stay on this machine.</p>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+[
+  {
+    "conversation": "imnotthatsmart",
+    "context": [
+      {
+        "role": "them",
+        "text": "still"
+      },
+      {
+        "role": "them",
+        "text": "but the acuatl website is up to date"
+      },
+      {
+        "role": "them",
+        "text": "why didnt the gitpull wokr"
+      }
+    ],
+    "burst": [
+      "check other pages",
+      "oh wait this website is made in react",
+      "nimish"
+    ]
+  },
+  {
+    "conversation": "imnotthatsmart",
+    "context": [
+      {
+        "role": "me",
+        "text": "should be \"safe\" enoguh for betatesting"
+      },
+      {
+        "role": "me",
+        "text": "ofc we will do a real release later"
+      },
+      {
+        "role": "them",
+        "text": "why do you need the github pro."
+      }
+    ],
+    "burst": [
+      "Because to use github pages, you must have a public repository",
+      "UNLESS you have github pro"
+    ]
+  }
+]

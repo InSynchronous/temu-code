@@ -1,0 +1,605 @@
+{"ts": "2026-11-02T18:55:40.221000+00:00", "text": "Just wait till working week"}
+{"ts": "2026-11-02T18:55:57.188000+00:00", "text": "Buisness days"}
+{"ts": "2026-11-02T19:36:10.661000+00:00", "text": "ahsan.ahmed3246@gmail.com"}
+{"ts": "2026-11-02T19:36:22.385000+00:00", "text": "thats nice"}
+{"ts": "2026-11-02T19:37:36.651000+00:00", "text": "nasa grant results soon right"}
+{"ts": "2026-11-02T19:37:43.571000+00:00", "text": "when"}
+{"ts": "2026-11-02T19:37:50.445000+00:00", "text": "ok"}
+{"ts": "2026-11-02T19:37:55.558000+00:00", "text": "hopefully we get it"}
+{"ts": "2026-11-02T19:42:02.179000+00:00", "text": "hopefully yea"}
+{"ts": "2026-11-02T19:42:39.088000+00:00", "text": "On the next meeting i'll have our own programming division beta test the website"}
+{"ts": "2026-11-02T19:43:06.671000+00:00", "text": "I'll run it off of my pi for now and use an encrypted login for now (tailscale no work on school macbooks)"}
+{"ts": "2026-11-02T19:43:13.876000+00:00", "text": "But it'll be running off of my router for the beta test"}
+{"ts": "2026-11-02T19:43:22.022000+00:00", "text": "when we are ready to go public github pages with cloudlfare domain"}
+{"ts": "2026-11-02T19:51:28.917000+00:00", "text": "i'd wait rn at least for 2489 to reply"}
+{"ts": "2026-11-02T19:51:34.441000+00:00", "text": "you can still think about it though"}
+{"ts": "2026-11-02T19:51:56.110000+00:00", "text": "Just wait till Wednesday"}
+{"ts": "2026-11-02T21:18:25.761000+00:00", "text": "no"}
+{"ts": "2026-11-02T21:24:56.436000+00:00", "text": "what do you think"}
+{"ts": "2026-11-02T21:25:32.612000+00:00", "text": "i dont think i care"}
+{"ts": "2026-11-02T21:29:36.291000+00:00", "text": "oh"}
+{"ts": "2026-11-02T21:29:40.777000+00:00", "text": "cool"}
+{"ts": "2026-11-02T21:29:43.341000+00:00", "text": "what he say"}
+{"ts": "2026-11-02T21:29:46.486000+00:00", "text": "oh wait"}
+{"ts": "2026-11-02T21:29:47.823000+00:00", "text": "yea"}
+{"ts": "2026-11-02T21:29:50.155000+00:00", "text": "3pm on the 4th ok"}
+{"ts": "2026-11-02T21:30:05.067000+00:00", "text": "prob not i don't have time"}
+{"ts": "2026-11-02T22:28:08.316000+00:00", "text": "why"}
+{"ts": "2026-11-02T23:40:48.422000+00:00", "text": "They get money i think"}
+{"ts": "2026-11-03T03:15:59.225000+00:00", "text": "should i add argosy as core sponsor to website"}
+{"ts": "2026-11-03T03:17:29.546000+00:00", "text": "wait"}
+{"ts": "2026-11-03T03:25:39+00:00", "text": "hmm"}
+{"ts": "2026-11-03T03:36:28.483000+00:00", "text": "and?"}
+{"ts": "2026-11-03T04:04:16.335000+00:00", "text": "to be clear this is from ur og website these quotes"}
+{"ts": "2026-11-03T04:05:20.463000+00:00", "text": "ok what do u want me to put here then 💀"}
+{"ts": "2026-11-03T04:05:30.607000+00:00", "text": "SUCH AS?"}
+{"ts": "2026-11-03T04:05:53.221000+00:00", "text": "inspect element it idc"}
+{"ts": "2026-11-03T04:09:16.092000+00:00", "text": "holy capitalizatiom"}
+{"ts": "2026-11-03T04:10:38.939000+00:00", "text": "WarriorBorgs logo ik"}
+{"ts": "2026-11-03T04:10:40.906000+00:00", "text": "ill grab it"}
+{"ts": "2026-11-03T04:16:30.639000+00:00", "text": "ill do it"}
+{"ts": "2026-11-03T04:17:06.605000+00:00", "text": "yea im still working on fully deslopifying"}
+{"ts": "2026-11-03T04:17:57.565000+00:00", "text": "thats cuz i swapped images i fixed that on local should be fixed on latest release"}
+{"ts": "2026-11-03T04:18:10.721000+00:00", "text": "wbu this"}
+{"ts": "2026-11-03T04:19:19.999000+00:00", "text": "edit the css"}
+{"ts": "2026-11-03T04:19:29.463000+00:00", "text": "its in src/styles.css"}
+{"ts": "2026-11-03T04:20:30.426000+00:00", "text": "its app.jsx btw"}
+{"ts": "2026-11-03T04:22:34.003000+00:00", "text": "website is deploying u should see changes in 45 seconds"}
+{"ts": "2026-11-03T04:24:34.007000+00:00", "text": "should be up"}
+{"ts": "2026-11-03T04:27:16.081000+00:00", "text": "because ur on the legacy site"}
+{"ts": "2026-11-03T04:27:50.663000+00:00", "text": "check other pages"}
+{"ts": "2026-11-03T04:28:02.681000+00:00", "text": "oh wait this website is made in react"}
+{"ts": "2026-11-03T04:28:03.726000+00:00", "text": "nimish"}
+{"ts": "2026-11-03T04:28:11.572000+00:00", "text": "u don't have node.js or vite installed"}
+{"ts": "2026-11-03T04:28:23.719000+00:00", "text": "npm install"}
+{"ts": "2026-11-03T04:28:27.001000+00:00", "text": "npm run dev"}
+{"ts": "2026-11-03T04:28:29.534000+00:00", "text": "in the commandline"}
+{"ts": "2026-11-03T04:28:36.398000+00:00", "text": "yea this is the old site"}
+{"ts": "2026-11-03T04:29:02.004000+00:00", "text": "it did in fact work, its just u are viewing the legacy site"}
+{"ts": "2026-11-03T04:29:14.129000+00:00", "text": "yes nimish i know"}
+{"ts": "2026-11-03T04:29:15.560000+00:00", "text": "to view the actual site, you need to run the development server"}
+{"ts": "2026-11-03T04:29:18.205000+00:00", "text": "so run npm install"}
+{"ts": "2026-11-03T04:29:27.442000+00:00", "text": "``` npm install npm run dev ```"}
+{"ts": "2026-11-03T04:29:29.135000+00:00", "text": "in the command line"}
+{"ts": "2026-11-03T04:29:30.900000+00:00", "text": "yes"}
+{"ts": "2026-11-03T04:29:46.253000+00:00", "text": "what are you currently using"}
+{"ts": "2026-11-03T04:29:48.261000+00:00", "text": "linux/mac"}
+{"ts": "2026-11-03T04:29:59.394000+00:00", "text": "school macbook?"}
+{"ts": "2026-11-03T04:30:03.825000+00:00", "text": "do u have brew?"}
+{"ts": "2026-11-03T04:30:39.772000+00:00", "text": "``` brew install nodejs ```"}
+{"ts": "2026-11-03T04:30:50.789000+00:00", "text": "dont"}
+{"ts": "2026-11-03T04:30:52.896000+00:00", "text": "that will take 5 years"}
+{"ts": "2026-11-03T04:31:04.235000+00:00", "text": "ctrl c"}
+{"ts": "2026-11-03T04:31:05.049000+00:00", "text": "spam"}
+{"ts": "2026-11-03T04:32:03.851000+00:00", "text": "run this"}
+{"ts": "2026-11-03T04:32:06.044000+00:00", "text": "```curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.8/install.sh | bash ```"}
+{"ts": "2026-11-03T04:32:46.112000+00:00", "text": "then ```nvm install --lts```"}
+{"ts": "2026-11-03T04:32:47.023000+00:00", "text": "thats it"}
+{"ts": "2026-11-03T04:33:21.175000+00:00", "text": "ok so u should have node now"}
+{"ts": "2026-11-03T04:33:26.345000+00:00", "text": "go to the folder where u git pull'd"}
+{"ts": "2026-11-03T04:33:28.719000+00:00", "text": "and run npm run dev"}
+{"ts": "2026-11-03T04:33:34.751000+00:00", "text": "wait npm install first"}
+{"ts": "2026-11-03T04:33:39.773000+00:00", "text": "```npm install npm run dev```"}
+{"ts": "2026-11-03T04:34:20.308000+00:00", "text": "no it auto updates"}
+{"ts": "2026-11-03T04:34:22.820000+00:00", "text": "just leave it running"}
+{"ts": "2026-11-03T04:34:28.462000+00:00", "text": "it autoupdates the website"}
+{"ts": "2026-11-03T04:34:54.294000+00:00", "text": "go to src/App.jsx"}
+{"ts": "2026-11-03T04:34:57.580000+00:00", "text": "and scroll"}
+{"ts": "2026-11-03T04:35:04.046000+00:00", "text": "around line 283"}
+{"ts": "2026-11-03T04:35:10.045000+00:00", "text": "no no no no"}
+{"ts": "2026-11-03T04:35:13.270000+00:00", "text": "src/App.jsx"}
+{"ts": "2026-11-03T15:55:11.798000+00:00", "text": "thats ftc tho"}
+{"ts": "2026-11-03T15:55:13.668000+00:00", "text": "still"}
+{"ts": "2026-11-04T04:53:26.031000+00:00", "text": "when u convince a supervisor"}
+{"ts": "2026-11-04T04:54:04.443000+00:00", "text": "no what would i do"}
+{"ts": "2026-11-04T04:54:50.837000+00:00", "text": "probably not"}
+{"ts": "2026-11-04T04:55:22.646000+00:00", "text": "Sure if they have"}
+{"ts": "2026-11-04T04:57:31.038000+00:00", "text": "is that allowed"}
+{"ts": "2026-11-04T04:58:01.792000+00:00", "text": "ask first"}
+{"ts": "2026-11-04T19:07:24.134000+00:00", "text": "Do u want me to"}
+{"ts": "2026-11-04T19:07:43.696000+00:00", "text": "Ok bet i’ll. one"}
+{"ts": "2026-11-04T19:08:02.106000+00:00", "text": "i’m coming"}
+{"ts": "2026-11-05T02:28:59.459000+00:00", "text": "want not a need useless"}
+{"ts": "2026-11-05T02:29:11.558000+00:00", "text": "exactly"}
+{"ts": "2026-11-05T02:29:17.818000+00:00", "text": "ok cool"}
+{"ts": "2026-11-05T02:29:23.983000+00:00", "text": "true"}
+{"ts": "2026-11-05T02:29:30.385000+00:00", "text": "well"}
+{"ts": "2026-11-05T02:29:32.889000+00:00", "text": "2027 season"}
+{"ts": "2026-11-05T02:29:46.938000+00:00", "text": "the driver station is macos windows and linux cuz it’s made in Java"}
+{"ts": "2026-11-05T02:29:56.979000+00:00", "text": "And KoP has a laptop"}
+{"ts": "2026-11-05T02:30:24.330000+00:00", "text": "and also u don’t have to give up ur laptop permanently, currently we just use it to drive"}
+{"ts": "2026-11-05T02:30:34.109000+00:00", "text": "ok whatever"}
+{"ts": "2026-11-05T02:32:13.581000+00:00", "text": "ur choice"}
+{"ts": "2026-11-05T02:39:14.028000+00:00", "text": "Dude i don’t care it’s a counter so what"}
+{"ts": "2026-11-05T04:44:59.256000+00:00", "text": "electric car cable method"}
+{"ts": "2026-11-06T04:04:12.018000+00:00", "text": "Yea i do want to have a 2025 auton"}
+{"ts": "2026-11-06T04:04:16.775000+00:00", "text": "We are going for l4 right?"}
+{"ts": "2026-11-06T04:05:19.357000+00:00", "text": "That's not auto, auto is the stage in the game before teleop"}
+{"ts": "2026-11-06T04:05:35.825000+00:00", "text": "We need a physical mount april tag somewhere"}
+{"ts": "2026-11-06T04:05:41.718000+00:00", "text": "Like taped to a wall or some shi"}
+{"ts": "2026-11-06T04:06:10.903000+00:00", "text": "actually all you need is a tag"}
+{"ts": "2026-11-06T04:07:44.297000+00:00", "text": "well programming training is moving"}
+{"ts": "2026-11-06T04:09:57.692000+00:00", "text": "What you described, april tag based positioning and traveling, is a 2 to 3 hour job"}
+{"ts": "2026-11-06T04:10:33.142000+00:00", "text": "Maybe longer if i have noah/william do it since they may be unfamiliar with ctre"}
+{"ts": "2026-11-06T04:10:41.858000+00:00", "text": "its possible to get this done in one meeting"}
+{"ts": "2026-11-06T04:11:04.240000+00:00", "text": "I could but i have the rest to teach on the kitbot"}
+{"ts": "2026-11-06T04:11:23.522000+00:00", "text": "Not really"}
+{"ts": "2026-11-06T04:11:46.486000+00:00", "text": "They're not even at that level"}
+{"ts": "2026-11-06T04:11:50.293000+00:00", "text": "Noah maybe"}
+{"ts": "2026-11-06T04:12:30.314000+00:00", "text": "Honestly like i said previously i have 0 hope for training programmers because we're still on spinning a motor, and it took them a while to understand how to write if statements etc"}
+{"ts": "2026-11-06T04:13:02.632000+00:00", "text": "That's the HOPE"}
+{"ts": "2026-11-06T04:13:14.218000+00:00", "text": "But the tutorials are generated by ai and are not very good, but i'm working on fixing that"}
+{"ts": "2026-11-06T04:13:19.174000+00:00", "text": "Yea exactly"}
+{"ts": "2026-11-06T04:13:54.270000+00:00", "text": "hydraulic crimper for batteries or what"}
+{"ts": "2026-11-06T04:17:57.327000+00:00", "text": "ic"}
+{"ts": "2026-11-06T04:20:16.872000+00:00", "text": "screen recordings compress hard on discord"}
+{"ts": "2026-11-06T04:20:22.877000+00:00", "text": "ill record something give me 5 minutes"}
+{"ts": "2026-11-06T04:20:26.111000+00:00", "text": "ill upload to drive"}
+{"ts": "2026-11-06T04:22:39.301000+00:00", "text": "Nice"}
+{"ts": "2026-11-06T04:32:22.326000+00:00", "text": "https://drive.google.com/file/d/1e4w2lo5NyQz9mID2POHxLhLmaVkegKDy/view?usp=sharing  (use your school nn102597 account)"}
+{"ts": "2026-11-06T04:36:11+00:00", "text": "You have github pro don't you from edu plan"}
+{"ts": "2026-11-06T04:36:48.114000+00:00", "text": "If i send you a folder of htmlcss js files, could you create a PRIVATE repo, and set up github pages"}
+{"ts": "2026-11-06T04:36:59.207000+00:00", "text": "the site is covered by a huge modal window that has a lock emoji on it unless someone types in a secret passcode"}
+{"ts": "2026-11-06T04:37:03.185000+00:00", "text": "that and the site is private repo"}
+{"ts": "2026-11-06T04:37:08.793000+00:00", "text": "should be \"safe\" enoguh for betatesting"}
+{"ts": "2026-11-06T04:37:12.821000+00:00", "text": "ofc we will do a real release later"}
+{"ts": "2026-11-06T04:37:30.467000+00:00", "text": "Because to use github pages, you must have a public repository"}
+{"ts": "2026-11-06T04:37:33.975000+00:00", "text": "UNLESS you have github pro"}
+{"ts": "2026-11-06T04:38:26.393000+00:00", "text": "give me one second"}
+{"ts": "2026-11-06T04:38:43.310000+00:00", "text": "actually"}
+{"ts": "2026-11-06T04:38:47.545000+00:00", "text": "create a private repo and add me as contributer"}
+{"ts": "2026-11-06T04:39:58.314000+00:00", "text": "insynchronous"}
+{"ts": "2026-11-06T04:41:53.755000+00:00", "text": "yea almost"}
+{"ts": "2026-11-06T04:41:58.605000+00:00", "text": "im uploading"}
+{"ts": "2026-11-06T04:42:49.310000+00:00", "text": "yea create a github pages release"}
+{"ts": "2026-11-06T04:42:51.158000+00:00", "text": "serve index.html"}
+{"ts": "2026-11-06T04:44:26.762000+00:00", "text": "Give me a second"}
+{"ts": "2026-11-06T04:45:01.370000+00:00", "text": "Yea thats fine"}
+{"ts": "2026-11-06T04:45:08.256000+00:00", "text": "Bro read you gave me a heart attack twice 💀"}
+{"ts": "2026-11-06T04:45:47.338000+00:00", "text": "yea i see"}
+{"ts": "2026-11-06T04:46:00.870000+00:00", "text": "password is: ||IGNIS_ROBOTICS_DEMO_349350A||"}
+{"ts": "2026-11-06T04:46:59.702000+00:00", "text": "Mr. B?"}
+{"ts": "2026-11-06T04:53:14.037000+00:00", "text": "yea choreo exists for that"}
+{"ts": "2026-11-06T04:54:42.434000+00:00", "text": "How many tabs open do you have nimish 💀"}
+{"ts": "2026-11-06T04:54:50.818000+00:00", "text": "That's like really impressive to do"}
+{"ts": "2026-11-06T04:54:58.478000+00:00", "text": "You either managed to run out of ram or cpu"}
+{"ts": "2026-11-06T04:55:01.367000+00:00", "text": "Check both"}
+{"ts": "2026-11-06T04:56:09.571000+00:00", "text": "likely not"}
+{"ts": "2026-11-06T04:56:17.390000+00:00", "text": "are you using chrome/firefox and not something stupid like safari?"}
+{"ts": "2026-11-06T04:56:43.742000+00:00", "text": "Oh wait i have a theory it might be a dependency that crashed during github upload"}
+{"ts": "2026-11-06T04:56:58.466000+00:00", "text": "yea it crashes on mine too"}
+{"ts": "2026-11-06T04:57:18.492000+00:00", "text": "its def a dependency bug ill fix it"}
+{"ts": "2026-11-06T05:00:59.059000+00:00", "text": "yea it was github pages lol"}
+{"ts": "2026-11-06T05:01:11.350000+00:00", "text": "see the site was programmed to import assets like /asset/fun.js"}
+{"ts": "2026-11-06T05:01:12.220000+00:00", "text": "but"}
+{"ts": "2026-11-06T05:01:16.140000+00:00", "text": "on github pages its now"}
+{"ts": "2026-11-06T05:01:26.747000+00:00", "text": "/frcprogramming/asset/fun.js"}
+{"ts": "2026-11-06T05:01:27.586000+00:00", "text": "cuz"}
+{"ts": "2026-11-06T05:07:02.124000+00:00", "text": "fixed"}
+{"ts": "2026-11-06T05:38:15.738000+00:00", "text": "foul points but they can’t score anymore"}
+{"ts": "2026-11-06T05:38:18.305000+00:00", "text": "w trade off"}
+{"ts": "2026-11-06T05:41:27.449000+00:00", "text": "didnt load for me"}
+{"ts": "2026-11-06T16:02:42.962000+00:00", "text": "They still have it lying around"}
+{"ts": "2026-11-06T19:15:51.426000+00:00", "text": "why u on ur phone in class ]"}
+{"ts": "2026-11-06T20:46:21.627000+00:00", "text": "if mr b has sub how do robotics"}
+{"ts": "2026-11-06T20:56:04.731000+00:00", "text": "oh i see"}
+{"ts": "2026-11-07T06:10:49.367000+00:00", "text": "haven't tested"}
+{"ts": "2026-11-07T06:11:14.430000+00:00", "text": "swerve code generates odometry packets that factor in imu"}
+{"ts": "2026-11-07T06:11:43.898000+00:00", "text": "i've done odometry before and its not hard to do"}
+{"ts": "2026-11-07T06:12:16.536000+00:00", "text": "IMU packet's don't provide much information, the accelerometer data integrated twice is questionable at best"}
+{"ts": "2026-11-07T20:22:05.482000+00:00", "text": "it is a real need"}
+{"ts": "2026-11-07T20:22:25.859000+00:00", "text": "i only ask you shop around for prices before u take an option"}
+{"ts": "2026-11-07T21:44:39.323000+00:00", "text": "yipee"}
+{"ts": "2026-11-07T21:50:24.566000+00:00", "text": "dude dont u have anything better to do than watch a live stream of a season that ended months ago 💀"}
+{"ts": "2026-11-08T01:05:20.324000+00:00", "text": "siddarth? no"}
+{"ts": "2026-11-08T01:05:23.831000+00:00", "text": "he doesn't have a phone to my knowledge"}
+{"ts": "2026-11-08T01:05:51.804000+00:00", "text": "yea he only has a neo laptop"}
+{"ts": "2026-11-08T01:05:57.322000+00:00", "text": "me noah william r def coming"}
+{"ts": "2026-11-08T02:54:24.947000+00:00", "text": "Print this one quick"}
+{"ts": "2026-11-08T15:51:50.857000+00:00", "text": "not in a usable way"}
+{"ts": "2026-11-08T19:05:58.750000+00:00", "text": "really"}
+{"ts": "2026-11-08T21:23:51.498000+00:00", "text": "I deleted the moon's orbital velocity to see how fast it would hit the earth"}
+{"ts": "2026-11-08T21:24:25.135000+00:00", "text": "I know"}
+{"ts": "2026-11-08T21:24:33.419000+00:00", "text": "its 10,000x speed"}
+{"ts": "2026-11-08T21:24:45.703000+00:00", "text": "Did you really think i'd leave my computer on for 4 DAYS"}
+{"ts": "2026-11-08T21:24:51.141000+00:00", "text": "to see the colission 💀"}
+{"ts": "2026-11-08T22:40:34.521000+00:00", "text": "Should i get a rapsberry pi 5"}
+{"ts": "2026-11-08T22:40:41.746000+00:00", "text": "i have enough tokens to buy it from hack club"}
+{"ts": "2026-11-08T22:43:19.260000+00:00", "text": "i have 38 hours and it costs 22"}
+{"ts": "2026-11-08T22:43:26.324000+00:00", "text": "*soon to be 62"}
+{"ts": "2026-11-08T22:43:36.818000+00:00", "text": "yea exactly i'm gonna do nothing with it"}
+{"ts": "2026-11-08T22:43:46.834000+00:00", "text": "but is a 200 dollar mechanical keyboard the smart purchase 💀"}
+{"ts": "2026-11-08T22:44:22.713000+00:00", "text": "its just there isn't anything else good to buy"}
+{"ts": "2026-11-08T22:44:44.514000+00:00", "text": "oh i can also buy an a1 mini"}
+{"ts": "2026-11-08T22:45:05.232000+00:00", "text": "should i just buy airpods pro 3s?"}
+{"ts": "2026-11-08T22:45:30.784000+00:00", "text": "but would I use it?"}
+{"ts": "2026-11-08T22:45:36.671000+00:00", "text": "i do all my work on a laptop sitting in bed"}
+{"ts": "2026-11-08T22:45:39.647000+00:00", "text": "You don't know me"}
+{"ts": "2026-11-08T22:46:31.280000+00:00", "text": "i can get 250 dollars worth of stackable \"pc grant\" which can be used on peripherals too"}
+{"ts": "2026-11-08T22:46:43.244000+00:00", "text": "yea and do what with it lmao"}
+{"ts": "2026-11-08T22:51:58.662000+00:00", "text": "yea but i can always go ask parents"}
+{"ts": "2026-11-08T22:52:05.680000+00:00", "text": "its difficult sure but they likely would say yes"}
+{"ts": "2026-11-08T22:52:26.975000+00:00", "text": "same with the airpods my dad has a ton of credit over the years and employee 20% discount so why would i buy airpods"}
+{"ts": "2026-11-08T22:52:33.132000+00:00", "text": "he offered to buy me some when he got my mom a pair"}
+{"ts": "2026-11-08T22:52:38.638000+00:00", "text": "but i said i don't use my headphones much"}
+{"ts": "2026-11-08T22:52:40.893000+00:00", "text": "which is true"}
+{"ts": "2026-11-08T22:52:41.724000+00:00", "text": "i don't"}
+{"ts": "2026-11-08T22:52:50.811000+00:00", "text": "so there is nothing for me to buy that could appease me 💀"}
+{"ts": "2026-11-08T22:53:39.274000+00:00", "text": "i don't print that much thats the thing"}
+{"ts": "2026-11-08T22:56:22.613000+00:00", "text": "if i do 50 more hours i can get a ticket to phantom and a flight there"}
+{"ts": "2026-11-08T22:56:31.740000+00:00", "text": "but no shot my parents let me fly alone to pennyslvania"}
+{"ts": "2026-11-08T22:56:36.030000+00:00", "text": "so thats not an option"}
+{"ts": "2026-11-08T22:59:20.050000+00:00", "text": "honestly my dell laptop is fine"}
+{"ts": "2026-11-08T22:59:29.769000+00:00", "text": "william manages to get by on an even older laptop lol"}
+{"ts": "2026-11-08T22:59:45.916000+00:00", "text": "my only complaint was i can't really play games on it much but"}
+{"ts": "2026-11-08T22:59:50.571000+00:00", "text": "i don't play games much anymore so"}
+{"ts": "2026-11-08T22:59:53.537000+00:00", "text": "not worth it"}
+{"ts": "2026-11-09T00:30:36.345000+00:00", "text": "Should i simulate a missile hitting the ISS"}
+{"ts": "2026-11-09T00:30:47.911000+00:00", "text": "what country"}
+{"ts": "2026-11-09T00:31:10.275000+00:00", "text": "they haven't demonstrated antisatelite capabilities"}
+{"ts": "2026-11-09T00:31:14.913000+00:00", "text": "only countries to do so are:"}
+{"ts": "2026-11-09T00:31:25.241000+00:00", "text": "america, russia, india, china, and israel"}
+{"ts": "2026-11-09T00:31:29.256000+00:00", "text": "k bet"}
+{"ts": "2026-11-09T00:33:53.664000+00:00", "text": "Lol some indian did it in kerbal space program a while ago 💀"}
+{"ts": "2026-11-09T22:11:38.961000+00:00", "text": "YOOO"}
+{"ts": "2026-11-09T22:11:39.844000+00:00", "text": "LETS GO"}
+{"ts": "2026-11-09T23:08:56.889000+00:00", "text": "Yea i’m lwk at the dentist rn i’ll do it when i get home"}
+{"ts": "2026-11-09T23:51:00.749000+00:00", "text": "remember even dcmp is something we have to try for"}
+{"ts": "2026-11-10T00:24:02.719000+00:00", "text": "hydraulic crimper?"}
+{"ts": "2026-11-10T00:31:16.182000+00:00", "text": "nimish accept org invite"}
+{"ts": "2026-11-10T00:36:52.810000+00:00", "text": "Transfer the website repo to the organization account"}
+{"ts": "2026-11-10T00:37:03.597000+00:00", "text": "go to the repo"}
+{"ts": "2026-11-10T00:37:05.225000+00:00", "text": "click settings"}
+{"ts": "2026-11-10T00:37:10.708000+00:00", "text": "scroll to the bottom"}
+{"ts": "2026-11-10T00:38:50.362000+00:00", "text": "Uhh no because that needs github pro no?"}
+{"ts": "2026-11-10T00:55:12.833000+00:00", "text": "ill ask"}
+{"ts": "2026-11-10T01:01:06.518000+00:00", "text": "dragon but in geostationary orbit"}
+{"ts": "2026-11-10T01:01:52.307000+00:00", "text": "kk"}
+{"ts": "2026-11-10T01:06:05.934000+00:00", "text": "ill see"}
+{"ts": "2026-11-10T03:55:30.615000+00:00", "text": "As long as we have a budget that makes sense im fine"}
+{"ts": "2026-11-10T03:56:01.711000+00:00", "text": "i'd come up with a plan and see where our finances end up to the dollar and go through, and leave room for extra purchases that we can't predict"}
+{"ts": "2026-11-10T04:21:10.049000+00:00", "text": "Nimish would you say this image of africa looks inaccurate?"}
+{"ts": "2026-11-10T04:21:53.579000+00:00", "text": "Correct because it was taken with an ultrawide lens, which makes africa look like it takes up the entire half of the earth"}
+{"ts": "2026-11-10T04:22:03.193000+00:00", "text": "i thoguht it was a bug"}
+{"ts": "2026-11-10T04:22:05.871000+00:00", "text": "but even nasa proved it"}
+{"ts": "2026-11-10T04:22:26.789000+00:00", "text": "this is actually what it would look like if u use a fisheye lens"}
+{"ts": "2026-11-10T05:39:29.504000+00:00", "text": "nobody's laughing other than u bro 💀"}
+{"ts": "2026-11-10T05:39:37.700000+00:00", "text": "it gets to a point"}
+{"ts": "2026-11-10T05:39:39.557000+00:00", "text": "where its like"}
+{"ts": "2026-11-10T05:39:58.562000+00:00", "text": "this would've been funny like 8 years ago"}
+{"ts": "2026-11-11T15:20:15.705000+00:00", "text": "nimish we set for 8 am right"}
+{"ts": "2026-11-11T15:30:55.969000+00:00", "text": "i’ll be slightly late about 8:30 but i can stay longer than 12"}
+{"ts": "2026-11-11T16:10:20.024000+00:00", "text": "any one here yet?"}
+{"ts": "2026-11-11T20:17:34.112000+00:00", "text": "Crazy"}
+{"ts": "2026-11-11T20:17:54.561000+00:00", "text": "Go for it"}
+{"ts": "2026-11-11T23:43:57.513000+00:00", "text": "Possible I need to talk to them though"}
+{"ts": "2026-11-11T23:44:06.194000+00:00", "text": "wait issue"}
+{"ts": "2026-11-11T23:44:08.628000+00:00", "text": "car"}
+{"ts": "2026-11-11T23:44:18.429000+00:00", "text": "the corolla is tiny"}
+{"ts": "2026-11-11T23:44:24.540000+00:00", "text": "how will we fit a reef in it"}
+{"ts": "2026-11-11T23:44:38.315000+00:00", "text": "my parents will say yes but whatever we do at Valley christian needs to not take 4 housr"}
+{"ts": "2026-11-11T23:45:00.656000+00:00", "text": "oh i see its just this"}
+{"ts": "2026-11-11T23:45:22.997000+00:00", "text": "how many"}
+{"ts": "2026-11-11T23:45:28.889000+00:00", "text": "and is this battery crimping?"}
+{"ts": "2026-11-11T23:45:59.183000+00:00", "text": "what time on sat"}
+{"ts": "2026-11-12T00:31:56.328000+00:00", "text": "I think literally nobody follows that advice 😒"}
+{"ts": "2026-11-12T00:32:22.540000+00:00", "text": "sure"}
+{"ts": "2026-11-12T00:32:26.698000+00:00", "text": "we can do a cap at 12v"}
+{"ts": "2026-11-12T00:33:14.448000+00:00", "text": "the expectation was there would be 1 meeting lol"}
+{"ts": "2026-11-12T01:29:30.855000+00:00", "text": "should protocase be on our sponsors page"}
+{"ts": "2026-11-12T01:29:46.979000+00:00", "text": "what tier"}
+{"ts": "2026-11-12T01:30:15.906000+00:00", "text": "nah"}
+{"ts": "2026-11-12T02:53:26.526000+00:00", "text": "*nice"}
+{"ts": "2026-11-12T03:00:02.790000+00:00", "text": "yea thats fine just use a usb hub"}
+{"ts": "2026-11-12T04:31:11.978000+00:00", "text": "give me images of our cad to put on the website insetad"}
+{"ts": "2026-11-12T04:31:21.327000+00:00", "text": "and im redoing the prospectus using the website it looks 100x better and the text isnt ai slop"}
+{"ts": "2026-11-12T04:31:34.063000+00:00", "text": "cuz our current prospectus is mr tran level ai slop"}
+{"ts": "2026-11-13T01:20:09.364000+00:00", "text": "I need to talk to parents about that"}
+{"ts": "2026-11-13T01:20:20.353000+00:00", "text": "Both parents aren't home"}
+{"ts": "2026-11-13T01:20:27.083000+00:00", "text": "how many people are going to 3256"}
+{"ts": "2026-11-13T01:21:01.448000+00:00", "text": "kitbot still exists so yes"}
+{"ts": "2026-11-13T05:06:03.559000+00:00", "text": "what will electrical do on the 4 hour meeting next friday"}
+{"ts": "2026-11-13T05:06:30.340000+00:00", "text": "doing?"}
+{"ts": "2026-11-13T05:06:41.728000+00:00", "text": "nimsh u have like 20 people for that"}
+{"ts": "2026-11-13T05:06:49.411000+00:00", "text": "are you highly sure this will work out"}
+{"ts": "2026-11-14T04:35:28.881000+00:00", "text": "I asked but my parents want us to go somewhere to meet family"}
+{"ts": "2026-11-14T06:38:14.863000+00:00", "text": "ill try to join"}
+{"ts": "2026-11-14T17:03:06.953000+00:00", "text": "no joint so it just falls and prays it lands into l4?"}
+{"ts": "2026-11-14T17:26:26.114000+00:00", "text": "also u said you wanted to call at 9"}
+{"ts": "2026-11-14T18:36:06.842000+00:00", "text": "taxes?"}
+{"ts": "2026-11-14T18:36:12.583000+00:00", "text": "i see"}
+{"ts": "2026-11-14T18:37:08.958000+00:00", "text": "is this order gonna be put on the argosy account"}
+{"ts": "2026-11-14T18:39:30.357000+00:00", "text": "yea sounds gtm"}
+{"ts": "2026-11-14T18:40:09.615000+00:00", "text": "and also haas grant"}
+{"ts": "2026-11-14T18:40:29.140000+00:00", "text": "says the guy talking bout some world fund"}
+{"ts": "2026-11-14T18:40:31.444000+00:00", "text": "speak for yourself"}
+{"ts": "2026-11-14T18:40:51.877000+00:00", "text": "well yea"}
+{"ts": "2026-11-14T18:41:46.844000+00:00", "text": "escrow"}
+{"ts": "2026-11-14T18:42:07.635000+00:00", "text": "yea thats a stretch sit back down bro"}
+{"ts": "2026-11-14T18:42:14.062000+00:00", "text": "focus more about our real goal which is to make dcmp"}
+{"ts": "2026-11-15T00:00:54.031000+00:00", "text": "lol"}
+{"ts": "2026-11-15T00:05:49.177000+00:00", "text": "3255 or 3256"}
+{"ts": "2026-11-15T00:06:02.156000+00:00", "text": "cuz they have that sister tema right"}
+{"ts": "2026-11-15T00:24:38.697000+00:00", "text": "btw who's our number neighbor"}
+{"ts": "2026-11-15T00:24:44.906000+00:00", "text": "12033"}
+{"ts": "2026-11-15T00:29:16.938000+00:00", "text": "12033 does"}
+{"ts": "2026-11-15T00:36:53.807000+00:00", "text": "oops"}
+{"ts": "2026-11-15T01:55:34.005000+00:00", "text": "Dam"}
+{"ts": "2026-11-15T01:55:36.518000+00:00", "text": "money spread"}
+{"ts": "2026-11-15T02:43:08.617000+00:00", "text": "flash the file"}
+{"ts": "2026-11-15T02:56:14.525000+00:00", "text": "Where’d u get the 12v barrel jack to usbc from"}
+{"ts": "2026-11-15T17:28:46.101000+00:00", "text": "what will cad do monday"}
+{"ts": "2026-11-15T17:44:47.849000+00:00", "text": "the rest of them i maen"}
+{"ts": "2026-11-15T17:45:13.501000+00:00", "text": "the rest of hte cadders other than u and roger"}
+{"ts": "2026-11-15T22:57:02.118000+00:00", "text": "yes because the kalman filter is built into wpilib"}
+{"ts": "2026-11-15T22:57:29.119000+00:00", "text": "yea don't expect that after the pipeline"}
+{"ts": "2026-11-15T22:59:09.298000+00:00", "text": "if we have enough compute im fine with ditching limelights"}
+{"ts": "2026-11-15T23:00:58.105000+00:00", "text": "yea i know"}
+{"ts": "2026-11-15T23:01:04.645000+00:00", "text": "coprocessors?"}
+{"ts": "2026-11-15T23:01:05.592000+00:00", "text": "ohh"}
+{"ts": "2026-11-15T23:04:21.903000+00:00", "text": "yea lets just verify photon is good and we can do taht"}
+{"ts": "2026-11-15T23:06:06.426000+00:00", "text": "How would i know dude"}
+{"ts": "2026-11-15T23:06:21.037000+00:00", "text": "The camera fps almost never is the issue"}
+{"ts": "2026-11-15T23:06:42.428000+00:00", "text": "it would be how much the pi/orangepi throttles"}
+{"ts": "2026-11-15T23:07:01.264000+00:00", "text": "with the current lm3 setup we were getting id say 50 fps but idk how that would scale with speed and mutliple tags in a game field"}
+{"ts": "2026-11-15T23:07:41.030000+00:00", "text": "we can benchmark to see if that matters a significant amount"}
+{"ts": "2026-11-15T23:07:50.866000+00:00", "text": "can i get a source on this"}
+{"ts": "2026-11-15T23:08:19.478000+00:00", "text": "person and team"}
+{"ts": "2026-11-15T23:08:24.820000+00:00", "text": "photon docs recomend 2 max"}
+{"ts": "2026-11-15T23:10:05.570000+00:00", "text": "4gb model is what people recomend?"}
+{"ts": "2026-11-15T23:34:47.319000+00:00", "text": "download the correct one or suffer"}
+{"ts": "2026-11-15T23:55:49.563000+00:00", "text": "May be late"}
+{"ts": "2026-11-16T01:29:58.892000+00:00", "text": "i cannot make it"}
+{"ts": "2026-11-16T01:30:04.684000+00:00", "text": "sorry for the last minute message"}
+{"ts": "2026-11-16T01:30:07.495000+00:00", "text": "i didnt have discord open mb"}
+{"ts": "2026-11-16T01:30:11.413000+00:00", "text": "ill explain monday"}
+{"ts": "2026-11-17T02:46:56.227000+00:00", "text": "nimish i have an interesting outreach (questionable) idea"}
+{"ts": "2026-11-17T02:47:02.654000+00:00", "text": "when's the next mhs rally"}
+{"ts": "2026-11-17T02:47:16.657000+00:00", "text": "verity launcher would be an interesting prop"}
+{"ts": "2026-11-17T02:47:44.039000+00:00", "text": "man vs machine?"}
+{"ts": "2026-11-17T02:47:59.912000+00:00", "text": "would make an interesting game"}
+{"ts": "2026-11-18T03:06:50.901000+00:00", "text": "dang"}
+{"ts": "2026-11-18T03:31:50.673000+00:00", "text": "another outreach thing im developing for the team is FRCLedger, its basically a way to sync your hcb account and see how ur funds are tracked, see what subteams are using the most and way more"}
+{"ts": "2026-11-18T03:32:12.089000+00:00", "text": "(work in progress)"}
+{"ts": "2026-11-18T18:00:04.234000+00:00", "text": "w hack club"}
+{"ts": "2026-11-18T18:00:09.344000+00:00", "text": "204 dollar grant for only 35 hours of work"}
+{"ts": "2026-11-18T18:00:19.560000+00:00", "text": "almost 6 dollars per hour"}
+{"ts": "2026-11-20T23:40:53.647000+00:00", "text": "ish"}
+{"ts": "2026-11-22T02:15:13.929000+00:00", "text": "i’m rich"}
+{"ts": "2026-11-22T08:37:34.743000+00:00", "text": "japan"}
+{"ts": "2026-11-22T08:38:11.234000+00:00", "text": "ali express"}
+{"ts": "2026-11-22T08:40:06.175000+00:00", "text": "Oh yeah i was at sega"}
+{"ts": "2026-11-22T08:40:13.636000+00:00", "text": "It’s crazy overpriced"}
+{"ts": "2026-11-22T08:40:18.642000+00:00", "text": "We bought nothing"}
+{"ts": "2026-11-22T08:40:28.416000+00:00", "text": "Bootleg is better"}
+{"ts": "2026-11-22T08:42:48.793000+00:00", "text": "no dude"}
+{"ts": "2026-11-22T08:42:53.148000+00:00", "text": "wasting ur money"}
+{"ts": "2026-11-22T08:49:33.531000+00:00", "text": "It’s funny they projected miku onto the government municipal building"}
+{"ts": "2026-11-22T08:50:39.228000+00:00", "text": "Nah miku is bad cuz roger said so"}
+{"ts": "2026-11-22T08:50:53.062000+00:00", "text": "😭 😭"}
+{"ts": "2026-11-22T08:52:16.228000+00:00", "text": "Miku is an example of how hyper capitalism in Japan pushes unrealistic standards of femininity into its population. It furthers the costumes of gender created by corporations to keep people spending and creates a class divide."}
+{"ts": "2026-11-22T08:52:38.051000+00:00", "text": "Therefore miku needs to be destroyed according to Karl Marx and Communism"}
+{"ts": "2026-11-23T02:09:11.482000+00:00", "text": "should i use the rest of my hours on a steam gift card and launder it for cryptocurrency?"}
+{"ts": "2026-11-23T02:09:29.764000+00:00", "text": "8% is honestly amazing"}
+{"ts": "2026-11-23T02:09:55.375000+00:00", "text": "because then i can turn it into zelle from the same guy"}
+{"ts": "2026-11-23T02:10:35.150000+00:00", "text": "then i can now spend it on literally anything"}
+{"ts": "2026-11-23T02:10:41.295000+00:00", "text": "not just what hack club wants"}
+{"ts": "2026-11-23T02:11:55.183000+00:00", "text": "wait actually what if i get a proton gift card grant"}
+{"ts": "2026-11-23T02:11:55.923000+00:00", "text": "and then just use that money on proton wallet"}
+{"ts": "2026-11-23T02:38:53.835000+00:00", "text": "ur forcing yourself to laugh"}
+{"ts": "2026-11-23T02:38:56.781000+00:00", "text": "simp"}
+{"ts": "2026-11-23T02:39:14.556000+00:00", "text": "do something useful than mikuslop"}
+{"ts": "2026-11-24T04:24:05.773000+00:00", "text": "Woah"}
+{"ts": "2026-11-25T05:10:10.606000+00:00", "text": "Nimish how much have we allocated for the actual build season"}
+{"ts": "2026-11-25T05:10:33.433000+00:00", "text": "I’m aware tooling costs have been absorbed by off season"}
+{"ts": "2026-11-25T05:11:34.377000+00:00", "text": "Saturday ish"}
+{"ts": "2026-11-25T05:11:40.628000+00:00", "text": "Time zones r off"}
+{"ts": "2026-11-25T05:12:12.909000+00:00", "text": "Just use reimbursements through HCB ig"}
+{"ts": "2026-11-25T05:12:20.815000+00:00", "text": "HCB reimbursements work pretty well"}
+{"ts": "2026-11-25T05:12:28.413000+00:00", "text": "I used them for a bunch of stuff"}
+{"ts": "2026-11-25T05:12:54.386000+00:00", "text": "u create it on hcb and i upload a receipt and u press approve"}
+{"ts": "2026-11-25T05:13:01.806000+00:00", "text": "I never give u my routing details"}
+{"ts": "2026-11-25T05:13:11.595000+00:00", "text": "hcb handles that"}
+{"ts": "2026-11-25T05:13:39.815000+00:00", "text": "It’s a 10 dollar subscription"}
+{"ts": "2026-11-25T05:18:13.097000+00:00", "text": "you haven’t even gotten a stable upright"}
+{"ts": "2026-11-25T05:23:49.327000+00:00", "text": "u tested?"}
+{"ts": "2026-11-25T05:24:27.400000+00:00", "text": "i have a tripod"}
+{"ts": "2026-11-25T05:24:37.907000+00:00", "text": "you could print a mount"}
+{"ts": "2026-11-25T05:29:52.817000+00:00", "text": "why does everyone submit their projects when a YSWS is 1mo from ending"}
+{"ts": "2026-11-25T05:29:56.412000+00:00", "text": "wait times are insane"}
+{"ts": "2026-11-25T05:30:16+00:00", "text": "genuinely might just do software YSWS and use the money to make hardware projects"}
+{"ts": "2026-11-25T07:11:30.207000+00:00", "text": "Oh nice"}
+{"ts": "2026-11-25T07:11:36.007000+00:00", "text": "FIRST Portal?"}
+{"ts": "2026-11-25T07:12:02.507000+00:00", "text": "Uhh i’ll add it in 50 minutes im waiting on publically transit"}
+{"ts": "2026-11-26T03:33:33.513000+00:00", "text": "what’s the handle"}
+{"ts": "2026-11-26T03:33:44.954000+00:00", "text": "no the account"}
+{"ts": "2026-11-26T03:33:58.741000+00:00", "text": "i was referring to the ignis account"}
+{"ts": "2026-11-26T03:34:08.750000+00:00", "text": "You alr had one?"}
+{"ts": "2026-11-26T03:34:50.357000+00:00", "text": "you alr had one"}
+{"ts": "2026-11-26T03:35:04.415000+00:00", "text": "delete the other ignis account"}
+{"ts": "2026-11-26T03:35:53.676000+00:00", "text": "follow the CLOG account"}
+{"ts": "2026-11-26T03:36:35.185000+00:00", "text": "and dont follow others"}
+{"ts": "2026-11-26T03:36:39.127000+00:00", "text": "it’s aura trust"}
+{"ts": "2026-11-26T03:44:18.884000+00:00", "text": "yea i’ll handle it there r some people in our team who scroll enough"}
+{"ts": "2026-11-26T03:44:54.587000+00:00", "text": "yea yea"}
+{"ts": "2026-11-26T03:45:06.571000+00:00", "text": "yea let me deal with it"}
+{"ts": "2026-11-26T04:21:33.511000+00:00", "text": "how much weight can a kitbot hold"}
+{"ts": "2026-11-26T04:21:42.952000+00:00", "text": "Buddy they’ve done way more than we have total sit down"}
+{"ts": "2026-11-26T04:21:52.003000+00:00", "text": "We’ve done like 0 outreach"}
+{"ts": "2026-11-26T04:22:18.275000+00:00", "text": "Ok so whose the lightest person we have"}
+{"ts": "2026-11-26T04:23:01.845000+00:00", "text": "Actually it’s chirag"}
+{"ts": "2026-11-26T04:23:09.341000+00:00", "text": "Hes 70 pounds i think"}
+{"ts": "2026-11-26T04:23:14.980000+00:00", "text": "Hes a 8th grader tho"}
+{"ts": "2026-11-26T04:23:35.634000+00:00", "text": "Ig bro"}
+{"ts": "2026-11-26T04:23:46.723000+00:00", "text": "If fatahh nimish can do it so can kitbot"}
+{"ts": "2026-11-26T04:23:54.204000+00:00", "text": "convince her then"}
+{"ts": "2026-11-26T04:23:57.514000+00:00", "text": "Death trap 3000"}
+{"ts": "2026-11-26T04:24:20.405000+00:00", "text": "other teams have done it"}
+{"ts": "2026-11-26T04:25:07.714000+00:00", "text": "yea obviously s"}
+{"ts": "2026-11-26T04:25:12.570000+00:00", "text": "she can use the controller too"}
+{"ts": "2026-11-27T01:27:36.868000+00:00", "text": "Yea i’m confident in it as well"}
+{"ts": "2026-11-27T01:27:44.630000+00:00", "text": "it’s useful for like many seasons"}
+{"ts": "2026-11-27T02:04:32.186000+00:00", "text": "Simulations have 3rd person view reality doesn’t"}
+{"ts": "2026-11-27T02:04:48.355000+00:00", "text": "New opinion downloaded from someone else"}
+{"ts": "2026-11-27T02:04:51.601000+00:00", "text": "robot"}
+{"ts": "2026-11-27T02:05:31.705000+00:00", "text": "I mean in the actual world theres walls and obstructions"}
+{"ts": "2026-11-27T02:05:44.476000+00:00", "text": "And we don’t have a real game to test on (yet)"}
+{"ts": "2026-11-27T02:06:45.588000+00:00", "text": "We aren’t in a position to have an opinion on this"}
+{"ts": "2026-11-27T02:06:49.479000+00:00", "text": "Robots differ"}
+{"ts": "2026-11-27T02:07:11.082000+00:00", "text": "when we hve a reef and driver practice then we can see"}
+{"ts": "2026-11-27T02:07:26.680000+00:00", "text": "there’s a page"}
+{"ts": "2026-11-27T02:51:00.833000+00:00", "text": "Hold off on this purchase"}
+{"ts": "2026-11-27T02:51:13.136000+00:00", "text": "We won’t have any HCB funds if u go through"}
+{"ts": "2026-11-27T02:51:22.723000+00:00", "text": "Wait for regrants since it’s not urgent"}
+{"ts": "2026-11-27T02:52:23.004000+00:00", "text": "Yea we have limelight 2 as well"}
+{"ts": "2026-11-27T02:52:36.190000+00:00", "text": "How long do regrants take again"}
+{"ts": "2026-11-27T02:52:52.166000+00:00", "text": "Technically can"}
+{"ts": "2026-11-27T02:53:03.131000+00:00", "text": "Ah"}
+{"ts": "2026-11-28T01:26:23.045000+00:00", "text": "n = 4390572116893044128617 W = 12.4817  the Hilbert-Sahur conjecture is false"}
+{"ts": "2026-11-28T23:41:10.793000+00:00", "text": "No bro like u r spending so much on tools every day and changing ideas"}
+{"ts": "2026-11-28T23:41:25.476000+00:00", "text": "this is why we need a process for us to think before we buy"}
+{"ts": "2026-11-29T23:38:49.407000+00:00", "text": "Why tho"}
+{"ts": "2026-11-29T23:41:21.666000+00:00", "text": "oh lol"}
+{"ts": "2026-11-29T23:41:38.988000+00:00", "text": "mine r under the desk lol"}
+{"ts": "2026-11-29T23:41:53.726000+00:00", "text": "ig"}
+{"ts": "2026-11-29T23:41:57.592000+00:00", "text": "fire risk"}
+{"ts": "2026-11-29T23:42:33.534000+00:00", "text": "lwk i think i’m re doing my tvc mount from scratch again"}
+{"ts": "2026-11-29T23:42:36.609000+00:00", "text": "it’s so fragile"}
+{"ts": "2026-11-29T23:42:45.369000+00:00", "text": "like it becomes loose in 5 minutes"}
+{"ts": "2026-11-29T23:43:04.305000+00:00", "text": "Ive just been busy doing software stuff lmao"}
+{"ts": "2026-11-29T23:43:26.279000+00:00", "text": "Oh ueah i still have a 100 dollars to burn from that grant"}
+{"ts": "2026-11-29T23:43:33.166000+00:00", "text": "i have the smd parts"}
+{"ts": "2026-11-29T23:43:40.144000+00:00", "text": "just need the board"}
+{"ts": "2026-11-29T23:44:11.574000+00:00", "text": "Like when u were there u saw how it was fine and didnt have a wiggle, but 24h later it has a wiggle"}
+{"ts": "2026-11-29T23:44:16.263000+00:00", "text": "Idk who to blame"}
+{"ts": "2026-11-29T23:44:18.016000+00:00", "text": "Servo"}
+{"ts": "2026-11-29T23:44:19.028000+00:00", "text": "Arm"}
+{"ts": "2026-11-29T23:44:21.072000+00:00", "text": "Screws"}
+{"ts": "2026-11-29T23:44:30.281000+00:00", "text": "yea it’s the screw holes"}
+{"ts": "2026-11-29T23:44:36.727000+00:00", "text": "They just become well"}
+{"ts": "2026-11-29T23:44:39.373000+00:00", "text": "Loose"}
+{"ts": "2026-11-29T23:44:47.737000+00:00", "text": "servo stays in tact"}
+{"ts": "2026-11-29T23:44:57.763000+00:00", "text": "Way too much work for a mount"}
+{"ts": "2026-11-29T23:46:22.274000+00:00", "text": "no fun in that"}
+{"ts": "2026-11-29T23:47:13.312000+00:00", "text": "I don’t have the mount with me rn obviously but still can think of things that ik r probably wrong"}
+{"ts": "2026-11-29T23:47:30.264000+00:00", "text": "Like only one axis had that wiggle problem now i think of it"}
+{"ts": "2026-11-29T23:47:41.180000+00:00", "text": "So it’s solvable"}
+{"ts": "2026-11-29T23:47:51.924000+00:00", "text": "i might be absent monday"}
+{"ts": "2026-11-29T23:47:53.981000+00:00", "text": "i’ll land midday"}
+{"ts": "2026-11-29T23:48:32.849000+00:00", "text": "Yea i might attend with a W excuse"}
+{"ts": "2026-11-30T18:19:26.066000+00:00", "text": "yea ill be here in the us"}
+{"ts": "2026-11-30T22:20:44.702000+00:00", "text": "cant even write a letter without AI and wants to have an opinion on standardized testing"}
+{"ts": "2026-11-30T22:55:30.030000+00:00", "text": "cool go for it"}
+{"ts": "2026-11-30T22:55:34.771000+00:00", "text": "im at my house rn btw"}
+{"ts": "2026-12-02T02:53:43.383000+00:00", "text": "uhh electrical works like last no?"}
+{"ts": "2026-12-02T02:53:47.828000+00:00", "text": "and same with programming"}
+{"ts": "2026-12-02T02:54:13.679000+00:00", "text": "yea it can also wait like 1 day 💀"}
+{"ts": "2026-12-02T02:54:19.139000+00:00", "text": "im alr getting dms of people who cant come"}
+{"ts": "2026-12-02T02:54:43.795000+00:00", "text": "yea ik"}
+{"ts": "2026-12-02T02:54:48.988000+00:00", "text": "yea thats what i tell them"}
+{"ts": "2026-12-03T01:26:24.463000+00:00", "text": "likely"}
+{"ts": "2026-12-03T01:26:32.074000+00:00", "text": "its not a difficult task"}
+{"ts": "2026-12-03T01:26:54.247000+00:00", "text": "shoot on the move just requires you to do some data analysis"}
+{"ts": "2026-12-03T01:26:59.357000+00:00", "text": "requires time on the field like all good things"}
+{"ts": "2026-12-05T04:11:46.023000+00:00", "text": "in the heaviest cardboard box"}
+{"ts": "2026-12-05T04:12:52.427000+00:00", "text": "well that was everything in my car and allen's car was empty too"}
+{"ts": "2026-12-05T04:13:55.071000+00:00", "text": "DUDE HOW WOULD I KNOW"}
+{"ts": "2026-12-05T04:13:57.148000+00:00", "text": "one of them"}
+{"ts": "2026-12-05T04:16:22.258000+00:00", "text": "its empty"}
+{"ts": "2026-12-05T04:16:43.306000+00:00", "text": "i don't know what's in any of them"}
+{"ts": "2026-12-05T04:17:26.817000+00:00", "text": "where'd you last see them"}
+{"ts": "2026-12-05T04:37:39.337000+00:00", "text": "How??"}
+{"ts": "2026-12-05T04:38:12.197000+00:00", "text": "u 100% sure?"}
+{"ts": "2026-12-05T04:38:22.834000+00:00", "text": "oof"}
+{"ts": "2026-12-06T20:00:01.125000+00:00", "text": "1% chance it happens on times"}
+{"ts": "2026-12-06T20:00:12.283000+00:00", "text": "no tf it isnt"}
+{"ts": "2026-12-06T20:00:20.218000+00:00", "text": "ive been to like 3 alr and all of them got delayed"}
+{"ts": "2026-12-06T20:00:30.523000+00:00", "text": "they have 0 sponsors listed"}
+{"ts": "2026-12-06T20:00:44.388000+00:00", "text": "they cant even vibe code a website properly"}
+{"ts": "2026-12-06T20:00:57.015000+00:00", "text": "didn't even try to make this look good"}
+{"ts": "2026-12-06T20:00:58.704000+00:00", "text": "dont have a luma"}
+{"ts": "2026-12-06T20:01:04.747000+00:00", "text": "no but i know what a hackathon should look like"}
+{"ts": "2026-12-06T20:01:06.250000+00:00", "text": "and this is slop"}
+{"ts": "2026-12-06T20:01:24.636000+00:00", "text": "nimish ur gullible if u see a website and assume its going to happen"}
+{"ts": "2026-12-06T20:01:33.196000+00:00", "text": "there's 0 corroboration this event will happen"}
+{"ts": "2026-12-06T20:01:44.973000+00:00", "text": "and the website is filled with inconsistancies"}
+{"ts": "2026-12-06T20:01:57.368000+00:00", "text": "so was bv"}
+{"ts": "2026-12-06T20:02:10.140000+00:00", "text": "besides theres like one literally next week"}
+{"ts": "2026-12-06T20:02:16.214000+00:00", "text": "theres like a 100 sw hackathons"}
+{"ts": "2026-12-06T20:02:26.248000+00:00", "text": "if ur interested i can send u a curated link me and some friends have"}
+{"ts": "2026-12-06T20:02:44.320000+00:00", "text": "we have about like 5 rn confirmed"}
+{"ts": "2026-12-06T20:02:51.661000+00:00", "text": "Ur gonna get cooked dont"}
+{"ts": "2026-12-06T20:02:53.862000+00:00", "text": "everyone uses ai"}
+{"ts": "2026-12-06T20:02:58.726000+00:00", "text": "and learning software is pointless its already replaced"}
+{"ts": "2026-12-06T20:03:09.866000+00:00", "text": "you need money"}
+{"ts": "2026-12-06T20:03:15.503000+00:00", "text": "Hackathons are pay to win"}
+{"ts": "2026-12-06T20:03:42.076000+00:00", "text": "i always go for solo prizes"}
+{"ts": "2026-12-06T20:03:59.967000+00:00", "text": "and u cant do any sw for shit without ai and lack the knowledge of even doing it WITH ai"}
+{"ts": "2026-12-06T20:04:00.519000+00:00", "text": "so"}
+{"ts": "2026-12-06T20:04:07.455000+00:00", "text": "with all due respect u cant even compete at this level"}
+{"ts": "2026-12-06T20:06:13.358000+00:00", "text": "k gl"}
+{"ts": "2026-12-06T20:06:38.857000+00:00", "text": "don't u have like ap classes and lectures that u desperately need to attend 💀 💀 💀"}
+{"ts": "2026-12-06T20:08:32.921000+00:00", "text": "i think ur just going for food"}
+{"ts": "2026-12-06T20:08:56.017000+00:00", "text": "dude there's like hackathons literally next week"}
+{"ts": "2026-12-06T20:09:29.567000+00:00", "text": "but most of it is web technologies"}
+{"ts": "2026-12-06T20:09:42.833000+00:00", "text": "which has almost 0 correlation with the stuff we do"}
+{"ts": "2026-12-06T20:09:57.233000+00:00", "text": "or datascience/ml which takes a long time to learn manually"}
+{"ts": "2026-12-06T20:11:09.674000+00:00", "text": "almost none of these will help you in hackathons though"}
+{"ts": "2026-12-06T20:11:15.805000+00:00", "text": "see all my pinned projects"}
+{"ts": "2026-12-06T20:11:30.775000+00:00", "text": "uhh"}
+{"ts": "2026-12-06T20:11:54.744000+00:00", "text": "this was a fintech event"}
+{"ts": "2026-12-06T20:13:07.922000+00:00", "text": "it was an ai stock trading system that uses a node based editor to create automated workflows that execute trades on the stock market using data"}
+{"ts": "2026-12-06T20:13:31.148000+00:00", "text": "it had backtesting in it using historical data"}
+{"ts": "2026-12-06T20:13:43.029000+00:00", "text": "fym how does it work"}
+{"ts": "2026-12-06T20:13:45.612000+00:00", "text": "code obviously"}
+{"ts": "2026-12-06T20:13:54.434000+00:00", "text": "not even like that"}
+{"ts": "2026-12-06T20:14:07.566000+00:00", "text": "like"}
+{"ts": "2026-12-06T20:14:17.660000+00:00", "text": "you not only need to know what you want specifically"}
+{"ts": "2026-12-06T20:14:27.718000+00:00", "text": "but like know the technical apis to connect it to, what mcps etc etc"}
+{"ts": "2026-12-06T20:14:36.713000+00:00", "text": "using ai is not like ai make me a website that trades stocks"}
+{"ts": "2026-12-06T20:15:07.969000+00:00", "text": "elevate the ordianary"}
+{"ts": "2026-12-06T20:15:23.109000+00:00", "text": "i elevated ordinary retail trading platforms such as robinhood by adding algorithmic trading to it"}
+{"ts": "2026-12-06T20:16:15.788000+00:00", "text": "firstly do you even have an AI plan you can use (like on ur computer rn)"}
+{"ts": "2026-12-06T20:16:38.393000+00:00", "text": "don't ask for claude"}
+{"ts": "2026-12-06T20:16:42.354000+00:00", "text": "that's gonna burn fast"}
+{"ts": "2026-12-06T20:16:55.391000+00:00", "text": "opencode go 1x"}
+{"ts": "2026-12-06T20:17:05.388000+00:00", "text": "its 10 dollars"}
+{"ts": "2026-12-06T20:17:18.100000+00:00", "text": "i buy my own subscription from pocket money using apple cash"}
+{"ts": "2026-12-06T20:17:33.573000+00:00", "text": "for"}
+{"ts": "2026-12-06T20:18:13.437000+00:00", "text": "dude how are you struggling to find the website of an ai company called opencode with the domain opencode.ai 💀"}
+{"ts": "2026-12-06T20:18:47.819000+00:00", "text": "?????"}
+{"ts": "2026-12-06T20:18:52.264000+00:00", "text": "thats not how it works smh"}
+{"ts": "2026-12-06T20:19:21.065000+00:00", "text": "yea that's on the free tier you get very little usage"}
+{"ts": "2026-12-06T20:19:39.084000+00:00", "text": "opencode go probably"}
+{"ts": "2026-12-06T20:19:46.060000+00:00", "text": "not teams"}
+{"ts": "2026-12-06T20:21:05.274000+00:00", "text": "uhhhhhhhhhhhhhhhhhhhhhh"}
+{"ts": "2026-12-06T20:21:07.506000+00:00", "text": "see the thing is"}
+{"ts": "2026-12-06T20:21:13.002000+00:00", "text": "that's cuz i alr know manual coding"}
+{"ts": "2026-12-06T20:21:21.446000+00:00", "text": "i mean"}
+{"ts": "2026-12-06T20:21:28.285000+00:00", "text": "you can get away with somewhat vauge prompts to ai"}
+{"ts": "2026-12-06T20:21:41.551000+00:00", "text": "just watch a youtube video or sm bru"}
+{"ts": "2026-12-07T04:30:55.384000+00:00", "text": "who is vivian gupta"}
+{"ts": "2026-12-07T04:55:41.318000+00:00", "text": "what time when how how long"}
+{"ts": "2026-12-07T05:08:32.472000+00:00", "text": "it mostly depends on how much work i have though"}
+{"ts": "2026-12-07T05:09:03.503000+00:00", "text": "like idk if i can come or not"}
+{"ts": "2026-12-08T01:20:29.085000+00:00", "text": "i got another 50 dollar"}
+{"ts": "2026-12-08T01:20:37.052000+00:00", "text": "220 total"}
+{"ts": "2026-12-08T02:50:56.610000+00:00", "text": "how did ELA finals work for you last year?"}
+{"ts": "2026-12-09T21:45:34.289000+00:00", "text": "can you map the domain to the frcprogramming site, meaning map code.ignisrobotics.org to the nimishcoder.github.io"}
+{"ts": "2026-12-09T21:45:48.462000+00:00", "text": "by end of finals i should have a deployable project"}
+{"ts": "2026-12-10T00:38:55.407000+00:00", "text": "u own the domain"}
+{"ts": "2026-12-10T00:39:27.824000+00:00", "text": "nimish read my message"}
+{"ts": "2026-12-10T00:39:42.951000+00:00", "text": "its called a subdomain"}
+{"ts": "2026-12-10T00:39:45.812000+00:00", "text": "do you know what that is"}
+{"ts": "2026-12-10T00:39:55.677000+00:00", "text": "its like, gemini.google.com gemini is the subdomain"}
+{"ts": "2026-12-10T00:40:06.530000+00:00", "text": "see how you can have both google.com and gemini.google.com"}
+{"ts": "2026-12-10T00:40:19.562000+00:00", "text": "not rn we can deal with it later i have a bunch of tests tmr"}
+{"ts": "2026-12-10T00:40:21.805000+00:00", "text": "tests"}
+{"ts": "2026-12-11T05:13:15.852000+00:00", "text": "to ur house?"}
+{"ts": "2026-12-11T05:13:18.946000+00:00", "text": "sure why not i don't have much to do"}
+{"ts": "2026-12-11T05:13:26.065000+00:00", "text": "don't u have finals to study for"}
+{"ts": "2026-12-11T05:47:41.077000+00:00", "text": "oh yeah i'm legally changing my name to \"ahsan bhaila\" to reflect my real last name"}
+{"ts": "2026-12-11T05:47:54.184000+00:00", "text": "also so i can buy ahsanbhaila.com cuz some bum claimed ahsanahmed.com alr"}
+{"ts": "2026-12-11T05:48:25.784000+00:00", "text": "ok?"}
+{"ts": "2026-12-11T07:20:22.235000+00:00", "text": "ts why claude doesn't have ads"}
+{"ts": "2026-12-11T17:11:26.082000+00:00", "text": "nimish can i hitchhike"}

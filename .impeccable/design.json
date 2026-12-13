@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-12T06:00:00Z",
+  "title": "Design System: Dispatch",
+  "extensions": {
+    "colorMeta": {
+      "rust": { "role": "primary", "displayName": "Dispatch Rust", "canonical": "#b5431f" },
+      "paper": { "role": "neutral", "displayName": "Paper", "canonical": "#f7f4ed" },
+      "paper-raised": { "role": "neutral", "displayName": "Raised Paper", "canonical": "#fffdf8" },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#1d1c19" },
+      "muted": { "role": "neutral", "displayName": "Muted Ink", "canonical": "#6f6a60" },
+      "line": { "role": "neutral", "displayName": "Hairline", "canonical": "#ddd5c6" },
+      "line-strong": { "role": "neutral", "displayName": "Strong Hairline", "canonical": "#c9bfad" },
+      "wash": { "role": "neutral", "displayName": "Wash", "canonical": "#efe9dd" },
+      "green": { "role": "secondary", "displayName": "Sent Green", "canonical": "#2f6b4f" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Wordmark", "purpose": "Georgia, wordmark only." },
+      "title": { "displayName": "Title", "purpose": "Section and thread headings." },
+      "body": { "displayName": "Body", "purpose": "Message text and page copy." },
+      "label": { "displayName": "Label", "purpose": "Times, status, chips, counts." }
+    },
+    "themes": [
+      {
+        "name": "light",
+        "default": true,
+        "colors": { "paper": "#f7f4ed", "raised": "#fffdf8", "ink": "#1d1c19", "muted": "#6f6a60", "rust": "#b5431f", "green": "#2f6b4f" }
+      },
+      {
+        "name": "dark",
+        "colors": { "paper": "#0d0e0f", "raised": "#151617", "ink": "#ecebe7", "muted": "#a29d93", "rust": "#e07a52", "green": "#7fc4a2" }
+      }
+    ],
+    "breakpoints": [
+      { "name": "rail", "value": "960px" },
+      { "name": "stack", "value": "720px" }
+    ],
+    "motion": [
+      { "name": "state", "value": "140ms ease", "purpose": "Hover, focus, and button ground changes only." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Pause Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "The single control in the status bar.",
+      "html": "<button class=\"ds-btn\">pause</button>",
+      "css": ".ds-btn { height: 30px; padding: 0 12px; border: 1px solid #1d1c19; border-radius: 4px; background: transparent; color: #1d1c19; font: 12px/1 system-ui, -apple-system, sans-serif; transition: background-color 140ms ease; } .ds-btn:hover { background: #efe9dd; } .ds-btn:focus-visible { outline: 2px solid #b5431f; outline-offset: 2px; } .ds-btn[aria-pressed=\"true\"] { background: #b5431f; border-color: #b5431f; color: #f7f4ed; }"
+    },
+    {
+      "name": "Filter Button",
+      "kind": "button",
+      "refersTo": "filter",
+      "description": "Outcome filters over the log.",
+      "html": "<button class=\"ds-filter\" aria-pressed=\"true\">Replied</button>",
+      "css": ".ds-filter { height: 27px; padding: 0 10px; border: 1px solid #c9bfad; border-radius: 4px; background: transparent; color: #6f6a60; font: 11px/1 system-ui, -apple-system, sans-serif; } .ds-filter:hover { background: #efe9dd; color: #1d1c19; } .ds-filter:focus-visible { outline: 2px solid #b5431f; outline-offset: 2px; } .ds-filter[aria-pressed=\"true\"] { background: #1d1c19; border-color: #1d1c19; color: #f7f4ed; }"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Verdict stamp on a message: replied, held, skipped.",
+      "html": "<span class=\"ds-chip\" data-kind=\"held\">held</span>",
+      "css": ".ds-chip { display: inline-block; padding: 1px 5px; border: 1px solid #c9bfad; border-radius: 2px; color: #6f6a60; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.05em; text-transform: uppercase; } .ds-chip[data-kind=\"held\"] { color: #b5431f; border-color: #b5431f; } .ds-chip[data-kind=\"replied\"] { color: #2f6b4f; border-color: #2f6b4f; }"
+    },
+    {
+      "name": "Lane Row",
+      "kind": "nav",
+      "refersTo": "filter",
+      "description": "Per-friend filter in the left rail.",
+      "html": "<button class=\"ds-lane\" aria-pressed=\"true\"><span class=\"ds-lane-mark\"></span><span class=\"ds-lane-name\">Nimish</span><span class=\"ds-lane-count\">2</span></button>",
+      "css": ".ds-lane { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 0; border-radius: 3px; background: #e7dfd0; color: #1d1c19; font: 600 13px/1.25 system-ui, -apple-system, sans-serif; text-align: left; } .ds-lane-mark { width: 6px; height: 6px; background: #b5431f; border: 1px solid #b5431f; } .ds-lane-name { flex: 1; } .ds-lane-count { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: #6f6a60; } .ds-lane:hover { background: #efe9dd; }"
+    },
+    {
+      "name": "Held Slip",
+      "kind": "card",
+      "refersTo": "chip",
+      "description": "A message that needs a human decision.",
+      "html": "<article class=\"ds-slip\"><div class=\"ds-slip-top\"><span class=\"ds-slip-thread\">Tomatofu</span><span class=\"ds-slip-time\">20:40</span><span class=\"ds-slip-stamp\">held</span></div><p class=\"ds-slip-text\">how&#39;s the meeting</p><p class=\"ds-slip-reason\">Direct question to Ahsan asking about his meeting.</p><p class=\"ds-slip-foot\">no reply sent &middot; waiting on you</p></article>",
+      "css": ".ds-slip { border: 1px solid #b5431f; border-radius: 4px; padding: 10px 12px 11px; background: #fffdf8; } .ds-slip-top { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; } .ds-slip-thread { font: 600 12px system-ui, -apple-system, sans-serif; color: #1d1c19; } .ds-slip-time { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: #6f6a60; } .ds-slip-stamp { margin-left: auto; padding: 1px 5px; border: 1px solid #b5431f; border-radius: 2px; color: #b5431f; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; text-transform: uppercase; } .ds-slip-text { margin: 0; font: 14px/1.4 system-ui, -apple-system, sans-serif; color: #1d1c19; } .ds-slip-reason { margin: 3px 0 0; font: 12px/1.4 system-ui, -apple-system, sans-serif; color: #6f6a60; } .ds-slip-foot { margin: 6px 0 0; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: #6f6a60; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Dispatch Logbook",
+    "overview": "Dispatch is a working log, not a dashboard. It inherits the warm paper and rust ink of the practice UI, then removes the playfulness: hairlines instead of cards, a running log instead of panels, and one stamp of rust where something needs a human.",
+    "keyCharacteristics": [
+      "Warm paper ground, ink text, one rust accent.",
+      "Hairline rules and tonal washes, no shadows.",
+      "Georgia for the wordmark, system sans for everything else, mono for time and status.",
+      "A single vertical reading column under a fixed status bar.",
+      "Exceptions first, full log second."
+    ],
+    "rules": [
+      { "name": "The One Stamp Rule", "body": "Rust appears only where a human decision or a stopped state is being marked.", "section": "colors" },
+      { "name": "The Hairline Rule", "body": "Structure is drawn with one-pixel lines and paper tones. No element casts a shadow.", "section": "colors" },
+      { "name": "The Two-Voice Rule", "body": "Georgia speaks once per page, in the wordmark. Every other word is set in the system sans or the data mono.", "section": "typography" },
+      { "name": "The Monochrome Rule", "body": "The dark theme uses no hue beyond the rust and green state marks. Surfaces are grey; color only reports state.", "section": "colors" }
+    ],
+    "dos": [
+      "Do keep rust to one mark per surface.",
+      "Do show the reason under every decision.",
+      "Do keep the feed newest-first with day rules.",
+      "Do use the same 4px radius and 1px border on every control.",
+      "Do keep the dark theme monochrome, with rust and green reporting state only."
+    ],
+    "donts": [
+      "Don't add shadows, gradients, glass, or cards.",
+      "Don't introduce a second accent color.",
+      "Don't set a label, button, or table value in Georgia.",
+      "Don't auto-refresh the feed while the reader is scrolled down."
+    ]
+  }
+}

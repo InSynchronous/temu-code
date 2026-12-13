@@ -1,0 +1,172 @@
+[
+  {
+    "conversation": "imnotthatsmart",
+    "ts": "2026-11-08T21:24:51.141000+00:00",
+    "context": [
+      {
+        "role": "them",
+        "text": "That’s not realistic"
+      },
+      {
+        "role": "them",
+        "text": "It wouldn’t be that fast"
+      },
+      {
+        "role": "me",
+        "text": "I know"
+      },
+      {
+        "role": "me",
+        "text": "its 10,000x speed"
+      },
+      {
+        "role": "them",
+        "text": "Oh"
+      },
+      {
+        "role": "me",
+        "text": "Did you really think i'd leave my computer on for 4 DAYS"
+      }
+    ],
+    "reply": "to see the colission 💀"
+  },
+  {
+    "conversation": "imnotthatsmart",
+    "ts": "2026-11-02T19:37:55.558000+00:00",
+    "context": [
+      {
+        "role": "them",
+        "text": "ok so we guarenteed have 4400$ to build a bot"
+      },
+      {
+        "role": "me",
+        "text": "nasa grant results soon right"
+      },
+      {
+        "role": "them",
+        "text": "yes"
+      },
+      {
+        "role": "me",
+        "text": "when"
+      },
+      {
+        "role": "them",
+        "text": "the week of novmeber 9th"
+      },
+      {
+        "role": "me",
+        "text": "ok"
+      }
+    ],
+    "reply": "hopefully we get it"
+  },
+  {
+    "conversation": "imnotthatsmart",
+    "ts": "2026-11-02T21:30:05.067000+00:00",
+    "context": [
+      {
+        "role": "me",
+        "text": "what he say"
+      },
+      {
+        "role": "me",
+        "text": "oh wait"
+      },
+      {
+        "role": "me",
+        "text": "yea"
+      },
+      {
+        "role": "me",
+        "text": "3pm on the 4th ok"
+      },
+      {
+        "role": "them",
+        "text": "do u wanna come with me"
+      },
+      {
+        "role": "them",
+        "text": "right affter schoolo"
+      }
+    ],
+    "reply": "prob not i don't have time"
+  },
+  {
+    "conversation": "imnotthatsmart",
+    "ts": "2026-11-03T04:27:16.081000+00:00",
+    "context": [
+      {
+        "role": "them",
+        "text": "ookie"
+      },
+      {
+        "role": "me",
+        "text": "should be up"
+      },
+      {
+        "role": "them",
+        "text": "yes I c"
+      },
+      {
+        "role": "them",
+        "text": "so I just gitpulled"
+      },
+      {
+        "role": "them",
+        "text": "and it looks realy out of date on my device"
+      },
+      {
+        "role": "them",
+        "text": "for some reason"
+      }
+    ],
+    "reply": "because ur on the legacy site"
+  },
+  {
+    "conversation": "imnotthatsmart",
+    "ts": "2026-11-05T02:29:46.938000+00:00",
+    "context": [
+      {
+        "role": "them",
+        "text": "its like my thinkpad, I would prefer to get it back"
+      },
+      {
+        "role": "me",
+        "text": "ok cool"
+      },
+      {
+        "role": "me",
+        "text": "true"
+      },
+      {
+        "role": "me",
+        "text": "well"
+      },
+      {
+        "role": "me",
+        "text": "2027 season"
+      },
+      {
+        "role": "them",
+        "text": "we could get a realy cheap and good driverstation"
+      }
+    ],
+    "reply": "the driver station is macos windows and linux cuz it’s made in Java"
+  },
+  {
+    "conversation": "imnotthatsmart",
+    "ts": "2026-11-11T15:30:55.969000+00:00",
+    "context": [
+      {
+        "role": "me",
+        "text": "nimish we set for 8 am right"
+      },
+      {
+        "role": "them",
+        "text": "Yeh"
+      }
+    ],
+    "reply": "i’ll be slightly late about 8:30 but i can stay longer than 12"
+  }
+]

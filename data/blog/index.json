@@ -1,0 +1,58 @@
+[
+  {
+    "file": "posts/ai-replacement.md",
+    "title": "ai replacement",
+    "date": "2026-12-09",
+    "summary": "are we destined to replace intellectualism by machinery?",
+    "tags": [
+      "ai"
+    ],
+    "words": 1585,
+    "paragraphs": 46,
+    "code_words": 27,
+    "headings": 11,
+    "lowercase_headings": 9
+  },
+  {
+    "file": "posts/bloat-is-everywhere.md",
+    "title": "Make Native Apps Great Again",
+    "date": "2026-12-09",
+    "summary": "",
+    "tags": [],
+    "words": 1102,
+    "paragraphs": 25,
+    "code_words": 0,
+    "headings": 7,
+    "lowercase_headings": 4
+  },
+  {
+    "file": "posts/cpp-is-awesome.md",
+    "title": "c++ is awesome",
+    "date": "2026-12-10",
+    "summary": "From pretending to know C to writing a raytracer and a voxel engine.",
+    "tags": [
+      "c++",
+      "programming"
+    ],
+    "words": 1071,
+    "paragraphs": 35,
+    "code_words": 140,
+    "headings": 6,
+    "lowercase_headings": 6
+  },
+  {
+    "file": "posts/networking-is-fun.md",
+    "title": "networking is fun",
+    "date": "2026-12-10",
+    "summary": "Homelabbing on a student budget: WireGuard, DuckDNS, and why you don't need a rack.",
+    "tags": [
+      "networking",
+      "homelab"
+    ],
+    "words": 1461,
+    "paragraphs": 53,
+    "code_words": 0,
+    "headings": 12,
+    "lowercase_headings": 9
+  }
+]

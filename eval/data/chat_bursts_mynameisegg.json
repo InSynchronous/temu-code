@@ -1,0 +1,45 @@
+[
+  {
+    "conversation": "mynameisegg",
+    "context": [
+      {
+        "role": "them",
+        "text": "ahsan"
+      },
+      {
+        "role": "me",
+        "text": "did the library misgender or"
+      },
+      {
+        "role": "them",
+        "text": "i think xe changed xyr pronouns after that"
+      }
+    ],
+    "burst": [
+      "is it mx barr's lawyer sister",
+      "xyr",
+      "yea my guess"
+    ]
+  },
+  {
+    "conversation": "mynameisegg",
+    "context": [
+      {
+        "role": "me",
+        "text": "yea nobody gaf"
+      },
+      {
+        "role": "them",
+        "text": "It shalln't happen again"
+      },
+      {
+        "role": "them",
+        "text": "yes"
+      }
+    ],
+    "burst": [
+      "dhruv",
+      "why is the library in mx barr's room checkout sheet \"miss barr\""
+    ]
+  }
+]

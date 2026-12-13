@@ -1,0 +1,134 @@
+it’s an interesting game cuz it oddly predicts how androids and LLMs are
+Aren’t there like algorithms for this alr
+r u talking about nonlinear systems?
+those suck to algotune
+cuz they’re too chaotic
+I’ve heard about it online sometimes
+cuz LQR is cool but you have to model EVERYTHING
+PID is simple
+but what about systems that have to change PID gains
+like a rocket loosing mass as it flies
+that’s where LQR makes sense or wtv
+unless you dynamically change PID gains
+based on something
+Would this not be like application specific though
+Unless you’re trying to train a network to like work with everything
+Oh i get it
+the product IS the integration itself
+yea
+Rmr that stupid fly brain trend
+Where people would just re-train the weights and say they “taught the fly”
+Exactly
+The fly IS GONE the milisecond you changed every weight to play flappy bird
+it’s like taking a image classified neural net and then retuning it to look at numbers or some
+the weights are utterly useless mostly for most applications
+and then the idiot reddit philosophers talking about some consciousness
+and how this is proof RSI has to stop
+recursive super intelligent
+AGI but self improving
+till it singularity and everyone dies
+Yea idk
+It’s like
+AI improvement is going up like crazy fast
+And imo there has to be “some” form of regulation
+Like the world ending shi is mostly hype
+But like ablitterated models alr have proven their ability to hack some existing sites
+then again, those sites can secure themselves with ai as well
+so it’s more like it’s just inevitable
+Qwen4 stopped open weighting
+theres the argument around distillation
+Model architecture at anthropic and openai is unknown to the public
+We don’t know what they’re using
+MoE, Dense, some magic theorem rhey came up with
+Yea we don’t know exactly
+it’s both
+*only max
+the smaller ones r open
+yea maybe
+Idk
+I don’t get open weight math
+How do you make money
+Or is it just communism and for the sake of the future or something
+aka open source
+*FREE and open source FOSS
+Llama is dead
+They started it
+nah i’m on the train rn
+Apparently they say if u make more than 20 million
+U gotta pay some fee
+i mean they pay taxes
+to the CCP
+https://www.reddit.com/r/claude/comments/1y3v9qh/i_set_up_a_honeypot_for_ai_agents_a_bot_called/
+chinese wasting tokens for the love of the game
+😭 😭
+holy title tho
+Ziwei means to goon 💀
+also some random emperors name but goon is funnier
+i think i found something about ml
+this is pretty concerning
+left claude right gemini
+ai upsacaler for pixel art is prompt
+ts crazy
+Interesting
+sure
+I see
+I’ve heard about this business model
+Yea seems interesting
+I’d be down
+Ok
+Got it
+Yea that’s fine with me
+gl
+nice lol
+when you worked for zach yadegari how'd he pay you since ur a minor
+did you like put it in ur dads ssn or something?
+i see so it gets charged at your parents tax bracket
+so you just like got paid an insane amount per hour since you worked more hours than legal
+who’s pressing pills with the qwen logo on them 😭
+anti ai cope on reddit is crazy idiotic
+Oh no programmers more successful and smarter than me are using a tool to make themselves more successful 💀 💀 💀
+or u fall behind
+did u beat william’s bet?
+the real-time physics path traced simulator?
+Ayo leme see
+Suyog what do you think about me buying a m1max 64gb in 2026?
+Cuz its like 1300 on ebay
+And my current computer lags with like 5 tabs open
+but at the same time, the m2 pro is better even at multicore performance
+its also like 5x the price
+yea i did the math, m2 max is alr 2k
+kk
+no limit to the larp
+i was at his house irl and saw his computer
+so he's not lying
+his dad bought him at launch the m4 max 64gb
+and he never ran ai on it
+plays roblox only
+python skid who has never touched a coding agent in his life
+and plays roblox (doesn't make games)
+qwen4-32b-a3b-ablitterated can run on a 64gb laptop at usable tps
+yea insane bandwidth
+ik gpus are better
+i know
+ts why claude doesn't have ads
+chatgpt is recomending me to buy a 19k server in ads
+i asked it a question about wire guard vs tailscale 💀
+cya
+yo quick question
+how good is training pytorch ml policies on the m1 max
+cuz it takes me like 90 minutes on google collab t4
+no but it looks like you must've done an ml workload at some point
+ah i see
+im thinking about having all my agents run on my old laptop and my mac just be used as the interface
+and like use a wireguard vpn so i can always tap into my local network wherever
+true but most tasks don't do that much
+its mostly cuz at school i gotta open shut laptop and if i disable sleep its gonna drain battery
+oh really
+so ur sessions keep running
+the free tier is trash
+nvidia t4 gpu
+oh
+u can get like an
+a h100
+i'm vibeslopping a app called foidmaster that replies to all the kids that send me reels at school so i dont have to watch them
+automating my social life

@@ -1,0 +1,294 @@
+InSync: it’s an interesting game cuz it oddly predicts how androids and LLMs are
+pivonka: maybe I should buy it
+pivonka: but anyways
+pivonka: I have been trying to train
+pivonka: a model that trains pid loops
+pivonka: and im getting slimed
+pivonka: this is part of a much bigger project
+InSync: Aren’t there like algorithms for this alr
+pivonka: kind of
+InSync: r u talking about nonlinear systems?
+pivonka: ziegler
+pivonka: yea
+InSync: those suck to algotune
+pivonka: all sorts of machines
+InSync: cuz they’re too chaotic
+pivonka: neural network ftw
+InSync: I’ve heard about it online sometimes
+InSync: cuz LQR is cool but you have to model EVERYTHING
+InSync: PID is simple
+pivonka: I have stuff in the pipeline
+pivonka: but I cant get friggin pid to work
+InSync: but what about systems that have to change PID gains
+InSync: like a rocket loosing mass as it flies
+InSync: that’s where LQR makes sense or wtv
+InSync: unless you dynamically change PID gains
+InSync: based on something
+pivonka: see im trying to train the model to dynamically hcange pid values
+pivonka: active constant tuning
+pivonka: this is all part of something larger
+InSync: Would this not be like application specific though
+pivonka: see the application is something that im building
+pivonka: I dont see very many applications other than what I am trying to make
+InSync: Unless you’re trying to train a network to like work with everything
+InSync: Oh i get it
+pivonka: like im making this as a tool for myself to build other things
+InSync: the product IS the integration itself
+pivonka: like what I am trying to make doesnt exist because of a couple stepping stones
+pivonka: and im creating those rn
+InSync: yea
+InSync: Rmr that stupid fly brain trend
+pivonka: YES BRO
+pivonka: that was so stupid
+pivonka: holy shit
+pivonka: they didnt even map it
+pivonka: peoples understanding compared to what actually happened
+InSync: Where people would just re-train the weights and say they “taught the fly”
+InSync: Exactly
+InSync: The fly IS GONE the milisecond you changed every weight to play flappy bird
+pivonka: LMAOOO
+InSync: it’s like taking a image classified neural net and then retuning it to look at numbers or some
+InSync: the weights are utterly useless mostly for most applications
+InSync: and then the idiot reddit philosophers talking about some consciousness
+InSync: and how this is proof RSI has to stop
+pivonka: whats rsi
+pivonka: my ml ball knowledge is lackluster
+InSync: recursive super intelligent
+pivonka: oh recursive training
+pivonka: yea thats lowkey fried
+InSync: AGI but self improving
+pivonka: yea i get it
+InSync: till it singularity and everyone dies
+pivonka: theres now way that they get the models good enough
+pivonka: models are incapable of unique thought
+pivonka: and trying out new ideas
+InSync: Yea idk
+InSync: It’s like
+InSync: AI improvement is going up like crazy fast
+InSync: And imo there has to be “some” form of regulation
+InSync: Like the world ending shi is mostly hype
+InSync: But like ablitterated models alr have proven their ability to hack some existing sites
+InSync: then again, those sites can secure themselves with ai as well
+InSync: so it’s more like it’s just inevitable
+pivonka: if you think about it
+pivonka: if 2t is defensible
+pivonka: there has to be a certain gap between frontier and open source
+InSync: Yea
+InSync: Qwen4 stopped open weighting
+pivonka: and if opensource is improving at the same rate as closed source just 6-12 months behind
+pivonka: actually?
+pivonka: then frontier will keep on improving
+pivonka: unless they both stall
+InSync: theres the argument around distillation
+InSync: Yea
+InSync: Model architecture at anthropic and openai is unknown to the public
+InSync: We don’t know what they’re using
+pivonka: maybe open source was really only successful because of distillation
+pivonka: who knows
+InSync: MoE, Dense, some magic theorem rhey came up with
+InSync: Yea we don’t know exactly
+pivonka: probably leveraging MoE on luna
+InSync: it’s both
+pivonka: and haiku and sonnet
+InSync: Yea
+pivonka: inkling is interesting
+pivonka: they could lowkey have some secret sauce
+InSync: *only max
+InSync: the smaller ones r open
+pivonka: oh
+InSync: yea maybe
+pivonka: whats the point of that
+pivonka: if qwen is closed source who would use it
+InSync: Idk
+pivonka: ig they have to make money somehow
+InSync: Yea
+InSync: I don’t get open weight math
+InSync: How do you make money
+pivonka: economically?
+pivonka: yea I dont understand it either
+InSync: Or is it just communism and for the sake of the future or something
+InSync: aka open source
+InSync: *FREE and open source FOSS
+InSync: Llama is dead
+InSync: They started it
+pivonka: im actually fried on this tuner
+pivonka: do you want to try
+InSync: nah i’m on the train rn
+pivonka: japan?
+InSync: yea
+pivonka: thats cool
+pivonka: im going to figure this out
+InSync: Apparently they say if u make more than 20 million
+InSync: U gotta pay some fee
+pivonka: to ccp?
+InSync: i mean they pay taxes
+InSync: to the CCP
+pivonka: well obviously
+InSync: https://x.com/dmfigol/status/2126025881844174968
+pivonka: wild
+InSync: https://www.reddit.com/r/claude/comments/1y3v9qh/i_set_up_a_honeypot_for_ai_agents_a_bot_called/
+
+
+
+chinese wasting tokens for the love of the game
+pivonka: wild
+pivonka: only read the title
+pivonka: on phone
+InSync: 😭 😭
+InSync: holy title tho
+pivonka: i know
+pivonka: i’m supposed to be locked in rn
+InSync: Ziwei means to goon 💀
+InSync: also some random emperors name but goon is funnier
+InSync: 💀
+pivonka: fries in the bag
+InSync: i think i found something about ml
+InSync: https://x.com/RealAstropulse/status/2126119408997466389
+InSync: this is pretty concerning
+InSync: left claude right gemini
+InSync: ai upsacaler for pixel art is prompt
+pivonka: yo i need a gemini plan then
+pivonka: this is fried
+InSync: ts crazy
+pivonka: I might have work for you
+pivonka: guaranteed pay
+InSync: Interesting
+pivonka: we can negotiate how you want to do this part
+pivonka: like low gaurenteed but high pct per sale
+pivonka: or high gaurentee low pct per sale
+InSync: sure
+pivonka: but it’s an engineering sales role
+pivonka: we can work it out once I get the contract
+pivonka: it’s a deployment company for unarmed security robots
+pivonka: and you just book meetings and I go to them
+pivonka: and then once the sale is closed
+pivonka: I become a fde and work on site
+pivonka: and I can pass you the job full time
+InSync: I see
+InSync: I’ve heard about this business model
+pivonka: would you be interested?
+InSync: Yea seems interesting
+InSync: I’d be down
+pivonka: ok so the pay would be 2k gaurenteed and 3k per robot sale closed?
+pivonka: what do you think
+pivonka: you’re just booking meetings and emailing people
+pivonka: this might change based off the contract I get but this is my estimate
+InSync: Ok
+InSync: Got it
+InSync: Yea that’s fine with me
+pivonka: ok
+pivonka: i’m going to sf rn to negotiate the contract
+InSync: I see
+InSync: gl
+pivonka: i’m taking the bart so it’s chill
+InSync: nice lol
+InSync: when you worked for zach yadegari how'd he pay you since ur a minor
+InSync: did you like put it in ur dads ssn or something?
+pivonka: independent contractor into parents bank account
+InSync: i see so it gets charged at your parents tax bracket
+pivonka: actually if you put it in your own bank account you can get charged at your own tax bracket
+pivonka: because I was the independent contractor
+InSync: I see
+InSync: so you just like got paid an insane amount per hour since you worked more hours than legal
+pivonka: yea
+pivonka: exactly
+pivonka: what
+InSync: who’s pressing pills with the qwen logo on them 😭
+pivonka: oh
+pivonka: I thought that was chatgpt
+pivonka: thats wild
+InSync: anti ai cope on reddit is crazy idiotic
+InSync: Oh no programmers more successful and smarter than me are using a tool to make themselves more successful 💀 💀 💀
+pivonka: you lowkey need to vibecode now
+pivonka: exactly
+InSync: or u fall behind
+pivonka: yea
+InSync: did u beat william’s bet?
+InSync: the real-time physics path traced simulator?
+pivonka: what else bro
+pivonka: did you expect me to lose
+InSync: Ayo leme see
+InSync: Suyog what do you think about me buying a m1max 64gb in 2026?
+InSync: Cuz its like 1300 on ebay
+InSync: And my current computer lags with like 5 tabs open
+InSync: but at the same time, the m2 pro is better even at multicore performance
+pivonka: m1 max is super good
+pivonka: m5 max is only double as good
+InSync: yea
+InSync: its also like 5x the price
+pivonka: m1 max 64 is still very usable
+pivonka: exacltry
+InSync: yea i did the math, m2 max is alr 2k
+pivonka: the jump from m1 to m5 mx isnt that good
+pivonka: im mid fortntie game
+InSync: kk
+InSync: no limit to the larp
+pivonka: Lmaoo
+pivonka: no way
+InSync: i was at his house irl and saw his computer
+InSync: so he's not lying
+pivonka: just get an m1 max
+InSync: his dad bought him at launch the m4 max 64gb
+InSync: and he never ran ai on it
+pivonka: local ai is stupid
+InSync: plays roblox only
+pivonka: who is this kid
+InSync: python skid who has never touched a coding agent in his life
+InSync: and plays roblox (doesn't make games)
+pivonka: the only model I could see being useful is qwen 4 abliterated at 300tokens per second
+pivonka: but that only runs on 5090
+InSync: qwen4-32b-a3b-ablitterated can run on a 64gb laptop at usable tps
+pivonka: m5 mx has a 644gb/s
+InSync: yea insane bandwidth
+pivonka: and m1 has 400 gb/s
+pivonka: no
+pivonka: nvidia has 21tb/s
+InSync: ik gpus are better
+InSync: yea
+InSync: i know
+pivonka: unified memory shits on speed
+InSync: ts why claude doesn't have ads
+pivonka: huh
+InSync: chatgpt is recomending me to buy a 19k server in ads
+InSync: i asked it a question about wire guard vs tailscale 💀
+pivonka: wrap i tup
+pivonka: im goin gto sleep
+InSync: cya
+InSync: yo quick question
+pivonka: yea
+InSync: how good is training pytorch ml policies on the m1 max
+InSync: cuz it takes me like 90 minutes on google collab t4
+pivonka: do you want me to test it?
+pivonka: just send over a prompt and I can run it
+InSync: no but it looks like you must've done an ml workload at some point
+pivonka: yea but I never paid attention to the time it took me
+pivonka: I also ssh into my pc so I don’t really know how good the mac is
+InSync: ah i see
+InSync: im thinking about having all my agents run on my old laptop and my mac just be used as the interface
+pivonka: I have only trained models up to 1 million parameters but I batched 1000 togehter
+pivonka: so i’m guessing you could pull off about 1b parameters moe or something like that
+InSync: and like use a wireguard vpn so i can always tap into my local network wherever
+pivonka: other way around would be better for compute
+InSync: true but most tasks don't do that much
+pivonka: or just forget about the old laptop
+pivonka: fair
+InSync: yea
+InSync: its mostly cuz at school i gotta open shut laptop and if i disable sleep its gonna drain battery
+pivonka: do you see what i do
+pivonka: i plug it into the back of 3rd period
+InSync: oh really
+pivonka: yea lmao
+InSync: so ur sessions keep running
+pivonka: yep
+pivonka: how good is google collab
+InSync: the free tier is trash
+pivonka: i lowkey have like a bunch of credits
+InSync: nvidia t4 gpu
+pivonka: I have ultra
+InSync: oh
+InSync: u can get like an
+pivonka: wait i’ll brb I need to eat breakfast and get to school
+InSync: a h100
+pivonka: oh nice
+InSync: i'm vibeslopping a app called foidmaster that replies to all the kids that send me reels at school so i dont have to watch them
+InSync: automating my social life

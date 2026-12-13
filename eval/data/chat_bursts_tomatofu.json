@@ -1,0 +1,45 @@
+[
+  {
+    "conversation": "tomatofu",
+    "context": [
+      {
+        "role": "me",
+        "text": "oh so basically it draws a bounding box, and i just drrive forward till it reaches a certain area (pixels)"
+      },
+      {
+        "role": "them",
+        "text": "wait"
+      },
+      {
+        "role": "them",
+        "text": "is the coding meeting tomororw"
+      }
+    ],
+    "burst": [
+      "the other issue is that nimish may turn around",
+      "friday",
+      "well"
+    ]
+  },
+  {
+    "conversation": "tomatofu",
+    "context": [
+      {
+        "role": "them",
+        "text": "nimish"
+      },
+      {
+        "role": "me",
+        "text": "not on his team"
+      },
+      {
+        "role": "them",
+        "text": "200mg caffeine is insane"
+      }
+    ],
+    "burst": [
+      "he is at the event yes",
+      "but im not on his team"
+    ]
+  }
+]

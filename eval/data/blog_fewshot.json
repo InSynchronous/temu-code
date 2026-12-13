@@ -1,0 +1,74 @@
+[
+  {
+    "post": "ai-replacement",
+    "title": "ai replacement",
+    "context": [
+      "I think it's becoming quite clear that they are developing AI capable of \"replacing people\", and they want us to be adjusted to it?",
+      "Rather than telling your coworker to go prompt Claude to fix something, you just tell an AI agent to do it itself."
+    ],
+    "paragraph": "It can be easy to go down this route of thinking and conclude that intellectualism is dead, and all STEM fields will be replaced by AI robots eventually, and that it's inevitable to spread to other fields eventually. However, thinking about this more, I truly believe that this notion is the incorrect way to go about this."
+  },
+  {
+    "post": "ai-replacement",
+    "title": "ai replacement",
+    "context": [
+      "It can be easy to go down this route of thinking and conclude that intellectualism is dead, and all STEM fields will be replaced by AI robots eventually, and that it's inevitable to spread to other fields eventually. However, thinking about this more, I truly believe that this notion is the incorrect way to go about this.",
+      "It seems more and more, with the power of AI, that tasks that previously required lots of intelligence can be automated by a machine."
+    ],
+    "paragraph": "We are also seeing AI complete tasks that humans also weren't able to complete. The Riemann Hypothesis predicts that all* zeros of the Zeta function ζ(s) lie on s = 1/2:"
+  },
+  {
+    "post": "bloat-is-everywhere",
+    "title": "Make Native Apps Great Again",
+    "context": [
+      "No, like, seriously. Really hard. Imagine if you wanted to make a cross-platform app in C++, as an absolute beginner? You only have to pick a windowing library, a graphics abstraction layer, a graphics library, write a few shaders, choose a build system, choose a testing framework, and then finally wait 5 years for your slow computer to run gcc at -O3 optimization.",
+      "There's an entire hour-long video on someone's complaints with C++, and the section about there being no standard way to even start building really resonates with me. Rust devs can just use cargo build, and start writing code. Languages aren't the focus of this post though, so I digress."
+    ],
+    "paragraph": "Like, it's no wonder that beginners back in the day didn't want to make apps in C++. That's why web technologies are so attractive, they're accessible to almost everyone. So the idea of taking the web and turning it into a desktop app was a no-brainer. With the release of Node.js, devs could learn JavaScript once, and apply it to both the frontend, backend, and now, use the same HTML/CSS/JS stack on desktop apps."
+  },
+  {
+    "post": "bloat-is-everywhere",
+    "title": "Make Native Apps Great Again",
+    "context": [
+      "There's an entire hour-long video on someone's complaints with C++, and the section about there being no standard way to even start building really resonates with me. Rust devs can just use cargo build, and start writing code. Languages aren't the focus of this post though, so I digress.",
+      "Like, it's no wonder that beginners back in the day didn't want to make apps in C++. That's why web technologies are so attractive, they're accessible to almost everyone. So the idea of taking the web and turning it into a desktop app was a no-brainer. With the release of Node.js, devs could learn JavaScript once, and apply it to both the frontend, backend, and now, use the same HTML/CSS/JS stack on desktop apps."
+    ],
+    "paragraph": "This ultimately led to a generation of programmers who only learned web technologies, which, although great in their abstractness, are terrible for performance. And with the rise of computing power, nobody really cared. Computers got faster, and so did the laziness of our optimization skills."
+  },
+  {
+    "post": "cpp-is-awesome",
+    "title": "c++ is awesome",
+    "context": [
+      "I remember my progression quite vividly though:",
+      "Turtle (drawing) ==> Sockets (http) ==> Bottle (wsgi) ==> Flask (wsgi framework for the web) ==> My own crappy web framework ==> LeetCode"
+    ],
+    "paragraph": "It was quite fun, but the code I wrote was TERRIBLE!!! Like horrible. Horrific. I have no clue how I even got to making such projects without any good knowledge of Python3."
+  },
+  {
+    "post": "cpp-is-awesome",
+    "title": "c++ is awesome",
+    "context": [
+      "Turtle (drawing) ==> Sockets (http) ==> Bottle (wsgi) ==> Flask (wsgi framework for the web) ==> My own crappy web framework ==> LeetCode",
+      "It was quite fun, but the code I wrote was TERRIBLE!!! Like horrible. Horrific. I have no clue how I even got to making such projects without any good knowledge of Python3."
+    ],
+    "paragraph": "But honestly, I learnt a lot. I learned how the web works internally, how HTTP works, how websites and APIs function, and at the time, nothing was cooler than selling Minecraft servers by reselling VPS(s)."
+  },
+  {
+    "post": "networking-is-fun",
+    "title": "networking is fun",
+    "context": [
+      "Your device is connected by Wi-Fi or Ethernet and goes through some kind of network switch, which allows it to communicate with other devices on your LAN (local area network).",
+      "But when you try to visit a website that lives outside of your local network, aka when the IP isn't a local one like 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, your switch sends it up to something called a router. The router has a global IP and uses BGP, which allows it to communicate with other routers that also have their own global IP addresses. Then, the router belonging to the website has a port forwarding setup, where their global IP:80 is forwarded to a LAN IP like 192.168.1.25:80 (on their network). The distinction here is that a LAN IP means a completely different thing on every network; it's only a local identifier. It's like how many houses can have the same house number, depending on what street they're on. Also, most modern internet providers probably provide you with a box that handles everything: wireless access point (Wi-Fi), switch, router, all in one unit."
+    ],
+    "paragraph": "Well, there are tons of people out there who find this stuff pretty interesting. See, let's say you want to host something, such as a separate server to run your various tasks:"
+  },
+  {
+    "post": "networking-is-fun",
+    "title": "networking is fun",
+    "context": [
+      "spare computer to do stuff on",
+      "home automation (actually probably don't do this one)"
+    ],
+    "paragraph": "Except it's not that simple, and there are some \"hobbyists\" who be out here spending thousands on expensive Ubiquiti-branded switches, massive UPS battery banks, genuine server equipment, massive server racks, hundreds on fiber-optic cables."
+  }
+]

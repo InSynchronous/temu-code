@@ -1,0 +1,45 @@
+[
+  {
+    "conversation": "pivonka",
+    "context": [
+      {
+        "role": "me",
+        "text": "thats why he said 15k"
+      },
+      {
+        "role": "me",
+        "text": "because the genuine vaccum is 15k"
+      },
+      {
+        "role": "them",
+        "text": "wdym"
+      }
+    ],
+    "burst": [
+      "and only works for the flex or something",
+      "the link you sent me",
+      "for the abnova kit"
+    ]
+  },
+  {
+    "conversation": "pivonka",
+    "context": [
+      {
+        "role": "me",
+        "text": "Yea hmm"
+      },
+      {
+        "role": "me",
+        "text": "the things like the vaccum manifold and what not"
+      },
+      {
+        "role": "them",
+        "text": "wait but if some parts are cross compatible"
+      }
+    ],
+    "burst": [
+      "they have pipettes for the flex probably",
+      "yea def some should be"
+    ]
+  }
+]

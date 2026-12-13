@@ -1,0 +1,133 @@
+{"ts": "2026-11-26T03:08:20.852000+00:00", "text": "it’s an interesting game cuz it oddly predicts how androids and LLMs are"}
+{"ts": "2026-11-26T03:09:21.232000+00:00", "text": "Aren’t there like algorithms for this alr"}
+{"ts": "2026-11-26T03:09:30.187000+00:00", "text": "r u talking about nonlinear systems?"}
+{"ts": "2026-11-26T03:09:39.326000+00:00", "text": "those suck to algotune"}
+{"ts": "2026-11-26T03:09:44.223000+00:00", "text": "cuz they’re too chaotic"}
+{"ts": "2026-11-26T03:10:11.622000+00:00", "text": "I’ve heard about it online sometimes"}
+{"ts": "2026-11-26T03:10:30.102000+00:00", "text": "cuz LQR is cool but you have to model EVERYTHING"}
+{"ts": "2026-11-26T03:10:35.812000+00:00", "text": "PID is simple"}
+{"ts": "2026-11-26T03:11:01.042000+00:00", "text": "but what about systems that have to change PID gains"}
+{"ts": "2026-11-26T03:11:07.095000+00:00", "text": "like a rocket loosing mass as it flies"}
+{"ts": "2026-11-26T03:11:17.730000+00:00", "text": "that’s where LQR makes sense or wtv"}
+{"ts": "2026-11-26T03:11:27.407000+00:00", "text": "unless you dynamically change PID gains"}
+{"ts": "2026-11-26T03:11:32.606000+00:00", "text": "based on something"}
+{"ts": "2026-11-26T03:12:07.155000+00:00", "text": "Would this not be like application specific though"}
+{"ts": "2026-11-26T03:12:34.690000+00:00", "text": "Unless you’re trying to train a network to like work with everything"}
+{"ts": "2026-11-26T03:12:38.905000+00:00", "text": "Oh i get it"}
+{"ts": "2026-11-26T03:12:48.196000+00:00", "text": "the product IS the integration itself"}
+{"ts": "2026-11-26T03:13:04.458000+00:00", "text": "yea"}
+{"ts": "2026-11-26T03:13:24.498000+00:00", "text": "Rmr that stupid fly brain trend"}
+{"ts": "2026-11-26T03:13:48.802000+00:00", "text": "Where people would just re-train the weights and say they “taught the fly”"}
+{"ts": "2026-11-26T03:13:51.932000+00:00", "text": "Exactly"}
+{"ts": "2026-11-26T03:14:08.986000+00:00", "text": "The fly IS GONE the milisecond you changed every weight to play flappy bird"}
+{"ts": "2026-11-26T03:14:29.160000+00:00", "text": "it’s like taking a image classified neural net and then retuning it to look at numbers or some"}
+{"ts": "2026-11-26T03:14:39.870000+00:00", "text": "the weights are utterly useless mostly for most applications"}
+{"ts": "2026-11-26T03:14:53.550000+00:00", "text": "and then the idiot reddit philosophers talking about some consciousness"}
+{"ts": "2026-11-26T03:15:01.944000+00:00", "text": "and how this is proof RSI has to stop"}
+{"ts": "2026-11-26T03:15:57.961000+00:00", "text": "recursive super intelligent"}
+{"ts": "2026-11-26T03:16:12.401000+00:00", "text": "AGI but self improving"}
+{"ts": "2026-11-26T03:16:21.125000+00:00", "text": "till it singularity and everyone dies"}
+{"ts": "2026-11-26T03:16:48.151000+00:00", "text": "Yea idk"}
+{"ts": "2026-11-26T03:16:54.992000+00:00", "text": "It’s like"}
+{"ts": "2026-11-26T03:17:02.997000+00:00", "text": "AI improvement is going up like crazy fast"}
+{"ts": "2026-11-26T03:17:20.011000+00:00", "text": "And imo there has to be “some” form of regulation"}
+{"ts": "2026-11-26T03:17:26.172000+00:00", "text": "Like the world ending shi is mostly hype"}
+{"ts": "2026-11-26T03:17:48.027000+00:00", "text": "But like ablitterated models alr have proven their ability to hack some existing sites"}
+{"ts": "2026-11-26T03:17:58.248000+00:00", "text": "then again, those sites can secure themselves with ai as well"}
+{"ts": "2026-11-26T03:18:09.320000+00:00", "text": "so it’s more like it’s just inevitable"}
+{"ts": "2026-11-26T03:18:55.710000+00:00", "text": "Qwen4 stopped open weighting"}
+{"ts": "2026-11-26T03:19:31.586000+00:00", "text": "theres the argument around distillation"}
+{"ts": "2026-11-26T03:19:50.370000+00:00", "text": "Model architecture at anthropic and openai is unknown to the public"}
+{"ts": "2026-11-26T03:19:58.739000+00:00", "text": "We don’t know what they’re using"}
+{"ts": "2026-11-26T03:20:10.367000+00:00", "text": "MoE, Dense, some magic theorem rhey came up with"}
+{"ts": "2026-11-26T03:20:19.497000+00:00", "text": "Yea we don’t know exactly"}
+{"ts": "2026-11-26T03:20:30.263000+00:00", "text": "it’s both"}
+{"ts": "2026-11-26T03:21:00.421000+00:00", "text": "*only max"}
+{"ts": "2026-11-26T03:21:05.800000+00:00", "text": "the smaller ones r open"}
+{"ts": "2026-11-26T03:21:11.703000+00:00", "text": "yea maybe"}
+{"ts": "2026-11-26T03:21:21.826000+00:00", "text": "Idk"}
+{"ts": "2026-11-26T03:21:43.303000+00:00", "text": "I don’t get open weight math"}
+{"ts": "2026-11-26T03:21:49.512000+00:00", "text": "How do you make money"}
+{"ts": "2026-11-26T03:22:00.482000+00:00", "text": "Or is it just communism and for the sake of the future or something"}
+{"ts": "2026-11-26T03:22:08.449000+00:00", "text": "aka open source"}
+{"ts": "2026-11-26T03:22:15.030000+00:00", "text": "*FREE and open source FOSS"}
+{"ts": "2026-11-26T03:22:27.942000+00:00", "text": "Llama is dead"}
+{"ts": "2026-11-26T03:22:31.012000+00:00", "text": "They started it"}
+{"ts": "2026-11-26T03:23:11.209000+00:00", "text": "nah i’m on the train rn"}
+{"ts": "2026-11-26T03:24:24.016000+00:00", "text": "Apparently they say if u make more than 20 million"}
+{"ts": "2026-11-26T03:24:57.135000+00:00", "text": "U gotta pay some fee"}
+{"ts": "2026-11-26T03:25:39.691000+00:00", "text": "i mean they pay taxes"}
+{"ts": "2026-11-26T03:25:43.285000+00:00", "text": "to the CCP"}
+{"ts": "2026-11-27T08:41:46.292000+00:00", "text": "https://www.reddit.com/r/claude/comments/1y3v9qh/i_set_up_a_honeypot_for_ai_agents_a_bot_called/\nchinese wasting tokens for the love of the game"}
+{"ts": "2026-11-27T08:42:24.056000+00:00", "text": "😭 😭"}
+{"ts": "2026-11-27T08:42:36.743000+00:00", "text": "holy title tho"}
+{"ts": "2026-11-27T09:15:41.186000+00:00", "text": "Ziwei means to goon 💀"}
+{"ts": "2026-11-27T09:15:56.752000+00:00", "text": "also some random emperors name but goon is funnier"}
+{"ts": "2026-11-28T01:15:24.256000+00:00", "text": "i think i found something about ml"}
+{"ts": "2026-11-28T01:15:31.864000+00:00", "text": "this is pretty concerning"}
+{"ts": "2026-11-28T01:15:39.674000+00:00", "text": "left claude right gemini"}
+{"ts": "2026-11-28T01:15:47.989000+00:00", "text": "ai upsacaler for pixel art is prompt"}
+{"ts": "2026-11-28T05:06:08.623000+00:00", "text": "ts crazy"}
+{"ts": "2026-12-05T20:36:27.962000+00:00", "text": "Interesting"}
+{"ts": "2026-12-05T20:37:05.732000+00:00", "text": "sure"}
+{"ts": "2026-12-05T20:38:13.749000+00:00", "text": "I see"}
+{"ts": "2026-12-05T20:38:22.219000+00:00", "text": "I’ve heard about this business model"}
+{"ts": "2026-12-05T20:38:29.090000+00:00", "text": "Yea seems interesting"}
+{"ts": "2026-12-05T20:38:32.596000+00:00", "text": "I’d be down"}
+{"ts": "2026-12-05T20:39:53.392000+00:00", "text": "Ok"}
+{"ts": "2026-12-05T20:39:59.203000+00:00", "text": "Got it"}
+{"ts": "2026-12-05T20:40:06.596000+00:00", "text": "Yea that’s fine with me"}
+{"ts": "2026-12-05T20:40:41.590000+00:00", "text": "gl"}
+{"ts": "2026-12-05T20:40:54.889000+00:00", "text": "nice lol"}
+{"ts": "2026-12-06T06:41:03.468000+00:00", "text": "when you worked for zach yadegari how'd he pay you since ur a minor"}
+{"ts": "2026-12-06T06:41:08.847000+00:00", "text": "did you like put it in ur dads ssn or something?"}
+{"ts": "2026-12-06T17:22:33.181000+00:00", "text": "i see so it gets charged at your parents tax bracket"}
+{"ts": "2026-12-06T17:34:25.051000+00:00", "text": "so you just like got paid an insane amount per hour since you worked more hours than legal"}
+{"ts": "2026-12-08T20:00:46.449000+00:00", "text": "who’s pressing pills with the qwen logo on them 😭"}
+{"ts": "2026-12-09T01:17:52.803000+00:00", "text": "anti ai cope on reddit is crazy idiotic"}
+{"ts": "2026-12-09T01:18:12.811000+00:00", "text": "Oh no programmers more successful and smarter than me are using a tool to make themselves more successful 💀 💀 💀"}
+{"ts": "2026-12-09T01:33:39.785000+00:00", "text": "or u fall behind"}
+{"ts": "2026-12-11T01:43:46.783000+00:00", "text": "did u beat william’s bet?"}
+{"ts": "2026-12-11T01:43:59.340000+00:00", "text": "the real-time physics path traced simulator?"}
+{"ts": "2026-12-11T01:44:47.959000+00:00", "text": "Ayo leme see"}
+{"ts": "2026-12-11T04:32:30.338000+00:00", "text": "Suyog what do you think about me buying a m1max 64gb in 2026?"}
+{"ts": "2026-12-11T04:32:40.120000+00:00", "text": "Cuz its like 1300 on ebay"}
+{"ts": "2026-12-11T04:32:51.398000+00:00", "text": "And my current computer lags with like 5 tabs open"}
+{"ts": "2026-12-11T04:34:34.375000+00:00", "text": "but at the same time, the m2 pro is better even at multicore performance"}
+{"ts": "2026-12-11T05:20:32.502000+00:00", "text": "its also like 5x the price"}
+{"ts": "2026-12-11T05:20:43.136000+00:00", "text": "yea i did the math, m2 max is alr 2k"}
+{"ts": "2026-12-11T05:20:58.797000+00:00", "text": "kk"}
+{"ts": "2026-12-11T06:08:44.678000+00:00", "text": "no limit to the larp"}
+{"ts": "2026-12-11T06:09:08.469000+00:00", "text": "i was at his house irl and saw his computer"}
+{"ts": "2026-12-11T06:09:10.345000+00:00", "text": "so he's not lying"}
+{"ts": "2026-12-11T06:09:16.194000+00:00", "text": "his dad bought him at launch the m4 max 64gb"}
+{"ts": "2026-12-11T06:09:19.046000+00:00", "text": "and he never ran ai on it"}
+{"ts": "2026-12-11T06:09:21.913000+00:00", "text": "plays roblox only"}
+{"ts": "2026-12-11T06:09:37.877000+00:00", "text": "python skid who has never touched a coding agent in his life"}
+{"ts": "2026-12-11T06:09:44.608000+00:00", "text": "and plays roblox (doesn't make games)"}
+{"ts": "2026-12-11T06:10:09.519000+00:00", "text": "qwen4-32b-a3b-ablitterated can run on a 64gb laptop at usable tps"}
+{"ts": "2026-12-11T06:10:21.701000+00:00", "text": "yea insane bandwidth"}
+{"ts": "2026-12-11T06:10:33.003000+00:00", "text": "ik gpus are better"}
+{"ts": "2026-12-11T06:10:35.854000+00:00", "text": "i know"}
+{"ts": "2026-12-11T07:19:56.339000+00:00", "text": "ts why claude doesn't have ads"}
+{"ts": "2026-12-11T07:35:40.173000+00:00", "text": "chatgpt is recomending me to buy a 19k server in ads"}
+{"ts": "2026-12-11T07:35:53.853000+00:00", "text": "i asked it a question about wire guard vs tailscale 💀"}
+{"ts": "2026-12-11T07:47:45.771000+00:00", "text": "cya"}
+{"ts": "2026-12-11T15:43:21.369000+00:00", "text": "yo quick question"}
+{"ts": "2026-12-11T15:43:29.131000+00:00", "text": "how good is training pytorch ml policies on the m1 max"}
+{"ts": "2026-12-11T15:43:43.236000+00:00", "text": "cuz it takes me like 90 minutes on google collab t4"}
+{"ts": "2026-12-11T15:44:11.219000+00:00", "text": "no but it looks like you must've done an ml workload at some point"}
+{"ts": "2026-12-11T15:44:45.549000+00:00", "text": "ah i see"}
+{"ts": "2026-12-11T15:45:00.619000+00:00", "text": "im thinking about having all my agents run on my old laptop and my mac just be used as the interface"}
+{"ts": "2026-12-11T15:45:21.179000+00:00", "text": "and like use a wireguard vpn so i can always tap into my local network wherever"}
+{"ts": "2026-12-11T15:45:49.818000+00:00", "text": "true but most tasks don't do that much"}
+{"ts": "2026-12-11T15:46:20.610000+00:00", "text": "its mostly cuz at school i gotta open shut laptop and if i disable sleep its gonna drain battery"}
+{"ts": "2026-12-11T15:46:50.742000+00:00", "text": "oh really"}
+{"ts": "2026-12-11T15:46:56.928000+00:00", "text": "so ur sessions keep running"}
+{"ts": "2026-12-11T15:47:16.704000+00:00", "text": "the free tier is trash"}
+{"ts": "2026-12-11T15:47:19.108000+00:00", "text": "nvidia t4 gpu"}
+{"ts": "2026-12-11T15:47:25.768000+00:00", "text": "oh"}
+{"ts": "2026-12-11T15:47:32.444000+00:00", "text": "u can get like an"}
+{"ts": "2026-12-11T15:47:49.298000+00:00", "text": "a h100"}
+{"ts": "2026-12-11T19:28:52.829000+00:00", "text": "i'm vibeslopping a app called foidmaster that replies to all the kids that send me reels at school so i dont have to watch them"}
+{"ts": "2026-12-11T19:28:59.754000+00:00", "text": "automating my social life"}
