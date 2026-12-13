@@ -265,11 +265,13 @@ def fallback_hyper(text):
     lower = (text or "").strip().lower()
     if any(word in lower for word in ("confused", "wat", "huh", "what do you mean", "what do u mean")):
         return "wait what do u mean"
+    if lower in {"yes", "yea", "yeah", "yep", "yup", "sure", "ok", "okay", "bet", "alright"}:
+        return "what u up to"
+    if lower in {"no", "nah", "nope", "can't", "cant"}:
+        return "how come"
     if "?" in lower:
         return "idk tbh, what u think"
-    if not lower:
-        return "yea fr"
-    return "yea fr"
+    return "wait what happened"
 
 
 def clean(text, name="Ahsan"):
@@ -435,6 +437,30 @@ def generate(message, goal=None, voice=None, hyper=False, followup=False):
         if not messages and hyper:
             log.warning("empty hyper generation; retrying once")
             data = triage.post(body)
+            content = (data.get("choices") or [{}])[0].get("message", {}).get("content")
+            messages = clean(content, name)
+        if not messages and hyper:
+            last_text = (message.get("text") or "").strip()
+            if followup:
+                simple_prompt = (
+                    "They have not replied for a while. Write one short Discord "
+                    "nudge as Ahsan. One line. No filler."
+                )
+            else:
+                simple_prompt = (
+                    f"Write one short Discord reply as Ahsan to this message: "
+                    f"{last_text!r}. Answer it directly. One line. No filler."
+                )
+            simple_body = {
+                "model": triage.MODEL,
+                "messages": [
+                    {"role": "system", "content": "Output one short chat message only."},
+                    {"role": "user", "content": simple_prompt},
+                ],
+                "temperature": 0.9,
+                "max_tokens": 80,
+            }
+            data = triage.post(simple_body)
             content = (data.get("choices") or [{}])[0].get("message", {}).get("content")
             messages = clean(content, name)
         if not messages and hyper:
