@@ -46,6 +46,11 @@ GENERIC_LANE = (
     "and specific to what they said. Match their message length. Do not explain "
     "yourself or introduce unrelated topics."
 )
+SAFETY = (
+    "Never guess a person's gender or pronouns. Use their name or they/them when "
+    "unsure. Never say you are an AI. Never sound like an essay, a researched "
+    "summary, or a polished explanation. Short, casual, imperfect text only.\n\n"
+)
 
 
 def friend_for(thread_name):
@@ -256,6 +261,17 @@ def bursts_block(bursts):
     return "\n\n".join(blocks)
 
 
+def fallback_hyper(text):
+    lower = (text or "").strip().lower()
+    if any(word in lower for word in ("confused", "wat", "huh", "what do you mean", "what do u mean")):
+        return "wait what do u mean"
+    if "?" in lower:
+        return "idk tbh, what u think"
+    if not lower:
+        return "yea fr"
+    return "yea fr"
+
+
 def clean(text, name="Ahsan"):
     messages = []
     label = re.escape((name or "Ahsan").strip()) or "Ahsan"
@@ -267,6 +283,44 @@ def clean(text, name="Ahsan"):
         if line and line.lower() not in ("[end]", "[no reply]", "no reply"):
             messages.append(line)
     return messages[:3]
+
+
+def goal_prompt(goal):
+    """A gated goal block. Only used after an opener was actually sent."""
+    if not goal:
+        return ""
+    if isinstance(goal, dict):
+        text = (goal.get("goal") or "").strip()
+        if not text:
+            return ""
+        steps = [s for s in (goal.get("steps") or []) if str(s).strip()]
+        step = int(goal.get("step") or 0)
+        if steps:
+            step = max(0, min(step, len(steps) - 1))
+            current = steps[step]
+            step_line = f"Current step ({step + 1}/{len(steps)}): {current}\n"
+        else:
+            step_line = ""
+        plan = (goal.get("plan") or "").strip()
+        return (
+            f"Conversation goal: {text}\n"
+            f"Opener already sent: {(goal.get('opener') or '').strip()}\n"
+            + (f"Opener plan: {plan}\n" if plan else "")
+            + step_line
+            + "Answer their last message first. Only advance the plan if the last message "
+            "clearly gives you that opening. If they decline, change topic, or sound confused, "
+            "drop the goal and reply normally. Never force the goal into unrelated banter. "
+            "Never repeat the opener.\n\n"
+        )
+    text = str(goal).strip()
+    if not text:
+        return ""
+    return (
+        f"Conversation goal: {text}\n"
+        "Use it only if the last message clearly relates to it or gives you an opening. "
+        "If they decline or change topic, ignore the goal and reply normally. "
+        "Do not force it into unrelated banter.\n\n"
+    )
 
 
 def generate(message, goal=None, voice=None, hyper=False, followup=False):
@@ -307,25 +361,20 @@ def generate(message, goal=None, voice=None, hyper=False, followup=False):
         "ask 'u there', and do not start a new topic. One message only."
     )
     hyper_instruction = (
-        "This is a fast back-and-forth. Write one short message only. "
-        "No line breaks. Leave room for them to answer."
+        "This is a fast back-and-forth. Write one short message that answers "
+        "their last message first and moves the conversation forward. Add one "
+        "concrete thought or a short question. No line breaks. Never return empty."
     )
 
     if cloned:
         profile = profile_block(friend)
         known = f"What you know about {display}:\n{profile}\n\n" if profile else ""
-        goal_block = ""
-        if goal:
-            goal_block = (
-                f"Goal in this conversation: {goal}\n"
-                "You already sent the opening message. Move the goal one step forward. "
-                "If they gave you an opening, make the concrete ask now. Do not repeat the opener. "
-                "Do not explain the plan. If the goal is already handled, just reply normally.\n\n"
-            )
+        goal_block = goal_prompt(goal)
         prompt = (
             f"You are texting {display}. Write the next Discord message as "
             f"{active.get('name') or 'this person'}.\n\n"
             f"{personas.profile_block(active)}\n\n"
+            f"{SAFETY}"
             f"{known}"
             f"{goal_block}"
             f"Conversation:\n{conversation}\n"
@@ -341,17 +390,11 @@ def generate(message, goal=None, voice=None, hyper=False, followup=False):
         )
         name = active.get("name") or "Ahsan"
     else:
-        goal_block = ""
-        if goal:
-            goal_block = (
-                f"Ahsan's goal in this conversation: {goal}\n"
-                "You already sent the opening message. Move the goal one step forward. "
-                "If they gave you an opening, make the concrete ask now. Do not repeat the opener. "
-                "Do not explain the plan. If the goal is already handled, just reply normally.\n\n"
-            )
+        goal_block = goal_prompt(goal)
         prompt = (
             f"You are texting {display}. Write the next Discord message as Ahsan.\n\n"
             f"{GLOBAL}\n\n"
+            f"{SAFETY}"
             f"{lane}\n\n"
             f"{profile_block(friend)}\n\n"
             f"{goal_block}"
@@ -394,9 +437,17 @@ def generate(message, goal=None, voice=None, hyper=False, followup=False):
             data = triage.post(body)
             content = (data.get("choices") or [{}])[0].get("message", {}).get("content")
             messages = clean(content, name)
+        if not messages and hyper:
+            messages = [
+                "what u up to" if followup else fallback_hyper(message.get("text"))
+            ]
         return messages[:1] if hyper else messages
     except Exception as exc:  # noqa: BLE001
         log.warning("reply generation failed: %s", str(exc)[:160])
+        if hyper:
+            return [
+                "what u up to" if followup else fallback_hyper(message.get("text"))
+            ]
         return []
 
 

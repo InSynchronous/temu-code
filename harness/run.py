@@ -131,6 +131,31 @@ def nap(seconds, interrupt=True):
     return False
 
 
+REFUSAL_RE = re.compile(
+    r"\b(nah|nope|no|can't|can’t|cant|won't|won’t|wont|busy|finals|"
+    r"maybe later|not today|i'm good|im good|i'll pass|ill pass|no thanks)\b",
+    re.I,
+)
+
+
+def is_refusal(text):
+    return bool(REFUSAL_RE.search((text or "").strip()))
+
+
+def clear_declined_goal(row):
+    text = row.get("text") or ""
+    if not is_refusal(text):
+        return False
+    goal = store.standing_goal(row["thread_id"])
+    if not goal or goal.get("status") != "active" or not goal.get("enabled"):
+        return False
+    store.complete_goal(row["thread_id"], "declined")
+    log.info("GOAL DECLINED %s", row.get("thread_name"))
+    logsetup.event("goal_declined", thread_id=row["thread_id"],
+                   thread=row.get("thread_name"), text=text[:200])
+    return True
+
+
 PLAN_RE = re.compile(
     r"\b(you|u|we)\s+(coming|comin|free|down|around|available|good)\b"
     r"|\b(are|can|could|would|will|do|did|does|have|has|should|were)\s+(you|u)\b"
@@ -225,6 +250,19 @@ def maybe_reply(row, source, send, force=False):
         recent = json.loads(row.get("recent") or "[]")
     except ValueError:
         recent = []
+    if hyper_on:
+        rows = store.recent_thread_messages(row["thread_id"], 20)
+        if rows:
+            recent = [
+                {
+                    "who": "me" if item.get("is_me") else "them",
+                    "ai": bool(item.get("is_ai")),
+                    "text": item.get("text") or "",
+                    "ts": item.get("ts") or "",
+                }
+                for item in rows
+                if (item.get("text") or "").strip()
+            ]
     if recent and recent[-1].get("who") == "me" and not recent[-1].get("ai") and not force:
         skip_reply(row, "user replied")
         return
@@ -261,7 +299,9 @@ def maybe_reply(row, source, send, force=False):
         ) and not force:
             skip_reply(row, "hyper cap")
             return
-    elif store.replies_last_hour() >= int(setting("HARNESS_REPLY_MAX_HOUR", "6")) and not force:
+    elif store.replies_last_hour(row["thread_id"]) >= int(
+        setting("HARNESS_REPLY_MAX_HOUR", "12")
+    ) and not force:
         skip_reply(row, "hourly cap")
         return
 
@@ -281,14 +321,47 @@ def maybe_reply(row, source, send, force=False):
         if typing_thread:
             typing_thread.join(timeout=3)
 
+    clear_declined_goal(row)
+    goal_ctx = store.goal_context(row["thread_id"])
     messages = replygen.generate(
         row,
-        goal=store.active_goal(row["thread_id"]),
+        goal=goal_ctx,
         hyper=hyper_on,
     )
     if not messages:
         end_typing()
         return
+    if send:
+        if paused():
+            end_typing()
+            logsetup.event("reply_cancelled", message_id=row["id"],
+                           thread=row.get("thread_name"), reason="paused")
+            return
+        if store.thread_paused(row["thread_id"]) or store.thread_paused(episode):
+            end_typing()
+            logsetup.event("reply_cancelled", message_id=row["id"],
+                           thread=row.get("thread_name"), reason="paused")
+            return
+        if not (
+            replygen.reply_enabled(row.get("thread_name"))
+            or store.thread_ai_enabled(row["thread_id"])
+            or store.thread_ai_enabled(episode)
+            or store.thread_hyper(row["thread_id"]).get("enabled")
+        ):
+            end_typing()
+            logsetup.event("reply_cancelled", message_id=row["id"],
+                           thread=row.get("thread_name"), reason="ai off")
+            return
+        latest = store.latest_thread_message(row["thread_id"])
+        if latest and parse_time(latest.get("ts")) > parse_time(row.get("ts")):
+            end_typing()
+            logsetup.event("reply_cancelled", message_id=row["id"],
+                           thread=row.get("thread_name"), reason="newer message")
+            skip_reply(row, "superseded")
+            return
+        if store.already_replied(row["id"]):
+            end_typing()
+            return
     joined = "\n".join(messages)
     log.info("DRAFT %s: %s", row["thread_name"], joined)
     logsetup.event("draft", message_id=row["id"], platform=row["platform"],
@@ -330,6 +403,8 @@ def maybe_reply(row, source, send, force=False):
     log.info("SENT %s: %s", row["thread_name"], joined)
     logsetup.event("sent", message_id=row["id"], platform=row["platform"],
                    thread=row["thread_name"], text=joined, sent_ids=sent)
+    if goal_ctx and goal_ctx.get("proactive_id"):
+        store.advance_goal_step(goal_ctx["proactive_id"])
     if hyper_on:
         store.set_hot(row["thread_id"])
         turn = store.increment_hyper_turn(row["thread_id"])
@@ -393,6 +468,7 @@ def preflight(row):
     stop = stop_reason(row)
     if stop:
         return stop
+    clear_declined_goal(row)
     if store.already_replied(row["id"]):
         return "already replied"
     try:
@@ -427,7 +503,9 @@ def preflight(row):
             setting("HARNESS_HYPER_MAX_HOUR", "60")
         ):
             return "hyper cap"
-    elif store.replies_last_hour() >= int(setting("HARNESS_REPLY_MAX_HOUR", "6")):
+    elif store.replies_last_hour(row["thread_id"]) >= int(
+        setting("HARNESS_REPLY_MAX_HOUR", "12")
+    ):
         return "hourly cap"
     return None
 
@@ -477,9 +555,21 @@ def send_proactive(source, send):
         if created and time.time() - created > 86400:
             store.set_proactive_status(row["id"], "cancelled", error="plan expired")
             continue
-        last = store.latest_message_ts(row["thread_id"])
+        latest = store.latest_thread_message(row["thread_id"])
+        last = latest.get("ts") if latest else None
         if last and parse_time(last) > created:
             store.set_proactive_status(row["id"], "cancelled", error="conversation moved")
+            continue
+        quiet_min = float(setting("HARNESS_PROACTIVE_MIN_QUIET_MIN", "60"))
+        if (
+            not row.get("force_send")
+            and last
+            and time.time() - parse_time(last) < quiet_min * 60
+        ):
+            store.set_proactive_status(row["id"], "draft", error="thread active")
+            log.info("PROACTIVE HELD %s: thread active", row["thread_name"])
+            logsetup.event("proactive_held", id=row["id"], thread=row["thread_name"],
+                           reason="thread active")
             continue
         result = source.send(row["thread_id"], row["message"])
         if not result.get("ok"):
@@ -489,6 +579,7 @@ def send_proactive(source, send):
             continue
         sent_id = str(result.get("id") or "")
         store.set_proactive_status(row["id"], "sent", sent_id=sent_id)
+        store.advance_goal_step(row["id"])
         store.add_sent_message(row["thread_id"], row["thread_name"], sent_id, row["message"])
         store.save_reply(f"proactive:{row['id']}", row["thread_id"], row["message"], "sent", sent_id)
         log.info("PROACTIVE SENT %s: %s", row["thread_name"], row["message"])
@@ -517,7 +608,10 @@ def hyper_followup(source, send):
     if not last_ai_ts:
         return 0
     idle = time.time() - last_ai_ts
-    if idle < float(hyper.get("followup_seconds", 75)):
+    wait = float(hyper.get("followup_seconds", 60)) * (
+        int(hyper.get("followups") or 0) + 1
+    )
+    if idle < wait:
         return 0
 
     recent = [
@@ -527,7 +621,7 @@ def hyper_followup(source, send):
             "text": row.get("text") or "",
             "ts": row.get("ts") or "",
         }
-        for row in store.recent_thread_messages(thread, 12)
+        for row in store.recent_thread_messages(thread, 20)
         if (row.get("text") or "").strip()
     ]
     name = last.get("thread_name") or ""
@@ -536,9 +630,10 @@ def hyper_followup(source, send):
         "text": "",
         "recent": json.dumps(recent),
     }
+    goal_ctx = store.goal_context(thread)
     try:
         messages = replygen.generate(
-            row, goal=store.active_goal(thread), hyper=True, followup=True
+            row, goal=goal_ctx, hyper=True, followup=True
         )
     except Exception as exc:  # noqa: BLE001
         log.warning("hyper follow-up generation failed: %s", str(exc)[:160])
@@ -562,6 +657,8 @@ def hyper_followup(source, send):
     store.add_sent_message(thread, name, result.get("id"), text)
     marker = f"hyper-followup:{thread}:{int(time.time())}"
     store.save_reply(marker, thread, text, "sent", str(result.get("id") or ""))
+    if goal_ctx and goal_ctx.get("proactive_id"):
+        store.advance_goal_step(goal_ctx["proactive_id"])
     turn = store.increment_hyper_followup(thread)
     log.info("HYPER FOLLOW-UP %s: %s", name, text)
     logsetup.event(

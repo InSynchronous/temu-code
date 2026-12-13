@@ -289,8 +289,8 @@ def regenerate_opener(draft_id: int, advice: str = "") -> dict:
 
 @mcp.tool()
 def set_hyper(thread_id: str, enabled: bool, max_turns: int = 24,
-              max_minutes: int = 30, max_followups: int = 2,
-              followup_seconds: int = 75) -> dict:
+              max_minutes: int = 30, max_followups: int = 6,
+              followup_seconds: int = 60) -> dict:
     """Start or stop fast back-and-forth mode for one conversation.
 
     Hyper mode polls every 2-4 seconds, sends one short message per turn,
@@ -365,7 +365,7 @@ def queue_opener(draft_id: int, confirm: bool = False) -> dict:
     """
     if not confirm:
         raise ToolError("Refusing to queue without confirm=true")
-    return _post("/api/proactive/send", {"id": draft_id})
+    return _post("/api/proactive/send", {"id": draft_id, "force": bool(force)})
 
 
 @mcp.tool()

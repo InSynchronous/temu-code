@@ -18,10 +18,11 @@ def setup(level="INFO"):
     formatter = logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s", "%H:%M:%S")
     file_handler = logging.FileHandler(LOGDIR / "harness.log")
     file_handler.setFormatter(formatter)
-    console = logging.StreamHandler(sys.stdout)
-    console.setFormatter(formatter)
     LOG.addHandler(file_handler)
-    LOG.addHandler(console)
+    if sys.stdout.isatty():
+        console = logging.StreamHandler(sys.stdout)
+        console.setFormatter(formatter)
+        LOG.addHandler(console)
     LOG.propagate = False
     return LOG
 

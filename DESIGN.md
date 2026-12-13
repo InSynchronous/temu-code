@@ -332,7 +332,18 @@ When a lane is on but the thread is not explicitly taken over, the header shows
 direct-reply, hands-off, and question guards, and it forces one reply to the
 newest incoming message. A paused thread shows `resume & reply` instead.
 
-The conversation header has a Hyper bar. `start hyper` opens three fields, turns, minutes, and nudge delay, and the bar then shows `3/24 turns · 18m left · 1/2 nudges`. The thread row
+The Board opens with a one-line Automation strip: live or paused, lanes armed,
+active goals, hyper state, and a bulk `clear thread pauses` action. The strip is
+read-only when there is nothing to clear; the topbar pause is the only harness
+control. Lanes are described as armed, not on, so a global pause cannot be
+mistaken for an active sender. Thread rows say `held` while the harness is
+paused and `paused` when that thread was stopped by a human message.
+
+A thread uses a sticky sub-header. Back, name, state, and the one primary action
+stay visible while the messages scroll. On mobile the lane rail is hidden in a
+thread, so the reading column gets the full width.
+
+The conversation header has a Hyper bar. `start hyper` opens four fields, turns, minutes, nudge delay, and max nudges, and the bar then shows `3/24 turns · 18m left · 1/6 nudges`. The thread row
 carries a small `hyper` badge. Starting another session stops the first. A human
 message, pause, closer, lane off, or limit ends it. `stop hyper` is always one
 click.

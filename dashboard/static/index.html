@@ -62,12 +62,25 @@
         <p class="error" id="error" hidden role="alert"></p>
         <button class="voice-banner" id="voice-banner" type="button" hidden></button>
 
+        <section class="automation" id="automation" aria-label="Automation status">
+          <div class="auto-main">
+            <span class="label">Automation</span>
+            <strong id="auto-state">paused</strong>
+            <span id="auto-detail">checking…</span>
+          </div>
+          <div class="auto-stats" id="auto-stats"></div>
+          <div class="auto-actions">
+            <button id="auto-clear" class="quiet-link" type="button" hidden>clear thread pauses</button>
+          </div>
+        </section>
+
         <section class="panel needs" id="needs" hidden>
           <div class="panel-head">
             <h2>Needs you</h2>
             <span class="count" id="needs-count"></span>
           </div>
           <div id="needs-list" class="needs-list"></div>
+          <button id="needs-more" class="quiet-link needs-more" type="button" hidden></button>
         </section>
 
         <section class="panel" id="threads">
@@ -159,9 +172,11 @@
             <div>
               <p class="label">Profile</p>
               <h3 id="profile-name">—</h3>
-              <p id="profile-status">Select a lane.</p>
+              <div class="profile-status-row">
+                <p id="profile-status">Select a lane.</p>
+                <button id="profile-switch" class="lane-switch" type="button" role="switch" aria-checked="false">off</button>
+              </div>
             </div>
-            <button id="profile-switch" class="lane-switch" type="button" role="switch" aria-checked="false">off</button>
           </div>
           <div id="profile-scanline" class="profile-scanline" hidden></div>
 
@@ -174,7 +189,7 @@
                 <input name="aliases" autocomplete="off">
               </label>
             </div>
-            <div class="profile-grid wide">
+            <div class="profile-grid">
               <label>Tone
                 <textarea name="tone" rows="2" placeholder="e.g. casual, short, warm"></textarea>
               </label>
@@ -198,7 +213,7 @@
               </label>
             </div>
 
-            <div class="profile-grid wide">
+            <div class="profile-grid">
               <label>Style card
                 <textarea name="card" rows="4" placeholder="How this person texts, what to talk about, what to avoid."></textarea>
               </label>
@@ -210,7 +225,6 @@
             <div class="profile-actions">
               <button class="button" type="submit">save profile</button>
               <button id="profile-scan" class="button" type="button">scan conversation</button>
-              <button id="profile-toggle" class="quiet-link" type="button">turn auto-replies on</button>
               <span id="profile-message" class="proactive-note"></span>
             </div>
           </form>
@@ -426,7 +440,7 @@
           </div>
           <div class="conv-actions">
             <button id="conv-ai" class="button" type="button">let AI take over</button>
-            <button id="conv-takeover" class="button" type="button" hidden>take over thread</button>
+            <button id="conv-takeover" class="quiet-link" type="button" hidden>force AI takeover</button>
             <button id="conv-stop" class="button" type="button">pause AI here</button>
           </div>
         </header>
@@ -437,7 +451,8 @@
           <form id="hyper-setup" class="hyper-setup" hidden>
             <label>Turns <input name="turns" type="number" min="2" max="200" value="24"></label>
             <label>Minutes <input name="minutes" type="number" min="1" max="600" value="30"></label>
-            <label>Nudge after <input name="followup_seconds" type="number" min="20" max="900" value="75"></label>
+            <label>Nudge after <input name="followup_seconds" type="number" min="20" max="900" value="60"></label>
+            <label>Nudges <input name="max_followups" type="number" min="0" max="10" value="6"></label>
             <button class="button" type="submit">start</button>
             <button id="hyper-cancel" class="quiet-link" type="button">cancel</button>
           </form>
@@ -445,10 +460,12 @@
 
         <div id="proactive-card" class="proactive-card" hidden>
           <p class="proactive-plan" id="proactive-plan"></p>
+          <p class="proactive-step" id="proactive-step" hidden></p>
           <p class="proactive-message" id="proactive-message"></p>
           <div class="proactive-actions" id="proactive-actions"></div>
           <div class="proactive-regen" id="proactive-regen" hidden>
-            <input id="proactive-advice" placeholder="advice for the rewrite (optional)" autocomplete="off">
+            <input id="proactive-advice" placeholder="one-off advice for the rewrite" autocomplete="off">
+            <label class="remember"><input type="checkbox" id="proactive-remember"> remember</label>
             <button id="proactive-regen-button" class="quiet-link" type="button">regenerate</button>
           </div>
         </div>

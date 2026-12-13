@@ -140,12 +140,19 @@ Hyper mode is stored on the DM thread, not the episode. `hot_thread` prioritizes
 the hyper thread, so the Discord poll watches only that channel at 2-4 second
 intervals. `preflight` and `maybe_reply` read the same row: they allow questions
 and direct replies to the AI once the AI has spoken recently, use a 2 second
-per-thread gap, and replace the global 6/hour cap with a 60/hour per-thread cap.
+per-thread gap, and replace the global 12/hour cap with a 60/hour per-thread cap.
 Each sent turn increments `hyper_turns`; the session stops at the configured
 turn or time limit, on a closer, or when a human message pauses the thread.
-When the last thread message is from the AI and no reply has arrived for
-`hyper_followup_seconds`, the loop sends a short follow-up, up to
-`hyper_max_followups`. A normal reply resets the follow-up count.
+Hyper prompts use the last 20 `thread_messages`, including AI sends. The model
+is told to answer the last message first and never return empty; a short
+fallback covers empty responses. When the last thread message is from the AI
+and no reply has arrived, the loop sends a follow-up with a growing backoff,
+up to `hyper_max_followups` (6 by default). A normal reply resets the count.
+
+Before any send, the harness re-checks global pause, thread pause, lane/AI
+state, and whether a newer message arrived during generation. A changed state
+cancels the send. Proactive sends check a 60-minute quiet window at queue time
+and again before sending unless `force_send` is set.
 
 The active voice is read from `personas` by `harness/reply.py` for every
 generated reply. When the row is `ahsan` (kind `self`) the existing per-lane
@@ -193,8 +200,12 @@ the same image path when the last message is under two hours old.
 - `advice`: persistent notes for goal planning. lane, thread_id, text, source,
   active, created_at. The planner includes all matching notes in its prompt.
   A note added during goal creation or draft regeneration is saved here.
-- `proactive` now carries `revision` and `advice`. Regenerating updates the
-  same draft row, increments the revision, and leaves the status `draft`.
+- `proactive` carries `revision`, `advice`, `steps`, `step`, and `force_send`.
+  The planner returns three concrete steps. `goal_context` only returns a goal
+  if a sent opener exists, and only while `step < len(steps)`. A refusal clears
+  the goal before generation. Regenerating updates the same draft row and
+  increments the revision. `force_send` records an explicit quiet-window
+  override.
 - `personas`: switchable voices. key, name, kind (`self` or `friend`), source
   (`export`, `thread`, `text`, `manual`), source_ref, card, traits, interests,
   keywords, tone, avoid, notes, stats JSON, samples JSON, active, onboarded.
@@ -292,7 +303,7 @@ Reasons, in order:
 - Ahsan is the last human sender;
 - a newer message superseded this one;
 - direct reply to Ahsan;
-- Ahsan active in the thread within 10 minutes
+- Ahsan active in the thread within 10 minutes, unless the thread was explicitly taken over
   (`HARNESS_REPLY_HANDS_OFF`);
 - a question or invitation, including "you coming tmr", "who do you think",
   "havent u", "can you";
@@ -505,7 +516,7 @@ via oEmbed, not the video.
 - Reply age limit: 15 minutes.
 - Handoff window: 10 minutes.
 - Thread gap: 2 minutes.
-- Hourly cap: 6 replies.
+- Hourly cap: 12 replies per thread, 60 in hyper.
 - Quiet hours: 1:00-7:30.
 - Proactive dormancy: 6 hours for an automatic standing-goal draft.
 - Standing goal window: 9:00-23:00.

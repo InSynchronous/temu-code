@@ -67,8 +67,11 @@ documents the harness. `eval/practice/` carries the existing visual language.
   Lane settings tab and start with auto-replies off. A scan of the conversation
   proposes traits, interests, keywords, tone, avoid notes, and questions.
 - Hyper mode is an explicit per-thread fast reply mode. It is capped by turns
-  and minutes, answers one short message per turn, nudges twice after silence,
-  and stops the moment Ahsan sends a message.
+  and minutes, answers one short message per turn, reads the last 20 messages,
+  nudges up to six times with backoff after silence, and stops the moment Ahsan
+  sends a message.
+- Goals only steer after an opener is sent, follow a three-step plan, and clear
+  on a refusal before the model runs.
 - Goal advice persists. A note added with a goal, or with a draft rewrite, is
   stored and applied to later plans for that lane.
 - Voices are switchable. Ahsan is the default; clones of other people are built

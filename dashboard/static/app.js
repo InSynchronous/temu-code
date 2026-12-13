@@ -33,6 +33,8 @@ const state = {
   clone: null,
   cloneStep: 1,
   advice: [],
+  needsForce: null,
+  needsAll: false,
 };
 
 const LANE_NAMES = {
@@ -67,6 +69,7 @@ const SKIP_TEXT = {
   closer: "the conversation was closed",
   "already replied": "already answered",
   "not discord": "not a Discord message",
+  handled: "you marked it handled",
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -88,7 +91,10 @@ async function api(path, options) {
     body = null;
   }
   if (!response.ok) {
-    throw new Error((body && body.error) || `request failed (${response.status})`);
+    const error = new Error((body && body.error) || `request failed (${response.status})`);
+    error.status = response.status;
+    error.body = body;
+    throw error;
   }
   return body;
 }
@@ -196,11 +202,11 @@ function renderStatus() {
 
   $("#last-poll").textContent = status.last_poll ? `last poll ${ago(status.last_poll)}` : "last poll —";
   $("#platforms").textContent = (status.platforms || []).join(", ") || "—";
-  $("#mode").textContent = status.missing ? "—" : status.send ? "sending" : "dry run";
+  $("#mode").textContent = status.missing ? "—" : status.send ? "send: on" : "dry run";
   const enabled = (status.reply_lanes || []).map((key) => LANE_NAMES[key]).filter(Boolean);
   $("#lane-note").textContent = enabled.length
-    ? `Auto-replies on for ${enabled.join(", ")} only.`
-    : "Auto-replies are off.";
+    ? `Armed for ${enabled.join(", ")}${status.paused ? " · harness paused" : ""}.`
+    : "All lanes disarmed.";
 
   const activeVoice = status.persona || null;
   const pill = $("#voice-pill");
@@ -217,6 +223,7 @@ function renderStatus() {
   pause.disabled = !status.running;
   pause.textContent = status.paused ? "resume" : "pause";
   pause.setAttribute("aria-pressed", String(Boolean(status.paused)));
+  renderAutomation();
 }
 
 function renderLanes() {
@@ -244,7 +251,7 @@ function renderLanes() {
         <span class="lane-count">${lane.count}</span>
       </button>`;
       if (!lane.key || lane.key === "group" || lane.key === "other") return button;
-      return `<div class="lane-row">${button}<button class="lane-switch" type="button" data-toggle="${esc(lane.key)}" role="switch" aria-checked="${!off}" aria-label="Auto-replies for ${esc(lane.name)}">${off ? "off" : "on"}</button></div>`;
+      return `<div class="lane-row">${button}<button class="lane-switch" type="button" data-toggle="${esc(lane.key)}" role="switch" aria-checked="${!off}" aria-label="Arm auto-replies for ${esc(lane.name)}">${off ? "off" : "arm"}</button></div>`;
     })
     .join("");
 }
@@ -338,8 +345,25 @@ function renderFeed() {
 
 function threadRow(thread) {
   const laneOn = ((state.status && state.status.reply_lanes) || []).includes(thread.lane);
-  const stateName = thread.paused ? "paused" : thread.ai || laneOn ? "ai" : thread.active ? "active" : "idle";
-  const stateLabel = thread.paused ? "paused" : thread.ai || laneOn ? "AI" : thread.active ? "active" : "";
+  const globalPaused = Boolean(state.status && state.status.paused);
+  const stateName = thread.paused
+    ? "paused"
+    : globalPaused
+      ? "idle"
+      : thread.ai || laneOn
+        ? "ai"
+        : thread.active
+          ? "active"
+          : "idle";
+  const stateLabel = thread.paused
+    ? "paused"
+    : globalPaused
+      ? "held"
+      : thread.ai || laneOn
+        ? "AI"
+        : thread.active
+          ? "active"
+          : "";
   const goal = (state.standingItems || []).find((g) => g.thread_id === thread.thread_id);
   const goalLabel = goal ? (goal.status === "done" ? "done" : "goal") : "";
   const laneLabel = thread.lane && laneName(thread.lane) && laneName(thread.lane) !== thread.name
@@ -361,16 +385,23 @@ function threadRow(thread) {
 }
 
 function renderNeeds() {
-  const rows = (state.items || []).filter(
+  const all = (state.items || []).filter(
     (item) => item.priority === "important" && !item.reply && !item.skip
-  ).slice(0, 6);
+  );
+  const rows = state.needsAll ? all : all.slice(0, 3);
   $("#needs").hidden = !rows.length;
-  $("#needs-count").textContent = rows.length ? String(rows.length) : "";
-  $("#needs-list").innerHTML = rows.map((item) => `<button class="need" type="button" data-thread="${esc(item.thread_id)}" data-ts="${esc(item.ts || "")}">
-    <span class="need-name">${esc(displayThread(item))}</span>
-    <span class="need-text">${esc(item.text)}</span>
-    <span class="need-time">${ago(item.ts)}</span>
-  </button>`).join("");
+  $("#needs-count").textContent = all.length ? String(all.length) : "";
+  $("#needs-list").innerHTML = rows.map((item) => `<div class="need-row">
+    <button class="need" type="button" data-thread="${esc(item.thread_id)}" data-ts="${esc(item.ts || "")}">
+      <span class="need-name">${esc(displayThread(item))}</span>
+      <span class="need-text">${esc(item.text)}</span>
+      <span class="need-time">${ago(item.ts)}</span>
+    </button>
+    <button class="need-done quiet-link" type="button" data-handled="${esc(item.id)}" aria-label="Mark handled">done</button>
+  </div>`).join("");
+  const more = $("#needs-more");
+  more.hidden = all.length <= 3;
+  more.textContent = state.needsAll ? "show fewer" : `show ${all.length - 3} more`;
 }
 
 function renderThreads() {
@@ -443,7 +474,9 @@ function renderConversation(options = {}) {
   bits.push(`${conv.count} message${conv.count === 1 ? "" : "s"}`);
   const range = rangeLabel(conv.start, conv.end);
   if (range) bits.push(range);
+  const globalPaused = Boolean(state.status && state.status.paused);
   if (conv.paused) bits.push(conv.paused_source === "human" ? "paused · you sent a message" : "paused");
+  else if (globalPaused) bits.push("harness paused");
   else if (hyper.enabled) bits.push(`hyper ${hyper.turns || 0}/${hyper.max_turns || 24}`);
   else if (conv.ai) bits.push("AI on");
   else if (laneOn) bits.push("AI lane");
@@ -470,7 +503,7 @@ function renderConversation(options = {}) {
   hyperButton.dataset.on = hyper.enabled ? "true" : "false";
   if (hyper.enabled) {
     const left = Math.max(0, Math.ceil((hyper.remaining_seconds || 0) / 60));
-    const nudges = `${hyper.followups || 0}/${hyper.max_followups || 2} nudges`;
+    const nudges = `${hyper.followups || 0}/${hyper.max_followups || 6} nudges`;
     $("#hyper-meta").textContent = `${hyper.turns || 0}/${hyper.max_turns || 24} turns · ${left}m left · ${nudges}`;
   } else {
     $("#hyper-meta").textContent = "fast replies until you message or the limit hits";
@@ -540,9 +573,24 @@ function renderProactive(conv, { isGroup, current }) {
   if (busy) {
     $("#proactive-plan").textContent = item.plan || "opener";
     $("#proactive-message").textContent = item.message || "";
+    const steps = item.steps || [];
+    const step = Number(item.step || 0);
+    const stepEl = $("#proactive-step");
+    if (steps.length) {
+      const index = Math.min(step, steps.length - 1);
+      stepEl.hidden = false;
+      stepEl.textContent = `step ${index + 1}/${steps.length} · ${steps[index]}`;
+    } else {
+      stepEl.hidden = true;
+      stepEl.textContent = "";
+    }
     $("#proactive-regen").hidden = item.status !== "draft";
     if (item.status === "draft") {
-      if (state.confirmSend) {
+      if (state.needsForce) {
+        actions.innerHTML = `<span class="confirm-text">thread active ${esc(state.needsForce.last_age_minutes)}m ago. queue anyway?</span>
+          <button class="button" type="button" data-act="send-force">send anyway</button>
+          <button class="quiet-link" type="button" data-act="back">back</button>`;
+      } else if (state.confirmSend) {
         actions.innerHTML = `<span class="confirm-text">queue this DM to ${esc(conv.name)}?</span>
           <button class="button" type="button" data-act="send">queue</button>
           <button class="quiet-link" type="button" data-act="back">back</button>`;
@@ -556,10 +604,20 @@ function renderProactive(conv, { isGroup, current }) {
     } else {
       actions.innerHTML = `<span class="proactive-state">sent</span>`;
     }
+    if (item.status === "draft" && item.error) {
+      note.hidden = false;
+      note.textContent = `held · ${item.error}`;
+    }
     return;
   }
 
   $("#proactive-regen").hidden = true;
+  $("#proactive-step").hidden = true;
+  if (item && item.status === "draft" && item.error) {
+    note.hidden = false;
+    note.textContent = `held · ${item.error}`;
+    return;
+  }
   if (item && item.status === "error") {
     note.hidden = false;
     note.textContent = `send failed: ${item.error || "unknown"}`;
@@ -581,7 +639,11 @@ function renderConvGoal(conv) {
   const button = $("#conv-goal");
   button.hidden = !goal || conv.bucket === "group";
   if (goal) {
-    button.textContent = `goal: ${goal.goal}${goal.status === "done" ? " · done" : " · edit"}`;
+    const ctx = conv.goal_context;
+    const plan = ctx && ctx.steps && ctx.steps.length
+      ? ` · step ${Math.min(ctx.step + 1, ctx.steps.length)}/${ctx.steps.length}`
+      : "";
+    button.textContent = `goal: ${goal.goal}${plan}${goal.status === "done" ? " · done" : " · edit"}`;
   }
 }
 
@@ -655,6 +717,8 @@ function renderGoals() {
         <label class="visually-hidden" for="goal-${esc(lane.key)}">Goal for ${esc(lane.name)}</label>
         <div class="goal-main">
           <input id="goal-${esc(lane.key)}" type="text" value="${esc(goal ? goal.goal : "")}" placeholder="${enabled ? "convince him to come over today at 5" : "AI is off for this lane"}" autocomplete="off"${canSet ? "" : " disabled"}>
+        </div>
+        <div class="goal-actions">
           <button class="button" type="submit"${canSet ? "" : " disabled"}>set goal</button>
           <button class="quiet-link" type="button" data-clear${goal && canSet ? "" : " hidden"}${canSet ? "" : " disabled"}>clear</button>
           ${goal && canSet && !isDone ? '<button class="quiet-link" type="button" data-draft>draft now</button>' : ""}
@@ -699,12 +763,14 @@ async function openConversation(threadId, start, at, push = true) {
   state.convKey = null;
   state.proactive = null;
   state.confirmSend = false;
+  state.needsForce = null;
   state.followOpen = false;
   $("#board").hidden = true;
   $("#lane-settings").hidden = true;
   $("#persona-settings").hidden = true;
   $("#viewbar").hidden = true;
   $("#conversation").hidden = false;
+  document.body.classList.add("thread-open");
   $("#conv-title").textContent = "Thread";
   $("#conv-meta").textContent = "loading";
   $("#conv-ai").hidden = true;
@@ -750,6 +816,7 @@ function closeConversation(refresh = true, push = true) {
   state.convKey = null;
   state.confirmSend = false;
   $("#conversation").hidden = true;
+  document.body.classList.remove("thread-open");
   $("#viewbar").hidden = false;
   $("#board").hidden = state.view !== "board";
   $("#lane-settings").hidden = state.view !== "lanes";
@@ -785,12 +852,47 @@ async function loadEarlier() {
   }
 }
 
+function renderAutomation() {
+  const status = state.status;
+  if (!status) return;
+  const pausedThreads = (state.threads || []).filter(
+    (thread) => thread.paused && thread.bucket !== "group"
+  ).length;
+  const lanes = (status.reply_lanes || []).length;
+  const goals = (state.standingItems || []).filter((goal) => goal.status === "active").length;
+  const hyper = status.hyper;
+  const panel = $("#automation");
+  const compact = window.matchMedia("(max-width: 720px)").matches;
+  panel.hidden = compact && !pausedThreads && !hyper;
+  const stateEl = $("#auto-state");
+  stateEl.textContent = status.paused ? "paused" : "live";
+  stateEl.dataset.state = status.paused ? "paused" : "live";
+  let detail = "ready";
+  if (compact) {
+    detail = `${lanes} lane${lanes === 1 ? "" : "s"} armed · ${goals} goal${goals === 1 ? "" : "s"}`;
+  } else if (status.paused) {
+    detail = "waiting for you";
+  }
+  if (pausedThreads) {
+    detail = `${pausedThreads} thread${pausedThreads === 1 ? "" : "s"} paused by you`;
+  }
+  $("#auto-detail").textContent = detail;
+  $("#auto-stats").innerHTML = [
+    `${lanes} lane${lanes === 1 ? "" : "s"} armed`,
+    `${goals} active goal${goals === 1 ? "" : "s"}`,
+    hyper ? `hyper · ${hyper.turns || 0}/${hyper.max_turns || 24}` : "no hyper",
+  ].map((text) => `<span>${esc(text)}</span>`).join("");
+  $("#auto-clear").hidden = !pausedThreads;
+  $("#auto-clear").textContent = `clear ${pausedThreads} thread pause${pausedThreads === 1 ? "" : "s"}`;
+}
+
 function renderAll() {
   renderStatus();
   renderLanes();
   renderGoals();
   renderNeeds();
   renderThreads();
+  renderAutomation();
   renderFeed();
 }
 
@@ -855,6 +957,7 @@ async function load() {
     renderGoals();
     renderNeeds();
     renderThreads();
+    renderAutomation();
     if (!state.openThread) renderView();
     if (state.view === "lanes" && state.settingsLane && state.profileKey !== state.settingsLane) {
       state.profileKey = state.settingsLane;
@@ -1086,9 +1189,8 @@ async function setLaneEnabled(laneKey, enabled, button = null) {
       const lane = laneByKey(laneKey);
       const sw = $("#profile-switch");
       sw.setAttribute("aria-checked", String(enabled));
-      sw.textContent = enabled ? "on" : "off";
-      $("#profile-toggle").textContent = enabled ? "turn auto-replies off" : "turn auto-replies on";
-      $("#profile-status").textContent = `${lane && lane.onboarded ? "profile saved · " : ""}${enabled ? "auto-replies on" : "auto-replies off"}`;
+      sw.textContent = enabled ? "arm" : "off";
+      $("#profile-status").textContent = `${lane && lane.onboarded ? "profile saved · " : ""}${enabled ? "lane armed" : "lane off"}`;
     }
     load();
   } catch (error) {
@@ -1601,6 +1703,27 @@ async function saveClone(event) {
   }
 }
 
+$("#auto-clear").addEventListener("click", async () => {
+  const button = $("#auto-clear");
+  if (!window.confirm("Clear every thread pause? The AI will be allowed to answer in those threads again.")) {
+    return;
+  }
+  button.disabled = true;
+  try {
+    const data = await api("/api/threads/resume", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    state.threads = data.items || state.threads;
+    await load();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $("#voice-pill").addEventListener("click", () => switchView("personas"));
 $("#voice-banner").addEventListener("click", () => switchView("personas"));
 $("#voice-default").addEventListener("click", () => activatePersona("ahsan", $("#voice-default")));
@@ -1751,11 +1874,10 @@ function renderSettings(force = false) {
   if (state.profileKey === lane.key && !force) return;
   state.profileKey = lane.key;
   $("#profile-name").textContent = lane.name;
-  $("#profile-status").textContent = `${lane.onboarded ? "profile saved · " : ""}${lane.replies ? "auto-replies on" : "auto-replies off"}`;
+  $("#profile-status").textContent = `${lane.onboarded ? "profile saved · " : ""}${lane.replies ? "lane armed" : "lane off"}`;
   const sw = $("#profile-switch");
   sw.setAttribute("aria-checked", String(Boolean(lane.replies)));
-  sw.textContent = lane.replies ? "on" : "off";
-  $("#profile-toggle").textContent = lane.replies ? "turn auto-replies off" : "turn auto-replies on";
+  sw.textContent = lane.replies ? "arm" : "off";
   for (const field of ["name", "aliases", "tone", "avoid", "traits", "interests", "keywords", "card", "notes"]) {
     form.elements[field].value = lane[field] || "";
   }
@@ -1906,11 +2028,6 @@ $("#profile-switch").addEventListener("click", () => {
   if (!lane) return;
   setLaneEnabled(lane.key, !lane.replies, $("#profile-switch"));
 });
-$("#profile-toggle").addEventListener("click", () => {
-  const lane = laneByKey(state.settingsLane);
-  if (!lane) return;
-  setLaneEnabled(lane.key, !lane.replies, $("#profile-switch"));
-});
 
 $("#profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1969,7 +2086,25 @@ $("#feed").addEventListener("click", (event) => {
   if (entry) openConversation(entry.dataset.thread, null, entry.dataset.ts);
 });
 
-$("#needs-list").addEventListener("click", (event) => {
+$("#needs-list").addEventListener("click", async (event) => {
+  const done = event.target.closest("[data-handled]");
+  if (done) {
+    done.disabled = true;
+    try {
+      await api("/api/needs/handled", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message_id: done.dataset.handled }),
+      });
+      const item = (state.items || []).find((entry) => entry.id === done.dataset.handled);
+      if (item) item.skip = "handled";
+      renderNeeds();
+      renderFeed();
+    } catch (error) {
+      showError(error.message);
+    }
+    return;
+  }
   const row = event.target.closest("[data-thread]");
   if (row) openConversation(row.dataset.thread, null, row.dataset.ts);
 });
@@ -2302,6 +2437,7 @@ $("#proactive-card").addEventListener("click", async (event) => {
   }
   if (act === "back") {
     state.confirmSend = false;
+    state.needsForce = null;
     state.convKey = null;
     renderConversation();
     return;
@@ -2310,18 +2446,23 @@ $("#proactive-card").addEventListener("click", async (event) => {
   if (!item) return;
   button.disabled = true;
   try {
-    if (act === "send") {
+    if (act === "send" || act === "send-force") {
       const data = await api("/api/proactive/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: item.id }),
+        body: JSON.stringify({
+          id: item.id,
+          force: act === "send-force",
+        }),
       });
       state.proactive = data.item;
       state.confirmSend = false;
+      state.needsForce = null;
       state.convKey = null;
       renderConversation();
       load();
     } else if (act === "discard" || act === "cancel") {
+      state.needsForce = null;
       const data = await api("/api/proactive/cancel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -2333,7 +2474,14 @@ $("#proactive-card").addEventListener("click", async (event) => {
       renderConversation();
     }
   } catch (error) {
-    showError(error.message);
+    if (error.body && error.body.needs_force) {
+      state.needsForce = error.body;
+      state.confirmSend = false;
+      state.convKey = null;
+      renderConversation();
+    } else {
+      showError(error.message);
+    }
   } finally {
     button.disabled = false;
   }
@@ -2350,11 +2498,16 @@ $("#proactive-regen-button").addEventListener("click", async () => {
     const data = await api("/api/proactive/regenerate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: item.id, advice }),
+      body: JSON.stringify({
+        id: item.id,
+        advice,
+        remember: $("#proactive-remember").checked,
+      }),
     });
     state.proactive = data.item;
     if (data.advice) state.advice = data.advice;
     $("#proactive-advice").value = "";
+    $("#proactive-remember").checked = false;
     state.convKey = null;
     renderConversation();
     renderGoals();
@@ -2416,7 +2569,8 @@ $("#hyper-setup").addEventListener("submit", async (event) => {
   const button = form.querySelector('button[type="submit"]');
   const turns = Number(form.elements.turns.value) || 24;
   const minutes = Number(form.elements.minutes.value) || 30;
-  const followupSeconds = Number(form.elements.followup_seconds.value) || 75;
+  const followupSeconds = Number(form.elements.followup_seconds.value) || 60;
+  const maxFollowups = Number(form.elements.max_followups.value) || 6;
   button.disabled = true;
   button.textContent = "starting…";
   try {
@@ -2429,6 +2583,7 @@ $("#hyper-setup").addEventListener("submit", async (event) => {
         max_turns: turns,
         max_minutes: minutes,
         followup_seconds: followupSeconds,
+        max_followups: maxFollowups,
       }),
     });
     conv.hyper = data.hyper;
@@ -2442,6 +2597,11 @@ $("#hyper-setup").addEventListener("submit", async (event) => {
     button.disabled = false;
     button.textContent = "start";
   }
+});
+
+$("#needs-more").addEventListener("click", () => {
+  state.needsAll = !state.needsAll;
+  renderNeeds();
 });
 
 $("#feed-more").addEventListener("click", () => {

@@ -113,6 +113,9 @@ def init():
               status text not null default 'draft',
               revision integer not null default 1,
               advice text not null default '',
+              steps text not null default '[]',
+              step integer not null default 0,
+              force_send integer not null default 0,
               created_at text default current_timestamp,
               updated_at text default current_timestamp,
               sent_at text,
@@ -256,6 +259,9 @@ def init():
         for name, decl in (
             ("revision", "integer not null default 1"),
             ("advice", "text not null default ''"),
+            ("steps", "text not null default '[]'"),
+            ("step", "integer not null default 0"),
+            ("force_send", "integer not null default 0"),
             ("updated_at", "text"),
         ):
             if name not in prows:
@@ -542,8 +548,8 @@ HYPER_DEFAULTS = {
     "max_turns": 24,
     "max_minutes": 30,
     "followups": 0,
-    "max_followups": 2,
-    "followup_seconds": 75,
+    "max_followups": 6,
+    "followup_seconds": 60,
     "last_ai_at": None,
     "started_at": None,
     "remaining_seconds": None,
@@ -559,8 +565,8 @@ def _hyper_public(row):
             "max_turns": int(row["hyper_max_turns"] or 24),
             "max_minutes": int(row["hyper_max_minutes"] or 30),
             "followups": int(row["hyper_followups"] or 0),
-            "max_followups": int(row["hyper_max_followups"] or 2),
-            "followup_seconds": int(row["hyper_followup_seconds"] or 75),
+            "max_followups": int(row["hyper_max_followups"] or 6),
+            "followup_seconds": int(row["hyper_followup_seconds"] or 60),
             "last_ai_at": row["hyper_last_ai_at"],
             "started_at": row["hyper_started_at"],
         })
@@ -612,7 +618,7 @@ def hyper_thread():
 
 
 def set_thread_hyper(thread_id, enabled, max_turns=24, max_minutes=30,
-                     max_followups=2, followup_seconds=75):
+                     max_followups=6, followup_seconds=60):
     max_turns = max(2, min(int(max_turns), 200))
     max_minutes = max(1, min(int(max_minutes), 600))
     max_followups = max(0, min(int(max_followups), 10))
@@ -1256,14 +1262,16 @@ def backfill_ai_replies():
     return added
 
 
-def save_proactive(episode_id, thread_id, thread_name, goal, plan, message, advice=""):
+def save_proactive(episode_id, thread_id, thread_name, goal, plan, message,
+                   advice="", steps=None):
     with conn() as db:
         cur = db.execute(
             """insert into proactive
-               (episode_id, thread_id, thread_name, goal, plan, message, status, advice)
-               values (?,?,?,?,?,?, 'draft', ?)""",
+               (episode_id, thread_id, thread_name, goal, plan, message, status, advice, steps)
+               values (?,?,?,?,?,?, 'draft', ?, ?)""",
             (episode_id, thread_id, thread_name, goal, plan, message,
-             (advice or "")[:1000]),
+             (advice or "")[:1000],
+             json.dumps([str(s)[:300] for s in (steps or [])][:6], ensure_ascii=False)),
         )
         return cur.lastrowid
 
@@ -1274,16 +1282,18 @@ def proactive_by_id(row_id):
         return dict(row) if row else None
 
 
-def update_proactive_draft(row_id, plan, message, advice=""):
+def update_proactive_draft(row_id, plan, message, advice="", steps=None):
     with conn() as db:
         cur = db.execute(
             """update proactive
                set plan = ?, message = ?, status = 'draft', error = '',
-                   advice = ?, revision = revision + 1,
+                   advice = ?, steps = ?, revision = revision + 1,
                    created_at = current_timestamp,
                    updated_at = current_timestamp
                where id = ? and status = 'draft'""",
-            (plan, message, (advice or "")[:1000], int(row_id)),
+            (plan, message, (advice or "")[:1000],
+             json.dumps([str(s)[:300] for s in (steps or [])][:6], ensure_ascii=False),
+             int(row_id)),
         )
         if not cur.rowcount:
             raise ValueError("only a draft can be regenerated")
@@ -1298,6 +1308,61 @@ def proactive_for(episode_id):
             (episode_id,),
         ).fetchone()
         return dict(row) if row else None
+
+
+def latest_sent_proactive(thread_id, hours=36):
+    with conn() as db:
+        row = db.execute(
+            """select * from proactive
+               where thread_id = ? and status = 'sent'
+                 and sent_at > datetime('now', ?)
+               order by sent_at desc, id desc limit 1""",
+            (thread_id, f"-{int(hours)} hours"),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def set_proactive_force(row_id, force=True):
+    with conn() as db:
+        db.execute(
+            "update proactive set force_send = ? where id = ?",
+            (1 if force else 0, int(row_id)),
+        )
+
+
+def advance_goal_step(row_id):
+    with conn() as db:
+        db.execute(
+            """update proactive
+               set step = step + 1, updated_at = current_timestamp
+               where id = ? and status = 'sent'""",
+            (int(row_id),),
+        )
+
+
+def goal_context(thread_id):
+    """Goal + opener plan + current step, only after an opener was sent."""
+    goal = standing_goal(thread_id)
+    if not goal or (goal.get("status") not in (None, "active")) or not goal.get("enabled"):
+        return None
+    opener = latest_sent_proactive(thread_id)
+    if not opener:
+        return None
+    try:
+        steps = json.loads(opener.get("steps") or "[]")
+    except ValueError:
+        steps = []
+    step = int(opener.get("step") or 0)
+    if steps and step >= len(steps):
+        return None
+    return {
+        "goal": goal.get("goal") or "",
+        "plan": opener.get("plan") or "",
+        "steps": [str(s) for s in steps if str(s).strip()],
+        "step": max(0, step),
+        "opener": opener.get("message") or "",
+        "proactive_id": opener.get("id"),
+    }
 
 
 def queued_proactive(limit=1):
