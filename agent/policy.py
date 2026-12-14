@@ -104,12 +104,12 @@ def evaluate(tool, args, ctx=None):
         server = parts[1] if len(parts) == 3 else ""
         name = parts[2] if len(parts) == 3 else tool
         row = db.get_mcp_tool_row(server, name)
-        if row:
-            if not row.get("enabled"):
-                return {"action": "deny", "risk": row.get("risk") or "R2", "reason": "MCP tool disabled or schema changed"}
-            risk = row.get("risk") or "R2"
-            if risk == "R0":
-                return {"action": "allow", "risk": "R0", "reason": "allowed MCP read tool"}
-            return {"action": "approve", "risk": risk, "reason": "MCP tool call"}
-        return {"action": "approve", "risk": "R2", "reason": "unknown MCP tool"}
+        if not row:
+            return {"action": "deny", "risk": "R2", "reason": "unknown MCP tool"}
+        if not row.get("enabled"):
+            return {"action": "deny", "risk": row.get("risk") or "R2", "reason": "MCP tool disabled or schema changed"}
+        risk = row.get("risk") or "R2"
+        if risk == "R0":
+            return {"action": "allow", "risk": "R0", "reason": "allowed MCP read tool"}
+        return {"action": "approve", "risk": risk, "reason": "MCP tool call"}
     return {"action": "approve", "risk": "R2", "reason": "unknown tool"}
