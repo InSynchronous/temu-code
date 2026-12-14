@@ -471,6 +471,31 @@ class AgentTests(unittest.TestCase):
             h.stop()
             shutil.rmtree(root, ignore_errors=True)
 
+    def test_coding_job_can_be_cancelled(self):
+        root = Path(tempfile.mkdtemp(prefix="agent-cancel-"))
+        repo = make_fixture_repo(root)
+        worker = make_fake_worker(root / "slow-opencode", "sleep")
+        h = AgentHarness(fixture_root=root, worker=worker)
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                if messages[-1].get("role") == "tool":
+                    return {"content": "job started."}
+                return {"tool_calls": [{"name": "coding_start", "arguments": {
+                    "repo_path": str(repo), "instruction": "sleep", "allowed_paths": ["README.md"]}}]}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "start a slow job"})
+            running = h.wait(lambda: next((j for j in h.api("GET", "/api/agent/jobs")["items"] if j["status"] == "running"), None), timeout=10)
+            self.assertIsNotNone(running)
+            cancelled = h.api("POST", f"/api/agent/jobs/{running['id']}/cancel")
+            self.assertTrue(cancelled["ok"])
+            final = h.wait(lambda: next((j for j in h.api("GET", "/api/agent/jobs")["items"] if j["id"] == running["id"] and j["status"] == "cancelled"), None), timeout=8)
+            self.assertIsNotNone(final)
+        finally:
+            h.stop()
+            shutil.rmtree(root, ignore_errors=True)
+
     def test_telegram_inbound_outbound(self):
         telegram = FakeTelegram()
         h = AgentHarness(telegram=telegram)
