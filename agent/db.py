@@ -474,6 +474,10 @@ def request_stop_all():
     with conn() as db:
         runs = db.execute("update runs set stop_requested = 1 where status in ('queued','running','waiting_approval')").rowcount
         jobs = db.execute("update jobs set status = 'cancelled', updated_at = ? where status in ('queued','running')", (stamp,)).rowcount
+        db.execute(
+            "update approvals set status = 'denied', decision = 'stopped by owner', resolved_at = ? where status = 'pending'",
+            (stamp,),
+        )
     return runs, jobs
 
 
