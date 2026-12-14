@@ -51,16 +51,25 @@ Open a person's conversation. The goal box sits under the title, for example
 `convince him to come to my house today to hang out`. The goal is stored for
 the whole lane, so it survives new episodes.
 
-`set goal` saves the goal for the lane and drafts one opener immediately, in
-place, even if the thread is active. A draft never sends: it waits for
-`send opener`. The
-server writes the plan and message from the lane card,
+`start goal` saves the goal, writes a plan and opener, and queues the opener.
+The harness sends it on the next loop when the thread has been quiet for 60
+minutes. If the thread is already quiet, it sends right away. A queued card
+shows `held: thread active` until then, with `send now` to override the quiet
+window and `cancel` to stop it.
+
+The opener is not the goal. It is a short ping; the goal steers the following
+replies. A goal also steers replies before any opener is sent, so a friend who
+messages first still moves the conversation toward the goal.
+
+The server writes the plan and message from the lane card,
 `eval/style/proactive.md`, the last 20 messages, and the goal. A direct goal
-gets a direct message; it is not softened into a check-in.
+gets a direct message; it is not softened into a check-in. `new opener` makes
+a draft for review instead of queueing one.
 
 The dashboard checks saved goals every five minutes. When the thread has been
 quiet for six hours and nothing was drafted or sent for that person in seven
-days, it writes a new draft and posts a macOS notification.
+days, it writes a new draft and posts a macOS notification. This is the backup
+path for a goal that was never started, not the normal one.
 
 A goal is cleared by `done` or `clear`, by a refusal in the thread, or by a
 Discord call when the goal itself asks for a call and that call is new. An old
@@ -71,11 +80,13 @@ a new goal reopens the lane. The dashboard process must stay running for this.
 
 The harness sends one queued opener on its next loop when it is not paused,
 not in quiet hours, and the conversation has not moved since the draft was
-made. The opener is stored as an AI message, and a hyper session starts so the
-fast back-and-forth begins without a second switch. If the friend replies, the
-normal auto-reply path takes over. If nobody replies, hyper sends the
-configured nudges and then stops. One automatic opener is allowed per person
-every seven days.
+made. A held row stays queued instead of dropping back to draft, so it sends
+as soon as the thread clears without another click. The opener is stored as an
+AI message, and a hyper session starts so the fast back-and-forth begins
+without a second switch. If the friend replies, the normal auto-reply path
+takes over. If nobody replies, hyper sends the configured nudges and then
+stops. The quiet watcher allows one automatic opener per person every seven
+days; a goal you start yourself is not held to that cooldown.
 
 The goal is per lane, so it survives new conversation episodes. Setting a new
 goal replaces the old one.

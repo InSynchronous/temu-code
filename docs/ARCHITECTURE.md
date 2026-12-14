@@ -129,9 +129,12 @@ alone. Images are downloaded once into `harness/media` and served from
 
 A pause compares the message timestamp with the pause `updated_at`. A newer
 message clears a manual pause and continues; a `human` pause stays stopped.
-`active_goal` reads the standing goal first. A cleared or done row returns no
-goal; only a lane with no standing row falls back to a sent proactive row. A done goal is excluded from
-`active_goal` and the automatic draft pass, so it stops steering replies and
+`goal_context` returns the active standing goal even when no opener has been
+sent. It looks for a sent opener whose goal text matches the standing goal and
+whose `sent_at` is not older than the goal's `updated_at`, so editing a goal
+does not inherit the previous plan. With no opener it returns the goal with an
+empty plan and `proactive_id: null`; reply generation still gets the goal
+block. A cleared or done row returns no goal and stops steering replies and
 openers. `/api/standing` accepts `done: true` for a manual close.
 
 Lane switches write `state:reply:lanes` through `POST /api/lane`. The harness
@@ -153,8 +156,11 @@ up to `hyper_max_followups` (6 by default). A normal reply resets the count.
 
 Before any send, the harness re-checks global pause, thread pause, lane/AI
 state, and whether a newer message arrived during generation. A changed state
-cancels the send. Proactive sends check a 60-minute quiet window at queue time
-and again before sending unless `force_send` is set.
+cancels the send. A queued goal opener checks a 60-minute quiet window before
+sending unless `force_send` is set. When the thread is still active, the row
+stays `queued` with `error='thread active'`; it does not fall back to draft, so
+the next loop sends it once the window clears. `/api/proactive/send` accepts a
+queued row and sets `force_send` for an immediate send.
 
 The active voice is read from `personas` by `harness/reply.py` for every
 generated reply. When the row is `ahsan` (kind `self`) the existing per-lane
@@ -203,11 +209,12 @@ the same image path when the last message is under two hours old.
   active, created_at. The planner includes all matching notes in its prompt.
   A note added during goal creation or draft regeneration is saved here.
 - `proactive` carries `revision`, `advice`, `steps`, `step`, and `force_send`.
-  The planner returns three concrete steps. `goal_context` only returns a goal
-  if a sent opener exists, and only while `step < len(steps)`. A refusal clears
-  the goal before generation. Regenerating updates the same draft row and
-  increments the revision. `force_send` records an explicit quiet-window
-  override.
+  The planner returns three concrete steps. `goal_context` returns the goal
+  with or without a sent opener. After the last step it clamps to the final
+  step and sets `exhausted`, so the goal keeps steering instead of going
+  silent. A refusal clears the goal before generation. Regenerating updates the
+  same draft row and increments the revision. `force_send` records an explicit
+  quiet-window override. Setting a goal queues its draft in the same request.
 - `personas`: switchable voices. key, name, kind (`self` or `friend`), source
   (`export`, `thread`, `text`, `manual`), source_ref, card, traits, interests,
   keywords, tone, avoid, notes, stats JSON, samples JSON, active, onboarded.
@@ -406,10 +413,13 @@ thread in the dashboard checks enabled goals every five minutes. For each one
 it requires: current DM, AI lane or takeover, not stopped, no pending draft
 anywhere, no opener for that person in seven days, six hours of quiet, and a
 local hour between 9 and 23. It then drafts an opener and posts a notification.
-Drafts never send themselves.
+That is the backup path; it does not queue the draft.
 
-A user-set goal also drafts immediately with `force`, which skips the quiet
-window and the seven-day rule. The draft is still reviewed before sending.
+A user-set goal plans with `force`, which skips the quiet window and the
+seven-day rule, and queues the draft in the same request. The harness sends it
+when the 60-minute quiet window is clear, or immediately if `force_send` is
+set from the card's `send now`. A queued row that is held for an active thread
+stays queued and is rechecked on the next loop.
 The goal form is a per-lane panel on the home screen. The conversation shows a
 read-only goal line that links back to the lane row.
 

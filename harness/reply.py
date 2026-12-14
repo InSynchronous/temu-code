@@ -288,7 +288,7 @@ def clean(text, name="Ahsan"):
 
 
 def goal_prompt(goal):
-    """A gated goal block. Only used after an opener was actually sent."""
+    """Goal and plan. A goal steers replies as soon as it is set."""
     if not goal:
         return ""
     if isinstance(goal, dict):
@@ -297,22 +297,49 @@ def goal_prompt(goal):
             return ""
         steps = [s for s in (goal.get("steps") or []) if str(s).strip()]
         step = int(goal.get("step") or 0)
+        exhausted = bool(goal.get("exhausted"))
         if steps:
             step = max(0, min(step, len(steps) - 1))
             current = steps[step]
-            step_line = f"Current step ({step + 1}/{len(steps)}): {current}\n"
+            if exhausted:
+                step_line = ""
+            else:
+                step_line = f"Current step ({step + 1}/{len(steps)}): {current}\n"
         else:
             step_line = ""
         plan = (goal.get("plan") or "").strip()
+        opener = (goal.get("opener") or "").strip()
+        if opener:
+            opener_line = f"Opener already sent: {opener}\n"
+            repeat_line = "Never repeat the opener.\n"
+        else:
+            opener_line = "No opener has been sent yet. You are answering their message.\n"
+            repeat_line = ""
+        if exhausted:
+            guidance = (
+                "The plan is finished. Answer their last message, keep the goal in "
+                "mind, and do not repeat the final step. "
+            )
+        elif opener:
+            guidance = (
+                "Answer their last message first. Only advance the plan if the last "
+                "message clearly gives you that opening. "
+            )
+        else:
+            guidance = (
+                "Answer their last message first. If it gives you an opening, move "
+                "toward the goal without forcing it. "
+            )
         return (
             f"Conversation goal: {text}\n"
-            f"Opener already sent: {(goal.get('opener') or '').strip()}\n"
+            + opener_line
             + (f"Opener plan: {plan}\n" if plan else "")
             + step_line
-            + "Answer their last message first. Only advance the plan if the last message "
-            "clearly gives you that opening. If they decline, change topic, or sound confused, "
-            "drop the goal and reply normally. Never force the goal into unrelated banter. "
-            "Never repeat the opener.\n\n"
+            + guidance
+            + "If they decline, change topic, or sound confused, drop the goal and "
+            "reply normally. Never force the goal into unrelated banter. "
+            + repeat_line
+            + "\n"
         )
     text = str(goal).strip()
     if not text:

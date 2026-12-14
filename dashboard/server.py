@@ -711,6 +711,9 @@ def standing_public(thread_id):
             "select max(thread_name) from thread_messages where thread_id = ?",
             (thread_id,),
         ).fetchone()[0]
+    run = store.latest_proactive_for_goal(
+        thread_id, row.get("goal") or "", after=row.get("updated_at")
+    )
     return {
         "thread_id": row["thread_id"],
         "name": name or thread_name(thread_id, {}),
@@ -720,6 +723,10 @@ def standing_public(thread_id):
         "done_at": iso(row.get("done_at")),
         "done_reason": row.get("done_reason") or "",
         "updated_at": iso(row["updated_at"]),
+        "stage": (run or {}).get("status") or "",
+        "stage_error": (run or {}).get("error") or "",
+        "stage_message": (run or {}).get("message") or "",
+        "stage_at": iso((run or {}).get("created_at")),
     }
 
 
@@ -743,8 +750,11 @@ def plan_proactive(thread_id, start, goal, force=False, advice="", regenerate_id
     existing = store.proactive_for(conv["episode_id"])
     if existing and not regenerate_id:
         if existing["status"] in ("draft", "queued"):
-            return proactive_public(existing)
-        if existing["status"] == "sent" and not force:
+            if (existing.get("goal") or "") == goal:
+                return proactive_public(existing)
+            store.set_proactive_status(existing["id"], "cancelled", error="goal changed")
+            existing = None
+        if existing and existing["status"] == "sent" and not force:
             age = epoch(existing["created_at"])
             if age and datetime.now(timezone.utc).timestamp() - age < 7 * 86400:
                 raise ValueError("This conversation already got a proactive opener this week.")
@@ -896,8 +906,13 @@ def plan_proactive(thread_id, start, goal, force=False, advice="", regenerate_id
             message = ""
         return plan, steps, message
 
-    data = triage.post(body)
-    content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    data = {}
+    content = ""
+    try:
+        data = triage.post(body)
+        content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    except Exception as exc:  # noqa: BLE001
+        print(f"plan model failed: {exc}")
     plan, steps, message = parse_content(content)
     if not message:
         retry_prompt = (
@@ -914,14 +929,22 @@ def plan_proactive(thread_id, start, goal, force=False, advice="", regenerate_id
             "temperature": 0.85,
             "max_tokens": 600,
         }
-        data = triage.post(retry_body)
-        content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
-        plan, steps, message = parse_content(content)
+        try:
+            data = triage.post(retry_body)
+            content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+            plan, steps, message = parse_content(content)
+        except Exception as exc:  # noqa: BLE001
+            print(f"plan retry failed: {exc}")
     if not message:
         message = "u around"
-        plan = plan if plan != "start a conversation" else "start a conversation"
-    if not message:
-        raise ValueError("The model returned an empty opener.")
+        if not plan or plan == "start a conversation":
+            plan = f"Ping them, then steer toward: {goal}"
+        if not steps:
+            steps = [
+                "Send a short ping.",
+                f"Steer the conversation toward: {goal}",
+                "Stop once they answer.",
+            ]
     if regenerate_id:
         row = store.update_proactive_draft(regenerate_id, plan, message, advice, steps)
         return proactive_public(row)
@@ -1632,6 +1655,8 @@ class Handler(SimpleHTTPRequestHandler):
             advice = str(body.get("advice") or "").strip()
             watch = str(body.get("mode") or "once") == "watch"
             force = bool(body.get("force"))
+            queue = bool(body.get("queue"))
+            force_send = bool(body.get("force_send"))
             try:
                 if watch and thread_id and goal.strip():
                     store.save_standing_goal(thread_id, goal, True)
@@ -1644,15 +1669,17 @@ class Handler(SimpleHTTPRequestHandler):
                     if advice.lower() not in existing_advice:
                         store.add_advice(advice, lane_key, thread_id, "goal")
                 item = plan_proactive(thread_id, start, goal, force=force, advice=advice)
+                if queue and item and item.get("status") == "draft":
+                    store.set_proactive_status(item["id"], "queued")
+                    if force_send:
+                        store.set_proactive_force(item["id"], True)
+                    item = proactive_public(store.proactive_by_id(item["id"]))
             except ValueError as exc:
                 if watch and store.standing_goal(thread_id):
                     self.send_json({
                         "item": None,
                         "standing": standing_public(thread_id),
-                        "note": (
-                            "watching this conversation. it will draft an opener "
-                            "once it has been quiet long enough."
-                        ),
+                        "note": f"goal saved, opener not started: {exc}",
                     })
                     return
                 self.send_json({"error": str(exc)}, 400)
@@ -1674,6 +1701,10 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json({"error": "not found"}, 404)
                 return
             if parsed.path == "/api/proactive/send":
+                if row["status"] == "queued":
+                    store.set_proactive_force(row_id, True)
+                    self.send_json({"item": proactive_public(store.proactive_by_id(row_id))})
+                    return
                 if row["status"] != "draft":
                     self.send_json({"error": "already queued or sent"}, 400)
                     return

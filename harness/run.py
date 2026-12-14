@@ -555,6 +555,13 @@ def send_proactive(source, send):
         if not goal or goal.get("status") != "active" or not goal.get("enabled"):
             store.set_proactive_status(row["id"], "cancelled", error="goal cleared")
             continue
+        if not (
+            replygen.reply_enabled(row["thread_name"])
+            or store.thread_ai_enabled(row["thread_id"])
+            or store.thread_ai_enabled(row["episode_id"])
+        ):
+            store.set_proactive_status(row["id"], "cancelled", error="lane off")
+            continue
         created = parse_time(row["created_at"])
         if created and time.time() - created > 86400:
             store.set_proactive_status(row["id"], "cancelled", error="plan expired")
@@ -570,9 +577,9 @@ def send_proactive(source, send):
             and last
             and time.time() - parse_time(last) < quiet_min * 60
         ):
-            store.set_proactive_status(row["id"], "draft", error="thread active")
-            log.info("PROACTIVE HELD %s: thread active", row["thread_name"])
-            logsetup.event("proactive_held", id=row["id"], thread=row["thread_name"],
+            store.set_proactive_status(row["id"], "queued", error="thread active")
+            log.info("PROACTIVE WAITING %s: thread active", row["thread_name"])
+            logsetup.event("proactive_waiting", id=row["id"], thread=row["thread_name"],
                            reason="thread active")
             continue
         result = source.send(row["thread_id"], row["message"])

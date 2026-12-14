@@ -45,7 +45,7 @@ The server uses stdio. `DISPATCH_URL` defaults to `http://127.0.0.1:8789`.
 | `list_needs` | held messages that need a human |
 | `list_decisions` | decision log with reasons |
 | `list_goals` | per-lane goals, active or done |
-| `set_goal` | save a lane goal and draft one opener; accepts persistent advice |
+| `set_goal` | save a lane goal and queue its opener; `start: false` drafts first |
 | `list_advice` | persistent planning notes for a lane or thread |
 | `add_advice` | save a lasting goal note |
 | `delete_advice` | forget an advice note |
@@ -129,7 +129,7 @@ Add to `~/.cursor/mcp.json`:
 
 - Writes go through the dashboard API. The UI polls every 5 seconds, so a goal,
   a draft, a pause, or a lane switch appears in the page within one poll.
-- `set_goal` drafts; it does not send. `queue_opener` is the only send path.
+- `set_goal` queues by default; the harness sends when the thread is clear. Use `start: false` to review a draft, then `queue_opener`.
 - There is no authentication on the dashboard. The MCP server talks to
   localhost, but the dashboard itself still trusts the LAN.
 - A paused chat is soft: the next incoming message reopens it.

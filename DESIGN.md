@@ -197,11 +197,11 @@ One row per conversation. The state square is green for AI, rust for paused, and
 
 ### Goals
 
-A 320px right rail on wide screens. Each row is a lane, its goal or `No goal`, and `SET`, `EDIT`, or `OFF`. A goal form opens inline, with the goal, `set goal`, `clear`, `draft now`, `done`, and `open`.
+A 320px right rail on wide screens. The row status is the goal's run state: `SET`, `IDLE`, `QUEUED`, `HELD`, `RUNNING`, `DONE`, or `OFF`. `IDLE` means the goal exists but has no opener. `HELD` means the opener is queued behind the 60-minute quiet window. A goal form opens inline, with `start goal` or `save goal`, `new opener`, `clear`, `done`, and `open`.
 
-Setting a goal writes a three-step plan and a short opener. The opener is a draft until `queue`; queueing is blocked for 60 minutes after the last message unless the user confirms `queue anyway`. A queued opener is cancelled if the goal is cleared, the thread stops, the plan expires, the conversation moves, or another opener is already pending.
+`start goal` writes a three-step plan and a short opener, then queues the opener in the same request. The harness sends it when the thread has been quiet for 60 minutes, unless the card's `send now` sets `force_send`. A queued opener is cancelled if the goal is cleared, the thread stops, the plan expires, the conversation moves, or a newer goal replaces it.
 
-A goal steers replies only after an opener has been sent. A refusal clears it before generation. A call clears it only when the goal asks for a call and the call is newer than both the poll cursor and the goal. Otherwise the goal stays until `done` or `clear`.
+A goal steers replies from the moment it is set, with or without a sent opener. Editing a goal drops the previous plan; only a sent opener for the same goal text and newer than the goal update is used. After the last step the plan is marked exhausted and the goal keeps steering instead of going silent. A refusal clears it before generation. A call clears it only when the goal asks for a call and the call is newer than both the poll cursor and the goal. Otherwise the goal stays until `done` or `clear`.
 
 Sending an opener starts a hyper session by default (`HARNESS_GOAL_HYPER=1`). The bar shows turns, minutes left, and nudges; `stop hyper` ends it.
 
@@ -215,7 +215,7 @@ Sticky under the status bar. Back, thread name, message count, date range, and t
 
 ### Proactive Card
 
-The card shows the plan, the current step, the opener, and `queue` or `discard`. `regenerate` rewrites the same draft from a one-off advice field; `remember` saves that advice to the lane. A queued card says `queued` until the harness sends it. A draft says `queue starts a hyper session`.
+The card shows the plan, the current step, the opener, and the run state. A queued card says `queued · sends on the next poll`, or `queued · held: thread active` when the quiet window is open, with `send now` and `cancel`. A draft, made with `new opener`, still has `queue` or `discard`. `regenerate` rewrites a draft from a one-off advice field; `remember` saves that advice to the lane. A draft says `queue starts a hyper session`.
 
 ### Voices
 

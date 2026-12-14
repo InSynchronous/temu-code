@@ -606,7 +606,13 @@ function renderProactive(conv, { isGroup, current }) {
           <button class="quiet-link" type="button" data-act="discard">discard</button>`;
       }
     } else if (item.status === "queued") {
-      actions.innerHTML = `<span class="proactive-state">queued · sends on the next poll</span>
+      const held = item.force_send
+        ? " · sending now"
+        : item.error
+          ? ` · held: ${esc(item.error)}`
+          : " · sends on the next poll";
+      actions.innerHTML = `<span class="proactive-state">queued${held}</span>
+        <button class="quiet-link" type="button" data-act="send-now">send now</button>
         <button class="quiet-link" type="button" data-act="cancel">cancel</button>`;
     } else {
       actions.innerHTML = `<span class="proactive-state">sent</span>`;
@@ -673,7 +679,7 @@ function renderGoals() {
     const goal = thread
       ? (state.standingItems || []).find((g) => g.thread_id === thread.thread_id)
       : null;
-    return `${lane.key}:${thread ? thread.thread_id : ""}:${thread ? thread.count : 0}:${goal ? goal.goal : ""}:${goal ? goal.status : ""}`;
+    return `${lane.key}:${thread ? thread.thread_id : ""}:${thread ? thread.count : 0}:${goal ? goal.goal : ""}:${goal ? goal.status : ""}:${goal ? goal.stage : ""}:${goal ? goal.stage_error : ""}`;
   }).join("|") + `|${state.goalEdit}|${(state.advice || []).map((a) => a.id).join(",")}`;
   if (signature === state.goalsKey) return;
   const active = document.activeElement;
@@ -714,11 +720,17 @@ function renderGoals() {
     const isDone = Boolean(goal && goal.status === "done");
     const expanded = state.goalEdit === lane.key;
     const advice = thread ? adviceForLane(lane.key, thread.thread_id) : [];
+    const stage = goal ? (goal.stage || "") : "";
+    const held = stage === "queued" && Boolean(goal.stage_error);
+    const statusText = !enabled ? "off" : isDone ? "done" : held ? "held" : stage === "queued" ? "queued" : stage === "sent" ? "running" : stage === "draft" ? "draft" : goal ? "idle" : "set";
+    const statusKind = !enabled ? "off" : isDone ? "done" : held ? "held" : stage === "sent" ? "running" : stage === "queued" || stage === "draft" ? "active" : "none";
+    const primaryLabel = goal ? (stage ? "save goal" : "start goal") : "set goal";
+    const draftLabel = "new opener";
     return `<div class="goal-row" data-lane="${esc(lane.key)}">
       <button class="goal-line" type="button" data-edit="${esc(lane.key)}" aria-expanded="${expanded}">
         <span class="goal-name">${esc(lane.name)}${isDone ? ' <span class="goal-done-mark">done</span>' : ""}</span>
         <span class="goal-text">${goal ? esc(goal.goal) : "No goal"}</span>
-        <span class="goal-status" data-state="${!enabled ? "off" : isDone ? "done" : goal ? "active" : "none"}">${!enabled ? "off" : isDone ? "done" : goal ? "edit" : "set"}</span>
+        <span class="goal-status" data-state="${statusKind}">${statusText}</span>
       </button>
       <form class="goal-form" data-lane="${esc(lane.key)}" data-thread="${esc(thread ? thread.thread_id : "")}" data-start="${esc(thread ? thread.start : "")}"${expanded ? "" : " hidden"}>
         <label class="visually-hidden" for="goal-${esc(lane.key)}">Goal for ${esc(lane.name)}</label>
@@ -726,9 +738,9 @@ function renderGoals() {
           <input id="goal-${esc(lane.key)}" type="text" value="${esc(goal ? goal.goal : "")}" placeholder="${enabled ? "convince him to come over today at 5" : "AI is off for this lane"}" autocomplete="off"${canSet ? "" : " disabled"}>
         </div>
         <div class="goal-actions">
-          <button class="button" type="submit"${canSet ? "" : " disabled"}>set goal</button>
+          <button class="button" type="submit" data-label="${primaryLabel}"${canSet ? "" : " disabled"}>${primaryLabel}</button>
           <button class="quiet-link" type="button" data-clear${goal && canSet ? "" : " hidden"}${canSet ? "" : " disabled"}>clear</button>
-          ${goal && canSet && !isDone ? '<button class="quiet-link" type="button" data-draft>draft now</button>' : ""}
+          ${goal && canSet && !isDone ? `<button class="quiet-link" type="button" data-draft>${draftLabel}</button>` : ""}
           ${goal && canSet && !isDone ? '<button class="quiet-link" type="button" data-done>done</button>' : ""}
           ${thread ? `<button class="quiet-link goal-open" type="button" data-open="${esc(thread.thread_id)}" data-start="${esc(thread.start)}">open</button>` : ""}
         </div>
@@ -2182,6 +2194,7 @@ $("#goal-list").addEventListener("submit", async (event) => {
         advice,
         mode: "watch",
         force: true,
+        queue: true,
       }),
     });
     if (data.standing) {
@@ -2190,13 +2203,17 @@ $("#goal-list").addEventListener("submit", async (event) => {
       );
       state.standingItems.push(data.standing);
     }
+    if (data.note) {
+      goalError(form, data.note);
+      return;
+    }
     state.proactive = data.item || null;
     await openConversation(threadId, start);
   } catch (error) {
     goalError(form, error.message);
   } finally {
     button.disabled = false;
-    button.textContent = "set goal";
+    button.textContent = button.dataset.label || "set goal";
   }
 });
 
@@ -2255,7 +2272,7 @@ $("#goal-list").addEventListener("click", async (event) => {
       goalError(form, error.message);
     } finally {
       draft.disabled = false;
-      draft.textContent = "draft now";
+      draft.textContent = "new opener";
     }
     return;
   }
@@ -2413,13 +2430,13 @@ $("#proactive-card").addEventListener("click", async (event) => {
   if (!item) return;
   button.disabled = true;
   try {
-    if (act === "send" || act === "send-force") {
+    if (act === "send" || act === "send-force" || act === "send-now") {
       const data = await api("/api/proactive/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: item.id,
-          force: act === "send-force",
+          force: act === "send-force" || act === "send-now",
         }),
       });
       state.proactive = data.item;
