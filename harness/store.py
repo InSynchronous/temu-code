@@ -7,6 +7,7 @@ import os
 import re
 import sqlite3
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,6 +16,7 @@ SCHEMA_VERSION = 2
 _WAL_READY = set()
 
 
+@contextmanager
 def conn():
     db = sqlite3.connect(DB, timeout=10)
     db.row_factory = sqlite3.Row
@@ -29,7 +31,14 @@ def conn():
         except sqlite3.Error:
             # Read-only files or a concurrent writer can reject the switch.
             pass
-    return db
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 def init():
@@ -999,7 +1008,7 @@ def backfill_context():
             db.executemany(
                 """insert or ignore into thread_messages
                    (id, thread_id, thread_name, author_id, author, text, ts, is_me, is_ai)
-                   values (?,?,?,?,?,?,?,?)""",
+                   values (?,?,?,?,?,?,?,?,?)""",
                 add,
             )
     return len(add)

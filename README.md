@@ -105,6 +105,23 @@ harness/.venv/bin/python tests/ui/smoke.py
 
 All tests use temporary databases and logs or mocked APIs; they don't touch the live harness database, logs, or processes.
 
+## deploy
+
+Deploy the dashboard and Discord harness as per-user macOS LaunchAgents:
+
+```
+./deploy/install.sh
+```
+
+The script syncs a self-contained copy to `~/.dispatch/app` (outside TCC-protected
+`~/Documents`), copies the live database and state on the first run, and starts
+`ai.dispatch.dashboard` and `ai.dispatch.harness`. Both start at login and
+restart after crashes. Open `http://172.17.56.161:8789` from a phone on the same
+LAN, or `http://127.0.0.1:8789` on this Mac. Logs live under
+`~/.dispatch/app/harness/logs/`; `./deploy/uninstall.sh` stops and removes the
+agents without deleting the deployed data. This is LAN-only: the dashboard has
+no login and holds private DMs, so do not expose it to the public internet.
+
 ## safety notes
 
 - No sending by default. The harness only sends when started with `--send`. Important messages only get a macOS notification and are never auto-replied. The dashboard never sends; it queues openers and the harness sends them.
@@ -130,5 +147,6 @@ All tests use temporary databases and logs or mocked APIs; they don't touch the 
 - [tests/harness/test_rules.py](tests/harness/test_rules.py): refusal rules, media validation, cursor commit, model failure, and `harness:heartbeat` tests.
 - [tests/harness/test_backend.py](tests/harness/test_backend.py): `/api/needs`, status, host/JSON/media hardening, WAL, and migration tests.
 - [scripts/test.sh](scripts/test.sh): single test runner.
+- [deploy/README.md](deploy/README.md): LaunchAgents deployment, logs, and uninstall steps.
 - [dashboard/PLAN.md](dashboard/PLAN.md): superseded original dashboard plan, kept for history.
 - [eval/personality-analysis.md](eval/personality-analysis.md), [eval/research-similar-products.md](eval/research-similar-products.md), [eval/instagram-analysis.md](eval/instagram-analysis.md): lane, research, and reel analysis.

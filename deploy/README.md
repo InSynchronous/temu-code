@@ -1,0 +1,66 @@
+# Deploy
+
+Dispatch runs as two per-user macOS LaunchAgents from a self-contained copy at
+`~/.dispatch/app` (override the root with `DISPATCH_HOME`):
+
+- `ai.dispatch.dashboard`: the HTTP dashboard on `0.0.0.0:8789`, LAN reachable.
+- `ai.dispatch.harness`: the Discord poller and sender (`harness/run.py --send`).
+
+The copy lives outside `~/Documents` because launchd jobs get `Operation not
+permitted` when they try to read TCC-protected folders without Full Disk Access.
+Runtime state lives under `~/.dispatch/app/harness/`: `harness.db`, `logs/`,
+`media/`, `profiles/`, and `notifications.log`. Code updates are synced from
+this repo on each install; runtime state is preserved.
+
+## Install
+
+Stop any manually started dashboard or harness first, then:
+
+```
+./deploy/install.sh
+```
+
+The script boots out old agents, syncs code/assets into `~/.dispatch/app`, copies
+the live database and state on the first deploy, renders the plists from
+`deploy/*.plist.in` into `~/Library/LaunchAgents/`, validates them with
+`plutil`, bootstraps both agents into the `gui/$UID` launchd domain, and waits
+for the dashboard API.
+
+Open `http://127.0.0.1:8789` on the Mac, or `http://172.17.56.161:8789` from a
+phone on the same LAN. If you use a hostname instead of an IP, add it to
+`DASHBOARD_ALLOWED_HOSTS` in `.env`. Public internet exposure is not part of
+this deployment: the dashboard has no login and holds private DMs.
+
+## Operate
+
+```
+launchctl print gui/$(id -u)/ai.dispatch.dashboard
+launchctl print gui/$(id -u)/ai.dispatch.harness
+launchctl kickstart -k gui/$(id -u)/ai.dispatch.dashboard
+launchctl kickstart -k gui/$(id -u)/ai.dispatch.harness
+tail -f ~/.dispatch/app/harness/logs/dashboard.log
+tail -f ~/.dispatch/app/harness/logs/dashboard.error.log
+tail -f ~/.dispatch/app/harness/logs/harness.log
+```
+
+The dashboard API publishes state at `/api/status` and the held queue at
+`/api/needs`. To redeploy after code changes, run `./deploy/install.sh` again;
+the script keeps the deployed database, logs, media, profiles, and virtualenv.
+
+## Uninstall
+
+```
+./deploy/uninstall.sh
+```
+
+This boots out both services and removes the installed plists. The deployed
+app and database under `~/.dispatch` are left in place.
+
+## Notes
+
+- The harness keeps its headed Chromium profile under
+  `~/.dispatch/app/harness/profiles/discord/`. macOS must be logged in for the
+  Aqua session; launchd restarts the process if it exits, and the harness
+  relaunches a closed Playwright page.
+- The plists are templates with `__APP__` and `__HOME__` placeholders and are
+  rendered into `~/Library/LaunchAgents/` by `install.sh`.
