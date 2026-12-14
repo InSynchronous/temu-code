@@ -961,7 +961,7 @@ async function load() {
         state.personaKey = boot.get("persona") || null;
       } else {
         state.lane = boot.get("lane") || "";
-        state.goalEdit = state.lane || null;
+        state.goalEdit = null;
       }
       state.booted = true;
     }
@@ -1070,7 +1070,7 @@ async function load() {
 function applyFilter(mutate) {
   if (state.openThread) closeConversation(false, false);
   mutate();
-  state.goalEdit = state.lane || null;
+  state.goalEdit = null;
   state.goalsKey = null;
   state.nearTop = true;
   state.feedLimit = 40;
@@ -1912,13 +1912,20 @@ $("#persona-form").addEventListener("submit", async (event) => {
 
 function renderSettings(force = false) {
   const picker = $("#settings-lane");
+  const choices = state.lanes.filter(
+    (item) => item.key && item.key !== "group" && item.key !== "other"
+  );
+  if (choices.length && !choices.some((item) => item.key === state.settingsLane)) {
+    state.settingsLane = choices[0].key;
+  }
   if (picker) {
-    const choices = state.lanes.filter(
-      (item) => item.key && item.key !== "group" && item.key !== "other"
-    );
-    picker.innerHTML = choices
-      .map((item) => `<option value="${esc(item.key)}"${item.key === state.settingsLane ? " selected" : ""}>${esc(item.name)}</option>`)
-      .join("");
+    if (picker.options.length !== choices.length) {
+      picker.innerHTML = choices
+        .map((item) => `<option value="${esc(item.key)}"${item.key === state.settingsLane ? " selected" : ""}>${esc(item.name)}</option>`)
+        .join("");
+    } else {
+      picker.value = state.settingsLane || "";
+    }
   }
   const lane = laneByKey(state.settingsLane);
   const form = $("#profile-form");
@@ -2465,9 +2472,9 @@ $("#show-old").addEventListener("click", () => {
   renderThreads();
 });
 
-function goHome() {
+function goHome(keepLane = false) {
   state.view = "board";
-  state.lane = "";
+  if (!keepLane) state.lane = "";
   state.personaKey = null;
   state.goalEdit = null;
   state.kind = "";
@@ -2486,7 +2493,7 @@ $("#home").addEventListener("click", goHome);
 
 $("#conv-goal").addEventListener("click", () => {
   const lane = state.conversation ? state.conversation.lane : "";
-  goHome();
+  goHome(true);
   if (!lane) return;
   state.goalEdit = lane;
   state.goalsKey = null;
