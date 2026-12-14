@@ -960,11 +960,9 @@ async function openConversation(threadId, start, at, push = true) {
   $("#conversation").hidden = false;
   document.body.classList.add("thread-open");
   $("#conv-title").textContent = known ? known.name : "Thread";
-  if (known) {
-    const parts = avatarFor(known.name);
-    $("#conv-avatar").textContent = parts.initials;
-    $("#conv-avatar").style.setProperty("--hue", parts.hue);
-  }
+  const loadingAvatar = avatarFor(known ? known.name : "?");
+  $("#conv-avatar").textContent = loadingAvatar.initials;
+  $("#conv-avatar").style.setProperty("--hue", loadingAvatar.hue);
   $("#conv-meta").textContent = "loading";
   $("#hyper-bar").hidden = true;
   $("#hyper-setup").hidden = true;
