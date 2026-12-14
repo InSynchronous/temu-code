@@ -35,7 +35,8 @@ same outbound queue, global pause, hard-deny lanes, and per-thread checks.
 - `agent/channels.py` owns WebChat message delivery, Telegram polling/sending,
   and the agent outbox. Telegram accepts only allowlisted numeric user IDs.
 - `agent/scheduler.py` fires reminders, runs routines (`every 10m`, `hourly`,
-  `daily HH:MM`, `weekdays HH:MM`, `weekly mon HH:MM`), and expires approvals.
+  `daily HH:MM`, `weekdays HH:MM`, `weekly mon HH:MM`, or five-field cron like
+  `0 9 * * 1`), and expires approvals.
 
 ## runtime data
 
