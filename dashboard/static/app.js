@@ -5,6 +5,7 @@ if ("scrollRestoration" in history) {
 const state = {
   status: null,
   lanes: [],
+  lanesKey: "",
   items: [],
   lane: "",
   kind: "",
@@ -14,12 +15,14 @@ const state = {
   busy: false,
   openThread: null,
   threads: [],
+  threadsKey: "",
   conversation: null,
   convKey: null,
   proactive: null,
   standingItems: [],
   followOpen: false,
   deepLinkDone: false,
+  reloadPending: false,
   feedLimit: 40,
   confirmSend: false,
   at: null,
@@ -43,6 +46,7 @@ const state = {
   advice: [],
   needsForce: null,
   needsAll: false,
+  needsKey: "",
 };
 
 const LANE_NAMES = {
@@ -255,6 +259,17 @@ function renderLanes() {
     (lane) => (lane.key !== "group" && lane.key !== "other") || lane.count > 0
   );
   const rows = [{ key: "", name: "All lanes", count: total }, ...visible];
+  const signature = `${state.lane}\n${rows.map((lane) => {
+    const off = lane.key && lane.replies === false;
+    const thread = lane.key ? currentLaneThread(lane.key) : null;
+    const goals = thread
+      ? (state.standingItems || []).filter((g) => g.thread_id === thread.thread_id)
+      : [];
+    const goal = goals.some((g) => g.status !== "done") ? "goal" : goals.length ? "done" : "";
+    return `${lane.key}|${lane.name}|${lane.count}|${off ? 1 : 0}|${goal}`;
+  }).join("\n")}`;
+  if (signature === state.lanesKey) return;
+  state.lanesKey = signature;
 
   list.innerHTML = rows
     .map((lane) => {
@@ -409,6 +424,16 @@ function renderNeeds() {
     (item) => item.priority === "important" && !item.reply && !item.skip
   );
   const rows = state.needsAll ? all : all.slice(0, 3);
+  const signature = `${state.needsAll}\n${all.map((item) => `${item.id}|${item.ts || ""}|${item.thread_id || ""}|${item.text || ""}`).join("\n")}`;
+  if (signature === state.needsKey) {
+    document.querySelectorAll("#needs-list .need-row").forEach((node, index) => {
+      const item = rows[index];
+      const time = node.querySelector(".need-time");
+      if (item && time) time.textContent = ago(item.ts);
+    });
+    return;
+  }
+  state.needsKey = signature;
   $("#needs").hidden = !rows.length;
   $("#needs-count").textContent = all.length ? String(all.length) : "";
   $("#needs-list").innerHTML = rows.map((item) => `<div class="need-row">
@@ -431,10 +456,32 @@ function renderThreads() {
   );
   const old = all.filter((thread) => thread.stale);
   const rows = state.showStale ? all : all.filter((thread) => !thread.stale);
-  $("#threads-count").textContent = rows.length ? String(rows.length) : "";
   const pausedThreads = state.threads.filter(
     (thread) => thread.paused && thread.bucket !== "group"
   ).length;
+  const signature = [
+    state.lane,
+    state.showStale,
+    state.status ? state.status.paused : "",
+    state.status ? (state.status.reply_lanes || []).join(",") : "",
+    pausedThreads,
+    old.length,
+    rows.length,
+    rows.map((thread) => {
+      const goal = (state.standingItems || []).find((g) => g.thread_id === thread.thread_id);
+      return `${thread.thread_id}|${thread.start || ""}|${thread.last_ts || ""}|${thread.last_text || ""}|${thread.count || 0}|${thread.paused ? 1 : 0}|${thread.ai ? 1 : 0}|${thread.active ? 1 : 0}|${thread.lane || ""}|${thread.name || ""}|${goal ? `${goal.status}:${goal.stage || ""}` : ""}`;
+    }).join("\n"),
+  ].join("\n");
+  if (signature === state.threadsKey) {
+    document.querySelectorAll("#thread-list .thread").forEach((node) => {
+      const thread = rows.find((item) => item.thread_id === node.dataset.thread);
+      const meta = node.querySelector(".thread-meta");
+      if (thread && meta) meta.textContent = ago(thread.last_ts);
+    });
+    return;
+  }
+  state.threadsKey = signature;
+  $("#threads-count").textContent = rows.length ? String(rows.length) : "";
   const clear = $("#thread-clear");
   clear.hidden = !pausedThreads;
   clear.textContent = pausedThreads === 1
@@ -914,6 +961,8 @@ async function openConversation(threadId, start, at, push = true) {
     state.threadFromApp = push;
     syncUrl(push);
     renderConversation({ scroll: true });
+    const back = $("#conv-back");
+    if (back) back.focus({ preventScroll: true });
     if (at) {
       const target = [...document.querySelectorAll("#conv-body .msg")].find(
         (node) => node.dataset.ts === at
@@ -988,7 +1037,10 @@ function renderAll() {
 }
 
 async function load() {
-  if (state.busy) return;
+  if (state.busy) {
+    state.reloadPending = true;
+    return;
+  }
   state.busy = true;
   try {
     if (!state.booted) {
@@ -1065,14 +1117,14 @@ async function load() {
       if (wanted) openConversation(wanted, null, boot.get("at"), false);
     }
 
-    if (state.openThread) {
-      const nearBottom =
-        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 180;
+    if (state.openThread && state.followOpen) {
+      const messageBody = $("#conv-body");
+      const nearBottom = messageBody
+        ? messageBody.scrollHeight - messageBody.scrollTop - messageBody.clientHeight < 180
+        : false;
       if (nearBottom) {
         try {
-          const threadUrl = state.followOpen
-            ? `/api/thread/${encodeURIComponent(state.openThread)}`
-            : `/api/thread/${encodeURIComponent(state.openThread)}?start=${encodeURIComponent(state.conversation.start || "")}`;
+          const threadUrl = `/api/thread/${encodeURIComponent(state.openThread)}`;
           state.conversation = await api(threadUrl);
           try {
             const proactive = await api(
@@ -1104,6 +1156,10 @@ async function load() {
     showError(error.message);
   } finally {
     state.busy = false;
+    if (state.reloadPending) {
+      state.reloadPending = false;
+      load();
+    }
   }
 }
 
@@ -1147,8 +1203,13 @@ $("#lane-list").addEventListener("click", (event) => {
   }
   const button = event.target.closest("[data-lane]");
   if (!button) return;
+  const key = button.dataset.lane;
   applyFilter(() => {
-    state.lane = button.dataset.lane;
+    state.lane = key;
+  });
+  requestAnimationFrame(() => {
+    const next = document.querySelector(`#lane-list .lane[data-lane="${CSS.escape(key)}"]`);
+    if (next) next.focus({ preventScroll: true });
   });
 });
 
@@ -1255,10 +1316,10 @@ function switchView(view) {
   state.view = view;
   if (view === "lanes") {
     const choices = state.lanes.filter((lane) => lane.key !== "group" && lane.key !== "other");
-    if (!state.settingsLane || !choices.some((lane) => lane.key === state.settingsLane)) {
-      state.settingsLane = choices.some((lane) => lane.key === state.lane)
-        ? state.lane
-        : (choices[0] || {}).key || null;
+    if (state.lane && choices.some((lane) => lane.key === state.lane)) {
+      state.settingsLane = state.lane;
+    } else if (!state.settingsLane || !choices.some((lane) => lane.key === state.settingsLane)) {
+      state.settingsLane = (choices[0] || {}).key || null;
     }
     state.profileKey = null;
     renderLanes();
