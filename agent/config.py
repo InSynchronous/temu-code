@@ -89,9 +89,9 @@ def agent_token(create=True):
 
 def port():
     try:
-        return int(os.environ.get("AGENT_PORT") or 8791)
+        return int(os.environ.get("AGENT_PORT") or 8792)
     except ValueError:
-        return 8791
+        return 8792
 
 
 def dispatch_url():

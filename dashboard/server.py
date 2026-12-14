@@ -1427,7 +1427,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def proxy_agent(self, method, parsed, body=None):
-        base = os.environ.get("AGENT_URL", "http://127.0.0.1:8791").rstrip("/")
+        base = os.environ.get("AGENT_URL", "http://127.0.0.1:8792").rstrip("/")
         target = base + parsed.path + (f"?{parsed.query}" if parsed.query else "")
         headers = {"Accept": "application/json"}
         if body is not None:

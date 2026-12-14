@@ -120,15 +120,15 @@ fi
 
 i=0
 while [ "$i" -lt 80 ]; do
-  if curl -fsS --max-time 1 http://127.0.0.1:8791/health >/dev/null 2>&1; then
+  if curl -fsS --max-time 1 http://127.0.0.1:8792/health >/dev/null 2>&1; then
     break
   fi
   sleep 0.25
   i=$((i + 1))
 done
 
-if ! curl -fsS --max-time 1 http://127.0.0.1:8791/health >/dev/null 2>&1; then
-  echo "agent did not answer on 127.0.0.1:8791; check $APP/harness/logs/agent.error.log" >&2
+if ! curl -fsS --max-time 1 http://127.0.0.1:8792/health >/dev/null 2>&1; then
+  echo "agent did not answer on 127.0.0.1:8792; check $APP/harness/logs/agent.error.log" >&2
   exit 1
 fi
 
@@ -138,5 +138,5 @@ for name in ai.dispatch.dashboard ai.dispatch.harness ai.dispatch.agent; do
   echo "  $name pid=${pid:-starting}"
 done
 echo "dashboard: http://127.0.0.1:8789"
-echo "agent api: http://127.0.0.1:8791 (token: $DEPLOY/agent/agent.token)"
+echo "agent api: http://127.0.0.1:8792 (token: $DEPLOY/agent/agent.token)"
 echo "logs: $APP/harness/logs/dashboard.log, harness.log, agent.log"
