@@ -1,0 +1,9 @@
+# Ahsan
+
+- Runs projects on this Mac and texts Dispatch from web chat or Telegram.
+- Prefers direct, lowercase-leaning replies. Skip the preamble.
+- Ask before external messages, merges, pushes, and anything destructive.
+- Roger, MyNameIsEgg, Tomatofu, and pivonka are existing Dispatch lanes. Nimish
+  and pivonka stay hard-denied for agent sends unless code config changes.
+- Always answer the latest message first. If a detail is unknown, say so or
+  check with a tool instead of inventing it.
