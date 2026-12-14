@@ -33,12 +33,15 @@ Runs on the Mac as `harness/run.py --send`, one process, one Discord source.
 It owns a persistent Playwright Chromium profile at
 `harness/profiles/discord/`. It polls Discord's own read-only REST endpoints
 from inside that logged-in page, stores messages in SQLite, runs the
-deterministic preflight, calls the triage model only when a reply is still
-possible, generates a reply only for casual messages, and sends that reply
-through Discord's message endpoint.
+deterministic preflight for messages that should not be triaged, calls the
+triage model for every other message, generates a reply only for casual
+messages that pass the reply guards, and sends that reply through Discord's
+message endpoint.
 
-It writes a macOS notification for important messages. It does not notify for
-messages that preflight skipped.
+It writes a macOS notification for important messages. A preflight skip is only
+for duplicates, superseded messages, closers, group threads, and unsupported
+platforms; a question, a direct reply, a paused thread, or a lane that is off
+can still be triaged and notified.
 
 ### B. Dashboard
 
@@ -295,34 +298,46 @@ override, not a lane change.
    timestamp seen.
 9. **Process pending**: `process_pending()` takes up to six undecided messages.
 
-## 7. Preflight, before any model call
+## 7. Preflight, triage, and reply guards
 
-For each pending message, `preflight(row)` returns a reason or `None`. A
-non-None reason records a `decisions` row with priority `casual`, notify false,
-reason `not analyzed: <reason>`, and a `reply_skips` row. No model call happens.
-No notification is sent.
+`preflight(row)` only short-circuits messages that should not be triaged at
+all. A non-None reason records a `decisions` row with priority `casual`,
+notify false, reason `not analyzed: <reason>`, and a `reply_skips` row. No model
+call happens and no notification is sent.
 
-Reasons, in order:
+Preflight reasons, in order:
 
-- not Discord;
+- not a reply platform;
 - group thread;
-- lane off and no episode takeover;
-- episode stopped;
 - already replied;
 - Ahsan is the last human sender;
 - a newer message superseded this one;
+- a closer ("ok", "cool", "night", "lol", emoji only).
+
+Every other message reaches the triage model, including questions, direct
+replies, invitations, messages in a paused thread, and messages in a lane that
+is off. An important decision writes a notification and does not call the reply
+path. A casual decision calls `maybe_reply()`, which applies the reply-only
+guards:
+
+- lane off and no episode takeover;
+- episode stopped;
 - direct reply to Ahsan;
 - Ahsan active in the thread within 10 minutes, unless the thread was explicitly taken over
   (`HARNESS_REPLY_HANDS_OFF`);
 - a question or invitation, including "you coming tmr", "who do you think",
   "havent u", "can you";
-- a closer ("ok", "cool", "night", "lol", emoji only);
 - links disabled;
 - older than 15 minutes;
 - thread gap under 2 minutes;
-- hourly reply cap reached (6).
+- hourly reply cap reached.
 
-This is the token gate. If none of those apply, the message is considered
+A reply guard writes a `reply_skips` row and stops the reply. It does not undo
+the triage or suppress an important notification. This matters because a
+question such as "can you pick me up tonight?" used to be skipped before the
+model ever saw it.
+
+If none of the preflight reasons apply, the message is sent to triage.
 reply-eligible and only then does the harness spend a triage call.
 
 ## 8. Triage
@@ -559,8 +574,8 @@ Three horizontal bands, top to bottom:
 
 A second, smaller diagram can show the reply decision as a flowchart:
 
-`incoming -> preflight -> skip? -> triage -> important? notify : reply guards ->
-send -> Discord`.
+`incoming -> preflight (duplicates, groups, closers only) -> triage ->
+important? notify : reply guards -> send -> Discord`.
 
 ### Nodes
 

@@ -994,6 +994,7 @@ async function openConversation(threadId, start, at, push = true) {
       state.proactive = null;
     }
     state.followOpen = Boolean(state.conversation.current) && !at;
+    showError("");
     renderConversation({ scroll: true });
     const back = $("#conv-back");
     if (back) back.focus({ preventScroll: true });
