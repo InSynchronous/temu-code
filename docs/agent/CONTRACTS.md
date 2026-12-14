@@ -83,7 +83,10 @@ All JSON. Errors are `{"error": "..."}` with 400/401/404/409/502.
   "prompt": str, "schedule": str, "enabled": bool, "last_run_at": iso|null,
   "next_run_at": iso|null, "created_at": iso}]}`
 - `POST /api/agent/routines` body `{"name": str, "prompt": str, "schedule": str,
-  "enabled": bool optional}` -> `{"item": object}`
+  "enabled": bool optional}` -> `{"item": object}`. A matching name updates the
+  existing routine (prompt, schedule, enabled, next run) so the toggle path uses
+  the same endpoint. Five-field cron and interval/daily/weekday schedules are
+  accepted.
 - `DELETE /api/agent/routines/{id}` -> `{"ok": true}`
 - `POST /api/agent/routines/{id}/run` -> `{"ok": true, "run_id": int}`
 - `GET /api/agent/mcp` -> `{"items": [{"name": str,
