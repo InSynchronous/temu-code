@@ -678,7 +678,7 @@ function renderConvGoal(conv) {
   const goal = (state.standingItems || []).find((g) => g.thread_id === conv.thread_id);
   const button = $("#conv-goal");
   const laneOn = ((state.status && state.status.reply_lanes) || []).includes(conv.lane);
-  const canSet = Boolean(conv.current) && conv.bucket !== "group" && (conv.ai || laneOn);
+  const canSet = Boolean(conv.current) && !conv.paused && conv.bucket !== "group" && (conv.ai || laneOn);
   button.hidden = !canSet;
   if (goal) {
     const ctx = conv.goal_context;
@@ -1288,8 +1288,9 @@ function renderVoice() {
     ? "the original voice"
     : `${(active.stats && active.stats.messages) || 0} messages · ${sourceText(active)}`;
   const reset = $("#voice-default");
-  reset.disabled = active.kind === "self";
-  reset.textContent = active.kind === "self" ? "using Ahsan" : "back to Ahsan";
+  reset.hidden = active.kind === "self";
+  reset.disabled = false;
+  reset.textContent = "back to Ahsan";
 }
 
 function renderPersonaList() {
@@ -1503,6 +1504,7 @@ function setCloneStep(step) {
 function openClone() {
   const form = $("#clone-form");
   form.hidden = false;
+  $("#persona-new").hidden = true;
   form.reset();
   state.clone = null;
   state.cloneStep = 1;
@@ -1522,6 +1524,7 @@ function openClone() {
 
 function closeClone() {
   $("#clone-form").hidden = true;
+  $("#persona-new").hidden = false;
   $("#clone-status").textContent = "";
   $("#clone-save-status").textContent = "";
   state.clone = null;
@@ -1969,6 +1972,7 @@ function renderOnboardThreads() {
 function openOnboard() {
   const form = $("#onboard-form");
   form.hidden = false;
+  $("#onboard-toggle").hidden = true;
   $("#onboard-status").textContent = "";
   renderOnboardThreads();
   form.querySelector('input[name="name"]').focus();
@@ -1989,6 +1993,7 @@ $("#onboard-cancel").addEventListener("click", () => {
   $("#onboard-form").hidden = true;
   $("#onboard-form").reset();
   $("#onboard-status").textContent = "";
+  $("#onboard-toggle").hidden = false;
 });
 $("#onboard-thread").addEventListener("change", (event) => {
   const thread = (state.threads || []).find((item) => item.thread_id === event.target.value);
@@ -2020,6 +2025,7 @@ $("#onboard-form").addEventListener("submit", async (event) => {
     state.profileKey = null;
     form.hidden = true;
     form.reset();
+    $("#onboard-toggle").hidden = false;
     renderLanes();
     renderSettings(true);
     syncUrl();
