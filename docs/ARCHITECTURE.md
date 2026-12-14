@@ -683,3 +683,47 @@ A Playwright-driven Discord poller feeds SQLite; preflight drops duplicates,
 groups, and closers; triage sends important messages to macOS and casual ones
 to a lane-conditioned reply generator; the dashboard reads the same store and
 can pause the harness or hand one conversation episode to the AI.
+
+## 12. Agent expansion
+
+The agent runtime lives under `agent/` and runs as `ai.dispatch.agent` on
+`127.0.0.1:8792`. It keeps its own SQLite database at `~/.dispatch/agent/agent.db`
+and never opens the DM harness database directly. The dashboard proxies
+`/api/agent/*` to the daemon and forwards the browser's bearer token; the token
+is also stored at `~/.dispatch/agent/agent.token` with mode 600.
+
+Flow from an owner text:
+
+1. Channel adapter stores an inbound message with a unique external ID, records
+   the owner's channel/conversation, and queues a run unless it is an approval
+   reply, `stop`, or the kill switch is on.
+2. The coordinator builds the system prompt from `agent/identity/` files and
+   local `agent/skills/*.md`, recent messages, and memory FTS results, then calls
+   the OpenAI-compatible model with built-in and MCP tool schemas.
+3. Tool calls pass policy in code. Read tools and local actions run directly.
+   External sends, Dispatch mutations, merges, and memory writes after tool
+   output create an approval with canonical JSON, a SHA-256 payload hash, a
+   4-character code, and a 30-minute expiry. The run suspends with its
+   transcript and pending call stored in SQLite.
+4. An owner approval resolves the exact payload once. The run resumes, rechecks
+   policy and hash, executes the tool, appends the result, and continues the
+   model loop. Denial or expiry skips the rest of that tool batch. The coordinator
+   loop lets other runs proceed while one run waits for approval.
+5. Coding tools queue a job. The job worker creates a git worktree under
+   `~/.dispatch/workspaces`, runs OpenCode CLI with a scrubbed environment,
+   validates changed paths against allowed roots and `allowed_paths`, commits the
+   branch, and queues a follow-up run in the parent conversation. Merge is a
+   separate approved tool.
+6. `dispatch_send_dm` posts to the dashboard's `POST /api/outbound`. The harness
+   consumes the outbound queue when `HARNESS_OUTBOUND_QUEUE=1`: global pause
+   leaves rows queued, hard-deny lanes and group threads become errors, paused
+   threads require `force` plus an approval ID, and `sending` rows interrupted by
+   a crash become `error` (`uncertain`) instead of resending.
+7. Agent messages go back to the owner's active channel: WebChat inserts into
+   `messages`; Telegram goes through the agent outbox with allowlisted numeric
+   user IDs. Reminders, routines, MCP refresh, and approval expiry run in the
+   scheduler thread.
+
+Testing uses fake model, Dispatch, Telegram, MCP, and coding-worker services in
+`tests/agent/`; the harness outbound path is covered in
+`tests/harness/test_outbound.py` and the fake DM smoke suite.
