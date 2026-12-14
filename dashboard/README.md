@@ -17,22 +17,27 @@ The harness must be running first, or the page reports `no database`.
 
 ## What it shows
 
-- Live state, last poll, platform, sending or dry run.
-- Needs you: held messages, newest first. Clicking one opens the conversation
-  episode that contains it.
-- Threads: one row per person or group, the current episode. Each row shows the
-  lane, AI state, goal state, last text, and age. Threads with no message in 72
-  hours collapse behind `show old threads`.
-- Goals: one row per lane in a right rail on wide screens. Click a row to edit only that lane's goal. A
-  done goal shows a green banner and a `done` mark.
-- Decisions: the full log, collapsed. Open it for filters, search, and the
+- A top bar with live state, last poll, send mode, active voice, theme, and
+  pause.
+- A lane strip under the bar. The pills filter the inbox and report which lanes
+  are armed. The arm switches live in the Lanes view.
+- Needs you: held messages, newest first, each with a person avatar. Clicking
+  one opens the conversation episode that contains it.
+- Goals: compact lane slots. A lane with a goal becomes a card with the goal
+  text and run state (`SET`, `IDLE`, `QUEUED`, `HELD`, `RUNNING`, `DONE`, `OFF`).
+  Click a slot to edit or start that lane's goal.
+- Threads: one row per person or group, the current episode. Each row has an
+  initials avatar, state dot, lane, state tags, last text, and age. Threads with
+  no message in 72 hours collapse behind `show old threads`.
+- Message log: the full log, collapsed. Open it for filters, search, and the
   reason behind every reply or skip. Rows open their conversation.
-- A conversation view with date dividers, image attachments, the lane goal, and
-  one pause/resume control.
+- A conversation view that fills the viewport: avatar header, bubbles, date
+  dividers, image attachments, lane goal, and one pause/resume control. Only the
+  message pane scrolls.
 - URL state: `?lane=friend5`, `?thread=<id>`, and `?at=<timestamp>` survive
   reload and browser back.
-- A light/dark toggle in the status bar. Dark is monochrome with rust and green
-  reporting state only; the choice persists in localStorage.
+- A dark/light toggle in the top bar. Dark is the default; the choice persists
+  in localStorage.
 
 ## Pause
 
