@@ -1,6 +1,6 @@
 # DM triage harness
 
-Local, read-only. Reads Discord DMs through a dedicated Playwright profile, classifies new
+Local DM poller. Reads Discord DMs through a dedicated Playwright profile, classifies new
 messages, and sends a macOS notification for important ones. It can also reply
 to casual messages when started with `--send`. The Instagram source is present
 but disabled for now. It never marks threads read or opens threads in the UI. It only
@@ -20,10 +20,14 @@ model API at `https://opencode.ai/inference/go/openai/v1`.
 - `triage.py` calls the model API directly with a JSON-only rubric.
 - `reply.py` generates casual replies from the same lane cards and examples,
   using the direct model API. No OpenCode agent.
-- `store.py` is SQLite: messages, decisions, notifications, per-thread state.
+- `store.py` is SQLite: messages, decisions, notifications, replies, skips,
+  lane and voice registries, and per-thread state.
 - `notify.py` sends a macOS notification through `osascript`.
-- `run.py` is the daemon and the jittered scheduler.
-- No dashboard. That comes later with the `impeccable` subagent.
+- `run.py` is the daemon and the jittered scheduler. It publishes
+  `state["harness:heartbeat"]` with pid, state, source, last poll, error streak,
+  browser restart count, and retry time, and relaunches a closed Playwright
+  browser with `browser_restart` events and backoff.
+- The dashboard lives in `../dashboard/`; see `dashboard/README.md`.
 
 ## Pacing
 
@@ -36,7 +40,8 @@ The scheduler is deliberately not rhythmic:
 - At most 10 Discord channels and 6 Instagram threads per poll, with
   0.9-2.3 second randomized gaps between requests.
 - Backoff of 30-75 minutes on 403/429.
-- No concurrent requests, no thread opening, no read receipts, no sending.
+- No concurrent requests, no thread opening, no read receipts. Sending happens
+  only through the auto-reply and queued-opener paths when started with `--send`.
 
 ## Setup
 
@@ -89,24 +94,27 @@ Ignore: bots, spam, system messages.
 The first poll looks back 30 minutes. After that, per-thread state means only
 newer messages are considered. Messages are never marked read.
 
-While an active conversation is open (the AI sent a reply in the last 30
-minutes), polling switches from 75-210 seconds to 20-45 seconds. Long breaks
-are skipped until the conversation goes quiet.
+While a conversation is active (an AI reply in the last 30 minutes, a viewed
+thread, or a hyper session), polling switches from 75-210 seconds to 3-6
+seconds for normal active threads and 2-4 seconds in hyper. Long breaks are
+skipped while the conversation is active.
 
 ## Auto-reply
 
 Auto-reply is off unless you start the daemon with `--send`. Without it, every
 casual reply is printed as a draft and nothing is sent.
 
-Which friends can get a reply is set by `HARNESS_REPLY_LANES`
-(default `friend4`). Messages from other lanes are still logged and
-triaged, but never answered.
+Which friends can get a reply is controlled by the lane switches in the
+dashboard, which write `state["reply:lanes"]`. `HARNESS_REPLY_LANES` only
+seeds the first run (default `friend4`). Messages from other lanes are
+still logged and triaged, but never answered.
 
 Even with `--send`, the harness only replies when all of these hold:
 
 - The message was triaged as casual, not important.
 - It is a 1:1 Discord DM, not a group.
-- The thread maps to a lane enabled in `HARNESS_REPLY_LANES`.
+- The thread maps to a lane enabled in the dashboard (seeded once by
+  `HARNESS_REPLY_LANES`).
 - The message is not a closer ("ok", "cool", "night", "lol", an emoji-only
   message).
 - The message is not a Discord reply to one of Ahsan's messages.
@@ -120,7 +128,8 @@ Even with `--send`, the harness only replies when all of these hold:
   hands-off, and question guards. A new human message still pauses the thread.
 - Ahsan has not already replied after it.
 - The message is under 15 minutes old.
-- The thread has not had a reply in the last 2 minutes.
+- The thread has not had a reply in the last 20 seconds
+  (`HARNESS_REPLY_MIN_GAP`; 2 seconds in hyper).
 - Fewer than 12 replies have gone out in this thread in the last hour.
 - Hyper mode is off for the thread.
 - Links are read first. If the link cannot be read, no reply is sent.
@@ -171,7 +180,9 @@ session and `stop hyper` ends it.
 - One short message per turn, no line breaks.
 - It reads the last 20 thread messages, including its own, and is told to answer
   the last message first, add a concrete thought or question, and never return
-  empty. If the model still returns nothing, a short contextual fallback sends.
+  empty. Empty replies retry once; if generation still fails, no filler fallback
+  sends. Normal replies log `reply_error` and record a `model error` skip;
+  follow-ups log a warning and stop.
 - Turn limit: 24 default, configurable 2-200.
 - Time limit: 30 minutes default, configurable 1-600.
 - Per-thread reply gap: 2 seconds. Per-thread cap: 60 replies/hour.
@@ -203,9 +214,9 @@ sends it only when all of these hold:
 
 The lane registry is the `lanes` table. `add lane` in the dashboard registers a
 new person; new lanes start off. Lane auto-replies are controlled by the
-switches in the dashboard rail. The
-switch writes `state:reply:lanes`; `HARNESS_REPLY_LANES` only seeds the first
-run. A lane can be turned on or off while the harness is running.
+switches in the dashboard Lanes view. The switch writes `state:reply:lanes`;
+`HARNESS_REPLY_LANES` only seeds the first run. A lane can be turned on or off
+while the harness is running.
 
 The dashboard holds one standing goal per lane. `start goal` plans and queues
 the opener in one request. The automatic pass drafts after six hours of quiet,
@@ -246,9 +257,11 @@ model generates, and the send delay is 1 to 4 seconds. The minimum gap between
 two AI replies in one thread is 20 seconds.
 
 The opener is stored in `replies` like any other AI message, so it carries the
-AI mark and the normal reply path takes over if the friend answers. One opener
-is allowed per episode every seven days. There is no automatic follow-up when
-nobody replies.
+AI mark and the normal reply path takes over if the friend answers. Automatic
+openers are capped at one per conversation every seven days; a goal you start
+yourself bypasses that cooldown. With `HARNESS_GOAL_HYPER=1` (default), a sent
+goal opener starts a hyper session, which sends up to six nudges if nobody
+replies.
 
 Confirm a sent reply exists in the channel:
 
@@ -276,9 +289,12 @@ A local console for this harness lives in `dashboard/`. Start it with:
 python3 dashboard/server.py
 ```
 
-It shows the live state, held messages, the full decision log, lane counts, and
-the log tail. The pause button writes `control:paused`, which this daemon checks
-between polls and while it sleeps. Nothing else is writable from the page.
+It shows live state, held messages, threads, goals, lanes, voices, advice, the
+message log, and the log tail. The dashboard can pause polling, control per-thread
+AI/hyper state, edit lanes and voices, manage goals and advice, mark a held
+message handled, and plan or queue openers. It never sends a message itself: the
+harness sends queued openers and auto-replies. See `dashboard/README.md` for the
+full route list and pause rules.
 
 ## Logs
 
@@ -287,7 +303,7 @@ The harness writes two local files:
 - `harness/logs/harness.log` — readable startup, login, poll, decision, draft,
   send, skip, backoff, and error lines.
 - `harness/logs/events.jsonl` — one JSON event per poll, decision, draft, send,
-  skip, or error.
+  skip, error, or browser_restart.
 
 Tail them while it runs:
 

@@ -66,7 +66,7 @@ The server uses stdio. `DISPATCH_URL` defaults to `http://127.0.0.1:8789`.
 Tool results are JSON. List tools return `{"items": [...]}`; `read_log` returns
 `{"lines": [...]}`.
 
-Voice cloning runs through the same dashboard API as the Personas tab. It
+Voice cloning runs through the same dashboard API as the Voices tab. It
 never trains and never sends; `activate_persona` changes the voice used by the
 next generated reply or opener.
 
@@ -132,4 +132,6 @@ Add to `~/.cursor/mcp.json`:
 - `set_goal` queues by default; the harness sends when the thread is clear. Use `start: false` to review a draft, then `queue_opener`.
 - There is no authentication on the dashboard. The MCP server talks to
   localhost, but the dashboard itself still trusts the LAN.
-- A paused chat is soft: the next incoming message reopens it.
+- A pause set from the dashboard is soft: the next incoming message reopens it.
+  A pause triggered by Ahsan sending a manual message has source `human` and
+  stays stopped until you resume it from the conversation header.
