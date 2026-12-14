@@ -29,6 +29,7 @@ const state = {
   navToken: 0,
   threadFromApp: false,
   returnScroll: null,
+  returnFocus: null,
   goalDrafts: {},
   goalEdit: null,
   booted: false,
@@ -287,7 +288,7 @@ function renderLanes() {
         <span class="lane-count">${lane.count}</span>
       </button>`;
       if (!lane.key || lane.key === "group" || lane.key === "other") return button;
-      return `<div class="lane-row">${button}<button class="lane-switch" type="button" data-toggle="${esc(lane.key)}" role="switch" aria-checked="${!off}" aria-label="Arm AI for ${esc(lane.name)}">${off ? "off" : "arm"}</button></div>`;
+      return `<div class="lane-row">${button}</div>`;
     })
     .join("");
 }
@@ -318,11 +319,12 @@ function entryFor(item) {
       <span class="verdict-text quiet">no reply sent</span>`;
   }
 
-  return `<article class="entry" data-kind="${kind}" data-thread="${esc(item.thread_id || "")}" data-ts="${esc(item.ts || "")}">
+  const linkable = Boolean(item.thread_id);
+  return `<article class="entry" data-kind="${kind}" data-thread="${esc(item.thread_id || "")}" data-ts="${esc(item.ts || "")}"${linkable ? ' tabindex="0" role="button"' : ""}>
     <time datetime="${esc(item.ts || item.received_at || "")}">${clock(item.ts || item.received_at)}</time>
     <div>
       <div class="entry-meta">
-        <span class="thread">${esc(thread)}</span>
+        <span class="entry-thread">${esc(thread)}</span>
         ${sender}
       </div>
       <p class="entry-text">${esc(item.text)}</p>
@@ -447,7 +449,7 @@ function renderNeeds() {
   </div>`).join("");
   const more = $("#needs-more");
   more.hidden = all.length <= 3;
-  more.textContent = state.needsAll ? "fewer" : `${all.length - 3} more`;
+  more.textContent = state.needsAll ? "fewer" : `${Math.max(0, all.length - 3)} more`;
 }
 
 function renderThreads() {
@@ -456,7 +458,7 @@ function renderThreads() {
   );
   const old = all.filter((thread) => thread.stale);
   const rows = state.showStale ? all : all.filter((thread) => !thread.stale);
-  const pausedThreads = state.threads.filter(
+  const pausedThreads = all.filter(
     (thread) => thread.paused && thread.bucket !== "group"
   ).length;
   const signature = [
@@ -560,7 +562,9 @@ function renderConversation(options = {}) {
   const conv = state.conversation;
   if (!conv) return;
   const last = conv.messages.length ? conv.messages[conv.messages.length - 1].id : "";
-  const proactiveKey = state.proactive ? `${state.proactive.id}:${state.proactive.status}` : "";
+  const proactiveKey = state.proactive
+    ? `${state.proactive.id}:${state.proactive.status}:${state.proactive.revision || 1}`
+    : "";
   const isGroup = conv.bucket === "group";
   const current = Boolean(conv.current);
   renderHyperBar(conv, { isGroup, current });
@@ -604,8 +608,6 @@ function renderConversation(options = {}) {
     bits.push("last message too old to answer");
   }
   $("#conv-meta").textContent = bits.join(" · ");
-
-  $("#hyper-setup").hidden = true;
 
   const ai = $("#conv-ai");
   const pause = $("#conv-stop");
@@ -910,8 +912,10 @@ function syncUrl(push = true) {
   } else if (state.view === "personas") {
     params.set("view", "personas");
     if (state.personaKey) params.set("persona", state.personaKey);
-  } else if (state.lane) {
-    params.set("lane", state.lane);
+  } else {
+    if (state.lane) params.set("lane", state.lane);
+    if (state.kind) params.set("kind", state.kind);
+    if (state.q) params.set("q", state.q);
   }
   const query = params.toString();
   const next = query ? `?${query}` : location.pathname;
@@ -923,8 +927,24 @@ function syncUrl(push = true) {
 async function openConversation(threadId, start, at, push = true) {
   const token = ++state.navToken;
   if (push && !state.openThread) {
+    const origin = document.activeElement && document.activeElement.closest("[data-thread]");
+    if (origin) {
+      const thread = origin.dataset.thread;
+      const ts = origin.dataset.ts || "";
+      state.returnFocus = {
+        threadId: thread,
+        selector: origin.classList.contains("need")
+          ? `.need[data-thread="${CSS.escape(thread)}"][data-ts="${CSS.escape(ts)}"]`
+          : origin.classList.contains("entry")
+            ? `.entry[data-thread="${CSS.escape(thread)}"][data-ts="${CSS.escape(ts)}"]`
+            : `#thread-list .thread[data-thread="${CSS.escape(thread)}"]`,
+      };
+    } else {
+      state.returnFocus = null;
+    }
     state.returnScroll = { x: window.scrollX, y: window.scrollY };
   }
+  const known = (state.threads || []).find((item) => item.thread_id === threadId);
   state.openThread = threadId;
   state.at = at || null;
   state.conversation = null;
@@ -939,8 +959,17 @@ async function openConversation(threadId, start, at, push = true) {
   $("#viewbar").hidden = true;
   $("#conversation").hidden = false;
   document.body.classList.add("thread-open");
-  $("#conv-title").textContent = "Thread";
+  $("#conv-title").textContent = known ? known.name : "Thread";
+  if (known) {
+    const parts = avatarFor(known.name);
+    $("#conv-avatar").textContent = parts.initials;
+    $("#conv-avatar").style.setProperty("--hue", parts.hue);
+  }
   $("#conv-meta").textContent = "loading";
+  $("#hyper-bar").hidden = true;
+  $("#hyper-setup").hidden = true;
+  $("#proactive-card").hidden = true;
+  $("#proactive-note").hidden = true;
   $("#conv-ai").hidden = true;
   $("#conv-stop").hidden = true;
   $("#conv-goal").hidden = true;
@@ -977,12 +1006,25 @@ async function openConversation(threadId, start, at, push = true) {
       if (target) {
         target.classList.add("is-target");
         const body = $("#conv-body");
-        body.scrollTop = Math.max(0, target.offsetTop - body.clientHeight / 2);
+        const bodyRect = body.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        const delta = targetRect.top - bodyRect.top
+          + targetRect.height / 2 - body.clientHeight / 2;
+        body.scrollTop = Math.max(
+          0,
+          Math.min(body.scrollHeight - body.clientHeight, body.scrollTop + delta)
+        );
       }
     }
   } catch (error) {
     if (token !== state.navToken) return;
-    showError(error.message);
+    const message = (error && error.message) || "Could not load this thread.";
+    showError(message);
+    $("#conv-meta").textContent = "could not load";
+    $("#conv-body").innerHTML = `<div class="empty">${esc(message)} <button id="conv-retry" class="quiet-link" type="button">try again</button></div>`;
+    $("#conv-retry").addEventListener("click", () => openConversation(threadId, start, at, false));
+    const back = $("#conv-back");
+    if (back) back.focus({ preventScroll: true });
   }
 }
 
@@ -1002,6 +1044,15 @@ function closeConversation(refresh = true, push = true) {
   $("#board").hidden = state.view !== "board";
   $("#lane-settings").hidden = state.view !== "lanes";
   $("#persona-settings").hidden = state.view !== "personas";
+  const returnFocus = state.returnFocus;
+  state.returnFocus = null;
+  if (returnFocus && state.view === "board") {
+    requestAnimationFrame(() => {
+      const target = document.querySelector(returnFocus.selector)
+        || document.querySelector(`#thread-list .thread[data-thread="${CSS.escape(returnFocus.threadId)}"]`);
+      if (target) target.focus({ preventScroll: true });
+    });
+  }
   if (state.view === "lanes") {
     state.profileKey = null;
     renderSettings(true);
@@ -1060,9 +1111,12 @@ async function load() {
         state.personaKey = boot.get("persona") || null;
       } else {
         state.lane = boot.get("lane") || "";
+        state.kind = boot.get("kind") || "";
+        state.q = boot.get("q") || "";
         state.goalEdit = null;
       }
       state.booted = true;
+      paintFilters();
     }
     const params = new URLSearchParams();
     if (state.lane) params.set("lane", state.lane);
@@ -1112,6 +1166,10 @@ async function load() {
       state.profileKey = state.settingsLane;
       renderSettings(true);
     }
+    if (state.view === "lanes" && state.settingsLane) {
+      const currentLane = new URLSearchParams(location.search).get("lane");
+      if (currentLane !== state.settingsLane) syncUrl(false);
+    }
 
     if (state.view === "personas" && !state.personaLoaded) {
       loadPersonas();
@@ -1144,6 +1202,7 @@ async function load() {
         const previousScroll = messageBody ? messageBody.scrollTop : 0;
         renderConversation({ scroll: nearBottom });
         if (!nearBottom && messageBody) messageBody.scrollTop = previousScroll;
+        renderConvGoal(state.conversation);
       } catch (error) {
         showError(error.message);
       }
@@ -1172,6 +1231,7 @@ async function load() {
 
 function applyFilter(mutate) {
   state.returnScroll = null;
+  state.returnFocus = null;
   if (state.openThread) closeConversation(false, false);
   mutate();
   state.nearTop = true;
@@ -1189,7 +1249,7 @@ function applyLogFilter(mutate) {
   state.nearTop = true;
   state.feedLimit = 40;
   $("#newbar").hidden = true;
-  syncUrl();
+  syncUrl(false);
   load();
 }
 
@@ -1202,12 +1262,6 @@ function paintFilters() {
 }
 
 $("#lane-list").addEventListener("click", (event) => {
-  const toggle = event.target.closest("[data-toggle]");
-  if (toggle) {
-    event.stopPropagation();
-    setLaneEnabled(toggle.dataset.toggle, toggle.getAttribute("aria-checked") !== "true", toggle);
-    return;
-  }
   const button = event.target.closest("[data-lane]");
   if (!button) return;
   const key = button.dataset.lane;
@@ -1316,6 +1370,7 @@ function renderView() {
 
 function switchView(view) {
   state.returnScroll = null;
+  state.returnFocus = null;
   if (view !== "board") {
     state.goalEdit = null;
     state.goalDrafts = {};
@@ -1678,6 +1733,7 @@ function openClone() {
 function closeClone() {
   $("#clone-form").hidden = true;
   $("#persona-new").hidden = false;
+  $("#persona-new").focus({ preventScroll: true });
   $("#clone-status").textContent = "";
   $("#clone-save-status").textContent = "";
   state.clone = null;
@@ -1885,7 +1941,7 @@ async function saveClone(event) {
 
 $("#thread-clear").addEventListener("click", async () => {
   const button = $("#thread-clear");
-  if (!window.confirm("Clear all thread pauses? The AI can answer in those threads again.")) {
+  if (!window.confirm("Clear the pauses in this view? The AI can answer in those threads again.")) {
     return;
   }
   button.disabled = true;
@@ -1893,7 +1949,7 @@ $("#thread-clear").addEventListener("click", async () => {
     const data = await api("/api/threads/resume", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
+      body: JSON.stringify({ lane: state.lane || "" }),
     });
     state.threads = data.items || state.threads;
     await load();
@@ -2169,6 +2225,7 @@ $("#onboard-cancel").addEventListener("click", () => {
   $("#onboard-form").reset();
   $("#onboard-status").textContent = "";
   $("#onboard-toggle").hidden = false;
+  $("#onboard-toggle").focus({ preventScroll: true });
 });
 $("#onboard-thread").addEventListener("change", (event) => {
   const thread = (state.threads || []).find((item) => item.thread_id === event.target.value);
@@ -2283,8 +2340,15 @@ $("#profile-form").addEventListener("submit", async (event) => {
 });
 
 $("#feed").addEventListener("click", (event) => {
-  const entry = event.target.closest("[data-thread]");
-  if (entry) openConversation(entry.dataset.thread, null, entry.dataset.ts);
+  const entry = event.target.closest(".entry[data-thread]");
+  if (entry && entry.dataset.thread) openConversation(entry.dataset.thread, null, entry.dataset.ts);
+});
+$("#feed").addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const entry = event.target.closest(".entry[data-thread]");
+  if (!entry || !entry.dataset.thread) return;
+  event.preventDefault();
+  openConversation(entry.dataset.thread, null, entry.dataset.ts);
 });
 
 $("#needs-list").addEventListener("click", async (event) => {
@@ -2462,28 +2526,37 @@ $("#goal-list").addEventListener("input", (event) => {
   if (form) state.goalDrafts[form.dataset.lane] = input.value;
 });
 
+function closeGoalEditor() {
+  const key = state.goalEdit;
+  if (!key) return;
+  delete state.goalDrafts[key];
+  state.goalEdit = null;
+  state.goalsKey = null;
+  renderGoals();
+  const row = document.querySelector(`#goal-list .goal-row[data-lane="${CSS.escape(key)}"] .goal-line`);
+  if (row) row.focus({ preventScroll: true });
+}
+
 $("#goal-list").addEventListener("click", async (event) => {
   const close = event.target.closest("[data-close-editor]");
   if (close) {
-    delete state.goalDrafts[state.goalEdit];
-    state.goalEdit = null;
-    state.goalsKey = null;
-    renderGoals();
+    closeGoalEditor();
     return;
   }
   const edit = event.target.closest("[data-edit]");
   if (edit) {
     const key = edit.dataset.edit;
-    if (state.goalEdit === key) delete state.goalDrafts[key];
-    state.goalEdit = state.goalEdit === key ? null : key;
+    if (state.goalEdit === key) {
+      closeGoalEditor();
+      return;
+    }
+    state.goalEdit = key;
     state.goalsKey = null;
     renderGoals();
-    if (state.goalEdit) {
-      window.setTimeout(() => {
-        const input = document.querySelector(`#goal-list form[data-lane="${state.goalEdit}"] input`);
-        if (input) input.focus();
-      }, 0);
-    }
+    window.setTimeout(() => {
+      const input = document.querySelector(`#goal-list form[data-lane="${state.goalEdit}"] input`);
+      if (input) input.focus();
+    }, 0);
     return;
   }
   const open = event.target.closest("[data-open]");
@@ -2632,6 +2705,7 @@ $("#show-old").addEventListener("click", () => {
 
 function goHome(keepLane = false) {
   state.returnScroll = null;
+  state.returnFocus = null;
   state.goalDrafts = {};
   state.view = "board";
   if (!keepLane) state.lane = "";
@@ -2882,6 +2956,19 @@ window.addEventListener(
   { passive: true }
 );
 
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.target.matches("select")) return;
+  if (!$("#clone-form").hidden) {
+    closeClone();
+    return;
+  }
+  if (!$("#onboard-form").hidden) {
+    $("#onboard-cancel").click();
+    return;
+  }
+  if (state.goalEdit) closeGoalEditor();
+});
+
 window.addEventListener("popstate", () => {
   const params = new URLSearchParams(location.search);
   const thread = params.get("thread");
@@ -2902,7 +2989,14 @@ window.addEventListener("popstate", () => {
     state.personaKey = params.get("persona") || null;
   } else {
     state.lane = lane;
+    state.kind = params.get("kind") || "";
+    state.q = params.get("q") || "";
   }
+  if (state.view !== "board") {
+    state.kind = "";
+    state.q = "";
+  }
+  paintFilters();
   if (thread) {
     openConversation(thread, null, at, false);
     return;
@@ -2912,6 +3006,7 @@ window.addEventListener("popstate", () => {
   if (state.view === "lanes") {
     renderLanes();
     renderSettings(true);
+    if (state.settingsLane && params.get("lane") !== state.settingsLane) syncUrl(false);
   } else if (state.view === "personas") {
     if (!state.personaLoaded) {
       loadPersonas();

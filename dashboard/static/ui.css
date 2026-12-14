@@ -21,7 +21,7 @@
   --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --max: 1200px;
-  --bar-h: 52px;
+  --bar-h: 53px;
   --lane-h: 46px;
   --radius-sm: 6px;
   --radius: 10px;
@@ -37,7 +37,7 @@
   --surface-3: #e1e1da;
   --ink: #15161a;
   --muted: #5f6470;
-  --faint: #6f7480;
+  --faint: #636873;
   --line: #deded7;
   --line-strong: #c6c7bf;
   --accent: #2f4fd8;
@@ -130,7 +130,7 @@ img { max-width: 100%; }
   max-width: var(--max);
   margin: 0 auto;
   padding: 0 20px;
-  height: var(--bar-h);
+  height: calc(var(--bar-h) - 1px);
 }
 
 .brand {
@@ -307,7 +307,6 @@ img { max-width: 100%; }
 }
 .lane-list::-webkit-scrollbar { display: none; }
 .lane-row { display: flex; flex: none; }
-.lane-row .lane-switch { display: none; }
 
 .lane {
   display: inline-flex;
@@ -438,6 +437,16 @@ img { max-width: 100%; }
   font-variant-numeric: tabular-nums;
 }
 
+.flash {
+  position: fixed;
+  top: calc(var(--bar-h) + 10px);
+  left: 50%;
+  z-index: 60;
+  width: min(560px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.flash .error { pointer-events: auto; }
 .error {
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, var(--red) 45%, var(--line));
@@ -919,6 +928,8 @@ img { max-width: 100%; }
   border-bottom: 1px solid var(--line);
 }
 .entry:last-child { border-bottom: 0; }
+.entry[tabindex] { cursor: pointer; }
+.entry[tabindex]:hover { background: var(--surface-2); }
 .entry[data-kind="held"] {
   background: color-mix(in srgb, var(--amber) 6%, var(--surface));
   box-shadow: inset 2px 0 0 var(--amber);
@@ -939,6 +950,7 @@ img { max-width: 100%; }
   font-weight: 600;
 }
 .entry-meta .sender { color: var(--faint); font-weight: 400; }
+.entry-thread { font-weight: 600; }
 .entry-text {
   margin-top: 3px;
   font-size: 13px;
@@ -1206,6 +1218,10 @@ body.thread-open .foot { display: none; }
   border-top: 1px solid var(--line);
 }
 
+.conv-body:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .conv-day {
   display: flex;
   align-items: center;
@@ -1785,8 +1801,8 @@ body.thread-open .foot { display: none; }
 }
 
 @media (max-width: 640px) {
-  :root { --bar-h: 50px; --lane-h: 48px; }
-  .bar-inner { height: var(--bar-h); }
+  :root { --bar-h: 51px; --lane-h: 48px; }
+  .bar-inner { height: calc(var(--bar-h) - 1px); }
   .wordmark { font-size: 14px; }
   .brand { min-height: 40px; }
   .brand-mark { width: 22px; height: 22px; border-radius: 6px; font-size: 11px; }
