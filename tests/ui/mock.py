@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -62,12 +63,14 @@ class Dashboard:
     def __init__(
         self,
         browser,
-        base_url="http://127.0.0.1:8789",
+        base_url=None,
         fixture=None,
         viewport=None,
         reduced_motion="reduce",
     ):
         self.browser = browser
+        if base_url is None:
+            base_url = os.environ.get("DISPATCH_UI_BASE_URL", "http://127.0.0.1:8789")
         self.base_url = base_url.rstrip("/")
         self.fixture = copy.deepcopy(fixture) if fixture is not None else build_fixture()
         self.context = browser.new_context(
@@ -87,6 +90,8 @@ class Dashboard:
         self.allow_http: set[int] = set()
         self.allow_console: list[re.Pattern] = []
         self.requests: list[str] = []
+        self.agent_requests: list[dict] = []
+        self.agent_writes: list[dict] = []
         self.overrides: dict[str, tuple[int, dict]] = {}
 
         self.context.route("**/favicon.ico", lambda route: route.fulfill(status=204, body=""))
@@ -136,6 +141,10 @@ class Dashboard:
         path = parsed.path
         query = parse_qs(parsed.query)
         self.requests.append(f"{request.method} {parsed.path}")
+
+        if path.startswith("/api/agent/"):
+            self._agent_route(route, parsed, query, request)
+            return
 
         if request.method != "GET":
             self.posts.append(
@@ -217,6 +226,545 @@ class Dashboard:
             return
 
         self._json(route, {"error": f"no fixture for {path}"}, 404)
+
+    # ---------- agent routes ----------
+
+    def _agent_route(self, route, parsed, query, request):
+        path = parsed.path
+        method = request.method
+        self.agent_requests.append(
+            {"method": method, "path": path, "query": {key: list(value) for key, value in query.items()}}
+        )
+        override_key = f"{method} {path}"
+        if override_key in self.overrides or path in self.overrides:
+            status, payload = self.overrides.get(override_key, self.overrides.get(path))
+            self._json(route, payload, status)
+            return
+        agent = self.fixture["agent"]
+        authorization = request.headers.get("authorization", "")
+        if authorization != f"Bearer {agent['token']}":
+            self._json(route, {"error": "unauthorized"}, 401)
+            return
+        if method in ("POST", "PUT", "PATCH", "DELETE"):
+            try:
+                body = json.loads(request.post_data or "{}") if method != "DELETE" else {}
+            except ValueError:
+                self._json(route, {"error": "bad json"}, 400)
+                return
+            self.agent_writes.append(
+                {"method": method, "path": path, "body": copy.deepcopy(body)}
+            )
+        else:
+            body = {}
+
+        def now():
+            return iso(_dt.datetime.now(_dt.timezone.utc))
+
+        def next_id(kind):
+            value = int(agent["next"].get(kind, 1))
+            agent["next"][kind] = value + 1
+            return value
+
+        def first_query(name, default=""):
+            values = query.get(name)
+            return values[0] if values else default
+
+        if method == "GET" and path == "/api/agent/status":
+            runs = agent["runs"]
+            jobs = agent["jobs"]
+            approvals = [item for item in agent["approvals"] if item.get("status") == "pending"]
+            payload = {
+                "ok": True,
+                "name": agent["name"],
+                "version": agent["version"],
+                "paused": bool(agent["paused"]),
+                "pid": agent["pid"],
+                "started_at": agent["started_at"],
+                "model": agent["model"],
+                "session": agent["session"],
+                "channels": copy.deepcopy(agent["channels"]),
+                "counts": {
+                    "runs_active": sum(1 for run in runs if run.get("status") in ("queued", "running")),
+                    "runs_waiting_approval": sum(
+                        1 for run in runs if run.get("status") == "waiting_approval"
+                    ),
+                    "approvals_pending": len(approvals),
+                    "jobs_active": sum(1 for job in jobs if job.get("status") in ("queued", "running")),
+                    "memories": len(agent["memory"]),
+                    "reminders": len(agent["reminders"]),
+                    "routines": len(agent["routines"]),
+                    "mcp_servers": len(agent["mcp"]),
+                },
+                "identity": {"name": agent["name"]},
+                "last_message_at": agent.get("last_message_at"),
+            }
+            self._json(route, payload)
+            return
+
+        if method == "GET" and path == "/api/agent/messages":
+            conversation = first_query("conversation_id", "webchat:main")
+            try:
+                after = int(first_query("after", "0"))
+            except ValueError:
+                after = 0
+            try:
+                limit = int(first_query("limit", "100"))
+            except ValueError:
+                limit = 100
+            items = [
+                item
+                for item in agent["messages"]
+                if item.get("conversation_id") == conversation and int(item["id"]) > after
+            ]
+            items.sort(key=lambda item: int(item["id"]))
+            self._json(route, {"items": copy.deepcopy(items[: max(1, min(limit, 500))])})
+            return
+
+        if method == "GET" and path == "/api/agent/approvals":
+            status_filter = first_query("status", "")
+            items = agent["approvals"]
+            if status_filter:
+                items = [item for item in items if item.get("status") == status_filter]
+            self._json(route, {"items": copy.deepcopy(items)})
+            return
+
+        if method == "GET" and path == "/api/agent/runs":
+            limit = int(first_query("limit", "20") or 20)
+            self._json(route, {"items": copy.deepcopy(agent["runs"][:limit])})
+            return
+
+        if method == "GET" and path == "/api/agent/events":
+            try:
+                after = int(first_query("after", "0"))
+            except ValueError:
+                after = 0
+            try:
+                limit = int(first_query("limit", "100"))
+            except ValueError:
+                limit = 100
+            items = [item for item in agent["events"] if int(item["id"]) > after]
+            items.sort(key=lambda item: int(item["id"]))
+            self._json(route, {"items": copy.deepcopy(items[: max(1, min(limit, 500))])})
+            return
+
+        if method == "GET" and path == "/api/agent/memory":
+            needle = first_query("q", "").strip().lower()
+            try:
+                limit = int(first_query("limit", "50"))
+            except ValueError:
+                limit = 50
+            items = agent["memory"]
+            if needle:
+                items = [
+                    item
+                    for item in items
+                    if needle
+                    in " ".join(
+                        str(item.get(field) or "")
+                        for field in ("content", "scope", "source")
+                    ).lower()
+                ]
+            self._json(route, {"items": copy.deepcopy(items[: max(1, min(limit, 200))])})
+            return
+
+        if method == "GET" and path == "/api/agent/reminders":
+            self._json(route, {"items": copy.deepcopy(agent["reminders"])})
+            return
+
+        if method == "GET" and path == "/api/agent/jobs":
+            limit = int(first_query("limit", "30") or 30)
+            self._json(route, {"items": copy.deepcopy(agent["jobs"][:limit])})
+            return
+
+        if method == "GET" and path == "/api/agent/routines":
+            self._json(route, {"items": copy.deepcopy(agent["routines"])})
+            return
+
+        if method == "GET" and path == "/api/agent/mcp":
+            self._json(route, {"items": copy.deepcopy(agent["mcp"])})
+            return
+
+        if method == "GET" and path == "/api/agent/skills":
+            self._json(route, {"items": copy.deepcopy(agent.get("skills", []))})
+            return
+
+        if method == "POST" and path == "/api/agent/message":
+            text = str(body.get("text") or "").strip()
+            if not text:
+                self._json(route, {"error": "text required"}, 400)
+                return
+            stamp = now()
+            conversation = str(body.get("conversation_id") or "webchat:main")
+            channel = str(body.get("channel") or "webchat")
+            run_id = next_id("run")
+            message_id = next_id("message")
+            message = {
+                "id": message_id,
+                "conversation_id": conversation,
+                "role": "owner",
+                "text": text,
+                "created_at": stamp,
+                "channel": channel,
+                "run_id": run_id,
+                "meta": {},
+            }
+            agent["messages"].append(message)
+            agent["runs"].insert(
+                0,
+                {
+                    "id": run_id,
+                    "status": "queued",
+                    "prompt": text,
+                    "created_at": stamp,
+                    "started_at": None,
+                    "finished_at": None,
+                    "error": "",
+                },
+            )
+            event_id = next_id("event")
+            agent["events"].append(
+                {
+                    "id": event_id,
+                    "run_id": run_id,
+                    "job_id": None,
+                    "kind": "run_queued",
+                    "text": f"Queued run #{run_id}.",
+                    "data": {},
+                    "created_at": stamp,
+                }
+            )
+            agent["last_message_at"] = stamp
+            self._json(
+                route,
+                {
+                    "ok": True,
+                    "message_id": message_id,
+                    "run_id": run_id,
+                    "approval_resolved": False,
+                    "ignored": False,
+                },
+            )
+            return
+
+        if method == "POST" and path == "/api/agent/approvals/resolve":
+            decision = body.get("decision")
+            if decision not in ("approve", "deny"):
+                self._json(route, {"error": "decision must be approve or deny"}, 400)
+                return
+            approval = None
+            if body.get("id"):
+                approval = next(
+                    (item for item in agent["approvals"] if item.get("id") == body.get("id")),
+                    None,
+                )
+            elif body.get("code"):
+                approval = next(
+                    (item for item in agent["approvals"] if item.get("code") == body.get("code")),
+                    None,
+                )
+            if approval is None:
+                self._json(route, {"error": "approval not found"}, 404)
+                return
+            if approval.get("status") != "pending":
+                self._json(route, {"error": "approval already resolved"}, 409)
+                return
+            stamp = now()
+            approval["status"] = "approved" if decision == "approve" else "denied"
+            approval["resolved_at"] = stamp
+            event_id = next_id("event")
+            agent["events"].append(
+                {
+                    "id": event_id,
+                    "run_id": approval.get("run_id"),
+                    "job_id": approval.get("job_id"),
+                    "kind": "approval_resolved",
+                    "text": f"{approval['status'].title()} {approval.get('code') or approval.get('id')}.",
+                    "data": {"approval_id": approval.get("id"), "decision": decision},
+                    "created_at": stamp,
+                }
+            )
+            self._json(
+                route,
+                {
+                    "ok": True,
+                    "approval": copy.deepcopy(approval),
+                    "run_id": approval.get("run_id"),
+                },
+            )
+            return
+
+        if method == "POST" and path == "/api/agent/stop":
+            stamp = now()
+            cancelled_runs = 0
+            cancelled_jobs = 0
+            for run in agent["runs"]:
+                if run.get("status") in ("queued", "running", "waiting_approval"):
+                    run["status"] = "cancelled"
+                    run["finished_at"] = stamp
+                    cancelled_runs += 1
+            for job in agent["jobs"]:
+                if job.get("status") in ("queued", "running"):
+                    job["status"] = "cancelled"
+                    job["updated_at"] = stamp
+                    cancelled_jobs += 1
+            self._json(
+                route,
+                {"ok": True, "cancelled_runs": cancelled_runs, "cancelled_jobs": cancelled_jobs},
+            )
+            return
+
+        if method == "POST" and path == "/api/agent/pause":
+            paused = body.get("paused")
+            if not isinstance(paused, bool):
+                self._json(route, {"error": "paused must be true or false"}, 400)
+                return
+            agent["paused"] = paused
+            self._json(route, {"ok": True, "paused": paused})
+            return
+
+        if method == "POST" and path == "/api/agent/memory":
+            content = str(body.get("content") or "").strip()
+            if not content:
+                self._json(route, {"error": "content required"}, 400)
+                return
+            stamp = now()
+            item = {
+                "id": next_id("memory"),
+                "content": content,
+                "scope": str(body.get("scope") or "global"),
+                "source": str(body.get("source") or "webchat"),
+                "created_at": stamp,
+                "updated_at": stamp,
+            }
+            agent["memory"].append(item)
+            self._json(route, {"item": copy.deepcopy(item)})
+            return
+
+        match = re.match(r"^/api/agent/memory/([^/]+)$", path)
+        if method == "DELETE" and match:
+            item_id = unquote(match.group(1))
+            before = len(agent["memory"])
+            agent["memory"] = [
+                item for item in agent["memory"] if str(item.get("id")) != item_id
+            ]
+            if len(agent["memory"]) == before:
+                self._json(route, {"error": "memory not found"}, 404)
+                return
+            self._json(route, {"ok": True})
+            return
+
+        if method == "POST" and path == "/api/agent/reminders":
+            text = str(body.get("text") or "").strip()
+            if not text:
+                self._json(route, {"error": "text required"}, 400)
+                return
+            stamp = now()
+            if body.get("due_at"):
+                due_at = str(body["due_at"])
+            elif body.get("delay_seconds") is not None:
+                try:
+                    delay = float(body["delay_seconds"])
+                except (TypeError, ValueError):
+                    delay = 0
+                if delay <= 0:
+                    self._json(route, {"error": "delay_seconds must be positive"}, 400)
+                    return
+                due_at = iso(_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(seconds=delay))
+            else:
+                self._json(route, {"error": "due_at or delay_seconds required"}, 400)
+                return
+            item = {
+                "id": next_id("reminder"),
+                "text": text,
+                "due_at": due_at,
+                "status": "pending",
+                "created_at": stamp,
+                "fired_at": None,
+            }
+            agent["reminders"].append(item)
+            self._json(route, {"item": copy.deepcopy(item)})
+            return
+
+        match = re.match(r"^/api/agent/reminders/([^/]+)$", path)
+        if method == "DELETE" and match:
+            item_id = unquote(match.group(1))
+            item = next((row for row in agent["reminders"] if str(row.get("id")) == item_id), None)
+            if item is None:
+                self._json(route, {"error": "reminder not found"}, 404)
+                return
+            if item.get("status") == "pending":
+                item["status"] = "cancelled"
+            self._json(route, {"ok": True})
+            return
+
+        match = re.match(r"^/api/agent/jobs/([^/]+)/cancel$", path)
+        if method == "POST" and match:
+            job_id = unquote(match.group(1))
+            job = next((row for row in agent["jobs"] if str(row.get("id")) == job_id), None)
+            if job is None:
+                self._json(route, {"error": "job not found"}, 404)
+                return
+            if job.get("status") in ("queued", "running"):
+                job["status"] = "cancelled"
+                job["updated_at"] = now()
+            self._json(route, {"ok": True, "job": copy.deepcopy(job)})
+            return
+
+        if method == "POST" and path == "/api/agent/routines":
+            name = str(body.get("name") or "").strip()
+            prompt = str(body.get("prompt") or "").strip()
+            schedule = str(body.get("schedule") or "").strip()
+            if not name or not prompt or not schedule:
+                self._json(route, {"error": "name, prompt, and schedule required"}, 400)
+                return
+            existing = next((row for row in agent["routines"] if row.get("name") == name), None)
+            if existing is not None:
+                existing["prompt"] = prompt
+                existing["schedule"] = schedule
+                if "enabled" in body:
+                    existing["enabled"] = bool(body.get("enabled"))
+                self._json(route, {"item": copy.deepcopy(existing)})
+                return
+            stamp = now()
+            item = {
+                "id": next_id("routine"),
+                "name": name,
+                "prompt": prompt,
+                "schedule": schedule,
+                "enabled": bool(body.get("enabled", True)),
+                "last_run_at": None,
+                "next_run_at": iso(_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=1)),
+                "created_at": stamp,
+            }
+            agent["routines"].append(item)
+            self._json(route, {"item": copy.deepcopy(item)})
+            return
+
+        match = re.match(r"^/api/agent/routines/([^/]+)/run$", path)
+        if method == "POST" and match:
+            routine_id = unquote(match.group(1))
+            routine = next(
+                (row for row in agent["routines"] if str(row.get("id")) == routine_id), None
+            )
+            if routine is None:
+                self._json(route, {"error": "routine not found"}, 404)
+                return
+            stamp = now()
+            run_id = next_id("run")
+            agent["runs"].insert(
+                0,
+                {
+                    "id": run_id,
+                    "status": "queued",
+                    "prompt": routine.get("prompt") or routine.get("name") or "",
+                    "created_at": stamp,
+                    "started_at": None,
+                    "finished_at": None,
+                    "error": "",
+                },
+            )
+            routine["last_run_at"] = stamp
+            event_id = next_id("event")
+            agent["events"].append(
+                {
+                    "id": event_id,
+                    "run_id": run_id,
+                    "job_id": None,
+                    "kind": "routine_queued",
+                    "text": f"Routine {routine.get('name')} queued run #{run_id}.",
+                    "data": {"routine_id": routine.get("id")},
+                    "created_at": stamp,
+                }
+            )
+            self._json(route, {"ok": True, "run_id": run_id})
+            return
+
+        match = re.match(r"^/api/agent/routines/([^/]+)$", path)
+        if method == "DELETE" and match:
+            routine_id = unquote(match.group(1))
+            before = len(agent["routines"])
+            agent["routines"] = [
+                row for row in agent["routines"] if str(row.get("id")) != routine_id
+            ]
+            if len(agent["routines"]) == before:
+                self._json(route, {"error": "routine not found"}, 404)
+                return
+            self._json(route, {"ok": True})
+            return
+
+        if method == "POST" and path == "/api/agent/mcp":
+            name = str(body.get("name") or "").strip()
+            transport = str(body.get("transport") or "stdio").strip().lower()
+            if not name:
+                self._json(route, {"error": "name required"}, 400)
+                return
+            if transport not in ("stdio", "http"):
+                self._json(route, {"error": "transport must be stdio or http"}, 400)
+                return
+            if transport == "stdio" and not str(body.get("command") or "").strip():
+                self._json(route, {"error": "command required for stdio"}, 400)
+                return
+            if transport == "http" and not str(body.get("url") or "").strip():
+                self._json(route, {"error": "url required for http"}, 400)
+                return
+            existing = next((row for row in agent["mcp"] if row.get("name") == name), None)
+            if existing is None:
+                slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "tool"
+                existing = {
+                    "name": name,
+                    "transport": transport,
+                    "enabled": bool(body.get("enabled", True)),
+                    "status": "ok",
+                    "error": "",
+                    "tools": [
+                        {
+                            "name": f"{slug}_tool",
+                            "description": f"Run {name} through MCP.",
+                            "risk": "low",
+                            "enabled": True,
+                        }
+                    ],
+                }
+                agent["mcp"].append(existing)
+            else:
+                existing["transport"] = transport
+                if "enabled" in body:
+                    existing["enabled"] = bool(body.get("enabled"))
+                existing["status"] = "ok"
+                existing["error"] = ""
+            if transport == "stdio":
+                existing["command"] = str(body.get("command") or "").strip()
+                existing["args"] = [str(arg) for arg in (body.get("args") or [])]
+                existing["env"] = copy.deepcopy(body.get("env") or {})
+            else:
+                existing["url"] = str(body.get("url") or "").strip()
+            self._json(route, {"item": copy.deepcopy(existing)})
+            return
+
+        match = re.match(r"^/api/agent/mcp/([^/]+)/refresh$", path)
+        if method == "POST" and match:
+            name = unquote(match.group(1))
+            server = next((row for row in agent["mcp"] if row.get("name") == name), None)
+            if server is None:
+                self._json(route, {"error": "mcp server not found"}, 404)
+                return
+            server["status"] = "ok"
+            server["error"] = ""
+            self._json(route, {"item": copy.deepcopy(server)})
+            return
+
+        match = re.match(r"^/api/agent/mcp/([^/]+)$", path)
+        if method == "DELETE" and match:
+            name = unquote(match.group(1))
+            before = len(agent["mcp"])
+            agent["mcp"] = [row for row in agent["mcp"] if row.get("name") != name]
+            if len(agent["mcp"]) == before:
+                self._json(route, {"error": "mcp server not found"}, 404)
+                return
+            self._json(route, {"ok": True})
+            return
+
+        self._json(route, {"error": f"no agent fixture for {method} {path}"}, 404)
 
     # ---------- navigation ----------
 

@@ -71,7 +71,7 @@ No open UI failure remains in this suite.
 
 ## Second audit fixes
 
-Implemented and covered by the 48-case suite:
+Implemented and covered by the 59-case suite:
 
 - Needs reads `/api/needs` instead of the filtered activity feed, so log filters
   and search leave the held queue intact.
@@ -90,3 +90,33 @@ Implemented and covered by the 48-case suite:
   reduced motion.
 - Clone step-1 Enter no longer submits an empty save, and `/` focuses the
   message-log search when not typing.
+
+## Agent view
+
+Built the agent console view and verified it with the mocked agent API on
+`/api/agent/*`:
+
+- Token gate uses `dispatch-agent-token` in localStorage, sends
+  `Authorization: Bearer <token>` on every agent request, clears the token and
+  all agent data on 401 or logout, and never renders or logs the token.
+- Chat renders owner and Dispatch bubbles with times, supports Enter and
+  Shift+Enter, escapes HTML, links only http(s) URLs with safe rel/target,
+  polls messages with `after=<lastId>`, and preserves scroll position away
+  from the bottom.
+- Approvals show tool, risk, code, summary, expiry, and collapsible JSON args;
+  Approve and Deny call `/api/agent/approvals/resolve` and update the pending
+  list and header status. Empty and error states stay inline.
+- Header shows Dispatch identity, paused/live state, model, channels, pause
+  kill switch, Stop work, and token logout; thread meta names an active cloned
+  voice.
+- Work lists runs, jobs with cancel, and an expandable event timeline.
+- Memory, reminders, routines, and MCP servers have inline forms, pending
+  labels, delete/refresh/run/toggle/cancel actions, and inline errors.
+- MCP tools flatten to `mcp__server__tool` rows with risk badges and a search
+  filter.
+- Widths 390/768/1024/1440 stay free of horizontal overflow; controls keep
+  accessible labels and target heights; new surfaces clear 4.5:1 in both
+  themes.
+- The routine toggle uses `POST /api/agent/routines` with the existing fields
+  and flipped `enabled`, because the frozen contract has no dedicated routine
+  update endpoint; the mock upserts by name.

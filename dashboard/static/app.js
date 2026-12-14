@@ -1046,6 +1046,8 @@ function syncUrl(push = true) {
   } else if (state.view === "personas") {
     params.set("view", "personas");
     if (state.personaKey) params.set("persona", state.personaKey);
+  } else if (state.view === "agent") {
+    params.set("view", "agent");
   } else {
     if (state.lane) params.set("lane", state.lane);
     if (state.kind) params.set("kind", state.kind);
@@ -1093,6 +1095,9 @@ async function openConversation(threadId, start, at, push = true) {
   $("#board").hidden = true;
   $("#lane-settings").hidden = true;
   $("#persona-settings").hidden = true;
+  $("#agent-view").hidden = true;
+  document.body.classList.remove("agent-open");
+  leaveAgentView();
   $("#viewbar").hidden = true;
   $("#conversation").hidden = false;
   document.body.classList.add("thread-open");
@@ -1228,6 +1233,9 @@ function closeConversation(refresh = true, push = true) {
   $("#board").hidden = state.view !== "board";
   $("#lane-settings").hidden = state.view !== "lanes";
   $("#persona-settings").hidden = state.view !== "personas";
+  $("#agent-view").hidden = state.view !== "agent";
+  document.body.classList.toggle("agent-open", state.view === "agent");
+  if (state.view === "agent") enterAgentView();
   const returnFocus = state.returnFocus;
   state.returnFocus = null;
   if (returnFocus && state.view === "board") {
@@ -1291,11 +1299,16 @@ async function load() {
     if (!state.booted) {
       const boot = new URLSearchParams(location.search);
       const view = boot.get("view");
-      state.view = ["board", "lanes", "personas"].includes(view) ? view : "board";
+      state.view = ["board", "lanes", "personas", "agent"].includes(view) ? view : "board";
       if (state.view === "lanes") {
         state.settingsLane = boot.get("lane") || null;
       } else if (state.view === "personas") {
         state.personaKey = boot.get("persona") || null;
+      } else if (state.view === "agent") {
+        state.lane = "";
+        state.kind = "";
+        state.q = "";
+        state.goalEdit = null;
       } else {
         state.lane = boot.get("lane") || "";
         state.kind = boot.get("kind") || "";
@@ -1575,9 +1588,14 @@ function renderView() {
   $("#board").hidden = state.view !== "board";
   $("#lane-settings").hidden = state.view !== "lanes";
   $("#persona-settings").hidden = state.view !== "personas";
+  $("#agent-view").hidden = state.view !== "agent";
+  const agentOn = state.view === "agent";
+  document.body.classList.toggle("agent-open", agentOn);
   document.querySelectorAll(".viewtab").forEach((tab) => {
     tab.setAttribute("aria-pressed", String(tab.dataset.view === state.view));
   });
+  if (agentOn) enterAgentView();
+  else leaveAgentView();
 }
 
 function switchView(view) {
@@ -3284,7 +3302,7 @@ window.addEventListener("popstate", () => {
   const view = params.get("view");
   const restoreScroll = state.returnScroll;
   if (!thread) state.returnScroll = null;
-  state.view = ["board", "lanes", "personas"].includes(view) ? view : "board";
+  state.view = ["board", "lanes", "personas", "agent"].includes(view) ? view : "board";
   state.goalEdit = null;
   state.goalDrafts = {};
   state.goalsKey = null;
@@ -3294,6 +3312,10 @@ window.addEventListener("popstate", () => {
     state.lane = "";
   } else if (state.view === "personas") {
     state.personaKey = params.get("persona") || null;
+  } else if (state.view === "agent") {
+    state.lane = "";
+    state.kind = "";
+    state.q = "";
   } else {
     state.lane = lane;
     state.kind = params.get("kind") || "";
@@ -3323,6 +3345,8 @@ window.addEventListener("popstate", () => {
       renderPersonaDetail(true);
       renderVoice();
     }
+  } else if (state.view === "agent") {
+    renderLanes();
   } else {
     renderLanes();
   }
@@ -3335,7 +3359,1886 @@ window.addEventListener("popstate", () => {
 });
 
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") load();
+  if (document.visibilityState !== "visible") return;
+  load();
+  if (state.view === "agent" && agentState.authed) refreshAgent();
+});
+
+/* ---------------------------------------------------------------------------
+ * Agent view
+ * ------------------------------------------------------------------------- */
+
+const AGENT_TOKEN_KEY = "dispatch-agent-token";
+const AGENT_CONVERSATION = "webchat:main";
+const AGENT_SECTIONS = [
+  "status",
+  "messages",
+  "approvals",
+  "runs",
+  "jobs",
+  "events",
+  "memory",
+  "reminders",
+  "routines",
+  "mcp",
+];
+
+const agentState = {
+  active: false,
+  token: "",
+  authed: false,
+  authError: "",
+  authStatus: "",
+  status: null,
+  messages: [],
+  lastMessageId: 0,
+  approvals: [],
+  approvalErrors: {},
+  runs: [],
+  jobs: [],
+  events: [],
+  memory: [],
+  reminders: [],
+  routines: [],
+  mcp: [],
+  errors: {},
+  loading: {},
+  loaded: {},
+  signatures: {},
+  busy: {},
+  sending: false,
+  toolQuery: "",
+  workError: "",
+  mcpError: "",
+  chatError: "",
+  forceScroll: false,
+  lastSync: 0,
+  pollTimer: null,
+};
+
+function readStoredAgentToken() {
+  try {
+    return localStorage.getItem(AGENT_TOKEN_KEY) || "";
+  } catch (error) {
+    return "";
+  }
+}
+
+function storeAgentToken(token) {
+  try {
+    localStorage.setItem(AGENT_TOKEN_KEY, token);
+  } catch (error) {
+    // storage may be unavailable; the token still works for this page
+  }
+}
+
+function clearStoredAgentToken() {
+  try {
+    localStorage.removeItem(AGENT_TOKEN_KEY);
+  } catch (error) {
+    // ignore storage errors
+  }
+}
+
+function resetAgentData() {
+  agentState.status = null;
+  agentState.messages = [];
+  agentState.lastMessageId = 0;
+  agentState.approvals = [];
+  agentState.approvalErrors = {};
+  agentState.runs = [];
+  agentState.jobs = [];
+  agentState.events = [];
+  agentState.memory = [];
+  agentState.reminders = [];
+  agentState.routines = [];
+  agentState.mcp = [];
+  agentState.errors = {};
+  agentState.loading = {};
+  agentState.loaded = {};
+  agentState.signatures = {};
+  agentState.busy = {};
+  agentState.sending = false;
+  agentState.toolQuery = "";
+  agentState.workError = "";
+  agentState.mcpError = "";
+  agentState.chatError = "";
+  agentState.forceScroll = false;
+  agentState.lastSync = 0;
+}
+
+function agentHumanError(error) {
+  const message = error && error.message ? String(error.message) : "Request failed.";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(message)) {
+    return "Couldn't reach the agent. Check that it is running.";
+  }
+  return message;
+}
+
+function agentDisplayName() {
+  const status = agentState.status;
+  if (status && status.name) return status.name;
+  if (status && status.identity && status.identity.name) return status.identity.name;
+  return "Dispatch";
+}
+
+function agentUntil(iso) {
+  if (!iso) return "";
+  const target = new Date(iso).getTime();
+  if (!Number.isFinite(target)) return "";
+  const seconds = Math.round((target - Date.now()) / 1000);
+  if (seconds <= 0) return "expired";
+  if (seconds < 60) return `in ${seconds}s`;
+  if (seconds < 3600) return `in ${Math.floor(seconds / 60)}m`;
+  if (seconds < 86400) return `in ${Math.floor(seconds / 3600)}h`;
+  return `in ${Math.floor(seconds / 86400)}d`;
+}
+
+function agentExpiryText(iso) {
+  if (!iso) return "";
+  const target = new Date(iso).getTime();
+  if (!Number.isFinite(target)) return "";
+  if (target <= Date.now()) return "expired";
+  return `expires ${agentUntil(iso)}`;
+}
+
+function agentDateTime(iso) {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+function agentStatusKey(status) {
+  const raw = String(status || "").toLowerCase().trim().replace(/[^a-z_]+/g, "_");
+  const map = {
+    ok: "ok",
+    healthy: "ok",
+    live: "live",
+    running: "running",
+    queued: "queued",
+    waiting: "waiting_approval",
+    waiting_approval: "waiting_approval",
+    done: "done",
+    completed: "done",
+    success: "done",
+    failed: "failed",
+    error: "error",
+    cancelled: "cancelled",
+    canceled: "cancelled",
+    pending: "pending",
+    offline: "offline",
+  };
+  return map[raw] || "idle";
+}
+
+function agentRiskKey(risk) {
+  const raw = String(risk || "unknown").toLowerCase().trim().replace(/[^a-z0-9_-]+/g, "");
+  if (raw === "high" || raw === "critical" || raw === "medium" || raw === "low") {
+    return `risk-${raw}`;
+  }
+  return "idle";
+}
+
+function agentTruncate(value, max = 90) {
+  const text = String(value == null ? "" : value);
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+function linkifyAgentText(value) {
+  const raw = String(value == null ? "" : value);
+  const pattern = /https?:\/\/[^\s<>"']+/g;
+  let out = "";
+  let last = 0;
+  for (const match of raw.matchAll(pattern)) {
+    out += esc(raw.slice(last, match.index));
+    const url = match[0];
+    out += `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`;
+    last = match.index + url.length;
+  }
+  out += esc(raw.slice(last));
+  return out;
+}
+
+async function agentApi(path, options = {}) {
+  if (!agentState.token) {
+    const error = new Error("Paste the agent token to continue.");
+    error.status = 401;
+    handleAgentUnauthorized();
+    throw error;
+  }
+  const headers = Object.assign({}, options.headers || {}, {
+    Authorization: `Bearer ${agentState.token}`,
+  });
+  let response;
+  try {
+    response = await fetch(path, Object.assign({}, options, { headers }));
+  } catch (networkError) {
+    throw new Error("Couldn't reach the agent. Check that it is running.");
+  }
+  let body = null;
+  try {
+    body = await response.json();
+  } catch (parseError) {
+    body = null;
+  }
+  if (response.status === 401) {
+    handleAgentUnauthorized();
+    const error = new Error("Agent token rejected.");
+    error.status = 401;
+    throw error;
+  }
+  if (!response.ok) {
+    const error = new Error((body && body.error) || `request failed (${response.status})`);
+    error.status = response.status;
+    error.body = body;
+    throw error;
+  }
+  return body || {};
+}
+
+function clearAgentTransientDom() {
+  setAgentActionStatus("");
+  for (const selector of [
+    "#agent-head-error",
+    "#agent-chat-error",
+    "#agent-work-error",
+    "#agent-mcp-error",
+    "#agent-memory-error",
+    "#agent-reminder-error",
+    "#agent-routine-error",
+  ]) {
+    setAgentPlainError(selector, "");
+  }
+  for (const selector of [
+    "#agent-memory-status",
+    "#agent-reminder-status",
+    "#agent-routine-status",
+    "#agent-mcp-form-status",
+  ]) {
+    setAgentFormNote(selector, "");
+  }
+}
+
+function handleAgentUnauthorized() {
+  if (!agentState.authed) return;
+  agentState.token = "";
+  agentState.authed = false;
+  clearStoredAgentToken();
+  resetAgentData();
+  stopAgentPolling();
+  clearAgentTransientDom();
+  agentState.authError = "That token didn't work. Read the current token from ~/.dispatch/agent/agent.token and try again.";
+  agentState.authStatus = "";
+  renderAgent();
+}
+
+function agentLogout() {
+  agentState.token = "";
+  agentState.authed = false;
+  clearStoredAgentToken();
+  resetAgentData();
+  stopAgentPolling();
+  clearAgentTransientDom();
+  agentState.authError = "";
+  agentState.authStatus = "Token removed from this browser.";
+  const tokenInput = $("#agent-token");
+  if (tokenInput) tokenInput.value = "";
+  const chatInput = $("#agent-input");
+  if (chatInput) chatInput.value = "";
+  renderAgent();
+  if (tokenInput) tokenInput.focus({ preventScroll: true });
+}
+
+function setAgentActionStatus(message, tone = "") {
+  const el = $("#agent-action-status");
+  if (!el) return;
+  el.textContent = message || "";
+  el.dataset.tone = tone || "";
+}
+
+function setAgentInlineError(selector, message) {
+  const el = $(selector);
+  if (!el) return;
+  el.textContent = "";
+  if (message) {
+    el.append(document.createTextNode(message));
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "quiet-link agent-retry";
+    button.dataset.agentRetry = "1";
+    button.textContent = "retry";
+    el.append(document.createTextNode(" "));
+    el.append(button);
+  }
+  el.hidden = !message;
+}
+
+function setAgentPlainError(selector, message) {
+  const el = $(selector);
+  if (!el) return;
+  el.textContent = message || "";
+  el.hidden = !message;
+}
+
+function setAgentFormNote(selector, message) {
+  const el = $(selector);
+  if (el) el.textContent = message || "";
+}
+
+function setAgentFormError(selector, message) {
+  const el = $(selector);
+  if (!el) return;
+  el.textContent = message || "";
+  el.hidden = !message;
+}
+
+function enterAgentView() {
+  if (agentState.active) return;
+  agentState.active = true;
+  if (!agentState.token && !agentState.authed) {
+    const stored = readStoredAgentToken();
+    if (stored) {
+      agentState.token = stored;
+      agentState.authed = true;
+    }
+  }
+  if (agentState.authed && agentState.token) {
+    renderAgent();
+    refreshAgent({ initial: !agentState.loaded.status });
+  } else {
+    renderAgent();
+  }
+}
+
+function leaveAgentView() {
+  agentState.active = false;
+  stopAgentPolling();
+}
+
+function stopAgentPolling() {
+  if (agentState.pollTimer) {
+    clearTimeout(agentState.pollTimer);
+    agentState.pollTimer = null;
+  }
+}
+
+function scheduleAgentPoll() {
+  stopAgentPolling();
+  if (!agentState.active || state.view !== "agent" || !agentState.authed) return;
+  agentState.pollTimer = setTimeout(async () => {
+    agentState.pollTimer = null;
+    if (!agentState.active || state.view !== "agent" || !agentState.authed) return;
+    await refreshAgent();
+  }, 4000);
+}
+
+function applyAgentSection(key, data) {
+  if (key === "status") {
+    agentState.status = data || null;
+  } else if (key === "messages") {
+    const byId = new Map(agentState.messages.map((item) => [String(item.id), item]));
+    for (const item of (data && data.items) || []) {
+      if (!item || item.id == null) continue;
+      const idKey = String(item.id);
+      byId.set(idKey, Object.assign({}, byId.get(idKey) || {}, item));
+      const numericId = Number(item.id);
+      if (Number.isFinite(numericId)) {
+        agentState.lastMessageId = Math.max(agentState.lastMessageId, numericId);
+      }
+    }
+    agentState.messages = [...byId.values()].sort((a, b) => {
+      const left = Number(a.id);
+      const right = Number(b.id);
+      if (Number.isFinite(left) && Number.isFinite(right) && left !== right) return left - right;
+      return String(a.created_at || "").localeCompare(String(b.created_at || ""));
+    });
+  } else if (key === "approvals") {
+    agentState.approvals = (data && data.items) || [];
+  } else if (key === "runs") {
+    agentState.runs = (data && data.items) || [];
+  } else if (key === "jobs") {
+    agentState.jobs = (data && data.items) || [];
+  } else if (key === "events") {
+    agentState.events = (data && data.items) || [];
+  } else if (key === "memory") {
+    agentState.memory = (data && data.items) || [];
+  } else if (key === "reminders") {
+    agentState.reminders = (data && data.items) || [];
+  } else if (key === "routines") {
+    agentState.routines = (data && data.items) || [];
+  } else if (key === "mcp") {
+    agentState.mcp = (data && data.items) || [];
+  }
+}
+
+async function refreshAgent({ initial = false } = {}) {
+  if (!agentState.authed || !agentState.token) return;
+  const token = agentState.token;
+  if (initial) {
+    agentState.errors = {};
+    agentState.loaded = {};
+    agentState.signatures = {};
+    for (const key of AGENT_SECTIONS) agentState.loading[key] = true;
+    renderAgent();
+  }
+  const after = agentState.lastMessageId || 0;
+  const requests = [
+    ["status", "/api/agent/status"],
+    [
+      "messages",
+      `/api/agent/messages?conversation_id=${encodeURIComponent(AGENT_CONVERSATION)}&after=${encodeURIComponent(after)}&limit=100`,
+    ],
+    ["approvals", "/api/agent/approvals?status=pending"],
+    ["runs", "/api/agent/runs?limit=20"],
+    ["jobs", "/api/agent/jobs?limit=30"],
+    ["events", "/api/agent/events?after=0&limit=100"],
+    ["memory", "/api/agent/memory?limit=50"],
+    ["reminders", "/api/agent/reminders"],
+    ["routines", "/api/agent/routines"],
+    ["mcp", "/api/agent/mcp"],
+  ];
+  const results = await Promise.allSettled(requests.map(([, path]) => agentApi(path)));
+  if (!agentState.authed || agentState.token !== token) return;
+  results.forEach((result, index) => {
+    const key = requests[index][0];
+    agentState.loading[key] = false;
+    if (result.status === "fulfilled") {
+      agentState.loaded[key] = true;
+      agentState.errors[key] = "";
+      try {
+        applyAgentSection(key, result.value);
+      } catch (error) {
+        agentState.loaded[key] = false;
+        agentState.errors[key] = agentHumanError(error);
+      }
+    } else {
+      const error = result.reason;
+      if (error && error.status === 401) return;
+      agentState.errors[key] = agentHumanError(error);
+    }
+  });
+  agentState.lastSync = Date.now();
+  renderAgent();
+  scheduleAgentPoll();
+}
+
+function renderAgent() {
+  const auth = $("#agent-auth");
+  const app = $("#agent-app");
+  if (!auth || !app) return;
+  const showAuth = !agentState.authed;
+  auth.hidden = !showAuth;
+  app.hidden = showAuth;
+  if (showAuth) {
+    renderAgentAuth();
+    return;
+  }
+  renderAgentHeader();
+  renderAgentApprovals();
+  renderAgentMessages();
+  renderAgentChatSync();
+  renderAgentChatStatus();
+  renderAgentComposer();
+  renderAgentWork();
+  renderAgentMemory();
+  renderAgentReminders();
+  renderAgentRoutines();
+  renderAgentMcp();
+  syncAgentMcpFields();
+}
+
+function renderAgentAuth() {
+  const errorEl = $("#agent-auth-error");
+  if (errorEl) {
+    errorEl.hidden = !agentState.authError;
+    errorEl.textContent = agentState.authError || "";
+  }
+  const statusEl = $("#agent-auth-status");
+  if (statusEl) statusEl.textContent = agentState.authStatus || "";
+  const save = $("#agent-auth-save");
+  if (save) {
+    save.disabled = false;
+    save.textContent = "Save token";
+  }
+}
+
+function renderAgentHeader() {
+  const status = agentState.status;
+  const error = agentState.errors.status || "";
+  const loading = Boolean(agentState.loading.status);
+  const nameEl = $("#agent-name");
+  if (nameEl) nameEl.textContent = agentDisplayName();
+
+  const stateEl = $("#agent-state");
+  const stateText = $("#agent-state-text");
+  let key = "loading";
+  let text = "connecting";
+  if (status) {
+    if (status.paused) {
+      key = "paused";
+      text = "paused";
+    } else {
+      key = "live";
+      text = "live";
+    }
+  } else if (error) {
+    key = "error";
+    text = "offline";
+  } else if (!loading) {
+    key = "loading";
+    text = "connecting";
+  }
+  if (stateEl) {
+    stateEl.dataset.state = key;
+    const titleBits = [];
+    if (status) {
+      titleBits.push(`model ${status.model || "unknown"}`);
+      titleBits.push(`session ${status.session || "main"}`);
+      if (status.pid != null) titleBits.push(`pid ${status.pid}`);
+    }
+    if (error) titleBits.push(`status error: ${error}`);
+    stateEl.title = titleBits.join(" · ");
+    stateEl.setAttribute("aria-label", `Agent ${text}${titleBits.length ? `: ${titleBits.join(", ")}` : ""}`);
+  }
+  if (stateText) stateText.textContent = text;
+  setAgentInlineError("#agent-head-error", error ? `Couldn't load agent status: ${error}` : "");
+
+  const sub = $("#agent-sub");
+  if (sub) {
+    if (status) {
+      sub.textContent = `${status.model || "model unknown"} · session ${status.session || "main"}${status.version ? ` · v${status.version}` : ""}`;
+    } else {
+      sub.textContent = loading ? "Loading status…" : "Agent console";
+    }
+  }
+
+  const meta = $("#agent-meta");
+  if (meta) {
+    if (status) {
+      const channels = status.channels && typeof status.channels === "object" ? status.channels : {};
+      const channelBits = Object.entries(channels).map(([channelName, info]) => {
+        const on = Boolean(info && info.enabled);
+        return `<span class="agent-channel" data-on="${on}">${esc(channelName)} ${on ? "on" : "off"}</span>`;
+      });
+      if (!channelBits.length) {
+        channelBits.push('<span class="agent-channel" data-on="false">no channels</span>');
+      }
+      const extra = [];
+      if (status.pid != null) extra.push(`pid ${status.pid}`);
+      if (status.last_message_at) extra.push(`last message ${ago(status.last_message_at)}`);
+      else extra.push("no messages yet");
+      meta.innerHTML = `${channelBits.join(" ")} <span>${esc(extra.join(" · "))}</span>`;
+    } else {
+      meta.textContent = error ? "Agent status unavailable." : "Connecting to the agent…";
+    }
+  }
+
+  const pauseBtn = $("#agent-pause");
+  if (pauseBtn) {
+    const paused = Boolean(status && status.paused);
+    const busy = agentState.busy.pause;
+    pauseBtn.setAttribute("aria-pressed", String(paused));
+    pauseBtn.disabled = !status || Boolean(busy);
+    pauseBtn.textContent = busy
+      ? busy === "pause" ? "pausing…" : "resuming…"
+      : paused ? "resume agent" : "pause agent";
+  }
+  const stopBtn = $("#agent-stop");
+  if (stopBtn) {
+    const busy = Boolean(agentState.busy.stop);
+    stopBtn.disabled = busy;
+    stopBtn.textContent = busy ? "stopping…" : "Stop work";
+  }
+}
+
+function approvalCardMarkup(item) {
+  const id = String(item.id == null ? "" : item.id);
+  const busy = agentState.busy[`approval:${id}`] || "";
+  const itemError = agentState.approvalErrors[id] || "";
+  const expiresAt = item.expires_at || "";
+  const expired = Boolean(expiresAt) && new Date(expiresAt).getTime() <= Date.now();
+  let argsText = "{}";
+  try {
+    argsText = JSON.stringify(item.args == null ? {} : item.args, null, 2);
+  } catch (error) {
+    argsText = String(item.args || "");
+  }
+  const metaBits = [];
+  if (item.run_id != null) metaBits.push(`run #${item.run_id}`);
+  if (item.job_id != null) metaBits.push(`job #${item.job_id}`);
+  if (item.created_at) metaBits.push(`asked ${ago(item.created_at)}`);
+  return `<article class="approval-card" data-approval-id="${esc(id)}" data-risk="${esc(item.risk || "")}">
+    <div class="approval-head">
+      <div class="approval-title">
+        <span class="approval-tool">${esc(item.tool || "tool")}</span>
+        <span class="agent-chip" data-state="${esc(agentRiskKey(item.risk))}">${esc(item.risk || "unknown")} risk</span>
+        <span class="approval-code">${esc(item.code || id)}</span>
+      </div>
+      <span class="approval-expiry" data-expires="${esc(expiresAt)}" data-expired="${expired}">${esc(agentExpiryText(expiresAt))}</span>
+    </div>
+    ${metaBits.length ? `<p class="approval-meta">${esc(metaBits.join(" · "))}</p>` : ""}
+    <p class="approval-summary">${esc(item.summary || "No summary given.")}</p>
+    <details class="approval-args">
+      <summary>Arguments</summary>
+      <pre>${esc(argsText)}</pre>
+    </details>
+    <div class="approval-actions">
+      <button class="button approval-approve" type="button" data-approval-id="${esc(id)}" data-decision="approve"${busy ? " disabled" : ""}>${busy === "approve" ? "Approving…" : "Approve"}</button>
+      <button class="button approval-deny" type="button" data-approval-id="${esc(id)}" data-decision="deny"${busy ? " disabled" : ""}>${busy === "deny" ? "Denying…" : "Deny"}</button>
+      <span class="approval-note" role="status">${busy ? (busy === "approve" ? "Sending approval…" : "Sending denial…") : ""}</span>
+    </div>
+    ${itemError ? `<p class="agent-inline-error" role="alert">${esc(itemError)}</p>` : ""}
+  </article>`;
+}
+
+function updateApprovalExpiries() {
+  document.querySelectorAll("#agent-approvals .approval-expiry").forEach((node) => {
+    const expires = node.dataset.expires || "";
+    node.textContent = agentExpiryText(expires);
+    node.dataset.expired = String(Boolean(expires) && new Date(expires).getTime() <= Date.now());
+  });
+}
+
+function renderAgentApprovals() {
+  const list = $("#agent-approvals");
+  if (!list) return;
+  const items = agentState.approvals || [];
+  const busyBits = items.map((item) => agentState.busy[`approval:${item.id}`] || "");
+  const errorBits = items.map((item) => agentState.approvalErrors[item.id] || "");
+  const signature = JSON.stringify([
+    items,
+    busyBits,
+    errorBits,
+    agentState.errors.approvals || "",
+    Boolean(agentState.loading.approvals),
+    Boolean(agentState.loaded.approvals),
+  ]);
+  if (signature === agentState.signatures.approvals) {
+    updateApprovalExpiries();
+    return;
+  }
+  agentState.signatures.approvals = signature;
+  const panel = $("#agent-approvals-panel");
+  if (panel) panel.dataset.hasPending = String(items.length > 0);
+  const countEl = $("#agent-approvals-count");
+  if (countEl) {
+    if (agentState.loaded.approvals) countEl.textContent = items.length ? String(items.length) : "";
+    else {
+      const pending = agentState.status && agentState.status.counts && agentState.status.counts.approvals_pending;
+      countEl.textContent = pending ? String(pending) : "";
+    }
+  }
+  let html = "";
+  if (agentState.loading.approvals && !agentState.loaded.approvals) {
+    html += '<p class="agent-state">Loading approvals…</p>';
+  }
+  if (agentState.errors.approvals) {
+    html += `<p class="agent-inline-error" role="alert">Couldn't load approvals: ${esc(agentState.errors.approvals)} <button class="quiet-link agent-retry" type="button" data-agent-retry="1">retry</button></p>`;
+  }
+  if (items.length) {
+    html += items.map(approvalCardMarkup).join("");
+  } else if (agentState.loaded.approvals && !agentState.errors.approvals) {
+    html += '<p class="agent-empty">No approvals waiting. Dispatch asks here before it runs anything that needs a yes.</p>';
+  } else if (!agentState.loading.approvals && !agentState.errors.approvals) {
+    html = '<p class="agent-state">Loading approvals…</p>';
+  }
+  list.innerHTML = html;
+  updateApprovalExpiries();
+}
+
+function agentMessageMarkup(msg) {
+  const role = msg.role === "owner" ? "owner" : "agent";
+  const author = role === "owner" ? "you" : agentDisplayName();
+  const createdAt = msg.created_at || "";
+  const runBit = msg.run_id != null ? `<span class="agent-msg-run">run #${esc(msg.run_id)}</span>` : "";
+  return `<article class="agent-msg" data-role="${role}" data-message-id="${esc(msg.id)}">
+    <div class="agent-msg-head">
+      <span class="agent-msg-author">${esc(author)}</span>
+      <time datetime="${esc(createdAt)}" title="${esc(agentDateTime(createdAt))}">${esc(clock(createdAt))}</time>
+    </div>
+    <div class="agent-bubble">${linkifyAgentText(msg.text || "")}</div>
+    ${runBit}
+  </article>`;
+}
+
+function renderAgentMessages() {
+  const body = $("#agent-messages");
+  if (!body) return;
+  const messages = agentState.messages || [];
+  const signature = JSON.stringify([
+    messages.map((item) => [item.id, item.role, item.text, item.created_at, item.run_id]),
+    agentState.errors.messages || "",
+    Boolean(agentState.loading.messages),
+    Boolean(agentState.loaded.messages),
+  ]);
+  if (signature === agentState.signatures.messages) return;
+  const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 90;
+  const previousTop = body.scrollTop;
+  agentState.signatures.messages = signature;
+
+  let html = "";
+  if (agentState.loading.messages && !agentState.loaded.messages) {
+    html += '<p class="agent-state">Loading messages…</p>';
+  }
+  if (agentState.errors.messages) {
+    html += `<p class="agent-inline-error" role="alert">Couldn't load messages: ${esc(agentState.errors.messages)} <button class="quiet-link agent-retry" type="button" data-agent-retry="1">retry</button></p>`;
+  }
+  if (messages.length) {
+    let currentDay = null;
+    for (const msg of messages) {
+      const day = dayKey(msg.created_at);
+      if (day !== currentDay) {
+        html += `<p class="agent-day"><span>${esc(dayLabel(msg.created_at))}</span></p>`;
+        currentDay = day;
+      }
+      html += agentMessageMarkup(msg);
+    }
+  } else if (agentState.loaded.messages && !agentState.errors.messages) {
+    html += '<p class="agent-empty">No messages yet. Ask Dispatch for a status check or send a task.</p>';
+  } else if (!agentState.loading.messages && !agentState.errors.messages) {
+    html = '<p class="agent-state">Loading messages…</p>';
+  }
+  body.innerHTML = html;
+  if (agentState.forceScroll || nearBottom) {
+    body.scrollTop = body.scrollHeight;
+    agentState.forceScroll = false;
+  } else {
+    body.scrollTop = previousTop;
+  }
+}
+
+function renderAgentChatSync() {
+  const el = $("#agent-chat-sync");
+  if (!el) return;
+  if (agentState.errors.messages) el.textContent = "sync error";
+  else if (agentState.lastSync) el.textContent = `synced ${ago(new Date(agentState.lastSync).toISOString())}`;
+  else el.textContent = "";
+}
+
+function renderAgentChatStatus() {
+  const el = $("#agent-typing");
+  if (!el) return;
+  let text = "";
+  if (agentState.authed) {
+    if (agentState.sending) {
+      text = "sending…";
+    } else {
+      const runs = agentState.runs || [];
+      const active = runs.find((run) => {
+        const status = String(run.status || "").toLowerCase();
+        return status === "running" || status === "queued" || status === "waiting_approval";
+      });
+      if (active) {
+        const status = String(active.status || "").toLowerCase();
+        if (status === "waiting_approval") text = `waiting for approval · run #${active.id}`;
+        else if (status === "queued") text = `queued · run #${active.id}`;
+        else text = `${agentDisplayName()} is working · run #${active.id}`;
+      }
+    }
+  }
+  el.textContent = text;
+  el.hidden = !text;
+}
+
+function renderAgentComposer() {
+  const send = $("#agent-send");
+  if (!send) return;
+  send.disabled = agentState.sending;
+  send.textContent = agentState.sending ? "Sending…" : "Send";
+}
+
+function agentStatusChip(status) {
+  const label = status || "unknown";
+  return `<span class="agent-chip" data-state="${esc(agentStatusKey(status))}">${esc(label)}</span>`;
+}
+
+function agentInlineLoaderError(message) {
+  return `<p class="agent-inline-error" role="alert">${esc(message)} <button class="quiet-link agent-retry" type="button" data-agent-retry="1">retry</button></p>`;
+}
+
+function renderAgentWork() {
+  const runs = agentState.runs || [];
+  const jobs = agentState.jobs || [];
+  const events = agentState.events || [];
+  const workSummary = $("#agent-work-summary");
+  if (workSummary) {
+    const counts = agentState.status && agentState.status.counts;
+    const activeRuns = counts && counts.runs_active != null
+      ? Number(counts.runs_active)
+      : runs.filter((run) => ["running", "queued"].includes(String(run.status || "").toLowerCase())).length;
+    const activeJobs = counts && counts.jobs_active != null
+      ? Number(counts.jobs_active)
+      : jobs.filter((job) => ["running", "queued"].includes(String(job.status || "").toLowerCase())).length;
+    workSummary.textContent = `${activeRuns} active run${activeRuns === 1 ? "" : "s"} · ${activeJobs} active job${activeJobs === 1 ? "" : "s"}`;
+  }
+  setAgentPlainError("#agent-work-error", agentState.workError);
+
+  const runsEl = $("#agent-runs");
+  const runsSig = JSON.stringify([
+    runs,
+    agentState.errors.runs || "",
+    Boolean(agentState.loading.runs),
+    Boolean(agentState.loaded.runs),
+  ]);
+  if (runsEl && runsSig !== agentState.signatures.runs) {
+    agentState.signatures.runs = runsSig;
+    let html = "";
+    if (agentState.loading.runs && !agentState.loaded.runs) html += '<p class="agent-state">Loading runs…</p>';
+    if (agentState.errors.runs) html += agentInlineLoaderError(`Couldn't load runs: ${agentState.errors.runs}`);
+    if (runs.length) {
+      html += runs.map((run) => {
+        const prompt = agentTruncate(run.prompt || "No prompt recorded.", 140);
+        const bits = [];
+        if (run.created_at) bits.push(`created ${ago(run.created_at)}`);
+        if (run.finished_at) bits.push(`finished ${ago(run.finished_at)}`);
+        return `<article class="agent-row" data-run-id="${esc(run.id)}">
+          <div class="agent-row-head">
+            <span class="agent-row-id">#${esc(run.id)}</span>
+            ${agentStatusChip(run.status)}
+          </div>
+          <p class="agent-row-text">${esc(prompt)}</p>
+          <p class="agent-row-meta">${esc(bits.join(" · "))}</p>
+          ${run.error ? `<p class="agent-row-error">${esc(run.error)}</p>` : ""}
+        </article>`;
+      }).join("");
+    } else if (agentState.loaded.runs && !agentState.errors.runs) {
+      html += '<p class="agent-empty">No runs yet.</p>';
+    } else if (!agentState.loading.runs && !agentState.errors.runs) {
+      html = '<p class="agent-state">Loading runs…</p>';
+    }
+    runsEl.innerHTML = html;
+  }
+  const runsCount = $("#agent-runs-count");
+  if (runsCount) runsCount.textContent = runs.length ? String(runs.length) : "";
+
+  const jobsEl = $("#agent-jobs");
+  const jobBusy = jobs.map((job) => agentState.busy[`job:${job.id}`] || "");
+  const jobsSig = JSON.stringify([
+    jobs,
+    jobBusy,
+    agentState.errors.jobs || "",
+    Boolean(agentState.loading.jobs),
+    Boolean(agentState.loaded.jobs),
+  ]);
+  if (jobsEl && jobsSig !== agentState.signatures.jobs) {
+    agentState.signatures.jobs = jobsSig;
+    let html = "";
+    if (agentState.loading.jobs && !agentState.loaded.jobs) html += '<p class="agent-state">Loading jobs…</p>';
+    if (agentState.errors.jobs) html += agentInlineLoaderError(`Couldn't load jobs: ${agentState.errors.jobs}`);
+    if (jobs.length) {
+      html += jobs.map((job) => {
+        const status = String(job.status || "").toLowerCase();
+        const cancellable = status === "queued" || status === "running";
+        const busy = agentState.busy[`job:${job.id}`];
+        const inputText = job.input && typeof job.input === "object"
+          ? agentTruncate(Object.entries(job.input).map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`).join(" · "), 130)
+          : "";
+        return `<article class="agent-row" data-job-id="${esc(job.id)}">
+          <div class="agent-row-head">
+            <span class="agent-row-id">#${esc(job.id)}</span>
+            <span class="agent-kind">${esc(job.kind || "job")}</span>
+            ${agentStatusChip(job.status)}
+          </div>
+          ${inputText ? `<p class="agent-row-text">${esc(inputText)}</p>` : ""}
+          ${job.error ? `<p class="agent-row-error">${esc(job.error)}</p>` : ""}
+          <div class="agent-row-actions">
+            <span class="agent-row-meta">updated ${esc(ago(job.updated_at || job.created_at))}</span>
+            ${cancellable ? `<button class="quiet-link" type="button" data-job-cancel="${esc(job.id)}"${busy ? " disabled" : ""}>${busy ? "cancelling…" : "cancel"}</button>` : ""}
+          </div>
+        </article>`;
+      }).join("");
+    } else if (agentState.loaded.jobs && !agentState.errors.jobs) {
+      html += '<p class="agent-empty">No jobs yet.</p>';
+    } else if (!agentState.loading.jobs && !agentState.errors.jobs) {
+      html = '<p class="agent-state">Loading jobs…</p>';
+    }
+    jobsEl.innerHTML = html;
+  }
+  const jobsCount = $("#agent-jobs-count");
+  if (jobsCount) jobsCount.textContent = jobs.length ? String(jobs.length) : "";
+
+  const eventsEl = $("#agent-events");
+  const eventsCount = $("#agent-events-count");
+  if (eventsCount) eventsCount.textContent = events.length ? String(events.length) : "";
+  const eventsSig = JSON.stringify([
+    events,
+    agentState.errors.events || "",
+    Boolean(agentState.loading.events),
+    Boolean(agentState.loaded.events),
+  ]);
+  if (eventsEl && eventsSig !== agentState.signatures.events) {
+    agentState.signatures.events = eventsSig;
+    let html = "";
+    if (agentState.loading.events && !agentState.loaded.events) html += '<p class="agent-state">Loading events…</p>';
+    if (agentState.errors.events) html += agentInlineLoaderError(`Couldn't load events: ${agentState.errors.events}`);
+    const ordered = events.slice(-30).reverse();
+    if (ordered.length) {
+      html += ordered.map((event) => {
+        const meta = [];
+        if (event.run_id != null) meta.push(`run #${event.run_id}`);
+        if (event.job_id != null) meta.push(`job #${event.job_id}`);
+        return `<div class="agent-event">
+          <time datetime="${esc(event.created_at || "")}" title="${esc(agentDateTime(event.created_at))}">${esc(clock(event.created_at))}</time>
+          <div class="agent-event-body">
+            <span class="agent-event-kind">${esc(event.kind || "event")}</span>
+            <span class="agent-event-text">${esc(event.text || "")}</span>
+            ${meta.length ? `<div class="agent-event-meta">${esc(meta.join(" · "))}</div>` : ""}
+          </div>
+        </div>`;
+      }).join("");
+    } else if (agentState.loaded.events && !agentState.errors.events) {
+      html += '<p class="agent-empty">No events yet.</p>';
+    } else if (!agentState.loading.events && !agentState.errors.events) {
+      html = '<p class="agent-state">Loading events…</p>';
+    }
+    eventsEl.innerHTML = html;
+  }
+}
+
+function renderAgentMemory() {
+  const list = $("#agent-memory-list");
+  if (!list) return;
+  const items = agentState.memory || [];
+  const busyBits = items.map((item) => agentState.busy[`memory:${item.id}`] || "");
+  const signature = JSON.stringify([
+    items,
+    busyBits,
+    agentState.errors.memory || "",
+    Boolean(agentState.loading.memory),
+    Boolean(agentState.loaded.memory),
+  ]);
+  const countEl = $("#agent-memory-count");
+  if (countEl) countEl.textContent = items.length ? String(items.length) : "";
+  if (signature === agentState.signatures.memory) return;
+  agentState.signatures.memory = signature;
+  let html = "";
+  if (agentState.loading.memory && !agentState.loaded.memory) html += '<p class="agent-state">Loading memories…</p>';
+  if (agentState.errors.memory) html += agentInlineLoaderError(`Couldn't load memories: ${agentState.errors.memory}`);
+  if (items.length) {
+    html += items.map((item) => {
+      const busy = agentState.busy[`memory:${item.id}`];
+      const meta = [item.scope || "general"];
+      if (item.source) meta.push(item.source);
+      meta.push(ago(item.updated_at || item.created_at));
+      return `<article class="agent-row agent-row-split" data-memory-id="${esc(item.id)}">
+        <div class="agent-row-body">
+          <p class="agent-row-text">${esc(item.content)}</p>
+          <p class="agent-row-meta">${esc(meta.join(" · "))}</p>
+        </div>
+        <button class="quiet-link danger" type="button" data-memory-delete="${esc(item.id)}" aria-label="Delete memory: ${esc(agentTruncate(item.content, 56))}"${busy ? " disabled" : ""}>${busy ? "deleting…" : "delete"}</button>
+      </article>`;
+    }).join("");
+  } else if (agentState.loaded.memory && !agentState.errors.memory) {
+    html += '<p class="agent-empty">No memories yet. Add one below.</p>';
+  } else if (!agentState.loading.memory && !agentState.errors.memory) {
+    html = '<p class="agent-state">Loading memories…</p>';
+  }
+  list.innerHTML = html;
+}
+
+function renderAgentReminders() {
+  const list = $("#agent-reminders-list");
+  if (!list) return;
+  const items = agentState.reminders || [];
+  const busyBits = items.map((item) => agentState.busy[`reminder:${item.id}`] || "");
+  const signature = JSON.stringify([
+    items,
+    busyBits,
+    agentState.errors.reminders || "",
+    Boolean(agentState.loading.reminders),
+    Boolean(agentState.loaded.reminders),
+  ]);
+  const countEl = $("#agent-reminders-count");
+  if (countEl) countEl.textContent = items.length ? String(items.length) : "";
+  if (signature === agentState.signatures.reminders) return;
+  agentState.signatures.reminders = signature;
+  let html = "";
+  if (agentState.loading.reminders && !agentState.loaded.reminders) html += '<p class="agent-state">Loading reminders…</p>';
+  if (agentState.errors.reminders) html += agentInlineLoaderError(`Couldn't load reminders: ${agentState.errors.reminders}`);
+  if (items.length) {
+    html += items.map((item) => {
+      const busy = agentState.busy[`reminder:${item.id}`];
+      const pending = String(item.status || "").toLowerCase() === "pending";
+      const dueText = item.due_at
+        ? `due ${agentDateTime(item.due_at)}${pending ? ` (${agentUntil(item.due_at)})` : ""}`
+        : "no due time";
+      return `<article class="agent-row agent-row-split" data-reminder-id="${esc(item.id)}">
+        <div class="agent-row-body">
+          <p class="agent-row-text">${esc(item.text)}</p>
+          <p class="agent-row-meta">${esc(dueText)}</p>
+          <div class="agent-row-head agent-row-head-tight">${agentStatusChip(item.status)}</div>
+        </div>
+        ${pending ? `<button class="quiet-link" type="button" data-reminder-cancel="${esc(item.id)}" aria-label="Cancel reminder: ${esc(agentTruncate(item.text, 56))}"${busy ? " disabled" : ""}>${busy ? "cancelling…" : "cancel"}</button>` : ""}
+      </article>`;
+    }).join("");
+  } else if (agentState.loaded.reminders && !agentState.errors.reminders) {
+    html += '<p class="agent-empty">No reminders yet. Set one below.</p>';
+  } else if (!agentState.loading.reminders && !agentState.errors.reminders) {
+    html = '<p class="agent-state">Loading reminders…</p>';
+  }
+  list.innerHTML = html;
+}
+
+function renderAgentRoutines() {
+  const list = $("#agent-routines-list");
+  if (!list) return;
+  const items = agentState.routines || [];
+  const busyBits = items.map((item) => [
+    agentState.busy[`routine-toggle:${item.id}`] || "",
+    agentState.busy[`routine-run:${item.id}`] || "",
+    agentState.busy[`routine-delete:${item.id}`] || "",
+  ].join("|"));
+  const signature = JSON.stringify([
+    items,
+    busyBits,
+    agentState.errors.routines || "",
+    Boolean(agentState.loading.routines),
+    Boolean(agentState.loaded.routines),
+  ]);
+  const countEl = $("#agent-routines-count");
+  if (countEl) countEl.textContent = items.length ? String(items.length) : "";
+  if (signature === agentState.signatures.routines) return;
+  agentState.signatures.routines = signature;
+  let html = "";
+  if (agentState.loading.routines && !agentState.loaded.routines) html += '<p class="agent-state">Loading routines…</p>';
+  if (agentState.errors.routines) html += agentInlineLoaderError(`Couldn't load routines: ${agentState.errors.routines}`);
+  if (items.length) {
+    html += items.map((item) => {
+      const toggling = agentState.busy[`routine-toggle:${item.id}`];
+      const running = agentState.busy[`routine-run:${item.id}`];
+      const deleting = agentState.busy[`routine-delete:${item.id}`];
+      const enabled = Boolean(item.enabled);
+      const meta = [];
+      if (item.next_run_at) meta.push(`next ${agentDateTime(item.next_run_at)}`);
+      else meta.push("no next run");
+      if (item.last_run_at) meta.push(`last run ${ago(item.last_run_at)}`);
+      return `<article class="agent-row" data-routine-id="${esc(item.id)}">
+        <div class="agent-row-head agent-row-head-split">
+          <div class="agent-row-head">
+            <span class="agent-row-title">${esc(item.name)}</span>
+            <span class="agent-schedule">${esc(item.schedule || "")}</span>
+          </div>
+          <button class="lane-switch agent-switch" type="button" role="switch" aria-checked="${enabled}" aria-label="Toggle routine ${esc(item.name)}" data-routine-toggle="${esc(item.id)}"${toggling ? " disabled" : ""}>${toggling ? "saving…" : enabled ? "on" : "off"}</button>
+        </div>
+        <p class="agent-row-text">${esc(agentTruncate(item.prompt || "", 200))}</p>
+        <p class="agent-row-meta">${esc(meta.join(" · "))}</p>
+        <div class="agent-row-actions">
+          <button class="quiet-link" type="button" data-routine-run="${esc(item.id)}"${running ? " disabled" : ""}>${running ? "starting…" : "run now"}</button>
+          <button class="quiet-link danger" type="button" data-routine-delete="${esc(item.id)}"${deleting ? " disabled" : ""}>${deleting ? "deleting…" : "delete"}</button>
+        </div>
+      </article>`;
+    }).join("");
+  } else if (agentState.loaded.routines && !agentState.errors.routines) {
+    html += '<p class="agent-empty">No routines yet. Add one below.</p>';
+  } else if (!agentState.loading.routines && !agentState.errors.routines) {
+    html = '<p class="agent-state">Loading routines…</p>';
+  }
+  list.innerHTML = html;
+}
+
+function agentMcpTools() {
+  const tools = [];
+  for (const server of agentState.mcp || []) {
+    for (const tool of server.tools || []) {
+      tools.push({
+        server: server.name || "",
+        name: tool.name || "",
+        description: tool.description || "",
+        risk: tool.risk || "",
+        enabled: tool.enabled !== false,
+        serverStatus: server.status || "",
+      });
+    }
+  }
+  return tools;
+}
+
+function renderAgentTools() {
+  const list = $("#agent-tools-list");
+  if (!list) return;
+  const all = agentMcpTools();
+  const query = String(agentState.toolQuery || "").trim().toLowerCase();
+  const filtered = query
+    ? all.filter((tool) => `${tool.server} ${tool.name} ${tool.description}`.toLowerCase().includes(query))
+    : all;
+  const countEl = $("#agent-tools-count");
+  if (countEl) countEl.textContent = all.length ? `${filtered.length}${query ? ` of ${all.length}` : ""}` : "";
+  const signature = JSON.stringify([
+    all,
+    query,
+    agentState.errors.mcp || "",
+    Boolean(agentState.loading.mcp),
+    Boolean(agentState.loaded.mcp),
+  ]);
+  if (signature === agentState.signatures.tools) return;
+  agentState.signatures.tools = signature;
+  let html = "";
+  if (agentState.loading.mcp && !agentState.loaded.mcp) html += '<p class="agent-state">Loading tools…</p>';
+  if (agentState.errors.mcp) html += agentInlineLoaderError(`Couldn't load tools: ${agentState.errors.mcp}`);
+  if (filtered.length) {
+    html += filtered.map((tool) => {
+      const fullName = `mcp__${tool.server}__${tool.name}`;
+      return `<article class="agent-tool-row" data-tool-server="${esc(tool.server)}" data-tool-name="${esc(tool.name)}">
+        <div class="agent-tool-head">
+          <code class="agent-tool-name">${esc(fullName)}</code>
+          <span class="agent-chip" data-state="${esc(agentRiskKey(tool.risk))}">${esc(tool.risk || "unknown")} risk</span>
+          ${tool.enabled ? "" : '<span class="agent-chip">off</span>'}
+        </div>
+        <p class="agent-tool-desc">${esc(tool.description || "No description.")}</p>
+      </article>`;
+    }).join("");
+  } else if (all.length && query) {
+    html += '<p class="agent-empty">No tools match this search.</p>';
+  } else if (agentState.loaded.mcp && !agentState.errors.mcp) {
+    html += '<p class="agent-empty">No tools discovered yet.</p>';
+  } else if (!agentState.loading.mcp && !agentState.errors.mcp) {
+    html = '<p class="agent-state">Loading tools…</p>';
+  }
+  list.innerHTML = html;
+}
+
+function renderAgentMcp() {
+  const list = $("#agent-mcp-list");
+  if (!list) return;
+  const servers = agentState.mcp || [];
+  const busyBits = servers.map((server) => [
+    agentState.busy[`mcp-refresh:${server.name}`] || "",
+    agentState.busy[`mcp-delete:${server.name}`] || "",
+  ].join("|"));
+  const signature = JSON.stringify([
+    servers,
+    busyBits,
+    agentState.errors.mcp || "",
+    agentState.mcpError || "",
+    Boolean(agentState.loading.mcp),
+    Boolean(agentState.loaded.mcp),
+  ]);
+  const countEl = $("#agent-mcp-count");
+  if (countEl) countEl.textContent = servers.length ? String(servers.length) : "";
+  setAgentPlainError("#agent-mcp-error", agentState.mcpError);
+  if (signature === agentState.signatures.mcp) {
+    renderAgentTools();
+    return;
+  }
+  agentState.signatures.mcp = signature;
+  let html = "";
+  if (agentState.loading.mcp && !agentState.loaded.mcp) html += '<p class="agent-state">Loading servers…</p>';
+  if (agentState.errors.mcp) html += agentInlineLoaderError(`Couldn't load servers: ${agentState.errors.mcp}`);
+  if (servers.length) {
+    html += servers.map((server) => {
+      const name = String(server.name || "");
+      const refreshing = agentState.busy[`mcp-refresh:${name}`];
+      const deleting = agentState.busy[`mcp-delete:${name}`];
+      const tools = server.tools || [];
+      return `<article class="agent-row agent-mcp-server" data-mcp-server="${esc(name)}">
+        <div class="agent-mcp-head">
+          <span class="agent-mcp-name">${esc(name)}</span>
+          <span class="agent-chip">${esc(server.transport || "stdio")}</span>
+          ${agentStatusChip(server.status)}
+          <span class="agent-row-meta">${tools.length} tool${tools.length === 1 ? "" : "s"}</span>
+          ${server.enabled === false ? '<span class="agent-chip">off</span>' : ""}
+        </div>
+        ${server.error ? `<p class="agent-row-error">${esc(server.error)}</p>` : ""}
+        <div class="agent-row-actions">
+          <button class="quiet-link" type="button" data-mcp-refresh="${esc(name)}" aria-label="Refresh server ${esc(name)}"${refreshing || deleting ? " disabled" : ""}>${refreshing ? "refreshing…" : "refresh"}</button>
+          <button class="quiet-link danger" type="button" data-mcp-delete="${esc(name)}" aria-label="Delete server ${esc(name)}"${deleting || refreshing ? " disabled" : ""}>${deleting ? "deleting…" : "delete"}</button>
+        </div>
+      </article>`;
+    }).join("");
+  } else if (agentState.loaded.mcp && !agentState.errors.mcp) {
+    html += '<p class="agent-empty">No MCP servers yet. Add one below.</p>';
+  } else if (!agentState.loading.mcp && !agentState.errors.mcp) {
+    html = '<p class="agent-state">Loading servers…</p>';
+  }
+  list.innerHTML = html;
+  renderAgentTools();
+}
+
+function syncAgentMcpFields() {
+  const select = $("#agent-mcp-transport");
+  if (!select) return;
+  const transport = select.value || "stdio";
+  document.querySelectorAll("[data-mcp-field]").forEach((field) => {
+    field.hidden = field.dataset.mcpField !== transport;
+  });
+}
+
+async function resolveAgentApproval(id, decision) {
+  const key = `approval:${id}`;
+  if (agentState.busy[key]) return;
+  const item = (agentState.approvals || []).find((entry) => String(entry.id) === String(id));
+  agentState.busy[key] = decision;
+  delete agentState.approvalErrors[id];
+  renderAgentApprovals();
+  try {
+    const result = await agentApi("/api/agent/approvals/resolve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, decision }),
+    });
+    if (!agentState.authed) return;
+    agentState.approvals = agentState.approvals.filter((entry) => String(entry.id) !== String(id));
+    delete agentState.busy[key];
+    delete agentState.approvalErrors[id];
+    const code = (result.approval && result.approval.code) || (item && item.code) || id;
+    setAgentActionStatus(decision === "approve" ? `Approved ${code}.` : `Denied ${code}.`, "ok");
+    renderAgentApprovals();
+    requestAnimationFrame(() => {
+      const next = document.querySelector("#agent-approvals [data-decision='approve']");
+      if (next) next.focus({ preventScroll: true });
+      else {
+        const heading = $("#agent-approvals-title");
+        if (heading) heading.focus({ preventScroll: true });
+      }
+    });
+    await refreshAgent();
+  } catch (error) {
+    delete agentState.busy[key];
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    agentState.approvalErrors[id] = `Couldn't ${decision}: ${agentHumanError(error)}`;
+    renderAgentApprovals();
+  }
+}
+
+async function sendAgentMessage() {
+  if (agentState.sending) return;
+  const input = $("#agent-input");
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) {
+    agentState.chatError = "Write a message first.";
+    setAgentPlainError("#agent-chat-error", agentState.chatError);
+    input.focus();
+    return;
+  }
+  agentState.sending = true;
+  agentState.chatError = "";
+  setAgentPlainError("#agent-chat-error", "");
+  renderAgentChatStatus();
+  renderAgentComposer();
+  try {
+    const result = await agentApi("/api/agent/message", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, channel: "webchat", conversation_id: AGENT_CONVERSATION }),
+    });
+    if (!agentState.authed) return;
+    if (result && result.message_id != null) {
+      const id = Number(result.message_id);
+      if (Number.isFinite(id)) {
+        if (!agentState.messages.some((msg) => Number(msg.id) === id)) {
+          agentState.messages.push({
+            id,
+            conversation_id: AGENT_CONVERSATION,
+            role: "owner",
+            text,
+            created_at: new Date().toISOString(),
+            channel: "webchat",
+            run_id: result.run_id == null ? null : result.run_id,
+            meta: {},
+          });
+          agentState.messages.sort((a, b) => Number(a.id) - Number(b.id));
+        }
+        agentState.lastMessageId = Math.max(agentState.lastMessageId, id);
+      }
+    }
+    input.value = "";
+    agentState.forceScroll = true;
+    const note = result && result.approval_resolved
+      ? "Sent and resolved an approval."
+      : result && result.ignored
+        ? "Stored without starting a run."
+        : result && result.run_id != null
+          ? `Sent · queued run #${result.run_id}.`
+          : "Sent.";
+    setAgentActionStatus(note, "ok");
+    renderAgentMessages();
+    renderAgentChatStatus();
+    await refreshAgent();
+  } catch (error) {
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    agentState.chatError = `Message not sent: ${agentHumanError(error)}`;
+    setAgentPlainError("#agent-chat-error", agentState.chatError);
+  } finally {
+    agentState.sending = false;
+    renderAgentChatStatus();
+    renderAgentComposer();
+    if (agentState.authed) input.focus({ preventScroll: true });
+  }
+}
+
+async function toggleAgentPause() {
+  const status = agentState.status;
+  if (!status || agentState.busy.pause) return;
+  const next = !status.paused;
+  agentState.busy.pause = next ? "pause" : "resume";
+  renderAgentHeader();
+  try {
+    const result = await agentApi("/api/agent/pause", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paused: next }),
+    });
+    if (!agentState.authed) return;
+    if (agentState.status) agentState.status.paused = Boolean(result && result.paused);
+    delete agentState.busy.pause;
+    setAgentActionStatus(next ? "Agent paused. New runs and sends wait." : "Agent resumed.", "ok");
+    renderAgentHeader();
+    await refreshAgent();
+  } catch (error) {
+    delete agentState.busy.pause;
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    renderAgentHeader();
+    setAgentActionStatus(`Couldn't ${next ? "pause" : "resume"} the agent: ${agentHumanError(error)}`, "error");
+  }
+}
+
+async function stopAgentWork() {
+  if (agentState.busy.stop) return;
+  agentState.busy.stop = true;
+  setAgentActionStatus("");
+  renderAgentHeader();
+  try {
+    const result = await agentApi("/api/agent/stop", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!agentState.authed) return;
+    delete agentState.busy.stop;
+    const runs = Number(result && result.cancelled_runs) || 0;
+    const jobs = Number(result && result.cancelled_jobs) || 0;
+    setAgentActionStatus(`Stopped ${runs} run${runs === 1 ? "" : "s"} and ${jobs} job${jobs === 1 ? "" : "s"}.`, "ok");
+    renderAgentHeader();
+    await refreshAgent();
+  } catch (error) {
+    delete agentState.busy.stop;
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    renderAgentHeader();
+    setAgentActionStatus(`Couldn't stop work: ${agentHumanError(error)}`, "error");
+  }
+}
+
+async function cancelAgentJob(id) {
+  const key = `job:${id}`;
+  if (agentState.busy[key]) return;
+  agentState.busy[key] = true;
+  agentState.workError = "";
+  setAgentPlainError("#agent-work-error", "");
+  renderAgentWork();
+  try {
+    const result = await agentApi(`/api/agent/jobs/${encodeURIComponent(id)}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!agentState.authed) return;
+    if (result && result.job) {
+      agentState.jobs = agentState.jobs.map((job) => (String(job.id) === String(id) ? result.job : job));
+    } else {
+      agentState.jobs = agentState.jobs.map((job) => (String(job.id) === String(id) ? { ...job, status: "cancelled" } : job));
+    }
+    delete agentState.busy[key];
+    setAgentActionStatus(`Cancelled job #${id}.`, "ok");
+    renderAgentWork();
+    await refreshAgent();
+  } catch (error) {
+    delete agentState.busy[key];
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    agentState.workError = `Couldn't cancel job #${id}: ${agentHumanError(error)}`;
+    setAgentPlainError("#agent-work-error", agentState.workError);
+    renderAgentWork();
+  }
+}
+
+async function addAgentMemory(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const content = form.elements.content.value.trim();
+  const scope = form.elements.scope.value.trim();
+  setAgentFormError("#agent-memory-error", "");
+  setAgentFormNote("#agent-memory-status", "");
+  if (!content) {
+    setAgentFormError("#agent-memory-error", "Add the memory text first.");
+    form.elements.content.focus();
+    return;
+  }
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = "Adding…";
+  const payload = { content };
+  if (scope) payload.scope = scope;
+  try {
+    await agentApi("/api/agent/memory", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!agentState.authed) return;
+    form.reset();
+    setAgentFormNote("#agent-memory-status", "Memory saved.");
+    await refreshAgent();
+  } catch (error) {
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    setAgentFormError("#agent-memory-error", `Couldn't save memory: ${agentHumanError(error)}`);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Add memory";
+  }
+}
+
+async function deleteAgentMemory(id) {
+  const key = `memory:${id}`;
+  if (agentState.busy[key]) return;
+  agentState.busy[key] = true;
+  setAgentFormError("#agent-memory-error", "");
+  renderAgentMemory();
+  try {
+    await agentApi(`/api/agent/memory/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!agentState.authed) return;
+    agentState.memory = agentState.memory.filter((item) => String(item.id) !== String(id));
+    delete agentState.busy[key];
+    setAgentFormNote("#agent-memory-status", "Memory deleted.");
+    renderAgentMemory();
+    await refreshAgent();
+  } catch (error) {
+    delete agentState.busy[key];
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    setAgentFormError("#agent-memory-error", `Couldn't delete memory: ${agentHumanError(error)}`);
+    renderAgentMemory();
+  }
+}
+
+async function addAgentReminder(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const text = form.elements.text.value.trim();
+  const minutes = Number(form.elements.minutes.value);
+  setAgentFormError("#agent-reminder-error", "");
+  setAgentFormNote("#agent-reminder-status", "");
+  if (!text) {
+    setAgentFormError("#agent-reminder-error", "Write what to remind you about.");
+    form.elements.text.focus();
+    return;
+  }
+  if (!Number.isFinite(minutes) || minutes < 1) {
+    setAgentFormError("#agent-reminder-error", "Set minutes to 1 or more.");
+    form.elements.minutes.focus();
+    return;
+  }
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = "Adding…";
+  try {
+    await agentApi("/api/agent/reminders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, delay_seconds: Math.round(minutes * 60) }),
+    });
+    if (!agentState.authed) return;
+    form.reset();
+    setAgentFormNote("#agent-reminder-status", "Reminder set.");
+    await refreshAgent();
+  } catch (error) {
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    setAgentFormError("#agent-reminder-error", `Couldn't add reminder: ${agentHumanError(error)}`);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Add reminder";
+  }
+}
+
+async function cancelAgentReminder(id) {
+  const key = `reminder:${id}`;
+  if (agentState.busy[key]) return;
+  agentState.busy[key] = true;
+  setAgentFormError("#agent-reminder-error", "");
+  renderAgentReminders();
+  try {
+    await agentApi(`/api/agent/reminders/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!agentState.authed) return;
+    agentState.reminders = agentState.reminders.map((item) =>
+      String(item.id) === String(id) ? { ...item, status: "cancelled" } : item
+    );
+    delete agentState.busy[key];
+    setAgentFormNote("#agent-reminder-status", "Reminder cancelled.");
+    renderAgentReminders();
+    await refreshAgent();
+  } catch (error) {
+    delete agentState.busy[key];
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    setAgentFormError("#agent-reminder-error", `Couldn't cancel reminder: ${agentHumanError(error)}`);
+    renderAgentReminders();
+  }
+}
+
+async function addAgentRoutine(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const name = form.elements.name.value.trim();
+  const schedule = form.elements.schedule.value.trim();
+  const prompt = form.elements.prompt.value.trim();
+  setAgentFormError("#agent-routine-error", "");
+  setAgentFormNote("#agent-routine-status", "");
+  if (!name || !schedule || !prompt) {
+    setAgentFormError("#agent-routine-error", "Name, schedule, and prompt are all required.");
+    return;
+  }
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = "Adding…";
+  try {
+    await agentApi("/api/agent/routines", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, prompt, schedule, enabled: true }),
+    });
+    if (!agentState.authed) return;
+    form.reset();
+    setAgentFormNote("#agent-routine-status", "Routine added.");
+    await refreshAgent();
+  } catch (error) {
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    setAgentFormError("#agent-routine-error", `Couldn't add routine: ${agentHumanError(error)}`);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Add routine";
+  }
+}
+
+async function toggleAgentRoutine(id) {
+  const item = (agentState.routines || []).find((entry) => String(entry.id) === String(id));
+  if (!item) return;
+  const key = `routine-toggle:${id}`;
+  if (agentState.busy[key]) return;
+  agentState.busy[key] = true;
+  setAgentFormError("#agent-routine-error", "");
+  renderAgentRoutines();
+  try {
+    const result = await agentApi("/api/agent/routines", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: item.name,
+        prompt: item.prompt,
+        schedule: item.schedule,
+        enabled: !item.enabled,
+      }),
+    });
+    if (!agentState.authed) return;
+    const updated = result && result.item ? result.item : { ...item, enabled: !item.enabled };
+    agentState.routines = agentState.routines.map((entry) =>
+      String(entry.id) === String(id) ? updated : entry
+    );
+    delete agentState.busy[key];
+    setAgentFormNote("#agent-routine-status", updated.enabled ? "Routine enabled." : "Routine paused.");
+    renderAgentRoutines();
+    await refreshAgent();
+  } catch (error) {
+    delete agentState.busy[key];
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    setAgentFormError("#agent-routine-error", `Couldn't toggle routine: ${agentHumanError(error)}`);
+    renderAgentRoutines();
+  }
+}
+
+async function runAgentRoutine(id) {
+  const key = `routine-run:${id}`;
+  if (agentState.busy[key]) return;
+  agentState.busy[key] = true;
+  setAgentFormError("#agent-routine-error", "");
+  renderAgentRoutines();
+  try {
+    const result = await agentApi(`/api/agent/routines/${encodeURIComponent(id)}/run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!agentState.authed) return;
+    delete agentState.busy[key];
+    setAgentFormNote("#agent-routine-status", `Started run #${result && result.run_id != null ? result.run_id : "new"}.`);
+    renderAgentRoutines();
+    await refreshAgent();
+  } catch (error) {
+    delete agentState.busy[key];
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    setAgentFormError("#agent-routine-error", `Couldn't run routine: ${agentHumanError(error)}`);
+    renderAgentRoutines();
+  }
+}
+
+async function deleteAgentRoutine(id) {
+  const key = `routine-delete:${id}`;
+  if (agentState.busy[key]) return;
+  agentState.busy[key] = true;
+  setAgentFormError("#agent-routine-error", "");
+  renderAgentRoutines();
+  try {
+    await agentApi(`/api/agent/routines/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!agentState.authed) return;
+    agentState.routines = agentState.routines.filter((item) => String(item.id) !== String(id));
+    delete agentState.busy[key];
+    setAgentFormNote("#agent-routine-status", "Routine deleted.");
+    renderAgentRoutines();
+    await refreshAgent();
+  } catch (error) {
+    delete agentState.busy[key];
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    setAgentFormError("#agent-routine-error", `Couldn't delete routine: ${agentHumanError(error)}`);
+    renderAgentRoutines();
+  }
+}
+
+async function addAgentMcp(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const name = form.elements.name.value.trim();
+  const transport = form.elements.transport.value || "stdio";
+  agentState.mcpError = "";
+  setAgentPlainError("#agent-mcp-error", "");
+  setAgentFormNote("#agent-mcp-form-status", "");
+  if (!name) {
+    agentState.mcpError = "Name the server first.";
+    setAgentPlainError("#agent-mcp-error", agentState.mcpError);
+    form.elements.name.focus();
+    return;
+  }
+  const payload = { name, transport, enabled: true };
+  if (transport === "stdio") {
+    const command = form.elements.command.value.trim();
+    if (!command) {
+      agentState.mcpError = "Add a command for a stdio server.";
+      setAgentPlainError("#agent-mcp-error", agentState.mcpError);
+      form.elements.command.focus();
+      return;
+    }
+    payload.command = command;
+    payload.args = form.elements.args.value
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const env = {};
+    for (const line of form.elements.env.value.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const index = trimmed.indexOf("=");
+      if (index > 0) env[trimmed.slice(0, index).trim()] = trimmed.slice(index + 1).trim();
+    }
+    if (Object.keys(env).length) payload.env = env;
+  } else {
+    const url = form.elements.url.value.trim();
+    if (!url) {
+      agentState.mcpError = "Add a URL for an http server.";
+      setAgentPlainError("#agent-mcp-error", agentState.mcpError);
+      form.elements.url.focus();
+      return;
+    }
+    payload.url = url;
+  }
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = "Adding…";
+  try {
+    await agentApi("/api/agent/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!agentState.authed) return;
+    agentState.mcpError = "";
+    setAgentPlainError("#agent-mcp-error", "");
+    form.reset();
+    syncAgentMcpFields();
+    setAgentFormNote("#agent-mcp-form-status", "Server saved and refreshed.");
+    await refreshAgent();
+  } catch (error) {
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    agentState.mcpError = `Couldn't add server: ${agentHumanError(error)}`;
+    setAgentPlainError("#agent-mcp-error", agentState.mcpError);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Add server";
+  }
+}
+
+async function refreshAgentMcp(name) {
+  const key = `mcp-refresh:${name}`;
+  if (agentState.busy[key]) return;
+  agentState.busy[key] = true;
+  agentState.mcpError = "";
+  setAgentPlainError("#agent-mcp-error", "");
+  renderAgentMcp();
+  try {
+    const result = await agentApi(`/api/agent/mcp/${encodeURIComponent(name)}/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!agentState.authed) return;
+    if (result && result.item) {
+      agentState.mcp = agentState.mcp.map((server) =>
+        server.name === name ? result.item : server
+      );
+    }
+    delete agentState.busy[key];
+    setAgentFormNote("#agent-mcp-form-status", `Refreshed ${name}.`);
+    renderAgentMcp();
+    await refreshAgent();
+  } catch (error) {
+    delete agentState.busy[key];
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    agentState.mcpError = `Couldn't refresh ${name}: ${agentHumanError(error)}`;
+    setAgentPlainError("#agent-mcp-error", agentState.mcpError);
+    renderAgentMcp();
+  }
+}
+
+async function deleteAgentMcp(name) {
+  const key = `mcp-delete:${name}`;
+  if (agentState.busy[key]) return;
+  agentState.busy[key] = true;
+  agentState.mcpError = "";
+  setAgentPlainError("#agent-mcp-error", "");
+  renderAgentMcp();
+  try {
+    await agentApi(`/api/agent/mcp/${encodeURIComponent(name)}`, { method: "DELETE" });
+    if (!agentState.authed) return;
+    agentState.mcp = agentState.mcp.filter((server) => server.name !== name);
+    delete agentState.busy[key];
+    setAgentFormNote("#agent-mcp-form-status", `Deleted ${name}.`);
+    renderAgentMcp();
+    await refreshAgent();
+  } catch (error) {
+    delete agentState.busy[key];
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    agentState.mcpError = `Couldn't delete ${name}: ${agentHumanError(error)}`;
+    setAgentPlainError("#agent-mcp-error", agentState.mcpError);
+    renderAgentMcp();
+  }
+}
+
+$("#agent-auth-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = $("#agent-token");
+  const token = input ? input.value.trim() : "";
+  if (!token) {
+    agentState.authError = "Paste a token first.";
+    renderAgent();
+    return;
+  }
+  agentState.token = token;
+  agentState.authed = true;
+  agentState.authError = "";
+  agentState.authStatus = "Checking token…";
+  storeAgentToken(token);
+  resetAgentData();
+  if (input) input.value = "";
+  renderAgent();
+  await refreshAgent({ initial: true });
+});
+
+$("#agent-logout").addEventListener("click", agentLogout);
+
+$("#agent-view").addEventListener("click", (event) => {
+  const retry = event.target.closest("[data-agent-retry]");
+  if (retry) {
+    event.preventDefault();
+    refreshAgent();
+  }
+});
+
+$("#agent-pause").addEventListener("click", toggleAgentPause);
+$("#agent-stop").addEventListener("click", stopAgentWork);
+
+$("#agent-approvals").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-approval-id][data-decision]");
+  if (!button) return;
+  resolveAgentApproval(button.dataset.approvalId, button.dataset.decision);
+});
+
+$("#agent-composer").addEventListener("submit", (event) => {
+  event.preventDefault();
+  sendAgentMessage();
+});
+
+$("#agent-input").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    const form = event.target.closest("form");
+    if (form) form.requestSubmit();
+  }
+});
+
+$("#agent-jobs").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-job-cancel]");
+  if (button) cancelAgentJob(button.dataset.jobCancel);
+});
+
+$("#agent-memory-form").addEventListener("submit", addAgentMemory);
+$("#agent-memory-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-memory-delete]");
+  if (button) deleteAgentMemory(button.dataset.memoryDelete);
+});
+
+$("#agent-reminder-form").addEventListener("submit", addAgentReminder);
+$("#agent-reminders-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-reminder-cancel]");
+  if (button) cancelAgentReminder(button.dataset.reminderCancel);
+});
+
+$("#agent-routine-form").addEventListener("submit", addAgentRoutine);
+$("#agent-routines-list").addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-routine-toggle]");
+  if (toggle) {
+    toggleAgentRoutine(toggle.dataset.routineToggle);
+    return;
+  }
+  const run = event.target.closest("[data-routine-run]");
+  if (run) {
+    runAgentRoutine(run.dataset.routineRun);
+    return;
+  }
+  const del = event.target.closest("[data-routine-delete]");
+  if (del) deleteAgentRoutine(del.dataset.routineDelete);
+});
+
+$("#agent-mcp-form").addEventListener("submit", addAgentMcp);
+$("#agent-mcp-transport").addEventListener("change", syncAgentMcpFields);
+$("#agent-mcp-list").addEventListener("click", (event) => {
+  const refresh = event.target.closest("[data-mcp-refresh]");
+  if (refresh) {
+    refreshAgentMcp(refresh.dataset.mcpRefresh);
+    return;
+  }
+  const del = event.target.closest("[data-mcp-delete]");
+  if (del) deleteAgentMcp(del.dataset.mcpDelete);
+});
+$("#agent-tool-search").addEventListener("input", (event) => {
+  agentState.toolQuery = event.target.value || "";
+  renderAgentTools();
 });
 
 let pollDelay = 5000;
