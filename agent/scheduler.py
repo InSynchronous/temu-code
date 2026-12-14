@@ -37,11 +37,80 @@ def _next_time(day_offset, hour, minute, after):
     return target.astimezone(timezone.utc)
 
 
+def _cron_field(text, low, high, names=None):
+    values = set()
+    for part in str(text).split(","):
+        part = part.strip().lower()
+        if not part:
+            raise ValueError("empty cron field")
+        if names and part in names:
+            part = str(names[part])
+        step = 1
+        if "/" in part:
+            base, step_text = part.split("/", 1)
+            step = int(step_text)
+            if step <= 0:
+                raise ValueError("invalid cron step")
+        else:
+            base = part
+        if base == "*":
+            start, end = low, high
+        elif "-" in base:
+            a, b = base.split("-", 1)
+            start, end = int(a), int(b)
+        else:
+            start = end = int(base)
+        if start < low or end > high or start > end:
+            raise ValueError("cron field out of range")
+        values.update(range(start, end + 1, step))
+    if not values:
+        raise ValueError("empty cron field")
+    return values
+
+
+def _next_cron(schedule, after):
+    parts = schedule.split()
+    if len(parts) != 5:
+        raise ValueError("cron schedule needs five fields")
+    minute = _cron_field(parts[0], 0, 59)
+    hour = _cron_field(parts[1], 0, 23)
+    dom = _cron_field(parts[2], 1, 31)
+    month = _cron_field(parts[3], 1, 12)
+    dow_names = {name: index for index, name in enumerate(["sun", "mon", "tue", "wed", "thu", "fri", "sat"])}
+    dow = _cron_field(parts[4], 0, 7, names=dow_names)
+    if 7 in dow:
+        dow.add(0)
+        dow.discard(7)
+    local = after.astimezone()
+    moment = local.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    limit = moment + timedelta(days=366 * 4)
+    dom_any = parts[2].strip() == "*"
+    dow_any = parts[4].strip() == "*"
+    while moment <= limit:
+        cron_dow = (moment.weekday() + 1) % 7
+        dom_match = moment.day in dom
+        dow_match = cron_dow in dow
+        if dom_any and dow_any:
+            day_ok = True
+        elif dom_any:
+            day_ok = dow_match
+        elif dow_any:
+            day_ok = dom_match
+        else:
+            day_ok = dom_match or dow_match
+        if moment.month in month and moment.hour in hour and moment.minute in minute and day_ok:
+            return moment.astimezone(timezone.utc)
+        moment += timedelta(minutes=1)
+    raise ValueError("cron schedule never matched in the next four years")
+
+
 def next_run(schedule, after=None):
     after = after or now()
     raw = " ".join((schedule or "").strip().lower().split())
     if not raw:
         raise ValueError("schedule is required")
+    if len(raw.split()) == 5:
+        return _next_cron(raw, after)
     if raw.startswith("every "):
         delta = parse_duration(raw[6:])
         if not delta or delta.total_seconds() < 1:

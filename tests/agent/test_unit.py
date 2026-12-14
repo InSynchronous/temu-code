@@ -58,6 +58,11 @@ class UnitTests(unittest.TestCase):
         self.assertLess(nxt.astimezone().weekday(), 5)
         nxt = scheduler.next_run("weekly mon 08:00", after=base)
         self.assertEqual(nxt.astimezone().weekday(), 0)
+        tuesday = base.replace(hour=10, minute=0, second=0, microsecond=0) + timedelta(days=(1 - base.weekday()) % 7 or 7)
+        nxt = scheduler.next_run("0 9 * * 1", after=tuesday)
+        self.assertEqual(nxt.astimezone().weekday(), 0)
+        self.assertEqual((nxt.astimezone().hour, nxt.astimezone().minute), (9, 0))
+        self.assertGreater(nxt, tuesday + timedelta(days=4))
         with self.assertRaises(ValueError):
             scheduler.next_run("nonsense", after=base)
 
