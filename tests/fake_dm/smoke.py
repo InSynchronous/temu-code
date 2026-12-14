@@ -73,9 +73,10 @@ def wait_for(fn, timeout=20, interval=0.1, what="condition", procs=()):
 def http_json(method, url, payload=None, timeout=20):
     data = None
     headers = {"Accept": "application/json"}
+    if method.upper() == "POST":
+        headers["Content-Type"] = "application/json"
     if payload is not None:
         data = json.dumps(payload).encode()
-        headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     with urllib.request.urlopen(req, timeout=timeout) as response:
         return json.load(response)
@@ -564,10 +565,16 @@ def scenario_goal(ctx, reporter):
                          predicate=lambda row: row["status"] == "sent",
                          what="proactive sent")
     assert sent["status"] == "sent", sent
+    assert sent["step"] == 0, f"opener should not consume a plan step: {sent}"
 
     dm_inject(ctx, thread, "yeah whats up")
     replies = wait_outbox(ctx, thread, minimum=2, contains="goalctx:invite_friend5")
     assert "goalctx:invite_friend5" in replies[-1]["text"], replies[-1]
+    after_reply = wait_db_match(
+        ctx, "select step from proactive where id = ?", (item["id"],),
+        predicate=lambda row: row["step"] >= 1, what="goal step advanced after reply",
+    )
+    assert after_reply["step"] == 1, after_reply
 
     done = api("POST", "/api/standing", {"thread_id": thread_id, "done": True})
     assert done.get("item") is None, done

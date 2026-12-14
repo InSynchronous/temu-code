@@ -11,11 +11,24 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DB = Path(os.environ.get("HARNESS_DB") or (Path(__file__).resolve().parent / "harness.db"))
+SCHEMA_VERSION = 2
+_WAL_READY = set()
 
 
 def conn():
     db = sqlite3.connect(DB, timeout=10)
     db.row_factory = sqlite3.Row
+    db.execute("pragma busy_timeout=5000")
+    key = str(DB)
+    if key not in _WAL_READY:
+        try:
+            mode = db.execute("pragma journal_mode").fetchone()[0]
+            if str(mode).lower() != "wal":
+                db.execute("pragma journal_mode=wal").fetchone()
+            _WAL_READY.add(key)
+        except sqlite3.Error:
+            # Read-only files or a concurrent writer can reject the switch.
+            pass
     return db
 
 
@@ -173,8 +186,6 @@ def init():
               created_at text default current_timestamp,
               updated_at text default current_timestamp
             );
-            create unique index if not exists idx_personas_active
-              on personas(active) where active = 1;
             """
         )
         columns = {row[1] for row in db.execute("pragma table_info(messages)")}
@@ -277,11 +288,32 @@ def init():
         ):
             if name not in pcols:
                 db.execute(f"alter table personas add column {name} {decl}")
+        # Seed after the active column exists, then keep exactly one active
+        # persona before creating the partial unique index.
         db.execute(
             """insert or ignore into personas
                (key, name, kind, source, card, active, onboarded)
-               values ('ahsan', 'Ahsan', 'self', 'manual', '', 1, 1)"""
+               values ('ahsan', 'Ahsan', 'self', 'manual', '', 0, 1)"""
         )
+        active_rows = [
+            row[0]
+            for row in db.execute(
+                """select key from personas where active = 1
+                   order by case when key = 'ahsan' then 0 else 1 end, key"""
+            )
+        ]
+        if not active_rows:
+            db.execute("update personas set active = 1 where key = 'ahsan'")
+        elif len(active_rows) > 1:
+            db.execute(
+                "update personas set active = 0 where active = 1 and key != ?",
+                (active_rows[0],),
+            )
+        db.execute(
+            """create unique index if not exists idx_personas_active
+               on personas(active) where active = 1"""
+        )
+        db.execute(f"pragma user_version = {SCHEMA_VERSION}")
 
 
 def add_message(msg):
@@ -1006,6 +1038,15 @@ def save_skip(message_id, thread_id, reason):
         )
 
 
+def save_skip_if_missing(message_id, thread_id, reason):
+    with conn() as db:
+        db.execute(
+            """insert or ignore into reply_skips (message_id, thread_id, reason)
+               values (?,?,?)""",
+            (message_id, thread_id or "", (reason or "")[:200]),
+        )
+
+
 def get_state(key, default=None):
     with conn() as db:
         row = db.execute("select value from state where key = ?", (key,)).fetchone()
@@ -1499,6 +1540,8 @@ def update_lane(key, fields):
     }
     clean = {k: v for k, v in fields.items() if k in allowed}
     if "name" in clean:
+        if clean["name"] is not None and not isinstance(clean["name"], str):
+            raise ValueError("name must be text")
         clean["name"] = " ".join((clean["name"] or "").split())[:80]
         if not clean["name"]:
             raise ValueError("name required")
@@ -1507,10 +1550,16 @@ def update_lane(key, fields):
     if not lane(key):
         raise ValueError("unknown lane")
     sets = ", ".join(f"{k} = ?" for k in clean)
-    values = [
-        (1 if v else 0) if k == "onboarded" else (v or "").strip()
-        for k, v in clean.items()
-    ]
+    values = []
+    for k, v in clean.items():
+        if k == "onboarded":
+            values.append(1 if v else 0)
+        elif v is None:
+            values.append("")
+        elif isinstance(v, str):
+            values.append(v.strip())
+        else:
+            raise ValueError(f"{k} must be text")
     with conn() as db:
         db.execute(f"update lanes set {sets} where key = ?", (*values, key))
     return lane(key)
@@ -1603,6 +1652,8 @@ def update_persona(key, fields):
     }
     clean = {k: v for k, v in fields.items() if k in allowed}
     if "name" in clean:
+        if clean["name"] is not None and not isinstance(clean["name"], str):
+            raise ValueError("name must be text")
         clean["name"] = " ".join((clean["name"] or "").split())[:80]
         if not clean["name"]:
             raise ValueError("name required")
@@ -1618,8 +1669,12 @@ def update_persona(key, fields):
             values.append(_persona_json(v, {} if k == "stats" else []))
         elif k == "onboarded":
             values.append(1 if v else 0)
+        elif v is None:
+            values.append("")
+        elif isinstance(v, str):
+            values.append(v.strip())
         else:
-            values.append((v or "").strip())
+            raise ValueError(f"{k} must be text")
     sets = ", ".join(f"{k} = ?" for k in clean)
     with conn() as db:
         db.execute(

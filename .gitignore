@@ -6,6 +6,7 @@ eval/runs/
 harness/.venv/
 harness/profiles/
 harness/harness.db
+harness/harness.db-*
 harness/notifications.log
 harness/__pycache__/
 harness/sources/__pycache__/
