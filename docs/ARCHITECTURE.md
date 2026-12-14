@@ -146,9 +146,9 @@ message without a restart. `.env` only seeds the first set.
 
 Hyper mode is stored on the DM thread, not the episode. `hot_thread` prioritizes
 the hyper thread, so the Discord poll watches only that channel at 2-4 second
-intervals. `preflight` and `maybe_reply` read the same row: they allow questions
-and direct replies to the AI once the AI has spoken recently, use a 2 second
-per-thread gap, and replace the global 12/hour cap with a 60/hour per-thread cap.
+intervals. `maybe_reply` allows questions and direct replies to the AI once the
+AI has spoken recently, uses a 2 second per-thread gap, and replaces the global
+12/hour cap with a 60/hour per-thread cap.
 Each sent turn increments `hyper_turns`; the session stops at the configured
 turn or time limit, on a closer, or when a human message pauses the thread.
 Hyper prompts use the last 20 `thread_messages`, including AI sends. The model
@@ -337,8 +337,6 @@ the triage or suppress an important notification. This matters because a
 question such as "can you pick me up tonight?" used to be skipped before the
 model ever saw it.
 
-If none of the preflight reasons apply, the message is sent to triage.
-reply-eligible and only then does the harness spend a triage call.
 
 ## 8. Triage
 
@@ -608,7 +606,7 @@ Number the main arrows:
 3. Scheduler -> source adapter: poll on jitter.
 4. SQLite -> preflight: undecided messages.
 5. Preflight -> SQLite: skip decision and skip reason (no model).
-6. Preflight -> OpenCode Go: triage only if reply-eligible.
+6. Preflight -> OpenCode Go: triage for every message that was not skipped.
 7. Triage -> SQLite: decision.
 8. Triage -> notifier: important only.
 9. Triage -> reply generator: casual only.
@@ -639,13 +637,13 @@ Mark the token as "memory only" near the source adapter. Mark the dashboard as
 - No read receipts, no thread opening.
 - No single merged model box. The live API and the offline local service are
   different paths.
-- No "AI reads every message with a model". Preflight skips most messages
-  before any model call.
+- No "preflight is the token gate". It only drops duplicates, groups, closers,
+  and unsupported platforms. Pauses, lane switches, and question guards run
+  after triage so an important message still notifies.
 
 ### One-sentence caption
 
-A Playwright-driven Discord poller feeds SQLite; a deterministic preflight
-decides whether a message is worth a model call; triage sends important
-messages to macOS and casual ones to a lane-conditioned reply generator; the
-dashboard reads the same store and can pause the harness or hand one
-conversation episode to the AI.
+A Playwright-driven Discord poller feeds SQLite; preflight drops duplicates,
+groups, and closers; triage sends important messages to macOS and casual ones
+to a lane-conditioned reply generator; the dashboard reads the same store and
+can pause the harness or hand one conversation episode to the AI.
