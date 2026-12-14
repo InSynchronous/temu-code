@@ -17,7 +17,6 @@ from store import (
     get_state,
     save_thread_messages,
     set_hot,
-    set_state,
     set_thread_paused,
     thread_paused,
     paused_source,
@@ -180,7 +179,6 @@ class FakeSource:
                     "has_media": bool(media_for(item)),
                 })
 
-        if head > cursor:
-            set_state("fake:cursor", head)
+        cursors = {"fake:cursor": str(head)} if head > cursor else {}
         log.debug("fake poll cursor=%s head=%s new=%s", cursor, head, len(messages))
-        return {"login": True, "messages": messages}
+        return {"login": True, "messages": messages, "cursors": cursors}

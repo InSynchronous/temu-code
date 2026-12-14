@@ -4,30 +4,49 @@
 import hashlib
 import json
 import logging
-import mimetypes
 import re
+import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
 from notify import send as notify_send
-from store import ai_ids, complete_goal, get_state, hot_thread, paused_source, save_thread_messages, set_hot, set_thread_paused, standing_goal, set_state, thread_paused
+from sources import BrowserSessionLost, is_closed_error, require_open_page
+from store import ai_ids, complete_goal, get_state, hot_thread, paused_source, save_thread_messages, set_hot, set_thread_paused, standing_goal, thread_paused
 
 log = logging.getLogger("harness.discord")
 MEDIA = Path(__file__).resolve().parent.parent / "media"
 CALL_GOAL_RE = re.compile(r"\b(call|phone|facetime|ring|dial|pick up)\b", re.I)
 
 
+RASTER_IMAGE_TYPES = {"image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"}
+RASTER_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
+
+
+def raster_ext(data):
+    """Identify a safe raster image by magic bytes, never SVG or HTML."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return ".gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return ""
+
+
 def cache_image(item):
     url = item.get("url") or ""
-    if not (item.get("type") or "").startswith("image/") or not url:
+    ctype = (item.get("type") or "").split(";", 1)[0].strip().lower()
+    if ctype not in RASTER_IMAGE_TYPES or not url:
         return ""
-    ident = str(item.get("id") or hashlib.sha1(url.encode()).hexdigest()[:16])
-    ext = mimetypes.guess_extension(item.get("type") or "") or ".img"
-    name = f"{ident}{ext}"
-    path = MEDIA / name
-    if path.exists() and path.stat().st_size > 0:
-        return f"/media/{name}"
+    raw_id = str(item.get("id") or hashlib.sha1(url.encode()).hexdigest()[:16])
+    ident = re.sub(r"[^A-Za-z0-9_-]", "_", raw_id)[:80] or hashlib.sha1(url.encode()).hexdigest()[:16]
+    for ext in RASTER_EXTENSIONS:
+        path = MEDIA / f"{ident}{ext}"
+        if path.exists() and path.stat().st_size > 0:
+            return f"/media/{path.name}"
     MEDIA.mkdir(parents=True, exist_ok=True)
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -35,6 +54,12 @@ def cache_image(item):
             data = response.read(8_000_000)
         if not data:
             return ""
+        ext = raster_ext(data)
+        if not ext:
+            log.warning("media cache skipped non-raster image type=%s", ctype)
+            return ""
+        name = f"{ident}{ext}"
+        path = MEDIA / name
         path.write_bytes(data)
         return f"/media/{name}"
     except Exception as exc:  # noqa: BLE001
@@ -89,7 +114,16 @@ async (args) => {
       for (const id of ids) {
         const messages = await fetch(`/api/v9/channels/${id}/messages?limit=${args.limit}`, { headers }).then(r => r.json());
         if (!Array.isArray(messages)) {
-          return { login: false, error: JSON.stringify(messages).slice(0, 200) };
+          const error = JSON.stringify(messages).slice(0, 200);
+          if (/401|unauthor/i.test(error)) return { login: false, error };
+          out.push({
+            id,
+            type: 1,
+            name: (args.names || {})[id] || "",
+            messages: [],
+            error
+          });
+          continue;
         }
         out.push({
           id,
@@ -109,7 +143,10 @@ async (args) => {
     const slice = channels.slice(0, args.max);
     const out = [];
     for (const c of slice) {
-      const messages = await fetch(`/api/v9/channels/${c.id}/messages?limit=${args.limit}`, { headers }).then(r => r.json());
+      const rawMessages = await fetch(`/api/v9/channels/${c.id}/messages?limit=${args.limit}`, { headers }).then(r => r.json()).catch(e => ({ message: String(e) }));
+      const messages = Array.isArray(rawMessages) ? rawMessages : [];
+      const channelError = Array.isArray(rawMessages) ? "" : JSON.stringify(rawMessages).slice(0, 200);
+      if (channelError && /401|unauthor/i.test(channelError)) return { login: false, error: channelError };
       const recipients = (c.recipients || [])
         .filter(u => u.id !== me.id)
         .map(u => u.global_name || u.username)
@@ -119,7 +156,8 @@ async (args) => {
         type: c.type,
         name: c.name || recipients.join(", "),
         recipients,
-        messages: (Array.isArray(messages) ? messages : []).map(mapMsg)
+        messages: messages.map(mapMsg),
+        ...(channelError ? { error: channelError } : {})
       });
       await new Promise(r => setTimeout(r, 700 + Math.random() * 1100));
     }
@@ -225,6 +263,7 @@ class DiscordSource:
         """
         if self._token:
             return self._token
+        require_open_page(self)
         try:
             raw = self.page.evaluate(
                 "() => { try { return localStorage.getItem('token'); } catch (e) { return null; } }"
@@ -286,6 +325,7 @@ class DiscordSource:
         return self._token
 
     def start(self):
+        require_open_page(self)
         if "discord.com" not in self.page.url:
             log.info("navigate %s", self.page.url[:80])
             self.page.goto("https://discord.com/channels/@me", wait_until="domcontentloaded")
@@ -299,14 +339,23 @@ class DiscordSource:
         return ok
 
     def logged_in(self):
+        require_open_page(self)
         try:
             return bool(self.auth())
-        except Exception:
+        except BrowserSessionLost:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            if is_closed_error(exc):
+                raise BrowserSessionLost(str(exc)) from exc
             return False
 
     def typing(self, thread_id):
         token = self._token
         if not token:
+            return
+        try:
+            require_open_page(self)
+        except BrowserSessionLost:
             return
         channel = thread_id.split(":", 1)[-1]
         try:
@@ -322,13 +371,23 @@ class DiscordSource:
             return {"ok": False, "error": "no token"}
         channel = thread_id.split(":", 1)[-1]
         args = {"channel": channel, "text": text, "token": token, "reply_to": reply_to or ""}
-        result = self.page.evaluate(SEND_JS, args)
+        try:
+            result = self.page.evaluate(SEND_JS, args)
+        except Exception as exc:  # noqa: BLE001
+            if is_closed_error(exc):
+                raise BrowserSessionLost(str(exc)) from exc
+            raise
         if not result.get("ok") and result.get("status") == 401:
             self._token = None
             token = self.auth()
             if token:
                 args["token"] = token
-                result = self.page.evaluate(SEND_JS, args)
+                try:
+                    result = self.page.evaluate(SEND_JS, args)
+                except Exception as exc:  # noqa: BLE001
+                    if is_closed_error(exc):
+                        raise BrowserSessionLost(str(exc)) from exc
+                    raise
         log.info("send channel=%s ok=%s status=%s id=%s", channel, result.get("ok"),
                  result.get("status"), result.get("id"))
         return result
@@ -351,9 +410,12 @@ class DiscordSource:
                 args["names"] = {cid: self._channels[cid]}
                 args["limit"] = 40
         for attempt in range(3):
+            require_open_page(self)
             try:
                 data = self.page.evaluate(JS, args)
             except Exception as exc:  # noqa: BLE001
+                if is_closed_error(exc):
+                    raise BrowserSessionLost(str(exc)) from exc
                 log.warning("poll evaluate failed (%s): %s", attempt + 1, str(exc)[:120])
                 data = {"login": False, "error": str(exc)}
             if data.get("login"):
@@ -363,7 +425,7 @@ class DiscordSource:
                 token = self.auth()
                 if not token:
                     break
-            self.page.wait_for_timeout(3000)
+            time.sleep(3)
         if not data.get("login"):
             log.warning("poll unauthorized: %s", data.get("error"))
             return {"login": False, "messages": []}
@@ -373,10 +435,13 @@ class DiscordSource:
             self._me = me
         now = datetime.now(timezone.utc).timestamp()
         messages = []
+        cursors = {}
         for channel in data.get("channels", []):
             chan = channel.get("id")
             if not chan:
                 continue
+            if channel.get("error"):
+                log.warning("channel %s poll error: %s", chan, str(channel.get("error"))[:140])
             key = f"discord:{chan}"
             if channel.get("name"):
                 self._channels[chan] = channel.get("name")
@@ -473,6 +538,6 @@ class DiscordSource:
                     "has_media": bool(media_for(m)),
                 })
             if newest > since_ts:
-                set_state(key, datetime.fromtimestamp(newest, tz=timezone.utc).isoformat())
+                cursors[key] = datetime.fromtimestamp(newest, tz=timezone.utc).isoformat()
         log.info("poll channels=%s messages=%s", len(data.get("channels", [])), len(messages))
-        return {"login": True, "messages": messages}
+        return {"login": True, "messages": messages, "cursors": cursors}

@@ -4,7 +4,8 @@
 import logging
 from datetime import datetime, timezone
 
-from store import get_state, set_state
+from sources import BrowserSessionLost, is_closed_error, require_open_page
+from store import get_state
 
 log = logging.getLogger("harness.instagram")
 
@@ -138,6 +139,7 @@ class InstagramSource:
         self.lookback = lookback_minutes * 60
 
     def start(self):
+        require_open_page(self)
         if "instagram.com" not in self.page.url:
             log.info("navigate %s", self.page.url)
             self.page.goto("https://www.instagram.com/direct/inbox/", wait_until="domcontentloaded")
@@ -147,21 +149,33 @@ class InstagramSource:
         return ok
 
     def logged_in(self):
+        require_open_page(self)
         try:
             return bool(self.page.evaluate("() => Boolean(window.fb_dtsg) && !location.pathname.includes('/accounts/login')"))
-        except Exception:
+        except BrowserSessionLost:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            if is_closed_error(exc):
+                raise BrowserSessionLost(str(exc)) from exc
             return False
 
     def poll(self):
         if not self.start():
             log.warning("poll skipped: no session")
             return {"login": False, "messages": []}
-        data = self.page.evaluate(JS, {"max": 6})
+        require_open_page(self)
+        try:
+            data = self.page.evaluate(JS, {"max": 6})
+        except Exception as exc:  # noqa: BLE001
+            if is_closed_error(exc):
+                raise BrowserSessionLost(str(exc)) from exc
+            raise
         if not data.get("login"):
             return {"login": False, "messages": []}
 
         now = datetime.now(timezone.utc).timestamp()
         messages = []
+        cursors = {}
         for thread in data.get("threads", []):
             key = f"instagram:{thread.get('fbid') or thread.get('id')}"
             since = get_state(key)
@@ -194,6 +208,6 @@ class InstagramSource:
                     "recent": recent,
                 })
             if newest > since_ts:
-                set_state(key, datetime.fromtimestamp(newest, tz=timezone.utc).isoformat())
+                cursors[key] = datetime.fromtimestamp(newest, tz=timezone.utc).isoformat()
         log.info("poll threads=%s messages=%s", len(data.get("threads", [])), len(messages))
-        return {"login": True, "messages": messages}
+        return {"login": True, "messages": messages, "cursors": cursors}

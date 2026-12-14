@@ -20,6 +20,7 @@ import re
 import sys
 import threading
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -37,6 +38,7 @@ import notify
 import reply as replygen
 import store
 import triage
+from sources import BrowserSessionLost, is_closed_error
 from sources.discord import DiscordSource
 from sources.fake import FakeSource
 from sources.instagram import InstagramSource
@@ -50,6 +52,40 @@ def pid_path():
 
 log = logging.getLogger("harness")
 REPLY_PLATFORMS = {"discord", "fake"}
+HEARTBEAT = {
+    "state": "starting",
+    "source": "",
+    "last_poll_ok_at": "",
+    "last_error": "",
+    "last_error_at": "",
+    "error_streak": 0,
+    "browser_restarts": 0,
+    "retry_at": "",
+}
+
+
+def utc_now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def utc_at(timestamp):
+    return datetime.fromtimestamp(timestamp, tz=timezone.utc).isoformat()
+
+
+def publish_heartbeat(**fields):
+    """Write the loop state the dashboard reads for honest health."""
+    HEARTBEAT.update(fields)
+    record = {
+        "pid": os.getpid(),
+        "at": utc_now(),
+        **HEARTBEAT,
+        "source_state": HEARTBEAT.get("state") or "",
+    }
+    try:
+        store.set_state("harness:heartbeat", json.dumps(record))
+    except Exception:  # noqa: BLE001
+        pass
+    return record
 
 
 def load_env():
@@ -81,6 +117,8 @@ def launch(pw, name):
 def logged_in(source):
     try:
         return source.logged_in()
+    except BrowserSessionLost:
+        raise
     except Exception:
         return False
 
@@ -125,6 +163,14 @@ def wait_login(sources, timeout=600):
     return False
 
 
+def commit_poll(result):
+    """Persist polled messages before advancing source cursors."""
+    for message in result.get("messages", []):
+        store.add_message(message)
+    for key, value in (result.get("cursors") or {}).items():
+        store.set_state(key, value)
+
+
 def parse_time(value):
     if not value:
         return 0.0
@@ -164,15 +210,39 @@ def nap(seconds, interrupt=True):
     return False
 
 
-REFUSAL_RE = re.compile(
-    r"\b(nah|nope|no|can't|can’t|cant|won't|won’t|wont|busy|finals|"
-    r"maybe later|not today|i'm good|im good|i'll pass|ill pass|no thanks)\b",
+WHOLE_REFUSAL_RE = re.compile(
+    r"^(?:oh\s+|nah\s+|no\s+)?(?:thanks|thank you|thx)"
+    r"(?:\s+(?:man|bro|dude|tho))?[.!?]*$"
+    r"|^(?:nah|nope|no)(?:\s+(?:thanks|thank you|thx|sorry))?"
+    r"(?:\s+(?:man|bro|dude))?[.!?]*$"
+    r"|^(?:maybe\s+later|not\s+today|(?:i'?m|im)\s+good|"
+    r"(?:i'?ll|ill)\s+pass|(?:i\s+)?(?:can'?t|cant|won'?t|wont))"
+    r"(?:\s+(?:today|tonight|rn|right now|sorry|man|bro|dude))?[.!?]*$"
+    r"|^(?:sorry[, ]+)?(?:i'?m\s+|im\s+|kinda\s+|really\s+)?"
+    r"(?:busy|finals)(?:\s+(?:rn|right now|today|tonight|this week))?"
+    r"(?:\s+(?:sorry|man|bro))?[.!?]*$",
     re.I,
 )
+LEADING_REFUSAL_RE = re.compile(
+    r"^(?:nah|nope|no(?!\s+(?:way|problem|idea|worries|u\b|you\b))|"
+    r"sorry|i'?m\s+good|im\s+good|i'?ll\s+pass|ill\s+pass|"
+    r"can'?t|cant|won'?t|wont|not\s+today|maybe\s+later)\b",
+    re.I,
+)
+CANNOT_WAIT_RE = re.compile(r"^(?:i\s+)?can'?t\s+wait\b", re.I)
 
 
 def is_refusal(text):
-    return bool(REFUSAL_RE.search((text or "").strip()))
+    raw = (text or "").strip()
+    if not raw:
+        return False
+    if WHOLE_REFUSAL_RE.match(raw):
+        return True
+    if CANNOT_WAIT_RE.match(raw):
+        return False
+    if LEADING_REFUSAL_RE.match(raw) and len(raw.split()) <= 12:
+        return True
+    return False
 
 
 def clear_declined_goal(row):
@@ -359,14 +429,24 @@ def maybe_reply(row, source, send, force=False):
 
     clear_declined_goal(row)
     goal_ctx = store.goal_context(row["thread_id"])
-    messages = replygen.generate(
-        row,
-        goal=goal_ctx,
-        hyper=hyper_on,
-    )
+    try:
+        messages = replygen.generate(
+            row,
+            goal=goal_ctx,
+            hyper=hyper_on,
+        )
+    except Exception as exc:  # noqa: BLE001
+        end_typing()
+        log.error("reply generation failed for %s: %s",
+                  row.get("thread_name"), str(exc)[:160])
+        logsetup.event("reply_error", message_id=row["id"],
+                       platform=row["platform"], thread=row.get("thread_name"),
+                       error=str(exc)[:200])
+        store.save_skip(row["id"], row["thread_id"], "model error")
+        return False
     if not messages:
         end_typing()
-        return
+        return False
     if send:
         if paused():
             end_typing()
@@ -415,6 +495,28 @@ def maybe_reply(row, source, send, force=False):
     time.sleep(random.uniform(delay_min, delay_max))
     end_typing()
 
+    if paused():
+        logsetup.event("reply_cancelled", message_id=row["id"],
+                       thread=row.get("thread_name"), reason="paused")
+        return False
+    if store.thread_paused(row["thread_id"]) or store.thread_paused(episode):
+        logsetup.event("reply_cancelled", message_id=row["id"],
+                       thread=row.get("thread_name"), reason="paused")
+        return False
+    if not (
+        replygen.reply_enabled(row.get("thread_name"))
+        or store.thread_ai_enabled(row["thread_id"])
+        or store.thread_ai_enabled(episode)
+        or store.thread_hyper(row["thread_id"]).get("enabled")
+    ):
+        logsetup.event("reply_cancelled", message_id=row["id"],
+                       thread=row.get("thread_name"), reason="ai off")
+        return False
+    latest = store.latest_thread_message(row["thread_id"])
+    if latest and parse_time(latest.get("ts")) > parse_time(row.get("ts")):
+        skip_reply(row, "superseded")
+        return False
+
     reply_to = None
     if setting("HARNESS_REPLY_QUOTE", "1") not in ("0", "false", "no"):
         has_media = bool(row.get("media")) and row.get("media") != "{}"
@@ -423,14 +525,21 @@ def maybe_reply(row, source, send, force=False):
 
     sent = []
     for text in messages:
-        result = source.send(row["thread_id"], text, reply_to=reply_to)
+        try:
+            result = source.send(row["thread_id"], text, reply_to=reply_to)
+        except BrowserSessionLost as exc:
+            log.error("send lost browser: %s", str(exc)[:180])
+            logsetup.event("send_failed", message_id=row["id"], status="closed",
+                           error=str(exc)[:200])
+            store.save_reply(row["id"], row["thread_id"], joined, "error", ",".join(sent))
+            raise
         reply_to = None
         if not result.get("ok"):
             log.error("send failed: %s %s", result.get("status"), result.get("error"))
             logsetup.event("send_failed", message_id=row["id"], status=result.get("status"),
                            error=result.get("error"))
-            store.save_reply(row["id"], row["thread_id"], joined, "error")
-            return
+            store.save_reply(row["id"], row["thread_id"], joined, "error", ",".join(sent))
+            return False
         sent.append(str(result.get("id") or ""))
         store.add_sent_message(row["thread_id"], row.get("thread_name"), result.get("id"), text)
         pause = (0.45, 1.1) if hyper_on else (0.9, 2.2)
@@ -453,6 +562,7 @@ def maybe_reply(row, source, send, force=False):
         )
         if turn["ended"]:
             log.info("HYPER ENDED %s at %s turns", row["thread_name"], turn["turns"])
+    return True
 
 
 def process_forced_replies(sources, send):
@@ -478,9 +588,9 @@ def process_forced_replies(sources, send):
         log.info("FORCED REPLY %s: %s", row.get("thread_name"), (row.get("text") or "")[:70])
         logsetup.event("forced_reply", thread_id=thread_id,
                        thread=row.get("thread_name"), text=(row.get("text") or "")[:200])
-        maybe_reply(row, source, send, force=True)
+        if maybe_reply(row, source, send, force=True):
+            sent += 1
         store.clear_forced_reply(thread_id)
-        sent += 1
     return sent
 
 
@@ -599,7 +709,6 @@ def send_proactive(sources, send):
             continue
         sent_id = str(result.get("id") or "")
         store.set_proactive_status(row["id"], "sent", sent_id=sent_id)
-        store.advance_goal_step(row["id"])
         store.add_sent_message(row["thread_id"], row["thread_name"], sent_id, row["message"])
         store.save_reply(f"proactive:{row['id']}", row["thread_id"], row["message"], "sent", sent_id)
         log.info("PROACTIVE SENT %s: %s", row["thread_name"], row["message"])
@@ -736,20 +845,25 @@ def run_sources(sources, args):
     names = ", ".join(source.name for source in sources)
     if args.login:
         log.info("log into %s in the open window(s); waiting up to 10 minutes", names)
+        publish_heartbeat(state="login")
         log.info("login complete" if wait_login(sources) else "login not complete")
         return
 
+    publish_heartbeat(state="login")
     if not wait_login(sources, timeout=int(setting("HARNESS_LOGIN_WAIT", "600"))):
         log.warning("login still needed; leave the window(s) open and run again")
+        publish_heartbeat(state="login_needed", last_error="login needed", last_error_at=utc_now())
         return
 
     if args.once:
         for source in sources:
+            publish_heartbeat(state="polling", source=source.name)
             result = source.poll()
-            for message in result.get("messages", []):
-                store.add_message(message)
+            commit_poll(result)
             log.info("%s: %s new", source.name, len(result.get("messages", [])))
             logsetup.event("poll", source=source.name, new=len(result.get("messages", [])), mode="once")
+            publish_heartbeat(state="polling", source=source.name, last_poll_ok_at=utc_now(),
+                              last_error="", last_error_at="", error_streak=0, retry_at="")
         process_forced_replies(sources, args.send)
         process_pending(args.no_notify, args.send, sources)
         send_proactive(sources, args.send)
@@ -760,51 +874,81 @@ def run_sources(sources, args):
     backoff_until = 0
     was_paused = False
     was_fast = False
+    login_failures = {}
     while True:
         if paused():
             if not was_paused:
                 log.info("paused via dashboard")
                 logsetup.event("paused", source="dashboard")
+                publish_heartbeat(state="paused", retry_at="")
             was_paused = True
             time.sleep(5)
             continue
         if was_paused:
             log.info("resumed from dashboard pause")
             logsetup.event("resumed", source="dashboard")
+            publish_heartbeat(state="polling")
             was_paused = False
         if time.time() < backoff_until:
+            publish_heartbeat(state="backoff", retry_at=utc_at(backoff_until))
             nap(30)
             continue
         if quiet_now() and not store.hyper_thread():
+            publish_heartbeat(state="quiet", retry_at=utc_at(time.time() + 240))
             nap(240, interrupt=False)
             continue
         source = random.choice(sources)
         try:
+            publish_heartbeat(state="polling", source=source.name, retry_at="")
             result = source.poll()
             if not result.get("login"):
-                log.warning("%s: login needed", source.name)
+                streak = int(HEARTBEAT.get("error_streak") or 0) + 1
+                failures = login_failures.get(source.name, 0) + 1
+                login_failures[source.name] = failures
+                log.warning("%s: login needed (%s)", source.name, failures)
+                publish_heartbeat(state="degraded", source=source.name,
+                                  last_error=f"{source.name}: login needed",
+                                  last_error_at=utc_now(), error_streak=streak,
+                                  retry_at=utc_at(time.time() + 60))
+                if hasattr(source, "page") and failures >= 3:
+                    raise BrowserSessionLost(f"{source.name}: login or session lost")
                 nap(60, interrupt=False)
                 continue
+            login_failures.pop(source.name, None)
             new = result.get("messages", [])
-            for message in new:
-                store.add_message(message)
+            commit_poll(result)
             if new:
                 log.info("%s: %s new", source.name, len(new))
             logsetup.event("poll", source=source.name, new=len(new))
+            publish_heartbeat(state="polling", source=source.name,
+                              last_poll_ok_at=utc_now(), last_error="",
+                              last_error_at="", error_streak=0, retry_at="")
             process_forced_replies(sources, args.send)
             process_pending(args.no_notify, args.send, sources)
             send_proactive(sources, args.send)
             hyper_followup(sources, args.send)
+        except BrowserSessionLost:
+            raise
         except Exception as exc:  # noqa: BLE001
+            if is_closed_error(exc):
+                raise BrowserSessionLost(str(exc)) from exc
             text = str(exc)
+            streak = int(HEARTBEAT.get("error_streak") or 0) + 1
             log.exception("%s: error %s", source.name, text[:180])
             logsetup.event("error", source=source.name, error=text[:300])
             if "429" in text or "403" in text:
                 minutes = random.uniform(30, 75)
                 backoff_until = time.time() + minutes * 60
+                publish_heartbeat(state="backoff", source=source.name,
+                                  last_error=text[:300], last_error_at=utc_now(),
+                                  error_streak=streak, retry_at=utc_at(backoff_until))
                 log.warning("backoff %.0f min", minutes)
             else:
-                nap(random.uniform(45, 90), interrupt=False)
+                wait = random.uniform(45, 90)
+                publish_heartbeat(state="backoff", source=source.name,
+                                  last_error=text[:300], last_error_at=utc_now(),
+                                  error_streak=streak, retry_at=utc_at(time.time() + wait))
+                nap(wait, interrupt=False)
 
         for ended in store.expire_hyper_sessions():
             log.info("HYPER ENDED %s (limit)", ended)
@@ -816,6 +960,7 @@ def run_sources(sources, args):
         if not fast and time.time() - last_break > random.uniform(3000, 6000):
             pause = random.uniform(360, 1080)
             log.info("long break %.0f min", pause / 60)
+            publish_heartbeat(state="break", retry_at=utc_at(time.time() + pause))
             nap(pause)
             last_break = time.time()
             continue
@@ -834,7 +979,53 @@ def run_sources(sources, args):
             delay = random.uniform(args.interval_min, args.interval_max)
             if random.random() < 0.2:
                 delay += random.uniform(30, 90)
+        publish_heartbeat(state="sleeping", retry_at=utc_at(time.time() + delay))
         nap(delay)
+
+
+@contextmanager
+def browser_sources(wanted, args, fake):
+    with sync_playwright() as pw:
+        insta_ctx = discord_ctx = None
+        try:
+            insta_ctx = launch(pw, "instagram") if "instagram" in wanted else None
+            discord_ctx = launch(pw, "discord") if "discord" in wanted else None
+            insta = InstagramSource(insta_ctx, args.lookback) if insta_ctx else None
+            discord = DiscordSource(discord_ctx, args.lookback) if discord_ctx else None
+            yield [source for source in (insta, discord, fake) if source]
+        finally:
+            for ctx in (insta_ctx, discord_ctx):
+                if not ctx:
+                    continue
+                try:
+                    ctx.close()
+                except Exception:
+                    pass
+
+
+def run_browser_loop(open_sources, args, runner=run_sources, sleep=time.sleep):
+    delay = 2
+    while True:
+        started = time.time()
+        try:
+            with open_sources() as sources:
+                runner(sources, args)
+            return
+        except Exception as exc:  # noqa: BLE001
+            if not isinstance(exc, BrowserSessionLost) and not is_closed_error(exc):
+                raise
+            if time.time() - started > 300:
+                delay = 2
+            restarts = int(HEARTBEAT.get("browser_restarts") or 0) + 1
+            streak = int(HEARTBEAT.get("error_streak") or 0) + 1
+            log.error("browser session lost: %s; relaunching in %ss", str(exc)[:180], delay)
+            logsetup.event("browser_restart", error=str(exc)[:300], delay=delay)
+            publish_heartbeat(state="recovering", source="browser",
+                              browser_restarts=restarts, error_streak=streak,
+                              last_error=str(exc)[:300], last_error_at=utc_now(),
+                              retry_at=utc_at(time.time() + delay))
+            sleep(delay)
+            delay = min(delay * 2, 60)
 
 
 def main():
@@ -857,6 +1048,7 @@ def main():
     pidfile = pid_path()
     pidfile.parent.mkdir(parents=True, exist_ok=True)
     pidfile.write_text(str(os.getpid()))
+    publish_heartbeat(state="starting")
     lanes = sorted(replygen.allowed_lanes())
     store.set_state("reply:lanes", ",".join(lanes))
     log.info("reply lanes: %s", ", ".join(lanes) or "none")
@@ -872,7 +1064,6 @@ def main():
 
     fake = FakeSource(args.lookback) if "fake" in wanted else None
     browser = bool(wanted & {"discord", "instagram"})
-    insta_ctx = discord_ctx = None
     try:
         if not browser:
             if not fake:
@@ -883,25 +1074,13 @@ def main():
         if sync_playwright is None:
             log.error("playwright is not installed; use --platforms fake for local tests")
             return
-        with sync_playwright() as pw:
-            insta_ctx = launch(pw, "instagram") if "instagram" in wanted else None
-            discord_ctx = launch(pw, "discord") if "discord" in wanted else None
-            insta = InstagramSource(insta_ctx, args.lookback) if insta_ctx else None
-            discord = DiscordSource(discord_ctx, args.lookback) if discord_ctx else None
-            sources = [source for source in (insta, discord, fake) if source]
-            run_sources(sources, args)
+        open_sources = lambda: browser_sources(wanted, args, fake)
+        run_browser_loop(open_sources, args)
     finally:
         try:
             pid_path().unlink(missing_ok=True)
         except Exception:
             pass
-        for ctx in (insta_ctx, discord_ctx):
-            if not ctx:
-                continue
-            try:
-                ctx.close()
-            except Exception:
-                pass
 
 
 if __name__ == "__main__":

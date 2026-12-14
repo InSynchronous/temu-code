@@ -198,7 +198,8 @@ def classify(message):
         data = post(body)
         content = (data.get("choices") or [{}])[0].get("message", {}).get("content")
         return normalize(parse(content), message)
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError) as exc:
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError,
+            ValueError, KeyError, TypeError, RuntimeError, AttributeError) as exc:
         log.warning("model triage failed: %s", str(exc)[:160])
         result = fallback(message)
         result["reason"] = (result["reason"] + f" (model: {str(exc)[:80]})")[:200]
