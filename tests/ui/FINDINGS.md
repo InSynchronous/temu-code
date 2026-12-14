@@ -68,3 +68,25 @@ and `?kind=`/`?q=` deep links all pass. Log filters use `replaceState`, so they
 update the URL but intentionally do not add browser history entries.
 
 No open UI failure remains in this suite.
+
+## Second audit fixes
+
+Implemented and covered by the 48-case suite:
+
+- Needs reads `/api/needs` instead of the filtered activity feed, so log filters
+  and search leave the held queue intact.
+- Message log has a Failed filter (`kind=error`) and the summary shows the
+  `counts.errors` total; failed polls set the status pill to `error` with the
+  last load error in its title, then clear on recovery.
+- Last poll stays visible at 768px and 390px; status title/aria carries poll,
+  mode, voice, and optional backend heartbeat/error fields. Cloned voice names
+  appear in thread meta and AI message labels.
+- Light/dark status chips, badges, lane switch, and thread state tags clear
+  4.5:1; quiet links, empty goal rows, and conversation actions meet 24px
+  desktop targets and larger touch targets at 390px.
+- Skipped-message reasons use a keyboard/touch toggle with `aria-expanded`.
+- Focus returns after persona selection and in-place actions; test/advice inputs
+  are labelled; status spans are live regions; JS smooth scrolling respects
+  reduced motion.
+- Clone step-1 Enter no longer submits an empty save, and `/` focuses the
+  message-log search when not typing.

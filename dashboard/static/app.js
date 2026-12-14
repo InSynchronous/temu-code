@@ -7,6 +7,7 @@ const state = {
   lanes: [],
   lanesKey: "",
   items: [],
+  needs: [],
   lane: "",
   kind: "",
   q: "",
@@ -50,6 +51,8 @@ const state = {
   needsForce: null,
   needsAll: false,
   needsKey: "",
+  loadError: "",
+  loadFailedAt: 0,
 };
 
 const LANE_NAMES = {
@@ -203,37 +206,78 @@ function showError(message) {
   box.hidden = false;
 }
 
+function prefersReducedMotion() {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch (error) {
+    return false;
+  }
+}
+
+function preferredScrollBehavior() {
+  return prefersReducedMotion() ? "auto" : "smooth";
+}
+
+function clonedVoice() {
+  const voice = state.status && state.status.persona;
+  return voice && voice.kind !== "self" && voice.name ? voice : null;
+}
+
+function aiVoiceName() {
+  const voice = clonedVoice();
+  return voice ? voice.name : "Ahsan";
+}
+
 function renderStatus() {
   const status = state.status;
-  if (!status) return;
+  const loadFailed = Boolean(state.loadFailedAt);
+  if (!status && !loadFailed) return;
 
   const marker = $("#state");
   const label = $("#state-text");
-  const pollAge = status.last_poll ? (Date.now() - new Date(status.last_poll).getTime()) / 60000 : Infinity;
-
+  const titleBits = [];
   let key = "live";
   let text = "live";
-  if (status.missing) {
-    key = "offline";
-    text = "no database";
-  } else if (!status.running) {
-    key = "offline";
-    text = "offline";
-  } else if (status.paused) {
-    key = "paused";
-    text = "paused";
-  } else if (pollAge > 10) {
-    key = "stale";
-    text = "stale";
+
+  if (loadFailed) {
+    key = "error";
+    text = "error";
+    titleBits.push(
+      `load failed ${ago(new Date(state.loadFailedAt).toISOString())}: ${state.loadError || "request failed"}`
+    );
+  } else if (status) {
+    const pollAge = status.last_poll ? (Date.now() - new Date(status.last_poll).getTime()) / 60000 : Infinity;
+    if (status.missing) {
+      key = "offline";
+      text = "no database";
+    } else if (!status.running) {
+      key = "offline";
+      text = "offline";
+    } else if (status.paused) {
+      key = "paused";
+      text = "paused";
+    } else if (pollAge > 10) {
+      key = "stale";
+      text = "stale";
+    }
   }
 
   marker.dataset.state = key;
   label.textContent = text;
 
-  $("#last-poll").textContent = status.last_poll ? `last poll ${ago(status.last_poll)}` : "last poll —";
+  if (!status) {
+    const title = titleBits.join(" · ");
+    marker.title = title;
+    marker.setAttribute("aria-label", `status ${text}${title ? `: ${title}` : ""}`);
+    return;
+  }
+
+  const pollText = status.last_poll ? `last poll ${ago(status.last_poll)}` : "last poll —";
+  const modeText = status.missing ? "—" : status.send ? "send ready" : "dry run";
+  $("#last-poll").textContent = pollText;
   $("#platforms").textContent = (status.platforms || []).join(", ") || "—";
-  $("#mode").textContent = status.missing ? "—" : status.send ? "send ready" : "dry run";
-  const enabled = (status.reply_lanes || []).map((key) => LANE_NAMES[key]).filter(Boolean);
+  $("#mode").textContent = modeText;
+  const enabled = (status.reply_lanes || []).map((key) => laneName(key)).filter(Boolean);
   $("#lane-note").textContent = enabled.length
     ? `Armed for ${enabled.join(", ")}${status.paused ? " · harness paused" : ""}.`
     : "All lanes disarmed.";
@@ -241,7 +285,7 @@ function renderStatus() {
   const activeVoice = status.persona || null;
   const pill = $("#voice-pill");
   if (pill) pill.textContent = `voice: ${activeVoice ? activeVoice.name : "Ahsan"}`;
-  pill.dataset.kind = activeVoice ? activeVoice.kind : "self";
+  if (pill) pill.dataset.kind = activeVoice ? activeVoice.kind : "self";
   const banner = $("#voice-banner");
   const cloned = Boolean(activeVoice && activeVoice.kind !== "self");
   banner.hidden = !cloned;
@@ -253,6 +297,53 @@ function renderStatus() {
   pause.disabled = !status.running;
   pause.textContent = status.paused ? "resume" : "pause";
   pause.setAttribute("aria-pressed", String(Boolean(status.paused)));
+
+  const failedCount = Number(status.counts && status.counts.errors) || 0;
+  const failedEl = $("#log-failed");
+  if (failedEl) {
+    failedEl.hidden = !failedCount;
+    failedEl.textContent = failedCount ? `${failedCount} failed` : "";
+    failedEl.dataset.state = failedCount ? "error" : "";
+    failedEl.title = failedCount
+      ? `${failedCount} failed send${failedCount === 1 ? "" : "s"}`
+      : "";
+  }
+
+  titleBits.push(pollText, modeText);
+  if (activeVoice) titleBits.push(`voice ${activeVoice.name}${cloned ? " (cloned)" : ""}`);
+  if (status.last_error) {
+    const errorBits = [`last error: ${status.last_error}`];
+    if (status.last_error_at) errorBits.push(ago(status.last_error_at));
+    if (Number(status.error_streak) > 0) errorBits.push(`${status.error_streak} in a row`);
+    titleBits.push(errorBits.join(", "));
+  }
+  if (status.source_state) {
+    titleBits.push(
+      `source: ${typeof status.source_state === "string" ? status.source_state : "reported"}`
+    );
+  }
+  if (Number(status.browser_restarts) > 0) {
+    titleBits.push(`browser restarts: ${status.browser_restarts}`);
+  }
+  if (status.heartbeat) {
+    const heartbeat = status.heartbeat;
+    if (typeof heartbeat === "string") {
+      const age = ago(heartbeat);
+      titleBits.push(`heartbeat ${age === "—" ? heartbeat : age}`);
+    } else if (typeof heartbeat === "object") {
+      const heartbeatAt = heartbeat.last_seen || heartbeat.time || heartbeat.ts || heartbeat.at || null;
+      if (heartbeatAt) {
+        const age = ago(heartbeatAt);
+        titleBits.push(`heartbeat ${age === "—" ? heartbeatAt : age}`);
+      } else if (heartbeat.ok === false) {
+        titleBits.push("heartbeat failing");
+      }
+    }
+  }
+  const title = titleBits.join(" · ");
+  marker.title = title;
+  marker.setAttribute("aria-label", `status ${text}: ${title}`);
+  $("#last-poll").title = title;
 }
 
 function renderLanes() {
@@ -440,7 +531,7 @@ function threadRow(thread) {
 }
 
 function renderNeeds() {
-  const all = (state.items || []).filter(
+  const all = (state.needs || []).filter(
     (item) => item.priority === "important" && !item.reply && !item.skip
   );
   const rows = state.needsAll ? all : all.slice(0, 3);
@@ -519,9 +610,9 @@ function renderThreads() {
   $("#thread-list").innerHTML = rows.map(threadRow).join("");
 }
 
-function convMessage(msg) {
+function convMessage(msg, index = 0) {
   const who = msg.who || "them";
-  const label = who === "ai" ? "Ahsan" : who === "them" ? (msg.author || "them") : "you";
+  const label = who === "ai" ? aiVoiceName() : who === "them" ? (msg.author || "them") : "you";
   let note = "";
   let noteKind = "";
   if (who === "them") {
@@ -539,6 +630,16 @@ function convMessage(msg) {
       noteKind = "skip";
     }
   }
+  const skipNote = Boolean(note && noteKind === "skip");
+  const noteId = `msg-note-${index}`;
+  const skipToggle = skipNote
+    ? `<button class="msg-skip-toggle" type="button" aria-expanded="false" aria-controls="${noteId}" aria-label="Why was this message skipped?">why?</button>`
+    : "";
+  const noteMarkup = skipNote
+    ? `<p class="msg-note" id="${noteId}" data-note-kind="skip" hidden>${esc(note)}</p>`
+    : note
+      ? `<p class="msg-note" data-note-kind="${noteKind}">${esc(note)}</p>`
+      : "";
   const text = (msg.text || "").replace(/<@!?\d+>/g, "@you");
   const media = msg.media || {};
   const attachment = (media.attachments || []).find(
@@ -550,11 +651,12 @@ function convMessage(msg) {
       <span class="msg-author">${esc(label)}</span>
       <time datetime="${esc(msg.ts || "")}">${clock(msg.ts)}</time>
       ${msg.is_ai ? '<span class="chip" data-kind="ai">AI</span>' : ""}
+      ${skipToggle}
     </div>
     ${text ? `<p class="msg-text">${esc(text)}</p>` : ""}
     ${image ? `<a class="msg-image-link" href="${esc(image)}" target="_blank" rel="noreferrer" title="Open full image"><img class="msg-image" src="${esc(image)}" alt="attachment" loading="lazy" onerror="this.hidden=true;this.parentElement.nextElementSibling.hidden=false"></a>` : ""}
     ${image ? '<span class="msg-media-fallback" hidden>image unavailable</span>' : ""}
-    ${note ? `<p class="msg-note" data-note-kind="${noteKind}">${esc(note)}</p>` : ""}
+    ${noteMarkup}
   </article>`;
 }
 
@@ -592,8 +694,10 @@ function renderConversation(options = {}) {
   }
   const isGroup = conv.bucket === "group";
   const current = Boolean(conv.current);
+  const voice = clonedVoice();
+  const voiceKey = voice ? `${voice.key || ""}:${voice.name}` : "self";
   renderHyperBar(conv, { isGroup, current });
-  const key = `${conv.messages.length}|${last}|${messageHash}|${conv.paused}|${conv.active}|${conv.ai}|${proactiveKey}|${state.confirmSend}`;
+  const key = `${conv.messages.length}|${last}|${messageHash}|${conv.paused}|${conv.active}|${conv.ai}|${proactiveKey}|${state.confirmSend}|${voiceKey}`;
   if (key === state.convKey) return;
   state.convKey = key;
 
@@ -607,8 +711,9 @@ function renderConversation(options = {}) {
   convAvatar.textContent = convParts.initials;
   convAvatar.style.setProperty("--hue", convParts.hue);
   const bits = [];
-  const lane = LANE_NAMES[conv.lane];
+  const lane = laneName(conv.lane);
   if (lane && lane !== conv.name) bits.push(lane);
+  if (voice) bits.push(`voice: ${voice.name}`);
   bits.push(`${conv.count} message${conv.count === 1 ? "" : "s"}`);
   const range = rangeLabel(conv.start, conv.end);
   if (range) bits.push(range);
@@ -633,6 +738,7 @@ function renderConversation(options = {}) {
     bits.push("last message too old to answer");
   }
   $("#conv-meta").textContent = bits.join(" · ");
+  $("#conv-meta").title = voice ? `Replying as ${voice.name}` : "";
 
   const ai = $("#conv-ai");
   const pause = $("#conv-stop");
@@ -668,13 +774,15 @@ function renderConversation(options = {}) {
 
   const chunks = [];
   let currentDay = null;
+  let messageIndex = 0;
   for (const msg of conv.messages) {
     const day = dayKey(msg.ts);
     if (day !== currentDay) {
       chunks.push(`<p class="conv-day"><span>${esc(dayLabel(msg.ts))}</span></p>`);
       currentDay = day;
     }
-    chunks.push(convMessage(msg));
+    chunks.push(convMessage(msg, messageIndex));
+    messageIndex += 1;
   }
   $("#conv-body").innerHTML = chunks.join("");
 
@@ -896,6 +1004,7 @@ function renderGoals() {
     const goalValue = draft !== undefined
       ? draft
       : (editing.goal ? editing.goal.goal : "");
+    const adviceLabel = `Advice for ${editing.lane.name}`;
     editor = `<form class="goal-form goal-editor" data-lane="${esc(editing.lane.key)}" data-thread="${esc(editing.thread ? editing.thread.thread_id : "")}" data-start="${esc(editing.thread ? editing.thread.start : "")}">
       <div class="goal-editor-head">
         <div>
@@ -916,7 +1025,7 @@ function renderGoals() {
         ${editing.thread ? `<button class="quiet-link goal-open" type="button" data-open="${esc(editing.thread.thread_id)}" data-start="${esc(editing.thread.start)}">open</button>` : ""}
       </div>
       <div class="goal-advice-row">
-        <input name="advice" placeholder="advice (optional)" autocomplete="off"${editing.canSet ? "" : " disabled"}>
+        <input name="advice" aria-label="${esc(adviceLabel)}" placeholder="advice (optional)" autocomplete="off"${editing.canSet ? "" : " disabled"}>
         <button class="quiet-link" type="button" data-advice-save${editing.canSet ? "" : " disabled"}>save advice</button>
       </div>
       ${advice.length ? `<div class="advice-chips">${advice.map((item) => `<span class="advice-chip">${esc(item.text)}<button type="button" data-remove-advice="${item.id}" aria-label="forget this advice">×</button></span>`).join("")}</div>` : ""}
@@ -1070,6 +1179,39 @@ function focusReturnTarget(returnFocus) {
   return true;
 }
 
+function focusSelector(selector, attempts = 0) {
+  requestAnimationFrame(() => {
+    const target = document.querySelector(selector);
+    if (target) {
+      target.focus({ preventScroll: true });
+      return;
+    }
+    if (attempts < 2) window.setTimeout(() => focusSelector(selector, attempts + 1), 0);
+  });
+}
+
+function focusProactiveAction(preferred = []) {
+  requestAnimationFrame(() => {
+    for (const act of preferred) {
+      const button = document.querySelector(`#proactive-actions [data-act="${CSS.escape(act)}"]`);
+      if (button && !button.hidden) {
+        button.focus({ preventScroll: true });
+        return;
+      }
+    }
+    const card = $("#proactive-card");
+    if (card && !card.hidden) {
+      const first = card.querySelector("button, input");
+      if (first) {
+        first.focus({ preventScroll: true });
+        return;
+      }
+    }
+    const back = $("#conv-back");
+    if (back) back.focus({ preventScroll: true });
+  });
+}
+
 function closeConversation(refresh = true, push = true) {
   state.navToken += 1;
   state.openThread = null;
@@ -1170,13 +1312,14 @@ async function load() {
     if (state.q) params.set("q", state.q);
     params.set("limit", "400");
 
-    const [status, lanes, activity, threads, standing, advice] = await Promise.all([
+    const [status, lanes, activity, threads, standing, advice, needs] = await Promise.all([
       api("/api/status"),
       api("/api/lanes"),
       api(`/api/activity?${params.toString()}`),
       api("/api/threads"),
       api("/api/standing"),
       api("/api/advice"),
+      api("/api/needs"),
     ]);
 
     state.status = status;
@@ -1184,6 +1327,9 @@ async function load() {
     state.threads = threads.items || [];
     state.standingItems = standing.items || [];
     state.advice = advice.items || [];
+    state.needs = needs.items || [];
+    state.loadError = "";
+    state.loadFailedAt = 0;
     if (
       state.view === "personas" &&
       state.personaLoaded &&
@@ -1277,7 +1423,11 @@ async function load() {
     showError("");
   } catch (error) {
     ok = false;
-    showError(error.message);
+    const message = (error && error.message) || "request failed";
+    state.loadError = message;
+    state.loadFailedAt = Date.now();
+    showError(message);
+    renderStatus();
   } finally {
     state.busy = false;
     if (state.reloadPending) {
@@ -1797,7 +1947,7 @@ function openClone() {
   $("#clone-question-list").innerHTML = "";
   renderCloneSources();
   setCloneStep(1);
-  form.scrollIntoView({ behavior: "smooth", block: "start" });
+  form.scrollIntoView({ behavior: preferredScrollBehavior(), block: "start" });
   form.elements.name.focus();
 }
 
@@ -2055,7 +2205,13 @@ $("#clone-test-text").addEventListener("keydown", (event) => {
     previewClone();
   }
 });
-$("#clone-form").addEventListener("submit", saveClone);
+$("#clone-form").addEventListener("submit", (event) => {
+  if (state.cloneStep !== 3) {
+    event.preventDefault();
+    return;
+  }
+  saveClone(event);
+});
 
 $("#persona-list").addEventListener("click", (event) => {
   const row = event.target.closest("[data-persona]");
@@ -2064,6 +2220,7 @@ $("#persona-list").addEventListener("click", (event) => {
   renderPersonaList();
   renderPersonaDetail(true);
   syncUrl();
+  focusSelector(`#persona-list .persona-row[data-persona="${CSS.escape(state.personaKey)}"]`);
 });
 $("#persona-active").addEventListener("click", () => activatePersona(state.personaKey, $("#persona-active")));
 $("#persona-test").addEventListener("click", async () => {
@@ -2272,7 +2429,7 @@ function openOnboard() {
   $("#onboard-status").textContent = "";
   renderOnboardThreads();
   form.querySelector('input[name="name"]').focus();
-  form.scrollIntoView({ behavior: "smooth", block: "center" });
+  form.scrollIntoView({ behavior: preferredScrollBehavior(), block: "center" });
 }
 
 $("#viewbar").addEventListener("click", (event) => {
@@ -2425,17 +2582,43 @@ $("#feed").addEventListener("keydown", (event) => {
 $("#needs-list").addEventListener("click", async (event) => {
   const done = event.target.closest("[data-handled]");
   if (done) {
+    const messageId = done.dataset.handled;
+    const row = done.closest(".need-row");
+    const rowsBefore = [...document.querySelectorAll("#needs-list .need-row")];
+    const rowIndex = row ? Math.max(0, rowsBefore.indexOf(row)) : 0;
+    const threadLink = row ? row.querySelector(".need[data-thread]") : null;
+    const threadId = threadLink ? threadLink.dataset.thread : "";
     done.disabled = true;
     try {
       await api("/api/needs/handled", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message_id: done.dataset.handled }),
+        body: JSON.stringify({ message_id: messageId }),
       });
-      const item = (state.items || []).find((entry) => entry.id === done.dataset.handled);
-      if (item) item.skip = "handled";
+      for (const list of [state.needs || [], state.items || []]) {
+        const item = list.find((entry) => entry.id === messageId);
+        if (item) item.skip = "handled";
+      }
       renderNeeds();
       renderFeed();
+      requestAnimationFrame(() => {
+        const nextRows = [...document.querySelectorAll("#needs-list .need-row")];
+        if (nextRows.length) {
+          const nextRow = nextRows[Math.min(rowIndex, nextRows.length - 1)];
+          const target = nextRow ? nextRow.querySelector(".need-done") : null;
+          if (target) {
+            target.focus({ preventScroll: true });
+            return;
+          }
+        }
+        const threadRow = threadId
+          ? document.querySelector(`#thread-list .thread[data-thread="${CSS.escape(threadId)}"]`)
+          : null;
+        const fallback = threadRow
+          || document.querySelector("#thread-list .thread")
+          || $("#needs-more");
+        if (fallback && !fallback.hidden) fallback.focus({ preventScroll: true });
+      });
     } catch (error) {
       showError(error.message);
     }
@@ -2443,6 +2626,16 @@ $("#needs-list").addEventListener("click", async (event) => {
   }
   const row = event.target.closest("[data-thread]");
   if (row) openConversation(row.dataset.thread, null, row.dataset.ts);
+});
+
+$("#conv-body").addEventListener("click", (event) => {
+  const toggle = event.target.closest(".msg-skip-toggle");
+  if (!toggle) return;
+  const note = document.getElementById(toggle.getAttribute("aria-controls"));
+  if (!note) return;
+  const open = toggle.getAttribute("aria-expanded") !== "true";
+  toggle.setAttribute("aria-expanded", String(open));
+  note.hidden = !open;
 });
 
 $("#conv-back").addEventListener("click", () => {
@@ -2731,6 +2924,7 @@ $("#goal-list").addEventListener("click", async (event) => {
   if (done) {
     const form = done.closest("form[data-lane]");
     if (!form) return;
+    const laneKey = form.dataset.lane;
     done.disabled = true;
     try {
       const data = await api("/api/standing", {
@@ -2741,10 +2935,11 @@ $("#goal-list").addEventListener("click", async (event) => {
       state.standingItems = (state.standingItems || []).filter(
         (goal) => goal.thread_id !== form.dataset.thread
       );
-      state.goalDrafts[form.dataset.lane] = "";
+      state.goalDrafts[laneKey] = "";
       state.goalsKey = null;
       renderGoals();
       renderLanes();
+      focusSelector(`#goal-list .goal-row[data-lane="${CSS.escape(laneKey)}"] .goal-line`);
     } catch (error) {
       goalError(form, error.message);
     } finally {
@@ -2757,6 +2952,7 @@ $("#goal-list").addEventListener("click", async (event) => {
   const form = button.closest("form[data-lane]");
   if (!form) return;
   const threadId = form.dataset.thread;
+  const laneKey = form.dataset.lane;
   button.disabled = true;
   try {
     await api("/api/standing", {
@@ -2767,9 +2963,10 @@ $("#goal-list").addEventListener("click", async (event) => {
     state.standingItems = (state.standingItems || []).filter(
       (g) => g.thread_id !== threadId
     );
-    state.goalDrafts[form.dataset.lane] = "";
+    state.goalDrafts[laneKey] = "";
     renderGoals();
     renderLanes();
+    focusSelector(`#goal-list .goal-row[data-lane="${CSS.escape(laneKey)}"] .goal-line`);
   } catch (error) {
     goalError(form, error.message);
   } finally {
@@ -2816,7 +3013,7 @@ $("#conv-goal").addEventListener("click", () => {
     const input = document.querySelector(`#goal-list form[data-lane="${lane}"] input`);
     if (input) {
       input.focus();
-      input.scrollIntoView({ block: "center", behavior: "smooth" });
+      input.scrollIntoView({ block: "center", behavior: preferredScrollBehavior() });
     }
   }, 350);
 });
@@ -2829,6 +3026,7 @@ $("#proactive-card").addEventListener("click", async (event) => {
     state.confirmSend = true;
     state.convKey = null;
     renderConversation();
+    focusProactiveAction(["send"]);
     return;
   }
   if (act === "back") {
@@ -2836,6 +3034,7 @@ $("#proactive-card").addEventListener("click", async (event) => {
     state.needsForce = null;
     state.convKey = null;
     renderConversation();
+    focusProactiveAction(["ask"]);
     return;
   }
   const item = state.proactive;
@@ -2856,6 +3055,7 @@ $("#proactive-card").addEventListener("click", async (event) => {
       state.needsForce = null;
       state.convKey = null;
       renderConversation();
+      focusProactiveAction(["send-now", "ask", "send-force", "back"]);
       load();
     } else if (act === "discard" || act === "cancel") {
       state.needsForce = null;
@@ -2868,6 +3068,7 @@ $("#proactive-card").addEventListener("click", async (event) => {
       state.confirmSend = false;
       state.convKey = null;
       renderConversation();
+      focusProactiveAction([]);
     }
   } catch (error) {
     if (error.body && error.body.needs_force) {
@@ -2875,6 +3076,7 @@ $("#proactive-card").addEventListener("click", async (event) => {
       state.confirmSend = false;
       state.convKey = null;
       renderConversation();
+      focusProactiveAction(["send-force", "back"]);
     } else {
       showError(error.message);
     }
@@ -3007,7 +3209,7 @@ $("#feed-more").addEventListener("click", () => {
 
 
 $("#newbutton").addEventListener("click", () => {
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
   state.nearTop = true;
   state.items = [];
   load();
@@ -3037,7 +3239,27 @@ window.addEventListener(
 );
 
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || event.target.matches("select")) return;
+  const target = event.target;
+  const typing = Boolean(
+    target
+    && (target.matches("input, textarea, select") || target.isContentEditable)
+  );
+  if (
+    event.key === "/"
+    && !typing
+    && !event.ctrlKey
+    && !event.metaKey
+    && !event.altKey
+    && !state.openThread
+    && state.view === "board"
+  ) {
+    event.preventDefault();
+    $("#decisions").open = true;
+    const search = $("#search");
+    if (search) search.focus();
+    return;
+  }
+  if (event.key !== "Escape" || (target && target.matches("select"))) return;
   if (!$("#clone-form").hidden) {
     closeClone();
     return;
