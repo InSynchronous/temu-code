@@ -146,9 +146,9 @@ Ground `#f3f3ef`, surface `#ffffff`, surface 2 `#ecece7`, surface 3 `#e1e1da`, i
 
 ## Layout
 
-A 52px sticky bar holds the brand, live state, send mode, voice, theme, and pause. Under it, a 46px lane strip filters the inbox. The content is a single 1200px column with 20px gutters.
+A 52px sticky bar holds the brand, live state, send mode, voice, theme, and pause. The content is a single 1200px column with 20px gutters. The 46px lane strip appears on the Inbox only; it filters threads and the message log, never goals, needs, or voices. Lanes and Voices are global views, so the strip is hidden there.
 
-The inbox is ordered by attention: `Needs you` first when present, then `Goals`, then `Threads`, then `Message log`. Below 1000px, Threads moves ahead of Goals so the inbox is not pushed below the fold.
+The inbox is ordered by attention: `Needs you` first when present, then `Goals`, then `Threads`, then `Message log`. Goals are a global lane grid, not a filtered list. Below 1000px, Threads moves ahead of Goals so the inbox is not pushed below the fold.
 
 Goals use a 3-column grid on wide screens and 2 columns below 1000px. Threads are a single bordered list. Each row is 56px: avatar and status dot, name and preview, age.
 
@@ -170,11 +170,11 @@ Brand mark and `Dispatch` on the left. Right: live dot and `LIVE`, last poll, se
 
 ### Lane Strip
 
-A horizontal row of pills: lane name, count, and a dot that reports armed state. The selected lane inverts to ink. The row scrolls, never wraps. The arm switches live in the Lanes view, not in the strip.
+A horizontal row of pills on the Inbox only: lane name, count, and a dot that reports armed state. The selected lane inverts to ink. The row scrolls, never wraps. `All lanes` clears the filter. The arm switches live in the Lanes view, not in the strip.
 
 ### Inbox
 
-`Needs you` is an amber-bordered row with a person, their message, age, and `done`. `Goals` is a set of compact lane slots; a slot with a goal becomes a card with the goal text and run state (`SET`, `IDLE`, `QUEUED`, `HELD`, `RUNNING`, `DONE`, `OFF`). `Threads` is one row per conversation with an avatar, status dot, name, state tags, preview, and age.
+`Needs you` is an amber-bordered row with a person, their message, age, and `done`. `Goals` is a global grid of compact lane slots; a slot with a goal becomes a card with the goal text and run state (`SET`, `IDLE`, `QUEUED`, `HELD`, `RUNNING`, `DONE`, `OFF`). Clicking a slot opens one full-width editor below the grid, so the grid never leaves two empty columns beside a form. `Threads` is one row per conversation with an avatar, status dot, name, state tags, preview, and age.
 
 ### Conversation
 
@@ -186,7 +186,7 @@ The hyper bar is a compact pill, not a full-width card. The proactive opener car
 
 ### Settings
 
-Lanes and Voices are full views under the same lane strip. Content caps at 980px and centers. Cards use surface, 1px rule, 14px radius. Inputs are dark wells with 8px radius. The Lanes view owns the arm switch. The Voices view is a voice list and a detail panel; on mobile the list becomes two columns of bordered rows.
+Lanes and Voices are global full views, not filtered by the inbox lane strip. Lanes has its own lane picker next to `Add a lane`; the arm switch lives there. Voices is the same global voice list and detail panel. Content caps at 1100px. Cards use surface, 1px rule, 14px radius. Inputs are dark wells with 8px radius; on mobile the voice list becomes two columns of bordered rows.
 
 ### Message Log
 
@@ -209,5 +209,6 @@ A collapsed `<details>` at the bottom of the inbox. Summary is `Message log` and
 - Use serif faces, tracked uppercase eyebrows, or mono labels.
 - Put a shadow, gradient, or glass panel on a card.
 - Show the same empty goal card six times at full height.
+- Put a full goal form inside one grid cell and leave two cells blank beside it.
 - Repeat `paused` in a tag and a sentence in the same row.
 - Let a chat message run wider than 640px.

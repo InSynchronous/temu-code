@@ -126,10 +126,15 @@
       <section class="lane-settings" id="lane-settings" hidden>
         <div class="settings-head">
           <div>
-            <h2>Lane settings</h2>
+            <h2>Lanes</h2>
             <p>Tone, topics, and the facts a lane should not invent.</p>
           </div>
-          <button id="onboard-toggle" class="button" type="button">Add a lane</button>
+          <div class="settings-controls">
+            <label class="lane-picker">Lane
+              <select id="settings-lane"></select>
+            </label>
+            <button id="onboard-toggle" class="button" type="button">Add a lane</button>
+          </div>
         </div>
 
         <form id="onboard-form" class="onboard-form" hidden>
