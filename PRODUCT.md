@@ -35,26 +35,31 @@ reply carries a named reason.
 
 Discord DMs through a dedicated Playwright profile, macOS notifications, SQLite
 at `harness/harness.db`, and JSONL events at `harness/logs/events.jsonl`.
-Polling runs every 75 to 210 seconds with random skips and long breaks, and
-every 3 to 6 seconds on a viewed thread. The dashboard is reachable from other
-devices on the same network without a login.
+Polling runs every 75 to 210 seconds with random skips and long breaks, every
+3 to 6 seconds on a viewed or active thread, and every 2 to 4 seconds in hyper.
+The harness writes `harness:heartbeat` on every loop, and the dashboard shows
+recovery state when the browser relaunches. The dashboard is reachable from
+other devices on the same network without a login.
 
 ## Capabilities and Constraints
 
 Reads messages, decisions, replies, skips, notifications, and log events.
-Writes: pause polling, turn auto-replies on or off per lane, pause or resume
-the AI in one chat, force one reply on resume, start or stop hyper mode, set or
-clear a lane goal, add or forget persistent goal advice, regenerate an opener,
-and start a goal without a second queue step. It never sends directly; the
-harness sends queued messages. There is no authentication; anyone on the
-LAN can read message contents and queue a DM. That is the chosen trade. All
-data stays on the machine.
+Writes: pause polling, turn auto-replies on or off per lane, add and edit lanes
+and run lane analysis, pause or resume the AI in one chat, force one reply on
+resume, mark a held message handled, start or stop hyper mode, set or clear a
+lane goal, add or forget persistent goal advice, plan/queue/send/cancel/regenerate
+an opener, and create/activate/edit/delete voices. It never sends directly; the
+harness sends queued messages. There is no authentication; anyone on the LAN
+can read message contents and write controls or queue a DM. That is the chosen
+trade. All data stays on the machine.
 
 ## Evidence on Hand
 
-`harness/harness.db` holds real messages, decisions, and one sent reply.
-`harness/logs/` holds the readable log and JSONL events. `harness/README.md`
-documents the harness. `eval/practice/` carries the existing visual language.
+`harness/harness.db` holds live messages, decisions, skips, notifications, sent
+replies, standing goals, lanes, and voices. `harness/logs/` holds the readable
+log and JSONL events. `harness/README.md` documents the harness. The dashboard
+design language lives in `DESIGN.md` and `dashboard/static/ui.css`;
+`eval/practice/` is the separate practice tool UI.
 
 ## Product Principles
 
@@ -64,7 +69,7 @@ documents the harness. `eval/practice/` carries the existing visual language.
 - The console queues; the harness sends.
 - Any agent can drive the same state through the MCP server.
 - Lanes are a registry, not a hardcoded list. New people are onboarded from the
-  Lane settings tab and start with auto-replies off. A scan of the conversation
+  Lanes view and start with auto-replies off. A scan of the conversation
   proposes traits, interests, keywords, tone, avoid notes, and questions.
 - Sending a goal opener starts a hyper session automatically. The switch is
   still explicit for any other thread.
@@ -82,7 +87,7 @@ documents the harness. `eval/practice/` carries the existing visual language.
   from their own messages, measured, drafted, edited, and tested before they
   are saved. The active voice is visible in the header and applies to replies
   and proactive openers. Cloning never trains and never sends.
-- State must be honest: live, paused, offline, stale.
+- State must be honest: live, recovering, paused, offline, stale.
 
 ## Accessibility & Inclusion
 

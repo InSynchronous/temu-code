@@ -2,8 +2,10 @@
 """Pick the held-out chat and blog examples for the prompt baseline.
 
 Chat test rows are real reply pairs from Dec 1-11, 2026, split into three
-length buckets and five conditions. Few-shot examples come from before Dec 1
-and never overlap the test rows or their contexts.
+length buckets and five conditions. The greedy selector currently yields 25
+rows (8 short, 9 medium, 8 long; 5 per conversation; 5 per condition) and
+6 few-shot examples per friend from before Dec 1. Selection is deterministic;
+--seed is accepted but unused.
 
 Blog test rows are real paragraphs from the four posts. Examples for a test
 paragraph come from the other three posts.
@@ -63,7 +65,8 @@ def context_key(row):
 
 
 def select_test_rows(pool, total=30):
-    """Greedy pick with 10 per length bucket, 8 per conversation, no leaks.
+    """Greedy pick up to total, capped at 10 per length bucket and 8 per
+    conversation, with no leaks. The current pool yields 25 rows.
 
     Two rows in the same conversation must be 24 hours apart, and no row's
     context may contain another row's real reply. Without that, one eval item
@@ -151,6 +154,7 @@ def select_friend_examples(pool, friend, n=6):
 
 
 def select_chat(seed):
+    # seed is unused; the greedy selection below is deterministic.
     rows = [json.loads(line) for line in CORPUS.open()]
     test_pool, few_pool = [], []
     seen_replies, seen_few = set(), set()
@@ -180,7 +184,8 @@ def select_chat(seed):
             seen_few.add(row["reply"].lower())
             few_pool.append(row)
 
-    # Ten per length bucket, at most eight per conversation, no overlapping
+    # Cap at 30 before constraints (10 per length bucket, at most eight per
+    # conversation); the current corpus yields 25 rows. No overlapping
     # contexts or leaked replies.
     test = select_test_rows(test_pool, 30)
     if len(test) < 30:
@@ -358,7 +363,8 @@ def select_blog():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--seed", type=int, default=42,
+                    help="accepted for compatibility; current selection is deterministic")
     args = ap.parse_args()
     select_chat(args.seed)
     select_blog()

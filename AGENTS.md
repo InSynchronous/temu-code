@@ -2,7 +2,8 @@
 
 Read `PROMPT.md` first. It is the brief.
 
-Status: data collection only. Nothing trained.
+Status: data collected, nothing trained. The prompt-only baseline, live DM
+harness, dashboard, MCP server, and recovery tests exist.
 
 Orientation:
 
@@ -14,7 +15,7 @@ Orientation:
 - `data/instagram/tamim-reels.jsonl` — 27 Tamim reels from a 359-message window; see `eval/instagram-analysis.md`.
 - `eval/` — prompt-only baseline, per-friend lane cards, practice chat, held-out split, and blind grading site. Read `eval/README.md`, `eval/personality-analysis.md`, and `eval/research-similar-products.md`.
 - `harness/store.py` owns hyper sessions, goal plans, and persistent goal advice; `harness/run.py` owns the fast reply loop and the final send guards. The dashboard exposes both in the goal form and conversation header.
-- `harness/persona.py` — switchable voice clones. The Personas tab builds one from a Discord export, a live thread, or pasted lines; the active row drives replies and proactive openers. The default is `ahsan`.
+- `harness/persona.py` — switchable voice clones. The Voices tab builds one from a Discord export, a live thread, or pasted lines; the active row drives replies and proactive openers. The default is `ahsan`.
 
 MCP: `mcp_server/README.md` and `.mcp.json`. The server needs the dashboard at
 `http://127.0.0.1:8789` and `mcp>=2` in `harness/.venv`.
@@ -25,3 +26,6 @@ Rebuild:
 python3 tools/discord_corpus.py combined data/discord/raw/full --out data/discord/corpus
 python3 tools/blog_corpus.py
 ```
+
+Tests: `scripts/test.sh` runs the recovery tests, rule/heartbeat tests, fake DM
+smoke test, and UI smoke suite. See `README.md` for setup and commands.

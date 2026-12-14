@@ -7,7 +7,8 @@ auth as user "opencode".
 
 The session is created with a custom "voice" agent defined in
 eval/.opencode/opencode.json. That agent has a 20-word system prompt and every
-tool denied, which keeps the baseline free of OpenCode's coding instructions.
+tool denied, but OpenCode still adds its own base prompt and global writing
+rules (roughly 1,100 tokens), so baseline calls are not free of that overhead.
 """
 
 import base64

@@ -84,8 +84,10 @@ can be a test target or a few-shot example, so the clone never learns that move.
 
 ## Current automatic results
 
-Run `runs/20261211-133541`, from `auto_report.py`. It used 37 calls, 26.4k
-uncached input tokens, 45.3k cached reads, and 1.4k output tokens.
+Run `eval/runs/20261211-133541`, from `auto_report.py`. It used 37 calls, 26.4k
+uncached input tokens, 45.3k cached reads, and 1.4k output tokens. `eval/runs/`
+is gitignored, so this run exists only on the machine that generated it; use
+the pipeline below to rebuild it on a fresh clone.
 
 | chat | n | mean words | under 10 | lowercase start | no end punct | emoji |
 |---|---|---|---|---|---|---|
@@ -133,10 +135,10 @@ python3 eval/build_items.py eval/runs/<run>
 python3 eval/server.py --run eval/runs/<run>
 ```
 
-Open `http://127.0.0.1:8787`. Grade 37 items. Votes append to
-`runs/<run>/votes.jsonl`, so a refresh or server restart resumes. Labels are
-only served after every item has a vote. `GET /api/export` returns the full
-labelled set.
+Open `http://127.0.0.1:8787`. Grade 37 items. Run `20261211-133541` has no
+votes yet. Votes append to `runs/<run>/votes.jsonl`, so a refresh or server
+restart resumes. Labels are only served after every item has a vote.
+`GET /api/export` returns the full labelled set.
 
 The site is designed for one grader. Put a name in the optional field if more
 than one person will use it; votes carry the name. To clear the run and grade
@@ -193,7 +195,7 @@ measure it.
 - `select_data.py` — test split and per-friend few-shot examples.
 - `select_bursts.py` — real multi-message bursts per friend for practice.
 - `prompts.py` — condition prompts and per-friend retrieval.
-- `link_reader.py` — fetches article, Hacker News, X, YouTube, image, and PDF links for chat prompts.
+- `link_reader.py` — fetches articles, Hacker News items and their linked article, X/Twitter oEmbed, YouTube oEmbed, Instagram oEmbed, GitHub/plain HTML, and identifies image and PDF links for chat prompts.
 - `generate.py` — calls the local OpenCode service, resumable.
 - `auto_report.py` — style stats against the real held-out rows.
 - `per_person_report.py` — per-friend slang, emoji, and topic-leak check.
@@ -201,16 +203,17 @@ measure it.
 - `server.py`, `web/` — grading site.
 - `practice_server.py`, `practice/` — per-friend practice chat.
 - `report.py` — prints results and saves `results.json` from `votes.jsonl`.
-- `runs/<timestamp>/` — prompts, generations, test data, items, votes.
+- `runs/<timestamp>/` — local, gitignored prompts, generations, test data, items, votes.
 
 ## Caveats
 
-OpenCode adds about 1,100 tokens of its own system prompt before the voice
-agent's prompt. The custom agent is minimal and every tool is denied, but the
-base says it is a coding agent and the global writing rules are in context.
-This is not a bare provider call. Removing it means calling the provider
-directly, which needs a different setup and is outside what the local service
-does.
+OpenCode still adds roughly 1,100 tokens of its own system prompt before the
+voice agent's prompt, despite the custom voice agent in
+`eval/.opencode/opencode.json` denying tools. `eval/opencode_client.py` and
+`analysis-20261211.md` both record this overhead as a confound; token counts
+match it. This is not a bare provider call. Removing it means calling the
+provider directly or running a local model, which needs a different setup and
+is outside what the local service does.
 
 The generation path sends real chat contexts and blog paragraphs to OpenCode
 Go and DeepSeek. DeepSeek V4.1 Flash is listed as 0-day retention, but it is
@@ -225,14 +228,26 @@ a verdict.
 
 1. Grade this run. The per-condition split says whether the lane card, the
    examples, retrieval, or the conversation window is doing the work.
-2. Tune the lane cards from `per_person_report.py`: cut `bro` and `yea` where
-   the corpus does not use them, raise emoji where it does, and add the missing
-   topics for Roger and imnotthatsmart.
-3. Build the style-only test next: 20 standalone messages and paragraphs, no
-   conversation. That isolates voice from move selection.
-4. Replace Jaccard retrieval with embeddings, then compare 3 and 6 examples.
-5. Build a real/generated classifier once there are a few hundred samples. At
+2. Build the persona sheet and fact ledger with provenance
+   (`eval/persona/ahsan.md`, `eval/persona/facts.jsonl`), then add a
+   "if it is not in the sheet or retrieved facts, ask or deflect" rule.
+3. Split the conversation test into reply rows and continuation rows, add a
+   style-only suite (standalone messages and paragraphs), and expand toward
+   100 chat + 60 blog items with two overlapping graders. At 37 items a 55%
+   clone cannot be separated from chance.
+4. Tune the lane cards and example selection from `per_person_report.py`: cut
+   `bro` and `yea` where the corpus does not use them, raise emoji where it
+   does, fix 100% lowercase starts, and add missing topics for Roger and
+   imnotthatsmart.
+5. Add per-friend relationship state (`eval/state/<friend>.json`) with open
+   loops, promises, recent topics, and do-not-ask notes.
+6. Replace Jaccard retrieval with scene-level embeddings and hybrid scoring,
+   then compare 3 and 6 examples while keeping Jaccard as a control.
+7. Add a reply/silence action policy and timed burst pacing; make Tamim
+   practice simulate the 63% ignore rate instead of always replying.
+8. Build a real/generated classifier once there are a few hundred samples. At
    37 items it would memorize the split, not learn the style.
-6. Run the same prompts against a local model to remove the hosted call. The
-   client is one file; only the transport changes.
+9. Remove the OpenCode prompt overhead and run the same prompts against a
+   local model or direct provider call. The client is one file; only the
+   transport changes.
 

@@ -6,7 +6,8 @@ and one set of lane definitions. Do not merge them into a single pipeline. The
 live path must stay visibly separate from the offline path, and the two model
 access paths must stay separate too.
 
-Snapshot date: 2026-12-12, morning, local time.
+Snapshot date: 2026-12-14, local time. Updated for browser recovery work
+(`harness:heartbeat`, `browser_restart`, and `/api/needs`).
 
 ## 1. What the product is
 
@@ -49,15 +50,19 @@ A stdlib Python HTTP server at `dashboard/server.py`, bound to
 `0.0.0.0:8789` with no authentication. It reads the same SQLite database and
 the harness log files. It serves a static page from `dashboard/static/`.
 
-The dashboard is read-only except for these writes:
+The dashboard is read/write. Its POST routes cover:
 
-- global pause/resume;
-- stop/resume one conversation episode;
-- let the AI take over / turn the AI off for one conversation episode;
-- plan and queue one proactive opener for a dormant episode.
+- global pause/resume (`POST /api/pause`);
+- per-thread pause, resume, AI takeover, forced reply, and thread resume (`POST /api/thread`, `POST /api/threads/resume`);
+- marking a held message handled (`POST /api/needs/handled`);
+- lane auto-reply switches, lane registry, profiles, and analysis (`POST /api/lane`, `/api/lane/new`, `/api/lane/update`, `/api/lane/analyze`);
+- voice clone scan, draft, preview, save, activate, and delete (`POST /api/personas/scan`, `/draft`, `/preview`, `/save`, `/activate`, `/delete`);
+- goals and openers (`POST /api/standing`, `/api/proactive/plan`, `/send`, `/cancel`, `/regenerate`);
+- persistent goal advice (`POST /api/advice`, `/api/advice/delete`);
+- hyper mode (`POST /api/hyper`).
 
 It never sends a message itself and never edits a decision. The harness sends
-the queued opener.
+queued messages.
 
 ### C. Offline clone evaluation and practice
 
@@ -117,7 +122,9 @@ One SQLite database: `harness/harness.db`.
   fetched messages here, including Ahsan's, marked `is_me` and `is_ai`. The
   historical Discord export was imported here, about 6,300 messages across five
   lanes.
-- `thread_controls`: per-episode controls, keyed by episode ID. Columns are
+- `thread_controls`: per-thread controls, keyed by DM thread ID
+  (`thread_controls.thread_id`). Older episode keys are still checked as legacy
+  fallback in reply guards. Columns are
   paused, ai, source, and the hyper session fields (`hyper`, `hyper_turns`,
   `hyper_max_turns`, `hyper_max_minutes`, `hyper_followups`,
   `hyper_max_followups`, `hyper_followup_seconds`, `hyper_last_ai_at`,
@@ -152,10 +159,12 @@ AI has spoken recently, uses a 2 second per-thread gap, and replaces the global
 Each sent turn increments `hyper_turns`; the session stops at the configured
 turn or time limit, on a closer, or when a human message pauses the thread.
 Hyper prompts use the last 20 `thread_messages`, including AI sends. The model
-is told to answer the last message first and never return empty; a short
-fallback covers empty responses. When the last thread message is from the AI
-and no reply has arrived, the loop sends a follow-up with a growing backoff,
-up to `hyper_max_followups` (6 by default). A normal reply resets the count.
+is told to answer the last message first and never return empty. Empty
+responses retry once; if generation still fails, no filler fallback is sent.
+Normal replies log `reply_error` and record a `model error` skip; follow-ups
+log a warning and stop. When the last thread message is from the AI and no
+reply has arrived, the loop sends a follow-up with a growing backoff, up to
+`hyper_max_followups` (6 by default). A normal reply resets the count.
 
 Before any send, the harness re-checks global pause, thread pause, lane/AI
 state, and whether a newer message arrived during generation. A changed state
@@ -175,9 +184,10 @@ measurement, sampling, and model-assisted card drafting.
 
 `/api/threads` returns one row per lane, the current episode, sorted by last
 message. `/api/thread/<id>?at=<ts>` returns the episode that contains that
-timestamp, which is how held log rows open their context. Per-chat AI controls
+timestamp, which is how held log rows open their context. Per-thread AI controls
 are keyed by the DM thread, not the episode; resuming clears stale episode
-controls. Episodes older than 72 hours (`HARNESS_THREAD_STALE_HOURS`) carry
+controls. Pauses with `source='human'` stay stopped until resumed from the
+conversation header; soft pauses auto-reopen on a newer message. Episodes older than 72 hours (`HARNESS_THREAD_STALE_HOURS`) carry
 `stale: true` and the client hides them behind `show old threads`.
 Sending writes the message into `thread_messages` immediately with `is_me` and
 `is_ai`, so the dashboard shows it before the next poll. The poll fetches the
@@ -229,8 +239,12 @@ the same image path when the last message is under two hours old.
   thread_id. goal, enabled, status (`active`, `done`, or `cleared`), done_at,
   done_reason, timestamps. Cleared rows are tombstones: the UI omits them and
   `active_goal` refuses to fall back to an old proactive goal.
-- `state`: scheduler and per-channel cursors, plus `control:paused` and
-  `reply:lanes`.
+- `state`: scheduler and per-channel cursors, `control:paused`, `reply:lanes`,
+  `hot:thread`, `dashboard:thread`, and `harness:heartbeat`. The heartbeat is a
+  JSON record written by `publish_heartbeat()` in `harness/run.py`: pid, at,
+  state, source, last_poll_ok_at, last_error, last_error_at, error_streak,
+  browser_restarts, and retry_at. The dashboard reads it for live health and
+  recovery state.
 
 Files:
 
@@ -257,15 +271,17 @@ This is what stops pivonka from appearing as one 1,125-message thread. The
 current pivonka conversation is around 69 messages. Older sessions are separate
 rows.
 
-Per-episode controls:
+Per-thread controls:
 
-- `paused=1`: the AI will not reply in that episode; incoming messages are
-  skipped with "thread stopped".
-- `ai=1`: the AI may reply in that episode even if the lane is off.
-- Both live in `thread_controls` under the episode ID.
+- `paused=1`: the AI will not reply in that thread or episode; incoming messages
+  are skipped with "thread stopped". A dashboard pause is soft and auto-reopens
+  on a newer message; a pause with source `human` stays stopped until resumed.
+- `ai=1`: the AI may reply in that thread even if the lane is off.
+- Both live in `thread_controls` under the DM thread ID; older episode IDs are
+  still checked as fallback.
 - Older episodes and group threads have no controls in the UI.
 
-The lane policy is separate and keyed by lane name. The episode takeover is an
+The lane policy is separate and keyed by lane name. The thread takeover is an
 override, not a lane change.
 
 ## 6. Live poll flow
@@ -285,8 +301,8 @@ override, not a lane change.
    - `GET /api/v9/users/@me` to identify the viewer.
    - `GET /api/v9/users/@me/channels`, filter to DM and group DM, sort by last
      message, take at most 10.
-   - For each channel, `GET /api/v9/channels/<id>/messages?limit=8`, with a
-     0.9-2.3 second randomized delay between channels.
+   - For each channel, `GET /api/v9/channels/<id>/messages?limit=25` (40 for
+     the hot channel), with a 0.9-2.3 second randomized delay between channels.
 6. **Store thread context**: every fetched message goes into `thread_messages`,
    including Ahsan's own messages. Messages whose ID is in a sent reply are
    marked `is_ai`.
@@ -370,8 +386,8 @@ lane card.
 
 It asks for Ahsan's next message, one message usually, up to three, no labels.
 The direct model API is used again. Then `maybe_reply` re-checks the reply
-guards, waits 8-25 seconds, sends 1-3 messages with 0.9-2.2 seconds between
-them, and stores the sent IDs.
+guards, waits 1-4 seconds normally (0.8-1.8 in hyper), sends 1-3 messages with
+0.9-2.2 seconds between them (0.45-1.1 in hyper), and stores the sent IDs.
 
 Send path: `POST /api/v9/channels/<id>/messages` from the page, with the cached
 Authorization header and a nonce. On 401, clear the cached token, recapture, and
@@ -388,14 +404,23 @@ allowed because only `status='sent'` counts as already replied.
   active conversation is fast-polling.
 - Quiet hours: 1:00-7:30 local, check the clock every 4 minutes.
 - Fast mode: if any AI reply was sent in the last 30 minutes
-  (`HARNESS_ACTIVE_WINDOW=1800`), delay drops to 20-45 seconds.
+  (`HARNESS_ACTIVE_WINDOW=1800`), a viewed thread is hot, or hyper is active,
+  delay drops to 3-6 seconds; hyper polls every 2-4 seconds.
 - Global pause: check `state["control:paused"]` every 5 seconds. Sleeps are
   broken into 5-second steps so pause takes effect quickly.
 - Backoff: 30-75 minutes on 403 or 429.
+- Browser recovery: when the Playwright page or browser closes, sources raise
+  `BrowserSessionLost`; `run_browser_loop` logs a `browser_restart` event,
+  writes the recovery heartbeat, and relaunches with 2-60 second backoff.
+  `tests/harness/test_recovery.py` covers the relaunch path.
+- Heartbeat: `publish_heartbeat()` writes `state["harness:heartbeat"]` on
+  startup, after polls, while sleeping, and during recovery. The dashboard reads
+  it for health instead of relying only on the pid file.
 - One source at a time. Discord only at the moment; Instagram is present in
   code but disabled.
 
-Notifications and replies happen only inside the live loop.
+Replies happen only inside the live loop. The dashboard also posts macOS
+notifications for standing drafts and completed goals.
 
 ## 11. Dashboard flow
 
@@ -415,16 +440,20 @@ Every five seconds it fetches:
 - `/api/activity`: the log, joined with decision, reply, skip, notification.
 - `/api/threads`: latest 30 conversation episodes with start/end, count, AI
   count, active, paused, ai takeover, current flag.
+- `/api/needs`: held messages that need a human (added with the recovery work;
+  `/api/exceptions` remains the older held/failed/skipped route).
 
 When a thread row is clicked, it fetches
 `/api/thread/<channel_id>?start=<episode_start>` and renders the episode's
-messages. If the episode is current, AI-controlled, and has been quiet for six
-hours, the header shows a goal input.
+messages. The conversation header shows a `#conv-goal` button (`set a goal` or
+`goal: ... · edit`) whenever the episode is current, not paused, not a group,
+and AI or the lane is on. Clicking it opens the Goals editor on the Inbox; there
+is no goal input in the thread view.
 
 `POST /api/standing` saves, disables, or deletes a standing goal. A daemon
 thread in the dashboard checks enabled goals every five minutes. For each one
 it requires: current DM, AI lane or takeover, not stopped, no pending draft
-anywhere, no opener for that person in seven days, six hours of quiet, and a
+anywhere, no opener for that thread in seven days, six hours of quiet, and a
 local hour between 9 and 23. It then drafts an opener and posts a notification.
 That is the backup path; it does not queue the draft.
 
@@ -433,17 +462,19 @@ seven-day rule, and queues the draft in the same request. The harness sends it
 when the 60-minute quiet window is clear, or immediately if `force_send` is
 set from the card's `send now`. A queued row that is held for an active thread
 stays queued and is rechecked on the next loop.
-The goal form is a per-lane panel on the home screen. The conversation shows a
-read-only goal line that links back to the lane row.
+The goal form is a per-lane panel on the home screen. The conversation header
+shows the goal button that opens that editor.
 
 Planning calls `POST /api/proactive/plan`. The dashboard server builds the
-prompt from the lane card, `eval/style/proactive.md`, four examples, two
-bursts, the last 20 messages, and the goal, then calls the same direct model API once. The returned plan and
+prompt from the lane card, recipient profile, persistent advice,
+`eval/style/proactive.md`, five hardcoded opener examples, the last 20
+messages, optional link text, and the goal, then calls the same direct model
+API once. The returned plan and
 message are stored as a `draft`. `POST /api/proactive/send` changes it to
 `queued`; `POST /api/proactive/cancel` discards it. The harness sends one
 queued row when it is not paused, not quiet, the episode is not stopped, the
-conversation has not moved, and the plan is under 24 hours old. The quiet
-watcher allows one opener per episode per seven days; a goal started from the
+conversation has not moved, and the plan is under 24 hours old. Automatic
+openers are capped at one per thread every seven days; a goal started from the
 UI bypasses that cooldown. A sent opener starts hyper, which handles the short
 follow-ups. Incoming messages show the decision and outcome. AI messages carry
 an AI chip and an accent-tinted bubble.
@@ -452,7 +483,7 @@ Controls:
 
 - Pause button: `POST /api/pause` with `{paused: true|false}` writes
   `state["control:paused"]`.
-- Stop/resume: `POST /api/thread` with `{thread_id: episode_id, paused: ...}`
+- Stop/resume: `POST /api/thread` with `{thread_id: thread_id, paused: ...}`
   writes `thread_controls`.
 - Let AI take over: same endpoint with `{ai: true}`.
 - Turn AI off: `{ai: false}`.
@@ -497,10 +528,10 @@ Discord.
 
 ## 13. Practice and the reel engine
 
-Practice server `eval/practice_server.py` on 8788. Six friends. Each prompt
-gets the lane card, real examples, real bursts, and optional link text. The
-Tamim reel mode always replies; the 63% ignore rate from the Instagram analysis
-is not used as a gate.
+Practice server `eval/practice_server.py` on 8788. Five Discord lanes plus the
+Tamim reel mode. Each prompt gets the lane card, real examples, real bursts,
+and optional link text. The Tamim reel mode always replies; the 63% ignore rate
+from the Instagram analysis is not used as a gate.
 
 Reel engine `eval/reel_reader.py`:
 
@@ -522,12 +553,16 @@ via oEmbed, not the video.
 ## 14. Failure handling
 
 - Discord login missing: wait, log the URL, retry.
+- Browser or page closed during poll: sources raise `BrowserSessionLost`; the
+  browser loop logs `browser_restart`, publishes a `recovering` heartbeat, and
+  relaunches with backoff.
 - Token capture fails: retry reloads; log only lengths, never the token.
 - Fetch aborted during page boot: retry the page evaluate three times.
 - 401 on send: recapture token, retry once.
 - 403/429: backoff 30-75 minutes.
 - Model API failure: triage falls back to keyword rules; reply generation
-  returns no messages and no send.
+  raises, `maybe_reply` logs `reply_error` and records a `model error` skip
+  with no send, and hyper follow-ups log a warning and stop.
 - Send failure: status `error`, not counted as a reply, can retry later.
 - Dashboard without `harness/harness.db`: the server prints the path and exits.
   Start the harness first. Existing databases get missing tables created at
@@ -536,15 +571,16 @@ via oEmbed, not the video.
 
 ## 15. Current configuration snapshot
 
-- Reply lanes: Roger, MyNameIsEgg, Tomatofu, Nimish.
-- pivonka is off. That is the person Ahsan calls Suyog.
+- Reply lanes: Roger, MyNameIsEgg, Tomatofu, pivonka (from
+  `state["reply:lanes"]`). Nimish/imnotthatsmart is off. `.env` seeds the first
+  run only; the dashboard switches write state after that.
 - Model: `deepseek-v4.1-flash`.
 - Harness: Discord only, `--send`, fast poll when active.
 - Dashboard: `0.0.0.0:8789`, no auth.
 - Episode gap: 90 minutes.
 - Reply age limit: 15 minutes.
 - Handoff window: 10 minutes.
-- Thread gap: 2 minutes.
+- Thread gap: 20 seconds (2 seconds in hyper).
 - Hourly cap: 12 replies per thread, 60 in hyper.
 - Quiet hours: 1:00-7:30.
 - Proactive dormancy: 6 hours for an automatic standing-goal draft.

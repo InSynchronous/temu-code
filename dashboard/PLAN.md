@@ -1,5 +1,11 @@
 # Dashboard plan
 
+> **Superseded.** This file records the original logbook plan and is kept for
+> history. The shipped dashboard is the dark inbox described in `DESIGN.md` and
+> `dashboard/README.md`. The scope, composition, lane rail, API surface, and
+> "one control" notes below no longer match the build: the dashboard now writes
+> lanes, voices, goals, advice, hyper, handled marks, and queued openers.
+
 A local console for the DM harness. It answers three questions in order: what
 needs me, what did the harness do, and is it still running.
 

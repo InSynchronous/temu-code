@@ -1,6 +1,8 @@
 # ahsan clone
 
-A project to build an AI that writes and talks like me. Data collection is the only active phase.
+A project to build an AI that writes and talks like me. Data is collected and
+the prompt-only baseline, live DM harness, dashboard, and practice chat exist.
+Nothing is trained.
 
 ## goal
 
@@ -16,10 +18,10 @@ The clone also needs to know what I think and what I've built. That is retrieval
 ## state
 
 - Data collected. Nothing trained.
-- Prompt-only baseline generated with per-friend lane cards, waiting on a blind grade. Practice chat runs from `eval/practice_server.py`.
-- Link reading and multi-message pacing are wired into the practice chat. The eval harness has link reading behind `--no-links`.
-- Instagram reel behavior with Tamim is sampled and analyzed. Passive replies are wired into the practice chat: 63% left on read, 37% short replies.
-- No base model chosen; the baseline uses `opencode-go/deepseek-v4.1-flash` through the local OpenCode service.
+- Prompt-only baseline generated in local `eval/runs/20261211-133541` (37 held-out items: 25 chat, 12 blog) with per-friend lane cards; it has not been blind graded yet. Older run `20261211-123717` has 18/36 partial votes and is not the current split. Practice chat runs from `eval/practice_server.py`.
+- Link reading and multi-message pacing are wired into the practice chat. In `eval/generate.py`, link reading is on by default and `--no-links` turns it off; the 25 chat test rows contain no URLs, so it is inert on that split.
+- Instagram reel behavior with Tamim is sampled and analyzed: 63% ignored, 37% short replies. The practice chat has a Tamim reel branch that always replies; it does not simulate the ignore rate.
+- No base model chosen; the baseline uses `opencode-go/deepseek-v4.1-flash` through the local OpenCode service. The live harness calls the direct OpenCode Go API.
 - Do not fine-tune until the gaps below are closed or I say otherwise.
 
 ## data
@@ -48,7 +50,7 @@ The split matters. Chat teaches cadence, slang, casing, and how I open and close
 
 ## path
 
-1. **Prompt only.** Style card (length distribution, punctuation, casing, repeated phrases) plus 100–200 examples per mode, kept separate. This is the baseline. If a hosted model with a good system prompt gets 80% there, stop.
+1. **Prompt only.** Style card (length distribution, punctuation, casing, repeated phrases) plus real examples per mode, kept separate. The current baseline uses 6 examples per chat lane, 2 bursts per lane for practice, and 3 blog examples; 100–200 examples per mode is the target, not built yet. If a hosted model with a good system prompt gets 80% there, stop.
 2. **Retrieval.** Embed the corpus, pull nearest examples at generation time. Better than stuffing everything into context, and the one place classic ML clearly earns its keep.
 3. **LoRA, optional.** Train on `pairs.jsonl` for chat, on blog posts for long-form. Use the `context` field for chat, not the single `prompt`. Rank 16–32, one to three epochs. It buys consistency. It does not buy facts.
 
@@ -60,7 +62,7 @@ Do not train from scratch. Do not use n-grams or an RNN.
 - Train a small classifier to separate my text from the clone's. If it wins above chance, iterate.
 - Track style stats: mean words per message, punctuation rate, lowercase rate, emoji rate. Compare distributions instead of eyeballing.
 - Split by day or conversation, never by random message. The corpus is 95% Sep–Dec 2026 and adjacent messages come from the same evening.
-- Prompt baseline: `eval/` holds five chat conditions (`raw`, `card`, `card_last`, `fewshot`, `retrieved`) and three blog conditions, each with a per-friend lane card. Grade the 37 held-out items at `python3 eval/server.py`; 50% accuracy means the clone is indistinguishable.
+- Prompt baseline: `eval/` holds five chat conditions (`raw`, `card`, `card_last`, `fewshot`, `retrieved`) and three blog conditions (`raw`, `card`, `fewshot`). Chat conditions use the per-friend lane card except `raw`; blog conditions use the blog card or blog examples, not a friend lane card. Grade the 37 held-out items at `python3 eval/server.py --run eval/runs/20261211-133541` (build `items.json` first with `eval/build_items.py` if needed); 50% accuracy means the clone is indistinguishable.
 
 ## constraints
 
@@ -77,7 +79,7 @@ Do not train from scratch. Do not use n-grams or an RNN.
 - `data/blog/` posts and combined text
 - `tools/discord_corpus.py` rebuilds the corpus from raw JSON
 - `tools/blog_corpus.py` rebuilds `all-posts.md`, `blog-body.txt`, and `index.json`
-- `eval/` prompt baseline, per-friend lane cards, practice chat, grading site, and run outputs
+- `eval/` prompt baseline, per-friend lane cards, practice chat, grading site, and local gitignored run outputs in `eval/runs/`
 - `data/instagram/` Tamim reel/reply sample and method
 - `eval/instagram-analysis.md` passive reel behavior: 63% ignored, 37% short replies
 - `eval/research-similar-products.md` product and paper research, ranked next steps

@@ -101,6 +101,8 @@ def watch(url, video=None, force=False):
             if part.get("type") == "text" and part.get("text"):
                 text.append(part["text"].strip())
         summary = " ".join(text).strip()
+        if summary:
+            summary = " ".join(re.split(r"(?<=[.!?])\s+", summary)[:2])
         if not summary:
             return {"ok": False, "error": (result.stderr or "no summary").strip()[:300]}
 
