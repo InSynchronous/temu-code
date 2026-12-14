@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Local dashboard for the DM harness. Read-only except pause."""
+"""Local dashboard for the DM harness: read API, gated state writes, static UI."""
 
+import ipaddress
 import json
-import mimetypes
 import os
 import re
 import socket
@@ -35,7 +35,7 @@ load_env()
 DB = Path(os.environ.get("HARNESS_DB") or (ROOT / "harness" / "harness.db"))
 LOGS = Path(os.environ.get("HARNESS_LOG_DIR") or (ROOT / "harness" / "logs"))
 STATIC = HERE / "static"
-MEDIA = ROOT / "harness" / "media"
+MEDIA = Path(os.environ.get("HARNESS_MEDIA_DIR") or (ROOT / "harness" / "media"))
 PIDFILE = Path(os.environ.get("HARNESS_PID") or (LOGS / "harness.pid"))
 EVENTS = LOGS / "events.jsonl"
 HARNESS_LOG = LOGS / "harness.log"
@@ -49,6 +49,13 @@ import triage  # noqa: E402
 
 HOST = os.environ.get("DASHBOARD_HOST", "0.0.0.0")
 PORT = int(os.environ.get("DASHBOARD_PORT", "8789"))
+MEDIA_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+}
 
 
 ACTIVITY_SQL = """
@@ -176,6 +183,10 @@ def touch_dashboard(thread_id=None):
 def db():
     conn = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=5)
     conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("pragma busy_timeout=5000")
+    except sqlite3.Error:
+        pass
     return conn
 
 
@@ -198,7 +209,7 @@ def events(limit=4000):
 def backfill_skips():
     for event in events():
         if event.get("event") == "reply_skip" and event.get("message_id"):
-            store.save_skip(event["message_id"], "", event.get("reason", ""))
+            store.save_skip_if_missing(event["message_id"], "", event.get("reason", ""))
 
 
 def reply_lanes():
@@ -209,6 +220,21 @@ def reply_lanes():
     return {part.strip() for part in raw.split(",") if part.strip()}
 
 
+def is_harness_process(pid):
+    try:
+        result = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "command="],
+            capture_output=True, text=True, timeout=2,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if result.returncode != 0:
+        return False
+    command = (result.stdout or "").strip()
+    return bool(re.search(r"(?:^|[\s/])harness/run\.py(?:\s|$)", command)
+                or re.search(r"(?:^|[\s/])run\.py(?:\s|$)", command))
+
+
 def pid_alive():
     try:
         pid = int(PIDFILE.read_text().strip())
@@ -217,6 +243,8 @@ def pid_alive():
     try:
         os.kill(pid, 0)
     except OSError:
+        return pid, False
+    if not is_harness_process(pid):
         return pid, False
     try:
         started = datetime.fromtimestamp(PIDFILE.stat().st_mtime, tz=timezone.utc).isoformat()
@@ -259,13 +287,45 @@ def status():
 
     startup = None
     last_poll = None
+    last_error_event = None
     for event in reversed(events()):
         if startup is None and event.get("event") == "startup":
             startup = event
         if last_poll is None and event.get("event") == "poll":
-            last_poll = event
-        if startup and last_poll:
+            if startup is None or not event.get("time") or event.get("time") >= startup.get("time", ""):
+                last_poll = event
+        if last_error_event is None and event.get("event") == "error":
+            last_error_event = event
+        if startup and last_poll and last_error_event:
             break
+
+    heartbeat = None
+    try:
+        raw_heartbeat = store.get_state("harness:heartbeat")
+    except sqlite3.Error:
+        raw_heartbeat = None
+    if raw_heartbeat:
+        try:
+            parsed = json.loads(raw_heartbeat)
+            if isinstance(parsed, dict):
+                heartbeat = parsed
+        except (ValueError, TypeError):
+            heartbeat = None
+
+    if heartbeat is not None:
+        last_error = heartbeat.get("last_error")
+        last_error_at = heartbeat.get("last_error_at")
+        error_streak = heartbeat.get("error_streak")
+        browser_restarts = heartbeat.get("browser_restarts")
+        source_state = heartbeat.get("source_state") or heartbeat.get("state")
+        last_poll_ok_at = heartbeat.get("last_poll_ok_at")
+    else:
+        last_error = (last_error_event or {}).get("error")
+        last_error_at = (last_error_event or {}).get("time")
+        error_streak = None
+        browser_restarts = None
+        source_state = None
+        last_poll_ok_at = (last_poll or {}).get("time")
 
     lanes_enabled = sorted(reply_lanes())
     return {
@@ -281,6 +341,13 @@ def status():
         "proactive_standing_hours": float(os.environ.get("HARNESS_PROACTIVE_STANDING_HOURS", "6")),
         "platforms": (startup or {}).get("platforms") or [],
         "last_poll": (last_poll or {}).get("time"),
+        "last_poll_ok_at": last_poll_ok_at,
+        "heartbeat": heartbeat,
+        "last_error": last_error,
+        "last_error_at": last_error_at,
+        "error_streak": error_streak,
+        "browser_restarts": browser_restarts,
+        "source_state": source_state,
         "last_message": iso(last_message),
         "persona": persona_public(store.active_persona(), include_samples=False),
         "hyper": (
@@ -563,6 +630,8 @@ def thread_summaries(limit=30):
             "stale": (now - (epoch(ep["end"]) or now)) > stale_hours * 3600,
         })
     items.sort(key=lambda item: item["last_ts"] or "", reverse=True)
+    if limit is None:
+        return items
     return items[:limit]
 
 
@@ -1150,6 +1219,61 @@ def log_tail(lines=120):
     return [row.rstrip("\n") for row in rows[-max(1, min(lines, 500)):]]
 
 
+def allowed_hostnames():
+    names = set()
+    for item in os.environ.get("DASHBOARD_ALLOWED_HOSTS", "").split(","):
+        host = item.strip().lower()
+        if not host:
+            continue
+        if host.startswith("["):
+            end = host.find("]")
+            host = host[1:end] if end != -1 else host
+        elif host.count(":") == 1:
+            host = host.rsplit(":", 1)[0]
+        names.add(host)
+    return names
+
+
+def parse_host_header(value):
+    host = (value or "").strip().lower()
+    if not host:
+        return None
+    if host.startswith("["):
+        end = host.find("]")
+        if end == -1:
+            return None
+        literal = host[1:end]
+        rest = host[end + 1:]
+        if rest and not re.fullmatch(r":\d+", rest):
+            return None
+        return literal
+    if host.count(":") == 1:
+        name, port = host.rsplit(":", 1)
+        if not port.isdigit():
+            return None
+        return name
+    if host.count(":") > 1:
+        return host
+    return host
+
+
+def host_allowed(value):
+    if value is None or not str(value).strip():
+        return True
+    parsed = parse_host_header(value)
+    if not parsed:
+        return False
+    literal = parsed.split("%", 1)[0]
+    try:
+        ipaddress.ip_address(literal)
+        return True
+    except ValueError:
+        pass
+    if parsed in ("localhost", "127.0.0.1", "::1"):
+        return True
+    return parsed in allowed_hostnames()
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(STATIC), **kwargs)
@@ -1165,17 +1289,25 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if not host_allowed(self.headers.get("Host")):
+            self.send_json({"error": "host not allowed"}, 403)
+            return
         if parsed.path.startswith("/media/"):
             name = Path(unquote(parsed.path[len("/media/"):])).name
             path = MEDIA / name
-            if not path.is_file():
+            content_type = MEDIA_TYPES.get(path.suffix.lower())
+            if not content_type or not path.is_file():
                 self.send_error(404)
                 return
             body = path.read_bytes()
+            safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", name) or "image"
             self.send_response(200)
-            self.send_header("Content-Type", mimetypes.guess_type(name)[0] or "application/octet-stream")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "max-age=86400")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+            self.send_header("Content-Disposition", f'inline; filename="{safe_name}"')
             self.end_headers()
             self.wfile.write(body)
             return
@@ -1187,6 +1319,15 @@ class Handler(SimpleHTTPRequestHandler):
                 elif parsed.path == "/api/activity":
                     limit = int((query.get("limit") or ["400"])[0])
                     self.send_json({"items": filtered(activity(), query)[:max(1, min(limit, 1000))]})
+                elif parsed.path == "/api/needs":
+                    items = [
+                        item for item in activity()
+                        if item["priority"] == "important"
+                        and not item.get("reply")
+                        and not item.get("reply_status")
+                        and not item.get("skip")
+                    ]
+                    self.send_json({"items": items})
                 elif parsed.path == "/api/exceptions":
                     self.send_json({"items": exceptions(activity())})
                 elif parsed.path == "/api/lanes":
@@ -1241,10 +1382,17 @@ class Handler(SimpleHTTPRequestHandler):
     def origin_ok(self):
         origin = self.headers.get("Origin")
         host = self.headers.get("Host")
-        return not origin or not host or urlparse(origin).netloc == host
+        return not origin or not host or urlparse(origin).netloc.lower() == host.strip().lower()
+
+    def json_content_type(self):
+        raw = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        return raw == "application/json"
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if not host_allowed(self.headers.get("Host")):
+            self.send_json({"error": "host not allowed"}, 403)
+            return
         if parsed.path not in ("/api/pause", "/api/thread", "/api/proactive/plan",
                                "/api/proactive/send", "/api/proactive/cancel",
                                "/api/standing", "/api/lane", "/api/lane/new",
@@ -1260,9 +1408,14 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.origin_ok():
             self.send_json({"error": "origin mismatch"}, 403)
             return
+        if not self.json_content_type():
+            self.send_json({"error": "content type must be application/json"}, 415)
+            return
         try:
-            length = min(int(self.headers.get("Content-Length") or 0), 512000)
+            length = max(0, min(int(self.headers.get("Content-Length") or 0), 512000))
             body = json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError("body must be a JSON object")
         except (ValueError, OSError):
             self.send_json({"error": "bad json"}, 400)
             return
@@ -1443,7 +1596,7 @@ class Handler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/threads/resume":
             lane = str(body.get("lane") or "").strip()
             cleared = 0
-            for item in thread_summaries(200):
+            for item in thread_summaries(limit=None):
                 if item.get("bucket") == "group" or not item.get("paused"):
                     continue
                 if lane and item.get("bucket") != lane:
