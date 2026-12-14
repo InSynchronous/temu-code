@@ -19,13 +19,14 @@ The harness must be running first, or the page reports `no database`.
 
 - A top bar with live state, last poll, send mode, active voice, theme, and
   pause.
-- A lane strip under the bar. The pills filter the inbox and report which lanes
-  are armed. The arm switches live in the Lanes view.
+- A lane strip on the Inbox. The pills filter threads and the message log, and
+  report which lanes are armed. Goals, needs, and voices stay global. The arm
+  switches live in the Lanes view.
 - Needs you: held messages, newest first, each with a person avatar. Clicking
   one opens the conversation episode that contains it.
-- Goals: compact lane slots. A lane with a goal becomes a card with the goal
-  text and run state (`SET`, `IDLE`, `QUEUED`, `HELD`, `RUNNING`, `DONE`, `OFF`).
-  Click a slot to edit or start that lane's goal.
+- Goals: a global grid of compact lane slots. A lane with a goal becomes a card
+  with the goal text and run state (`SET`, `IDLE`, `QUEUED`, `HELD`, `RUNNING`,
+  `DONE`, `OFF`). Click a slot to open one full-width editor below the grid.
 - Threads: one row per person or group, the current episode. Each row has an
   initials avatar, state dot, lane, state tags, last text, and age. Threads with
   no message in 72 hours collapse behind `show old threads`.

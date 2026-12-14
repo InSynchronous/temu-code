@@ -250,8 +250,7 @@ function renderLanes() {
 
   list.innerHTML = rows
     .map((lane) => {
-      const activeKey = state.view === "lanes" ? state.settingsLane : state.lane;
-      const pressed = activeKey === lane.key;
+      const pressed = state.lane === lane.key;
       const off = lane.key && lane.replies === false;
       const thread = lane.key ? currentLaneThread(lane.key) : null;
       const goals = thread
@@ -701,51 +700,10 @@ function adviceForLane(laneKey, threadId) {
 }
 
 function renderGoals() {
-  const all = (state.lanes || []).filter(
+  const lanes = (state.lanes || []).filter(
     (lane) => lane.key && lane.key !== "group" && lane.key !== "other"
   );
-  const lanes = state.lane ? all.filter((lane) => lane.key === state.lane) : all;
-  const signature = lanes.map((lane) => {
-    const thread = currentLaneThread(lane.key);
-    const goal = thread
-      ? (state.standingItems || []).find((g) => g.thread_id === thread.thread_id)
-      : null;
-    return `${lane.key}:${thread ? thread.thread_id : ""}:${thread ? thread.count : 0}:${goal ? goal.goal : ""}:${goal ? goal.status : ""}:${goal ? goal.stage : ""}:${goal ? goal.stage_error : ""}`;
-  }).join("|") + `|${state.goalEdit}|${(state.advice || []).map((a) => a.id).join(",")}`;
-  if (signature === state.goalsKey) return;
-  const active = document.activeElement;
-  if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA") && $("#goal-list").contains(active)) {
-    return;
-  }
-  state.goalsKey = signature;
-  $("#goals").hidden = !lanes.length;
-  const goalCount = lanes.filter((lane) => {
-    const thread = currentLaneThread(lane.key);
-    return thread && (state.standingItems || []).some((g) => g.thread_id === thread.thread_id);
-  }).length;
-  $("#goals-count").textContent = goalCount ? String(goalCount) : "";
-
-  const currentIds = new Set(
-    lanes.map((lane) => {
-      const thread = currentLaneThread(lane.key);
-      return thread ? thread.thread_id : "";
-    })
-  );
-  const done = (state.standingItems || [])
-    .filter((goal) => goal.status === "done" && currentIds.has(goal.thread_id))
-    .sort((a, b) => String(b.done_at || "").localeCompare(String(a.done_at || "")))[0];
-  const banner = $("#goal-done");
-  banner.hidden = !done;
-  if (done) {
-    const doneLane = lanes.find((lane) => {
-      const thread = currentLaneThread(lane.key);
-      return thread && thread.thread_id === done.thread_id;
-    });
-    const name = doneLane ? doneLane.name : done.name;
-    banner.textContent = `done · ${name}: ${done.goal} · ${done.done_reason === "call" ? "call detected" : done.done_reason || "marked done"}`;
-  }
-
-  $("#goal-list").innerHTML = lanes.map((lane) => {
+  const infos = lanes.map((lane) => {
     const thread = currentLaneThread(lane.key);
     const goal = thread
       ? (state.standingItems || []).find((g) => g.thread_id === thread.thread_id)
@@ -753,41 +711,110 @@ function renderGoals() {
     const enabled = lane.replies !== false;
     const canSet = Boolean(thread) && enabled;
     const isDone = Boolean(goal && goal.status === "done");
-    const expanded = state.goalEdit === lane.key;
-    const advice = thread ? adviceForLane(lane.key, thread.thread_id) : [];
     const stage = goal ? (goal.stage || "") : "";
     const held = stage === "queued" && Boolean(goal.stage_error);
-    const statusText = !enabled ? "off" : isDone ? "done" : held ? "held" : stage === "queued" ? "queued" : stage === "sent" ? "running" : stage === "draft" ? "draft" : goal ? "idle" : "set";
-    const statusKind = !enabled ? "off" : isDone ? "done" : held ? "held" : stage === "sent" ? "running" : stage === "queued" || stage === "draft" ? "active" : "none";
+    const statusText = !enabled
+      ? "off"
+      : isDone
+        ? "done"
+        : held
+          ? "held"
+          : stage === "queued"
+            ? "queued"
+            : stage === "sent"
+              ? "running"
+              : stage === "draft"
+                ? "draft"
+                : goal
+                  ? "idle"
+                  : "set";
+    const statusKind = !enabled
+      ? "off"
+      : isDone
+        ? "done"
+        : held
+          ? "held"
+          : stage === "sent"
+            ? "running"
+            : stage === "queued" || stage === "draft"
+              ? "active"
+              : "none";
     const hasRun = ["draft", "queued", "sent"].includes(stage);
     const primaryLabel = goal ? (hasRun ? "save goal" : "start goal") : "set goal";
-    const draftLabel = "new opener";
-    return `<div class="goal-row" data-lane="${esc(lane.key)}" data-empty="${goal ? "false" : "true"}">
-      <button class="goal-line" type="button" data-edit="${esc(lane.key)}" aria-expanded="${expanded}">
-        <span class="goal-name">${esc(lane.name)}${isDone ? ' <span class="goal-done-mark">done</span>' : ""}</span>
-        <span class="goal-text">${goal ? esc(goal.goal) : "No goal"}</span>
-        <span class="goal-status" data-state="${statusKind}">${statusText}</span>
+    return { lane, thread, goal, enabled, canSet, isDone, stage, held, statusText, statusKind, primaryLabel };
+  });
+
+  const signature = infos.map((info) => {
+    return `${info.lane.key}:${info.thread ? info.thread.thread_id : ""}:${info.thread ? info.thread.count : 0}:${info.goal ? info.goal.goal : ""}:${info.goal ? info.goal.status : ""}:${info.goal ? info.goal.stage : ""}:${info.goal ? info.goal.stage_error : ""}`;
+  }).join("|") + `|${state.goalEdit}|${(state.advice || []).map((a) => a.id).join(",")}`;
+  if (signature === state.goalsKey) return;
+  const active = document.activeElement;
+  if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA") && $("#goal-list").contains(active)) {
+    return;
+  }
+  state.goalsKey = signature;
+  $("#goals").hidden = !infos.length;
+  const goalCount = infos.filter((info) => info.goal).length;
+  $("#goals-count").textContent = goalCount ? String(goalCount) : "";
+
+  const currentIds = new Set(infos.map((info) => info.thread ? info.thread.thread_id : ""));
+  const done = (state.standingItems || [])
+    .filter((goal) => goal.status === "done" && currentIds.has(goal.thread_id))
+    .sort((a, b) => String(b.done_at || "").localeCompare(String(a.done_at || "")))[0];
+  const banner = $("#goal-done");
+  banner.hidden = !done;
+  if (done) {
+    const doneInfo = infos.find((info) => info.thread && info.thread.thread_id === done.thread_id);
+    const name = doneInfo ? doneInfo.lane.name : done.name;
+    banner.textContent = `done · ${name}: ${done.goal} · ${done.done_reason === "call" ? "call detected" : done.done_reason || "marked done"}`;
+  }
+
+  const rows = infos.map((info) => {
+    const expanded = state.goalEdit === info.lane.key;
+    return `<div class="goal-row" data-lane="${esc(info.lane.key)}" data-empty="${info.goal ? "false" : "true"}" data-selected="${expanded}">
+      <button class="goal-line" type="button" data-edit="${esc(info.lane.key)}" aria-expanded="${expanded}">
+        <span class="goal-name">${esc(info.lane.name)}${info.isDone ? ' <span class="goal-done-mark">done</span>' : ""}</span>
+        <span class="goal-text">${info.goal ? esc(info.goal.goal) : "No goal"}</span>
+        <span class="goal-status" data-state="${info.statusKind}">${info.statusText}</span>
       </button>
-      <form class="goal-form" data-lane="${esc(lane.key)}" data-thread="${esc(thread ? thread.thread_id : "")}" data-start="${esc(thread ? thread.start : "")}"${expanded ? "" : " hidden"}>
-        <label class="visually-hidden" for="goal-${esc(lane.key)}">Goal for ${esc(lane.name)}</label>
-        <div class="goal-main">
-          <input id="goal-${esc(lane.key)}" type="text" value="${esc(goal ? goal.goal : "")}" placeholder="${enabled ? "convince him to come over today at 5" : "AI is off for this lane"}" autocomplete="off"${canSet ? "" : " disabled"}>
-        </div>
-        <div class="goal-actions">
-          <button class="button" type="submit" data-label="${primaryLabel}"${canSet ? "" : " disabled"}>${primaryLabel}</button>
-          <button class="quiet-link" type="button" data-clear${goal && canSet ? "" : " hidden"}${canSet ? "" : " disabled"}>clear</button>
-          ${goal && canSet && !isDone ? `<button class="quiet-link" type="button" data-draft>${draftLabel}</button>` : ""}
-          ${goal && canSet && !isDone ? '<button class="quiet-link" type="button" data-done>done</button>' : ""}
-          ${thread ? `<button class="quiet-link goal-open" type="button" data-open="${esc(thread.thread_id)}" data-start="${esc(thread.start)}">open</button>` : ""}
-        </div>
-        <div class="goal-advice-row">
-          <input name="advice" placeholder="advice (optional)" autocomplete="off"${canSet ? "" : " disabled"}>
-          <button class="quiet-link" type="button" data-advice-save${canSet ? "" : " disabled"}>save advice</button>
-        </div>
-        ${advice.length ? `<div class="advice-chips">${advice.map((item) => `<span class="advice-chip">${esc(item.text)}<button type="button" data-remove-advice="${item.id}" aria-label="forget this advice">×</button></span>`).join("")}</div>` : ""}
-      </form>
     </div>`;
   }).join("");
+
+  const editing = infos.find((info) => info.lane.key === state.goalEdit);
+  let editor = "";
+  if (editing) {
+    const advice = editing.thread
+      ? adviceForLane(editing.lane.key, editing.thread.thread_id)
+      : [];
+    const draftLabel = "new opener";
+    editor = `<form class="goal-form goal-editor" data-lane="${esc(editing.lane.key)}" data-thread="${esc(editing.thread ? editing.thread.thread_id : "")}" data-start="${esc(editing.thread ? editing.thread.start : "")}">
+      <div class="goal-editor-head">
+        <div>
+          <span class="goal-editor-lane">${esc(editing.lane.name)}</span>
+          <span class="goal-editor-status" data-state="${editing.statusKind}">${editing.statusText}</span>
+        </div>
+        <button class="quiet-link" type="button" data-close-editor>close</button>
+      </div>
+      <label class="visually-hidden" for="goal-${esc(editing.lane.key)}">Goal for ${esc(editing.lane.name)}</label>
+      <div class="goal-main">
+        <input id="goal-${esc(editing.lane.key)}" type="text" value="${esc(editing.goal ? editing.goal.goal : "")}" placeholder="${editing.enabled ? "convince him to come over today at 5" : "AI is off for this lane"}" autocomplete="off"${editing.canSet ? "" : " disabled"}>
+      </div>
+      <div class="goal-actions">
+        <button class="button" type="submit" data-label="${editing.primaryLabel}"${editing.canSet ? "" : " disabled"}>${editing.primaryLabel}</button>
+        <button class="quiet-link" type="button" data-clear${editing.goal && editing.canSet ? "" : " hidden"}${editing.canSet ? "" : " disabled"}>clear</button>
+        ${editing.goal && editing.canSet && !editing.isDone ? `<button class="quiet-link" type="button" data-draft>${draftLabel}</button>` : ""}
+        ${editing.goal && editing.canSet && !editing.isDone ? '<button class="quiet-link" type="button" data-done>done</button>' : ""}
+        ${editing.thread ? `<button class="quiet-link goal-open" type="button" data-open="${esc(editing.thread.thread_id)}" data-start="${esc(editing.thread.start)}">open</button>` : ""}
+      </div>
+      <div class="goal-advice-row">
+        <input name="advice" placeholder="advice (optional)" autocomplete="off"${editing.canSet ? "" : " disabled"}>
+        <button class="quiet-link" type="button" data-advice-save${editing.canSet ? "" : " disabled"}>save advice</button>
+      </div>
+      ${advice.length ? `<div class="advice-chips">${advice.map((item) => `<span class="advice-chip">${esc(item.text)}<button type="button" data-remove-advice="${item.id}" aria-label="forget this advice">×</button></span>`).join("")}</div>` : ""}
+    </form>`;
+  }
+
+  $("#goal-list").innerHTML = rows + editor;
 }
 
 function syncUrl(push = true) {
@@ -873,6 +900,8 @@ function closeConversation(refresh = true, push = true) {
   state.confirmSend = false;
   $("#conversation").hidden = true;
   document.body.classList.remove("thread-open");
+  const laneStrip = document.querySelector(".lanes");
+  if (laneStrip) laneStrip.hidden = state.view !== "board";
   $("#viewbar").hidden = false;
   $("#board").hidden = state.view !== "board";
   $("#lane-settings").hidden = state.view !== "lanes";
@@ -1060,17 +1089,6 @@ $("#lane-list").addEventListener("click", (event) => {
   }
   const button = event.target.closest("[data-lane]");
   if (!button) return;
-  if (state.view === "lanes") {
-    const key = button.dataset.lane;
-    if (!key || key === "group" || key === "other") return;
-    state.settingsLane = key;
-    state.profileKey = null;
-    renderLanes();
-    renderSettings(true);
-    syncUrl();
-    window.scrollTo(0, 0);
-    return;
-  }
   applyFilter(() => {
     state.lane = button.dataset.lane;
   });
@@ -1159,6 +1177,8 @@ function laneByKey(key) {
 
 function renderView() {
   if (state.openThread) return;
+  const laneStrip = document.querySelector(".lanes");
+  if (laneStrip) laneStrip.hidden = state.view !== "board";
   $("#viewbar").hidden = false;
   $("#board").hidden = state.view !== "board";
   $("#lane-settings").hidden = state.view !== "lanes";
@@ -1171,9 +1191,11 @@ function renderView() {
 function switchView(view) {
   state.view = view;
   if (view === "lanes") {
-    if (!state.settingsLane) {
-      const choices = state.lanes.filter((lane) => lane.key !== "group" && lane.key !== "other");
-      state.settingsLane = (choices[0] || {}).key || null;
+    const choices = state.lanes.filter((lane) => lane.key !== "group" && lane.key !== "other");
+    if (!state.settingsLane || !choices.some((lane) => lane.key === state.settingsLane)) {
+      state.settingsLane = choices.some((lane) => lane.key === state.lane)
+        ? state.lane
+        : (choices[0] || {}).key || null;
     }
     state.profileKey = null;
     renderLanes();
@@ -1889,6 +1911,15 @@ $("#persona-form").addEventListener("submit", async (event) => {
   });
 
 function renderSettings(force = false) {
+  const picker = $("#settings-lane");
+  if (picker) {
+    const choices = state.lanes.filter(
+      (item) => item.key && item.key !== "group" && item.key !== "other"
+    );
+    picker.innerHTML = choices
+      .map((item) => `<option value="${esc(item.key)}"${item.key === state.settingsLane ? " selected" : ""}>${esc(item.name)}</option>`)
+      .join("");
+  }
   const lane = laneByKey(state.settingsLane);
   const form = $("#profile-form");
   if (!lane) {
@@ -1987,6 +2018,12 @@ $("#viewbar").addEventListener("click", (event) => {
 $("#lane-add-shortcut").addEventListener("click", () => {
   switchView("lanes");
   openOnboard();
+});
+$("#settings-lane").addEventListener("change", (event) => {
+  state.settingsLane = event.target.value;
+  state.profileKey = null;
+  renderSettings(true);
+  syncUrl();
 });
 $("#onboard-toggle").addEventListener("click", openOnboard);
 $("#onboard-cancel").addEventListener("click", () => {
@@ -2207,11 +2244,11 @@ $("#conv-ai").addEventListener("click", async () => {
 });
 
 function goalError(form, message) {
-  let note = form.parentElement.querySelector(".goal-row-note");
+  let note = form.querySelector(".goal-row-note");
   if (!note) {
     note = document.createElement("p");
     note.className = "goal-row-note";
-    form.after(note);
+    form.append(note);
   }
   note.textContent = message;
 }
@@ -2265,6 +2302,13 @@ $("#goal-list").addEventListener("submit", async (event) => {
 });
 
 $("#goal-list").addEventListener("click", async (event) => {
+  const close = event.target.closest("[data-close-editor]");
+  if (close) {
+    state.goalEdit = null;
+    state.goalsKey = null;
+    renderGoals();
+    return;
+  }
   const edit = event.target.closest("[data-edit]");
   if (edit) {
     const key = edit.dataset.edit;
