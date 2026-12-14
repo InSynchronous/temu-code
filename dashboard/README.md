@@ -30,8 +30,9 @@ The harness must be running first, or the page reports `no database`.
 - Threads: one row per person or group, the current episode. Each row has an
   initials avatar, state dot, lane, state tags, last text, and age. Threads with
   no message in 72 hours collapse behind `show old threads`.
-- Message log: the full log, collapsed. Open it for filters, search, and the
-  reason behind every reply or skip. Rows open their conversation.
+- Message log: the full log, collapsed until you open it or load a search or
+  filter URL. It has outcome filters, search, and the reason behind every
+  reply or skip. Rows open their conversation.
 - A conversation view that fills the viewport: avatar header, bubbles, date
   dividers, image attachments, lane goal, and one pause/resume control. Only the
   message pane scrolls.
