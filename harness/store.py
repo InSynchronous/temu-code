@@ -7,12 +7,13 @@ import os
 import re
 import sqlite3
 import time
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 DB = Path(os.environ.get("HARNESS_DB") or (Path(__file__).resolve().parent / "harness.db"))
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 _WAL_READY = set()
 
 
@@ -148,6 +149,20 @@ def init():
               thread_id text primary key,
               message_id text not null,
               created_at text default current_timestamp
+            );
+            create table if not exists outbound_messages (
+              id integer primary key autoincrement,
+              idempotency_key text not null unique,
+              thread_id text not null,
+              thread_name text not null default '',
+              message text not null,
+              approval_id text not null default '',
+              force integer not null default 0,
+              status text not null default 'queued',
+              error text not null default '',
+              external_id text not null default '',
+              created_at text default current_timestamp,
+              updated_at text default current_timestamp
             );
             create table if not exists advice (
               id integer primary key autoincrement,
@@ -1877,3 +1892,252 @@ def clear_standing_goal(thread_id):
                where thread_id = ?""",
             (thread_id,),
         )
+
+
+def _outbound_iso(value):
+    if not value:
+        return None
+    text = str(value).strip()
+    if "T" not in text:
+        text = text.replace(" ", "T", 1)
+    if not re.search(r"(Z|[+-]\d\d:\d\d)$", text):
+        text += "Z"
+    return text
+
+
+def outbound_item(row):
+    if not row:
+        return None
+    data = dict(row)
+    return {
+        "id": int(data["id"]),
+        "idempotency_key": str(data.get("idempotency_key") or ""),
+        "thread_id": str(data.get("thread_id") or ""),
+        "thread_name": str(data.get("thread_name") or ""),
+        "message": str(data.get("message") or ""),
+        "approval_id": str(data.get("approval_id") or ""),
+        "force": bool(data.get("force")),
+        "status": str(data.get("status") or "queued"),
+        "error": str(data.get("error") or ""),
+        "external_id": str(data.get("external_id") or ""),
+        "created_at": _outbound_iso(data.get("created_at")),
+        "updated_at": _outbound_iso(data.get("updated_at")),
+    }
+
+
+def _outbound_text(value, name):
+    if not isinstance(value, str):
+        raise ValueError(f"{name} must be text")
+    text = value.strip()
+    if not text:
+        raise ValueError(f"{name} required")
+    return text
+
+
+def enqueue_outbound(thread_id, message, approval_id="", force=False,
+                     idempotency_key="", thread_name=""):
+    thread_id = _outbound_text(thread_id, "thread_id")
+    if len(thread_id) > 200:
+        raise ValueError("thread_id too long")
+    if not isinstance(message, str):
+        raise ValueError("message must be text")
+    if not message.strip():
+        raise ValueError("message required")
+    if len(message) > 2000:
+        raise ValueError("message too long")
+    if approval_id is None:
+        approval_id = ""
+    if not isinstance(approval_id, str):
+        raise ValueError("approval_id must be text")
+    approval_id = approval_id.strip()
+    if len(approval_id) > 200:
+        raise ValueError("approval_id too long")
+    if thread_name is None:
+        thread_name = ""
+    if not isinstance(thread_name, str):
+        raise ValueError("thread_name must be text")
+    thread_name = thread_name.strip()[:120]
+    if idempotency_key is None:
+        idempotency_key = ""
+    if not isinstance(idempotency_key, str):
+        raise ValueError("idempotency_key must be text")
+    key = idempotency_key.strip()
+    if not key:
+        key = uuid.uuid4().hex
+    if len(key) > 200:
+        raise ValueError("idempotency_key too long")
+    with conn() as db:
+        db.execute(
+            """insert or ignore into outbound_messages
+               (idempotency_key, thread_id, thread_name, message, approval_id,
+                force, status)
+               values (?,?,?,?,?,?, 'queued')""",
+            (key, thread_id, thread_name, message, approval_id, 1 if force else 0),
+        )
+        row = db.execute(
+            "select * from outbound_messages where idempotency_key = ?", (key,)
+        ).fetchone()
+    return outbound_item(row)
+
+
+def _outbound_limit(limit):
+    try:
+        value = int(limit)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("limit must be an integer") from exc
+    if value < 1:
+        raise ValueError("limit must be positive")
+    return min(value, 200)
+
+
+def list_outbound(limit=20):
+    limit = _outbound_limit(limit)
+    with conn() as db:
+        rows = db.execute(
+            "select * from outbound_messages order by id desc limit ?", (limit,)
+        ).fetchall()
+    return [outbound_item(row) for row in rows]
+
+
+def get_outbound(row_id):
+    if isinstance(row_id, bool):
+        return None
+    try:
+        row_id = int(row_id)
+    except (TypeError, ValueError):
+        return None
+    with conn() as db:
+        row = db.execute(
+            "select * from outbound_messages where id = ?", (row_id,)
+        ).fetchone()
+    return outbound_item(row)
+
+
+def get_outbound_by_key(idempotency_key):
+    key = str(idempotency_key or "").strip()
+    if not key:
+        return None
+    with conn() as db:
+        row = db.execute(
+            "select * from outbound_messages where idempotency_key = ?", (key,)
+        ).fetchone()
+    return outbound_item(row)
+
+
+def pending_outbound(limit=1):
+    limit = _outbound_limit(limit)
+    with conn() as db:
+        rows = db.execute(
+            """select * from outbound_messages
+               where status = 'queued'
+               order by created_at asc, id asc limit ?""",
+            (limit,),
+        ).fetchall()
+    return [outbound_item(row) for row in rows]
+
+
+def set_outbound_sending(row_id):
+    if isinstance(row_id, bool):
+        return False
+    with conn() as db:
+        cur = db.execute(
+            """update outbound_messages
+               set status = 'sending', error = '', updated_at = current_timestamp
+               where id = ? and status = 'queued'""",
+            (int(row_id),),
+        )
+        return bool(cur.rowcount)
+
+
+def set_outbound_sent(row_id, external_id=""):
+    if isinstance(row_id, bool):
+        return False
+    with conn() as db:
+        cur = db.execute(
+            """update outbound_messages
+               set status = 'sent', external_id = ?, error = '',
+                   updated_at = current_timestamp
+               where id = ?""",
+            (str(external_id or ""), int(row_id)),
+        )
+        return bool(cur.rowcount)
+
+
+def set_outbound_error(row_id, error=""):
+    if isinstance(row_id, bool):
+        return False
+    with conn() as db:
+        cur = db.execute(
+            """update outbound_messages
+               set status = 'error', error = ?, updated_at = current_timestamp
+               where id = ?""",
+            (str(error or "")[:500], int(row_id)),
+        )
+        return bool(cur.rowcount)
+
+
+def count_queued_outbound():
+    with conn() as db:
+        row = db.execute(
+            "select count(*) from outbound_messages where status = 'queued'"
+        ).fetchone()
+    return int(row[0] if row else 0)
+
+
+def recover_outbound_sending():
+    with conn() as db:
+        cur = db.execute(
+            """update outbound_messages
+               set status = 'error',
+                   error = 'uncertain: interrupted while sending',
+                   updated_at = current_timestamp
+               where status = 'sending'"""
+        )
+        return int(cur.rowcount)
+
+
+def recover_sending():
+    return recover_outbound_sending()
+
+
+def thread_name_for(thread_id):
+    thread_id = str(thread_id or "").strip()
+    if not thread_id:
+        return ""
+    with conn() as db:
+        for sql in (
+            """select thread_name from messages
+               where thread_id = ? and thread_name is not null and thread_name != ''
+               order by ts desc, received_at desc limit 1""",
+            """select thread_name from thread_messages
+               where thread_id = ? and thread_name is not null and thread_name != ''
+               order by ts desc, id desc limit 1""",
+        ):
+            row = db.execute(sql, (thread_id,)).fetchone()
+            if row and row[0]:
+                return str(row[0])[:120]
+    return ""
+
+
+def thread_is_group(thread_id, thread_name=""):
+    thread_id = str(thread_id or "").strip()
+    names = [str(thread_name or "")]
+    if thread_id:
+        with conn() as db:
+            row = db.execute(
+                "select max(is_group) from messages where thread_id = ?", (thread_id,)
+            ).fetchone()
+            if row and row[0]:
+                return True
+            for sql in (
+                """select thread_name from messages
+                   where thread_id = ? and thread_name is not null and thread_name != ''
+                   limit 1""",
+                """select thread_name from thread_messages
+                   where thread_id = ? and thread_name is not null and thread_name != ''
+                   limit 1""",
+            ):
+                row = db.execute(sql, (thread_id,)).fetchone()
+                if row and row[0]:
+                    names.append(str(row[0]))
+    return any("," in name for name in names if name)

@@ -810,6 +810,108 @@ def hyper_followup(sources, send):
     return 1
 
 
+def outbound_queue_enabled():
+    raw = setting("HARNESS_OUTBOUND_QUEUE", "0")
+    return str(raw).strip().lower() not in ("0", "false", "no", "")
+
+
+def outbound_hard_denied(thread_name):
+    raw = setting("HARNESS_HARD_DENY_LANES", "friend4,friend4,friend2")
+    denied = {
+        part.strip().lower() for part in str(raw).split(",") if part.strip()
+    }
+    if not denied:
+        return False
+    name = (thread_name or "").lower()
+    lane = (replygen.friend_for(thread_name) or "").lower()
+    if lane and lane in denied:
+        return True
+    for token in denied:
+        if token in name:
+            return True
+        resolved = replygen.friend_for(token)
+        if resolved and lane and resolved.lower() == lane:
+            return True
+    return False
+
+
+def fail_outbound(row, error):
+    error = str(error or "send failed")[:500]
+    store.set_outbound_error(row["id"], error)
+    log.warning("OUTBOUND FAILED %s: %s", row.get("thread_name") or row.get("thread_id"), error)
+    logsetup.event(
+        "outbound_failed",
+        id=row["id"],
+        thread_id=row.get("thread_id") or "",
+        thread=row.get("thread_name") or "",
+        approval_id=row.get("approval_id") or "",
+        error=error[:300],
+    )
+
+
+def send_outbound(sources, send):
+    """Send at most one approved outbound message from the queue."""
+    if not outbound_queue_enabled():
+        return 0
+    if not send or paused():
+        return 0
+    for _ in range(50):
+        pending = store.pending_outbound(1)
+        if not pending:
+            return 0
+        row = pending[0]
+        row_id = row["id"]
+        thread_id = row["thread_id"]
+        thread_name = (row.get("thread_name") or "").strip()
+        if not thread_name:
+            thread_name = store.thread_name_for(thread_id)
+        if outbound_hard_denied(thread_name):
+            fail_outbound(row, "hard-denied lane")
+            continue
+        if store.thread_is_group(thread_id, thread_name):
+            fail_outbound(row, "group thread")
+            continue
+        if store.thread_paused(thread_id):
+            approval_id = str(row.get("approval_id") or "").strip()
+            if not (row.get("force") and approval_id):
+                fail_outbound(row, "thread paused")
+                continue
+        source = source_for_thread(sources, thread_id)
+        if not source:
+            fail_outbound(row, "no source")
+            continue
+        if not store.set_outbound_sending(row_id):
+            continue
+        message = row["message"]
+        try:
+            result = source.send(thread_id, message)
+        except Exception as exc:  # noqa: BLE001
+            fail_outbound(row, str(exc) or "send failed")
+            return 0
+        if not isinstance(result, dict):
+            result = {"ok": False, "error": "send returned invalid result"}
+        if not result.get("ok"):
+            error = result.get("error") or result.get("status") or "send failed"
+            fail_outbound(row, str(error))
+            return 0
+        sent_id = str(result.get("id") or "")
+        store.set_outbound_sent(row_id, sent_id)
+        store.add_sent_message(thread_id, thread_name, sent_id, message)
+        store.save_reply(f"outbound:{row_id}", thread_id, message, "sent", sent_id)
+        log.info("OUTBOUND SENT %s: %s", thread_name or thread_id, message)
+        logsetup.event(
+            "outbound_sent",
+            id=row_id,
+            thread_id=thread_id,
+            thread=thread_name,
+            approval_id=str(row.get("approval_id") or ""),
+            external_id=sent_id,
+            text=message,
+        )
+        return 1
+    return 0
+
+
 def active_conversation():
     try:
         if store.hyper_thread():
@@ -867,6 +969,7 @@ def run_sources(sources, args):
         process_forced_replies(sources, args.send)
         process_pending(args.no_notify, args.send, sources)
         send_proactive(sources, args.send)
+        send_outbound(sources, args.send)
         log.info("stats %s", json.dumps(store.stats()))
         return
 
@@ -927,6 +1030,7 @@ def run_sources(sources, args):
             process_pending(args.no_notify, args.send, sources)
             send_proactive(sources, args.send)
             hyper_followup(sources, args.send)
+            send_outbound(sources, args.send)
         except BrowserSessionLost:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -1045,6 +1149,10 @@ def main():
     load_env()
     logsetup.setup(args.log_level)
     store.init()
+    recovered = store.recover_outbound_sending()
+    if recovered:
+        log.info("outbound: marked %s interrupted sending row(s) error", recovered)
+        logsetup.event("outbound_recovered", count=recovered)
     pidfile = pid_path()
     pidfile.parent.mkdir(parents=True, exist_ok=True)
     pidfile.write_text(str(os.getpid()))

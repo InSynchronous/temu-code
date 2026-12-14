@@ -688,6 +688,85 @@ def scenario_voice(ctx, reporter):
     api("POST", "/api/personas/activate", {"key": "ahsan"})
 
 
+def scenario_outbound(ctx, reporter):
+    api = Api(ctx)
+    thread = "friend5"
+    reset_controls(ctx, api)
+    before = len(ai_outbox(ctx, thread))
+    payload = {
+        "thread_id": f"fake:{thread}",
+        "message": "approved outbound hello",
+        "approval_id": "approval-smoke-1",
+        "idempotency_key": "smoke-outbound-1",
+    }
+    first = api("POST", "/api/outbound", payload)["item"]
+    assert first["status"] == "queued", first
+    assert first["thread_name"] == "Friend5", first
+    assert first["force"] is False, first
+    repeat = api("POST", "/api/outbound", payload)["item"]
+    assert repeat["id"] == first["id"], repeat
+    assert repeat["message"] == "approved outbound hello", repeat
+    assert db_one(
+        ctx,
+        "select count(*) as n from outbound_messages where idempotency_key = ?",
+        ("smoke-outbound-1",),
+    )["n"] == 1
+    items = wait_outbox(ctx, thread, minimum=before + 1, contains="approved outbound hello")
+    assert items[-1]["text"] == "approved outbound hello", items[-1]
+    sent = wait_db_match(
+        ctx,
+        "select * from outbound_messages where id = ?",
+        (first["id"],),
+        predicate=lambda row: row["status"] == "sent",
+        what="outbound sent",
+    )
+    assert sent["external_id"], sent
+    reply = wait_db(
+        ctx,
+        "select * from replies where incoming_id = ?",
+        (f"outbound:{first['id']}",),
+        what="outbound reply row",
+    )
+    assert reply["status"] == "sent", reply
+    assert reply["text"] == "approved outbound hello", reply
+    listed = api("GET", "/api/outbound?limit=5")["items"]
+    assert any(item["id"] == first["id"] and item["status"] == "sent" for item in listed), listed
+
+    piv_before = len(ai_outbox(ctx, "friend2"))
+    denied = api("POST", "/api/outbound", {
+        "thread_id": "fake:friend2",
+        "message": "should not send",
+        "approval_id": "approval-smoke-deny",
+        "idempotency_key": "smoke-outbound-deny",
+    })["item"]
+    wait_db_match(
+        ctx,
+        "select * from outbound_messages where id = ?",
+        (denied["id"],),
+        predicate=lambda row: row["status"] == "error" and row["error"] == "hard-denied lane",
+        what="hard-denied outbound",
+    )
+    time.sleep(1)
+    assert len(ai_outbox(ctx, "friend2")) == piv_before, "hard-denied lane sent"
+
+    api("POST", "/api/thread", {"thread_id": "fake:pausedout", "paused": True})
+    paused_item = api("POST", "/api/outbound", {
+        "thread_id": "fake:pausedout",
+        "thread_name": "Paused Out",
+        "message": "paused should deny",
+        "approval_id": "approval-smoke-paused",
+        "idempotency_key": "smoke-outbound-paused",
+    })["item"]
+    wait_db_match(
+        ctx,
+        "select * from outbound_messages where id = ?",
+        (paused_item["id"],),
+        predicate=lambda row: row["status"] == "error" and row["error"] == "thread paused",
+        what="paused outbound denied",
+    )
+    assert len(ai_outbox(ctx, "pausedout")) == 0, "paused thread sent outbound without force"
+
+
 SCENARIOS = [
     ("casual friend message gets a reply", scenario_casual),
     ("direct question gets a reply when AI is on", scenario_question),
@@ -701,6 +780,7 @@ SCENARIOS = [
     ("queued opener holds while active, send now forces", scenario_hold_force),
     ("global pause stops sends and resume works", scenario_global_pause),
     ("voice switch changes the reply prompt", scenario_voice),
+    ("approved outbound sends and guards hold", scenario_outbound),
 ]
 
 
@@ -757,6 +837,7 @@ def test_env(ctx, dashboard_port=0):
         "HARNESS_PROACTIVE_HOURS_START": "0",
         "HARNESS_PROACTIVE_HOURS_END": "24",
         "HARNESS_GOAL_HYPER": "0",
+        "HARNESS_OUTBOUND_QUEUE": "1",
         "HARNESS_THREAD_GAP": "90",
         "HARNESS_HYPER_MAX_HOUR": "60",
         "HARNESS_REPLY_MAX_HOUR": "24",
