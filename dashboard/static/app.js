@@ -538,19 +538,38 @@ function convMessage(msg) {
   </article>`;
 }
 
+function renderHyperBar(conv, { isGroup, current }) {
+  const hyper = conv.hyper || {};
+  const bar = $("#hyper-bar");
+  if (!bar) return;
+  bar.hidden = !current || isGroup || conv.paused;
+  if (bar.hidden) return;
+  const button = $("#conv-hyper");
+  button.textContent = hyper.enabled ? "stop hyper" : "start hyper";
+  button.dataset.on = hyper.enabled ? "true" : "false";
+  if (hyper.enabled) {
+    const left = Math.max(0, Math.ceil((hyper.remaining_seconds || 0) / 60));
+    const nudges = `${hyper.followups || 0}/${hyper.max_followups || 6} nudges`;
+    $("#hyper-meta").textContent = `${hyper.turns || 0}/${hyper.max_turns || 24} turns · ${left}m left · ${nudges}`;
+  } else {
+    $("#hyper-meta").textContent = "fast replies until you message or hit a limit";
+  }
+}
+
 function renderConversation(options = {}) {
   const conv = state.conversation;
   if (!conv) return;
   const last = conv.messages.length ? conv.messages[conv.messages.length - 1].id : "";
   const proactiveKey = state.proactive ? `${state.proactive.id}:${state.proactive.status}` : "";
+  const isGroup = conv.bucket === "group";
+  const current = Boolean(conv.current);
+  renderHyperBar(conv, { isGroup, current });
   const key = `${conv.messages.length}|${last}|${conv.paused}|${conv.active}|${conv.ai}|${proactiveKey}|${state.confirmSend}`;
   if (key === state.convKey) return;
   state.convKey = key;
 
-  const isGroup = conv.bucket === "group";
   const laneOn = ((state.status && state.status.reply_lanes) || []).includes(conv.lane);
   const aiControlled = Boolean(conv.ai) || laneOn;
-  const current = Boolean(conv.current);
   const hyper = conv.hyper || {};
 
   $("#conv-title").textContent = conv.name || "Thread";
@@ -586,18 +605,6 @@ function renderConversation(options = {}) {
   }
   $("#conv-meta").textContent = bits.join(" · ");
 
-  const hyperBar = $("#hyper-bar");
-  hyperBar.hidden = !current || isGroup || conv.paused;
-  const hyperButton = $("#conv-hyper");
-  hyperButton.textContent = hyper.enabled ? "stop hyper" : "start hyper";
-  hyperButton.dataset.on = hyper.enabled ? "true" : "false";
-  if (hyper.enabled) {
-    const left = Math.max(0, Math.ceil((hyper.remaining_seconds || 0) / 60));
-    const nudges = `${hyper.followups || 0}/${hyper.max_followups || 6} nudges`;
-    $("#hyper-meta").textContent = `${hyper.turns || 0}/${hyper.max_turns || 24} turns · ${left}m left · ${nudges}`;
-  } else {
-    $("#hyper-meta").textContent = "fast replies until you message or hit a limit";
-  }
   $("#hyper-setup").hidden = true;
 
   const ai = $("#conv-ai");
@@ -816,7 +823,7 @@ function renderGoals() {
   });
 
   const signature = infos.map((info) => {
-    return `${info.lane.key}:${info.thread ? info.thread.thread_id : ""}:${info.thread ? info.thread.count : 0}:${info.goal ? info.goal.goal : ""}:${info.goal ? info.goal.status : ""}:${info.goal ? info.goal.stage : ""}:${info.goal ? info.goal.stage_error : ""}`;
+    return `${info.lane.key}:${info.enabled ? 1 : 0}:${info.thread ? info.thread.thread_id : ""}:${info.thread ? info.thread.start : ""}:${info.thread ? info.thread.count : 0}:${info.goal ? info.goal.goal : ""}:${info.goal ? info.goal.status : ""}:${info.goal ? info.goal.stage : ""}:${info.goal ? info.goal.stage_error : ""}`;
   }).join("|") + `|${state.goalEdit}|${(state.advice || []).map((a) => a.id).join(",")}`;
   if (signature === state.goalsKey) return;
   const active = document.activeElement;
@@ -1118,27 +1125,27 @@ async function load() {
     }
 
     if (state.openThread && state.followOpen) {
-      const messageBody = $("#conv-body");
-      const nearBottom = messageBody
-        ? messageBody.scrollHeight - messageBody.scrollTop - messageBody.clientHeight < 180
-        : false;
-      if (nearBottom) {
+      try {
+        const threadUrl = `/api/thread/${encodeURIComponent(state.openThread)}`;
+        state.conversation = await api(threadUrl);
         try {
-          const threadUrl = `/api/thread/${encodeURIComponent(state.openThread)}`;
-          state.conversation = await api(threadUrl);
-          try {
-            const proactive = await api(
-              `/api/proactive?episode_id=${encodeURIComponent(state.conversation.episode_id)}`
-            );
-            state.proactive = proactive.item;
-          } catch (error) {
-            state.proactive = null;
-          }
-          state.followOpen = Boolean(state.conversation.current);
-          renderConversation({ scroll: true });
+          const proactive = await api(
+            `/api/proactive?episode_id=${encodeURIComponent(state.conversation.episode_id)}`
+          );
+          state.proactive = proactive.item;
         } catch (error) {
-          showError(error.message);
+          state.proactive = null;
         }
+        state.followOpen = Boolean(state.conversation.current);
+        const messageBody = $("#conv-body");
+        const nearBottom = messageBody
+          ? messageBody.scrollHeight - messageBody.scrollTop - messageBody.clientHeight < 180
+          : false;
+        const previousScroll = messageBody ? messageBody.scrollTop : 0;
+        renderConversation({ scroll: nearBottom });
+        if (!nearBottom && messageBody) messageBody.scrollTop = previousScroll;
+      } catch (error) {
+        showError(error.message);
       }
     }
 
