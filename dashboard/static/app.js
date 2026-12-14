@@ -2960,6 +2960,11 @@ document.addEventListener("keydown", (event) => {
     closeClone();
     return;
   }
+  if (!$("#hyper-bar").hidden && !$("#hyper-setup").hidden) {
+    $("#hyper-setup").hidden = true;
+    $("#conv-hyper").focus({ preventScroll: true });
+    return;
+  }
   if (!$("#onboard-form").hidden) {
     $("#onboard-cancel").click();
     return;
