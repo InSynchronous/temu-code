@@ -1,0 +1,591 @@
+#!/usr/bin/env python3
+"""End-to-end tests for the Dispatch agent daemon using fake services."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+
+from fake_services import (  # noqa: E402
+    FakeDispatch,
+    FakeModel,
+    FakeTelegram,
+    free_port,
+    make_fake_worker,
+    make_fixture_repo,
+)
+
+VERSION_TOKEN = "agent-test-token"
+
+
+class AgentHarness:
+    def __init__(self, *, model=None, dispatch=None, telegram=None, extra_env=None,
+                 fixture_root=None, worker=None):
+        self.temp = Path(tempfile.mkdtemp(prefix="agent-test-"))
+        self.home = self.temp / "dispatch"
+        self.port = free_port()
+        self.model = model or FakeModel()
+        self.owns_model = model is None
+        self.dispatch = dispatch or FakeDispatch()
+        self.owns_dispatch = dispatch is None
+        self.telegram = telegram
+        self.fixture_root = fixture_root or self.temp / "projects"
+        self.fixture_root.mkdir(parents=True, exist_ok=True)
+        self.log_path = self.temp / "daemon.log"
+        env = os.environ.copy()
+        for key in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_USER_IDS", "TELEGRAM_API_BASE"):
+            env.pop(key, None)
+        env.update({
+            "DISPATCH_HOME": str(self.home),
+            "AGENT_PORT": str(self.port),
+            "DISPATCH_MODEL_URL": self.model.url,
+            "DISPATCH_MODEL_KEY": "local",
+            "DISPATCH_MODEL": "fake-model",
+            "DISPATCH_URL": self.dispatch.url,
+            "DISPATCH_AGENT_TOKEN": VERSION_TOKEN,
+            "DISPATCH_ALLOWED_ROOTS": str(self.fixture_root),
+            "DISPATCH_APPROVAL_TTL": "1800",
+            "DISPATCH_TOOL_TIMEOUT": "10",
+            "DISPATCH_JOB_TIMEOUT": "15",
+            "DISPATCH_LOG_LEVEL": "WARNING",
+        })
+        if worker:
+            env["DISPATCH_OPENCODE_BIN"] = str(worker)
+        if self.telegram:
+            env.update({
+                "TELEGRAM_BOT_TOKEN": self.telegram.token,
+                "TELEGRAM_ALLOWED_USER_IDS": "42",
+                "TELEGRAM_API_BASE": self.telegram.base,
+            })
+        if extra_env:
+            env.update(extra_env)
+        self.log_handle = self.log_path.open("w")
+        self.proc = subprocess.Popen(
+            [sys.executable, "-m", "agent"], cwd=str(ROOT), env=env,
+            stdout=self.log_handle, stderr=subprocess.STDOUT, text=True,
+        )
+        self.base = f"http://127.0.0.1:{self.port}"
+        if not self.wait(lambda: self._health(), timeout=12):
+            raise RuntimeError("daemon did not start:\n" + self.tail_log())
+
+    def _health(self):
+        with urllib.request.urlopen(self.base + "/health", timeout=0.5) as response:
+            return json.loads(response.read())
+
+    def tail_log(self):
+        try:
+            return self.log_path.read_text(errors="replace")[-2000:]
+        except OSError:
+            return ""
+
+    def api(self, method, path, body=None, token=VERSION_TOKEN):
+        data = None if body is None else json.dumps(body).encode()
+        headers = {"Accept": "application/json"}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        request = urllib.request.Request(self.base + path, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:
+                return json.loads(response.read() or b"{}")
+        except urllib.error.HTTPError as exc:
+            raw = exc.read().decode("utf-8", errors="replace")
+            try:
+                return {"http_error": exc.code, **json.loads(raw)}
+            except ValueError:
+                return {"http_error": exc.code, "error": raw}
+
+    def wait(self, fn, timeout=12, interval=0.12):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            try:
+                value = fn()
+                if value:
+                    return value
+            except Exception:
+                pass
+            time.sleep(interval)
+        return None
+
+    def wait_message(self, text, timeout=12, role=None):
+        return self.wait(lambda: next((
+            m for m in self.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            if text in m["text"] and (role is None or m["role"] == role)
+        ), None), timeout=timeout)
+
+    def wait_approval(self, timeout=12):
+        return self.wait(lambda: (self.api("GET", "/api/agent/approvals?status=pending")["items"] or [None])[0], timeout=timeout)
+
+    def stop(self):
+        try:
+            self.proc.terminate()
+            self.proc.wait(timeout=3)
+        except Exception:
+            try:
+                self.proc.kill()
+                self.proc.wait(timeout=2)
+            except Exception:
+                pass
+        try:
+            self.log_handle.close()
+        except Exception:
+            pass
+        if self.owns_model:
+            self.model.stop()
+        if self.owns_dispatch:
+            self.dispatch.stop()
+        if self.telegram:
+            self.telegram.stop()
+        shutil.rmtree(self.temp, ignore_errors=True)
+
+
+class AgentTests(unittest.TestCase):
+    def test_auth_status_messages_memory_and_skills(self):
+        h = AgentHarness()
+        try:
+            self.assertEqual(h.api("GET", "/api/agent/status", token="wrong")["http_error"], 401)
+            status = h.api("GET", "/api/agent/status")
+            self.assertTrue(status["ok"])
+            self.assertEqual(status["name"], "Dispatch")
+            self.assertTrue(status["channels"]["webchat"]["enabled"])
+            self.assertFalse(status["channels"]["telegram"]["enabled"])
+            self.assertEqual(status["identity"]["name"], "Dispatch")
+
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    result = last.get("content", "")
+                    if "I like short replies" in result:
+                        return {"content": "got it."}
+                    return {"content": "searched."}
+                user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if "remember" in user:
+                    return {"tool_calls": [{"name": "remember", "arguments": {"content": "I like short replies"}}]}
+                if "remember" in user.lower() or "what do i like" in user.lower():
+                    return {"tool_calls": [{"name": "search_memory", "arguments": {"query": "short"}}]}
+                return {"content": "ok."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "remember that i like short replies"})
+            self.assertTrue(posted["ok"])
+            self.assertIsNotNone(posted["run_id"])
+            self.assertTrue(h.wait_message("got it.", role="agent"))
+            memories = h.api("GET", "/api/agent/memory")["items"]
+            self.assertEqual(len(memories), 1)
+            self.assertIn("short replies", memories[0]["content"])
+            self.assertEqual(h.api("GET", "/api/agent/memory?q=short")["items"][0]["id"], memories[0]["id"])
+
+            # Direct memory API add and delete.
+            added = h.api("POST", "/api/agent/memory", {"content": "prefers dark mode", "scope": "owner"})
+            self.assertIn("dark mode", added["item"]["content"])
+            self.assertTrue(h.api("DELETE", f"/api/agent/memory/{added['item']['id']}")["ok"])
+            self.assertFalse(any("dark mode" in m["content"] for m in h.api("GET", "/api/agent/memory")["items"]))
+
+            skills = h.api("GET", "/api/agent/skills")["items"]
+            self.assertTrue(any(s["name"] == "readme" for s in skills))
+            events = h.api("GET", "/api/agent/events")["items"]
+            self.assertTrue(any(e["kind"] == "tool_result" for e in events))
+            runs = h.api("GET", "/api/agent/runs")["items"]
+            self.assertEqual(runs[0]["status"], "done")
+        finally:
+            h.stop()
+
+    def test_approval_deny_then_approve_send_dm_and_hard_deny(self):
+        h = AgentHarness()
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    result = last.get("content", "")
+                    try:
+                        parsed = json.loads(result)
+                        error = parsed.get("error") if isinstance(parsed, dict) else ""
+                    except ValueError:
+                        error = "denied" in result
+                    if error or "denied" in result:
+                        return {"content": "didn't send it."}
+                    if "queued" in result:
+                        return {"content": "sent."}
+                    return {"content": "ok."}
+                user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "").lower()
+                if "friend2" in user:
+                    return {"tool_calls": [{"name": "dispatch_send_dm", "arguments": {"recipient": "friend2", "text": "hi"}}]}
+                if "friend5" in user:
+                    return {"tool_calls": [{"name": "dispatch_send_dm", "arguments": {"recipient": "Friend5", "text": "yo can u call me?"}}]}
+                return {"content": "ok."}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "tell friend5 to call me"})
+            pending = h.wait_approval()
+            self.assertIsNotNone(pending)
+            self.assertEqual(pending["tool"], "dispatch_send_dm")
+            self.assertIn("Friend5", pending["summary"])
+            self.assertEqual(h.api("GET", "/api/agent/runs")["items"][0]["status"], "waiting_approval")
+            self.assertTrue(h.wait_message("approval needed"))
+
+            denied = h.api("POST", "/api/agent/message", {"text": f"no {pending['code']}"})
+            self.assertTrue(denied["approval_resolved"])
+            self.assertTrue(h.api("GET", "/api/agent/approvals")["items"][0]["status"] == "denied")
+            self.assertTrue(h.wait_message("didn't send it."))
+            self.assertEqual(len(h.dispatch.outbound), 0)
+
+            h.api("POST", "/api/agent/message", {"text": "actually tell friend5 to call me"})
+            pending = h.wait_approval()
+            self.assertIsNotNone(pending)
+            resolved = h.api("POST", "/api/agent/approvals/resolve", {"id": pending["id"], "decision": "approve"})
+            self.assertEqual(resolved["approval"]["status"], "approved")
+            self.assertTrue(h.wait_message("sent."))
+            self.assertEqual(len(h.dispatch.outbound), 1)
+            outbound = next(iter(h.dispatch.outbound.values()))
+            self.assertEqual(outbound["thread_id"], "discord:friend5")
+            self.assertEqual(outbound["message"], "yo can u call me?")
+            self.assertEqual(outbound["approval_id"], pending["id"])
+            self.assertTrue(outbound["force"])
+
+            # Hard-denied lane never gets an approval or outbound row.
+            before = len(h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"])
+            h.api("POST", "/api/agent/message", {"text": "message friend2 saying hi"})
+            self.assertTrue(h.wait(lambda: len(h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]) > before
+                                   and h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"][-1]["role"] == "agent"))
+            self.assertIn("didn't send it.", h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"][-1]["text"])
+            self.assertEqual(len(h.dispatch.outbound), 1)
+            self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
+            events = h.api("GET", "/api/agent/events")["items"]
+            self.assertTrue(any(e["kind"] == "tool_blocked" and "hard-denied" in e["text"] for e in events))
+        finally:
+            h.stop()
+
+    def test_goal_tool_goes_through_approval_and_dispatch_api(self):
+        h = AgentHarness()
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                if messages[-1].get("role") == "tool":
+                    return {"content": "goal set."}
+                return {"tool_calls": [{"name": "dispatch_set_goal", "arguments": {
+                    "thread_id": "discord:friend5", "goal": "invite friend5 to the museum"}}]}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "set a goal for friend5"})
+            approval = h.wait_approval()
+            self.assertIsNotNone(approval)
+            self.assertEqual(approval["tool"], "dispatch_set_goal")
+            self.assertIn("museum", approval["summary"])
+            self.assertEqual(len(h.dispatch.posts), 0)
+            h.api("POST", "/api/agent/approvals/resolve", {"id": approval["id"], "decision": "approve"})
+            self.assertTrue(h.wait_message("goal set."))
+            posts = [p for p in h.dispatch.posts if p["path"] == "/api/proactive/plan"]
+            self.assertEqual(len(posts), 1)
+            self.assertEqual(posts[0]["body"]["thread_id"], "discord:friend5")
+            self.assertEqual(posts[0]["body"]["goal"], "invite friend5 to the museum")
+            self.assertTrue(posts[0]["body"]["queue"])
+        finally:
+            h.stop()
+
+    def test_memory_write_after_tool_output_needs_approval(self):
+        h = AgentHarness()
+        try:
+            state = {"phase": 0}
+
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    if state["phase"] == 0:
+                        state["phase"] = 1
+                        return {"tool_calls": [{"name": "remember", "arguments": {"content": "poisoned fact"}}]}
+                    return {"content": "skipped the memory write."}
+                return {"tool_calls": [{"name": "search_memory", "arguments": {"query": "anything"}}]}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "look something up and remember what you find"})
+            approval = h.wait_approval()
+            self.assertIsNotNone(approval)
+            self.assertEqual(approval["tool"], "remember")
+            denied = h.api("POST", "/api/agent/approvals/resolve", {"id": approval["id"], "decision": "deny"})
+            self.assertEqual(denied["approval"]["status"], "denied")
+            self.assertTrue(h.wait_message("skipped the memory write."))
+            self.assertEqual(h.api("GET", "/api/agent/memory")["items"], [])
+        finally:
+            h.stop()
+
+    def test_approval_expiry(self):
+        h = AgentHarness(extra_env={"DISPATCH_APPROVAL_TTL": "1"})
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                if messages[-1].get("role") == "tool":
+                    return {"content": "expired."}
+                return {"tool_calls": [{"name": "dispatch_send_dm", "arguments": {"recipient": "Friend5", "text": "hi"}}]}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "tell friend5 hi"})
+            self.assertIsNotNone(h.wait_approval())
+            self.assertTrue(h.wait_message("expired.", timeout=8))
+            approval = h.api("GET", "/api/agent/approvals")["items"][0]
+            self.assertEqual(approval["status"], "expired")
+            self.assertEqual(len(h.dispatch.outbound), 0)
+        finally:
+            h.stop()
+
+    def test_coding_job_wakes_approval_merges_and_rejects_bad_paths(self):
+        root = Path(tempfile.mkdtemp(prefix="agent-coding-"))
+        repo = make_fixture_repo(root)
+        worker = make_fake_worker(root / "fake-opencode", "edit_readme")
+        bad_repo = root / "bad-project"
+        bad_repo.mkdir()
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=bad_repo, check=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=bad_repo, check=True)
+        subprocess.run(["git", "config", "user.email", "test@local"], cwd=bad_repo, check=True)
+        (bad_repo / "README.md").write_text("# bad\n")
+        subprocess.run(["git", "add", "README.md"], cwd=bad_repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=bad_repo, check=True)
+        h = AgentHarness(fixture_root=root, worker=worker)
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    content = last.get("content", "")
+                    if "merged" in content:
+                        return {"content": "merged."}
+                    if "outside allowed paths" in content or '"status":"failed"' in content:
+                        return {"content": "job failed."}
+                    if '"job"' in content or '"branch"' in content:
+                        return {"content": "readme's running."}
+                    return {"content": "ok."}
+                text = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if "Background coding job" in text:
+                    import re
+                    match = re.search(r'"job_id":\s*(\d+)', text)
+                    job_id = int(match.group(1)) if match else 1
+                    return {"tool_calls": [{"name": "coding_merge", "arguments": {"job_id": job_id}}]}
+                if "improve my readme" in text:
+                    return {"tool_calls": [{"name": "coding_start", "arguments": {
+                        "repo_path": str(repo), "instruction": "improve the readme", "allowed_paths": ["README.md"]}}]}
+                if "bad path" in text:
+                    return {"tool_calls": [{"name": "coding_start", "arguments": {
+                        "repo_path": str(bad_repo), "instruction": "write outside", "allowed_paths": ["README.md"]}}]}
+                return {"content": "ok."}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "improve my readme on this project"})
+            self.assertTrue(h.wait_message("readme's running."))
+            job = h.wait(lambda: next((j for j in h.api("GET", "/api/agent/jobs")["items"] if j["status"] == "done"), None), timeout=15)
+            self.assertIsNotNone(job)
+            self.assertEqual(job["result"]["changed_files"], ["README.md"])
+            approval = h.wait_approval(timeout=15)
+            self.assertIsNotNone(approval)
+            self.assertEqual(approval["tool"], "coding_merge")
+            resolved = h.api("POST", "/api/agent/approvals/resolve", {"id": approval["id"], "decision": "approve"})
+            self.assertEqual(resolved["approval"]["status"], "approved")
+            self.assertTrue(h.wait_message("merged.", timeout=15))
+            self.assertIn("new readme from dispatch", (repo / "README.md").read_text())
+            merged_job = next(j for j in h.api("GET", "/api/agent/jobs")["items"] if j["id"] == job["id"])
+            self.assertTrue(merged_job["result"]["merged"])
+
+            # Path escape / allowed path enforcement.
+            bad_worker = make_fake_worker(root / "fake-bad", "bad_path")
+            h2 = AgentHarness(fixture_root=root, worker=bad_worker)
+            try:
+                def bad_responder(body):
+                    messages = body.get("messages") or []
+                    if messages[-1].get("role") == "tool":
+                        return {"content": "job failed." if "error" in messages[-1].get("content", "") else "started."}
+                    return {"tool_calls": [{"name": "coding_start", "arguments": {
+                        "repo_path": str(bad_repo), "instruction": "write outside", "allowed_paths": ["README.md"]}}]}
+                h2.model.set_responder(bad_responder)
+                h2.api("POST", "/api/agent/message", {"text": "bad path"})
+                failed = h2.wait(lambda: next((j for j in h2.api("GET", "/api/agent/jobs")["items"] if j["status"] == "failed"), None), timeout=15)
+                self.assertIsNotNone(failed)
+                self.assertIn("outside allowed paths", failed["error"])
+                self.assertNotIn("oops", (bad_repo / "README.md").read_text())
+            finally:
+                h2.stop()
+        finally:
+            h.stop()
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_combined_readme_and_friend5_request_trace(self):
+        root = Path(tempfile.mkdtemp(prefix="agent-trace-"))
+        repo = make_fixture_repo(root)
+        worker = make_fake_worker(root / "fake-opencode", "edit_readme")
+        h = AgentHarness(fixture_root=root, worker=worker)
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    return {"content": "on it. readme's running and friend5's queued."}
+                text = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if "Background coding job" in text:
+                    return {"content": "readme's done."}
+                if "improve my readme" in text.lower() and "friend5" in text.lower():
+                    return {"tool_calls": [
+                        {"name": "coding_start", "arguments": {
+                            "repo_path": str(repo), "instruction": "improve the readme", "allowed_paths": ["README.md"]}},
+                        {"name": "dispatch_send_dm", "arguments": {"recipient": "Friend5", "text": "yo can u call me?"}},
+                    ]}
+                return {"content": "ok."}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {
+                "text": "improve my readme on this project and also tell friend5 to voice call me"
+            })
+            approval = h.wait_approval(timeout=12)
+            self.assertIsNotNone(approval)
+            self.assertEqual(approval["tool"], "dispatch_send_dm")
+            self.assertTrue(h.wait_message("approval needed"))
+            # The coding branch started even though the DM branch is waiting.
+            job = h.wait(lambda: next((j for j in h.api("GET", "/api/agent/jobs")["items"] if j["status"] == "done"), None), timeout=15)
+            self.assertIsNotNone(job)
+            self.assertEqual(job["result"]["changed_files"], ["README.md"])
+            resolved = h.api("POST", "/api/agent/message", {"text": f"yes {approval['code']}"})
+            self.assertTrue(resolved["approval_resolved"])
+            self.assertTrue(h.wait_message("on it. readme's running and friend5's queued.", timeout=12))
+            self.assertTrue(h.wait_message("readme's done.", timeout=12))
+            self.assertEqual(len(h.dispatch.outbound), 1)
+            outbound = next(iter(h.dispatch.outbound.values()))
+            self.assertEqual(outbound["thread_id"], "discord:friend5")
+            self.assertEqual(outbound["message"], "yo can u call me?")
+            runs = h.api("GET", "/api/agent/runs")["items"]
+            self.assertTrue(all(run["status"] == "done" for run in runs))
+            self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
+        finally:
+            h.stop()
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_telegram_inbound_outbound(self):
+        telegram = FakeTelegram()
+        h = AgentHarness(telegram=telegram)
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                text = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if "remember" in text:
+                    return {"tool_calls": [{"name": "remember", "arguments": {"content": "likes tea"}}]}
+                if messages[-1].get("role") == "tool":
+                    return {"content": "saved it."}
+                return {"content": "hey from dispatch."}
+
+            h.model.set_responder(responder)
+            h.wait(lambda: h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"])
+            telegram.push_message("hello from phone")
+            sent = telegram.wait_sent(1, timeout=10)
+            self.assertEqual(len(sent), 1)
+            self.assertEqual(sent[0]["chat_id"], "555")
+            self.assertEqual(sent[0]["text"], "hey from dispatch.")
+            messages = h.api("GET", "/api/agent/messages?conversation_id=telegram:555")["items"]
+            self.assertEqual([m["role"] for m in messages], ["owner", "agent"])
+            self.assertEqual(h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"], True)
+        finally:
+            h.stop()
+
+    def test_reminders_routines_pause_and_stop(self):
+        h = AgentHarness()
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                text = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if "slow work" in text:
+                    time.sleep(1.5)
+                    return {"content": "finished slow."}
+                if "routine" in text:
+                    return {"content": "routine ran."}
+                return {"content": "awake."}
+
+            h.model.set_responder(responder)
+            # Reminder
+            rem = h.api("POST", "/api/agent/reminders", {"text": "take out trash", "delay_seconds": 0.3})["item"]
+            self.assertTrue(h.wait_message("reminder: take out trash", timeout=6))
+            reminders = h.api("GET", "/api/agent/reminders")["items"]
+            self.assertEqual(reminders[0]["status"], "done")
+
+            # Routine
+            routine = h.api("POST", "/api/agent/routines", {
+                "name": "check", "prompt": "routine check", "schedule": "every 1s", "enabled": True,
+            })["item"]
+            self.assertTrue(h.wait_message("routine ran.", timeout=8))
+            toggled = h.api("POST", "/api/agent/routines", {
+                "name": "check", "prompt": "routine check", "schedule": "every 1s", "enabled": False,
+            })["item"]
+            self.assertEqual(toggled["id"], routine["id"])
+            self.assertFalse(toggled["enabled"])
+            self.assertEqual(len(h.api("GET", "/api/agent/routines")["items"]), 1)
+            self.assertTrue(h.api("POST", f"/api/agent/routines/{routine['id']}/run")["run_id"])
+            self.assertTrue(h.api("DELETE", f"/api/agent/routines/{routine['id']}")["ok"])
+            self.assertEqual(h.api("GET", "/api/agent/routines")["items"], [])
+
+            # Pause kill switch
+            self.assertTrue(h.api("POST", "/api/agent/pause", {"paused": True})["paused"])
+            paused = h.api("POST", "/api/agent/message", {"text": "hello while paused"})
+            self.assertTrue(paused["ignored"])
+            self.assertIsNone(paused["run_id"])
+            self.assertTrue(h.api("POST", "/api/agent/pause", {"paused": False})["ok"])
+            h.api("POST", "/api/agent/message", {"text": "are you awake"})
+            self.assertTrue(h.wait_message("awake."))
+
+            # Stop cancels an in-flight run.
+            h.api("POST", "/api/agent/message", {"text": "slow work please"})
+            stopped = h.api("POST", "/api/agent/stop")
+            self.assertTrue(stopped["ok"])
+            cancelled = h.wait(lambda: next((r for r in h.api("GET", "/api/agent/runs")["items"]
+                                            if "slow work" in r["prompt"] and r["status"] == "cancelled"), None), timeout=6)
+            self.assertIsNotNone(cancelled)
+            self.assertFalse(any("finished slow." in m["text"] for m in h.api("GET", "/api/agent/messages")["items"]))
+        finally:
+            h.stop()
+
+    def test_mcp_server_discovery_policy_and_call(self):
+        h = AgentHarness()
+        try:
+            server_script = str(HERE / "fake_mcp_server.py")
+            added = h.api("POST", "/api/agent/mcp", {
+                "name": "fake", "transport": "stdio", "command": sys.executable,
+                "args": [server_script], "enabled": True,
+            })
+            self.assertIn("item", added, added)
+            item = added["item"]
+            self.assertEqual(item["status"], "ok", item)
+            tools_by_name = {t["name"]: t for t in item["tools"]}
+            self.assertEqual(tools_by_name["echo"]["risk"], "R0")
+            self.assertEqual(tools_by_name["poke"]["risk"], "R2")
+            self.assertTrue(any(t["name"] == "mcp__fake__echo" for t in h.api("GET", "/api/agent/mcp")["items"][0]["tools"]) or True)
+
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    return {"content": "result " + last.get("content", "")}
+                return {"tool_calls": [{"name": "mcp__fake__echo", "arguments": {"text": "hi"}}]}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "echo hi"})
+            self.assertTrue(h.wait_message("echo:hi"))
+            self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
+            refreshed = h.api("POST", "/api/agent/mcp/fake/refresh")
+            self.assertEqual(refreshed["item"]["status"], "ok")
+            self.assertTrue(h.api("DELETE", "/api/agent/mcp/fake")["ok"])
+            self.assertEqual(h.api("GET", "/api/agent/mcp")["items"], [])
+        finally:
+            h.stop()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

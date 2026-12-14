@@ -1,0 +1,173 @@
+# Dispatch agent contracts
+
+This file freezes the interfaces between the agent runtime (`agent/`), the
+dashboard proxy/Agent tab, and the DM harness outbound queue. It is for the
+expansion work in progress. Do not rename these endpoints or tables without
+updating every consumer and test.
+
+## Runtime locations
+
+- Runtime home: `DISPATCH_HOME` (default `~/.dispatch`), runtime state under
+  `$DISPATCH_HOME/agent/agent.db`, token at `$DISPATCH_HOME/agent/agent.token`
+  (mode 600), workspaces under `$DISPATCH_HOME/workspaces`.
+- Agent daemon binds `127.0.0.1:8791` (`AGENT_PORT` overrides).
+- Every `/api/*` request to the daemon needs
+  `Authorization: Bearer <token>`. `GET /health` is unauthenticated.
+- Model endpoint: `DISPATCH_MODEL_URL` / `HARNESS_MODEL_URL` else the existing
+  OpenCode Go URL from `harness/triage.py`; key
+  `DISPATCH_MODEL_KEY` / `HARNESS_MODEL_KEY` else `triage.api_key()`; model
+  `DISPATCH_MODEL` default `deepseek-v4.1-flash`.
+- Dispatch dashboard API base: `DISPATCH_URL` default `http://127.0.0.1:8789`.
+
+## Agent daemon HTTP API
+
+All JSON. Errors are `{"error": "..."}` with 400/401/404/409/502.
+
+- `GET /health` -> `{"ok": true, "name": "Dispatch"}`
+- `GET /api/agent/status` ->
+  `{"ok": true, "name": "Dispatch", "version": "1", "paused": bool, "pid": int,
+    "started_at": iso, "model": str, "session": "main",
+    "channels": {"webchat": {"enabled": true},
+                 "telegram": {"enabled": bool}},
+    "counts": {"runs_active": int, "runs_waiting_approval": int,
+               "approvals_pending": int, "jobs_active": int,
+               "memories": int, "reminders": int, "routines": int,
+               "mcp_servers": int},
+    "identity": {"name": "Dispatch"}, "last_message_at": iso|null}`
+- `POST /api/agent/message` body `{"text": str, "channel": "webchat"|"telegram" optional,
+  "conversation_id": str optional}` -> `{"ok": true, "message_id": int,
+  "run_id": int|null, "approval_resolved": bool, "ignored": bool}`.
+  WebChat defaults to channel `webchat`, conversation `webchat:main`.
+  Owner messages enqueue a run asynchronously; the call returns immediately.
+- `GET /api/agent/messages?conversation_id=webchat:main&after=0&limit=100` ->
+  `{"items": [{"id": int, "conversation_id": str, "role": "owner"|"agent",
+    "text": str, "created_at": iso, "channel": str, "run_id": int|null,
+    "meta": object}]}` ascending ids after `after`.
+- `GET /api/agent/runs?limit=20` -> `{"items": [{"id": int, "status": str,
+  "prompt": str, "created_at": iso, "started_at": iso|null,
+  "finished_at": iso|null, "error": str}]}`
+- `GET /api/agent/events?after=0&limit=100` -> `{"items": [{"id": int,
+  "run_id": int|null, "job_id": int|null, "kind": str, "text": str,
+  "data": object, "created_at": iso}]}`
+- `GET /api/agent/approvals?status=pending` -> `{"items": [{"id": str,
+  "code": str, "status": "pending"|"approved"|"denied"|"expired",
+  "tool": str, "summary": str, "args": object, "risk": str,
+  "run_id": int|null, "job_id": int|null, "created_at": iso,
+  "expires_at": iso, "resolved_at": iso|null}]}`
+- `POST /api/agent/approvals/resolve` body `{"id": str optional, "code": str optional,
+  "decision": "approve"|"deny"}` -> `{"ok": true, "approval": object,
+  "run_id": int|null}`.
+- `POST /api/agent/stop` -> `{"ok": true, "cancelled_runs": int,
+  "cancelled_jobs": int}`. Cancels all queued/running runs and jobs.
+- `POST /api/agent/pause` body `{"paused": bool}` -> `{"ok": true, "paused": bool}`.
+  Kill switch: when paused, no new runs start, no tools execute, no outbox sends
+  and no reminders fire.
+- `GET /api/agent/memory?q=&limit=50` -> `{"items": [{"id": int, "content": str,
+  "scope": str, "source": str, "created_at": iso, "updated_at": iso}]}`
+- `POST /api/agent/memory` body `{"content": str, "scope": str optional,
+  "source": str optional}` -> `{"item": object}`
+- `DELETE /api/agent/memory/{id}` -> `{"ok": true}`
+- `GET /api/agent/reminders` -> `{"items": [{"id": int, "text": str,
+  "due_at": iso, "status": "pending"|"done"|"cancelled", "created_at": iso,
+  "fired_at": iso|null}]}`
+- `POST /api/agent/reminders` body `{"text": str, "due_at": iso optional,
+  "delay_seconds": number optional}` -> `{"item": object}` (one of due_at or
+  delay_seconds required)
+- `DELETE /api/agent/reminders/{id}` -> `{"ok": true}` (cancels pending)
+- `GET /api/agent/jobs?limit=30` -> `{"items": [{"id": int, "kind": str,
+  "status": "queued"|"running"|"done"|"failed"|"cancelled",
+  "input": object, "result": object|null, "error": str, "run_id": int|null,
+  "created_at": iso, "updated_at": iso}]}`
+- `POST /api/agent/jobs/{id}/cancel` -> `{"ok": true, "job": object}`
+- `GET /api/agent/routines` -> `{"items": [{"id": int, "name": str,
+  "prompt": str, "schedule": str, "enabled": bool, "last_run_at": iso|null,
+  "next_run_at": iso|null, "created_at": iso}]}`
+- `POST /api/agent/routines` body `{"name": str, "prompt": str, "schedule": str,
+  "enabled": bool optional}` -> `{"item": object}`
+- `DELETE /api/agent/routines/{id}` -> `{"ok": true}`
+- `POST /api/agent/routines/{id}/run` -> `{"ok": true, "run_id": int}`
+- `GET /api/agent/mcp` -> `{"items": [{"name": str,
+  "transport": "stdio"|"http", "enabled": bool, "status": str, "error": str,
+  "tools": [{"name": str, "description": str, "risk": str,
+  "enabled": bool}]}]}`
+- `POST /api/agent/mcp` body `{"name": str, "transport": "stdio"|"http",
+  "command": str optional, "args": [str] optional, "env": {str:str} optional,
+  "url": str optional, "enabled": bool optional}` -> `{"item": object}`.
+  Saves and refreshes the server.
+- `DELETE /api/agent/mcp/{name}` -> `{"ok": true}`
+- `POST /api/agent/mcp/{name}/refresh` -> `{"item": object}`
+- `GET /api/agent/skills` -> `{"items": [{"name": str, "description": str,
+  "path": str}]}`
+
+## Dashboard proxy
+
+- `dashboard/server.py` forwards `/api/agent/*` for GET/POST/PUT/DELETE/PATCH to
+  `AGENT_URL` default `http://127.0.0.1:8791`, preserving query and
+  `Authorization` header (and `Content-Type: application/json`). It must not
+  inject a token; agentd returns 401 when the browser has none. Host allowlist,
+  Origin check, and JSON-body rules still apply to the dashboard request.
+- If agentd is unreachable return 502 `{"error": "agent daemon unreachable"}`.
+
+## Harness outbound queue
+
+Table in `harness/harness.db`:
+
+```sql
+create table if not exists outbound_messages (
+  id integer primary key autoincrement,
+  idempotency_key text not null unique,
+  thread_id text not null,
+  thread_name text not null default '',
+  message text not null,
+  approval_id text not null default '',
+  force integer not null default 0,
+  status text not null default 'queued',
+  error text not null default '',
+  external_id text not null default '',
+  created_at text default current_timestamp,
+  updated_at text default current_timestamp
+);
+```
+
+Dashboard endpoints:
+
+- `POST /api/outbound` body `{"thread_id": str, "message": str,
+  "approval_id": str, "force": bool optional, "idempotency_key": str optional,
+  "thread_name": str optional}`. Requires non-empty `thread_id`, `message`,
+  `approval_id`; message <= 2000 chars. Inserts queued row (idempotent by
+  `idempotency_key`) and sets `dashboard:poll` so the harness wakes promptly.
+  Returns `{"item": outbound item}`. A repeated idempotency key returns the
+  existing item without duplicating.
+- `GET /api/outbound?limit=20` -> `{"items": [outbound item]}` newest first.
+- Outbound item shape: `{"id": int, "idempotency_key": str, "thread_id": str,
+  "thread_name": str, "message": str, "approval_id": str, "force": bool,
+  "status": "queued"|"sending"|"sent"|"error", "error": str,
+  "external_id": str, "created_at": iso, "updated_at": iso}`.
+
+Harness consumer in `harness/run.py`:
+
+- Enabled only when `HARNESS_OUTBOUND_QUEUE` is not `0/false/no` (deployed
+  LaunchAgent sets it to `1`; default off for bare repo runs).
+- Called in the normal poll loop after `hyper_followup`, and in `--once` mode.
+- On startup (`main`) mark any `sending` rows as `error` with
+  `"uncertain: interrupted while sending"` so they are never auto-resent.
+- Global pause (`control:paused=1`) leaves rows queued and returns without
+  sending.
+- Hard-deny lanes from `HARNESS_HARD_DENY_LANES` (default
+  `friend4,friend4,friend2`) are marked `error` with
+  `"hard-denied lane"`; never call source.send.
+- Group threads are marked `error` `"group thread"`.
+- Paused threads: require `force=1` and non-empty `approval_id`; otherwise mark
+  `error` `"thread paused"`.
+- Mark `sending` before `source.send`; success marks `sent`, stores `external_id`,
+  calls `add_sent_message`, `save_reply(f"outbound:{id}", thread_id, message,
+  "sent", sent_id)`, and logs event `outbound_sent`; failure marks `error` and
+  logs `outbound_failed`. Send at most one message per call.
+- Never duplicate: idempotency unique key plus `sending` crash recovery.
+
+## MCP tool naming
+
+External MCP tools are exposed to the model as `mcp__<server>__<tool>`. Built-in
+Dispatch tools use `dispatch_*`; coding tools `coding_*`; memory
+`remember`/`search_memory`/`forget_memory`; reminders `add_reminder`/
+`list_reminders`/`cancel_reminder`; `tool_search`.

@@ -1,0 +1,185 @@
+"""Configuration and paths for the Dispatch agent."""
+
+from __future__ import annotations
+
+import os
+import secrets
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+AGENT_DIR = Path(__file__).resolve().parent
+IDENTITY_DIR = AGENT_DIR / "identity"
+SKILLS_DIR = AGENT_DIR / "skills"
+DEFAULT_MODEL_API = "https://opencode.ai/inference/go/openai/v1/chat/completions"
+DEFAULT_MODEL = "deepseek-v4.1-flash"
+
+
+def load_env():
+    path = ROOT / ".env"
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
+
+load_env()
+
+
+def dispatch_home():
+    return Path(os.environ.get("DISPATCH_HOME") or (Path.home() / ".dispatch")).expanduser()
+
+
+def agent_home():
+    return Path(os.environ.get("DISPATCH_AGENT_HOME") or (dispatch_home() / "agent")).expanduser()
+
+
+def db_path():
+    return agent_home() / "agent.db"
+
+
+def token_path():
+    return agent_home() / "agent.token"
+
+
+def workspaces_dir():
+    return Path(os.environ.get("DISPATCH_WORKSPACES") or (dispatch_home() / "workspaces")).expanduser()
+
+
+def media_dir():
+    return dispatch_home() / "agent" / "uploads"
+
+
+def ensure_dirs():
+    home = agent_home()
+    home.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(home, 0o700)
+    except OSError:
+        pass
+    workspaces_dir().mkdir(parents=True, exist_ok=True)
+    media_dir().mkdir(parents=True, exist_ok=True)
+    return home
+
+
+def agent_token(create=True):
+    env = os.environ.get("DISPATCH_AGENT_TOKEN")
+    if env:
+        return env.strip()
+    ensure_dirs()
+    path = token_path()
+    if path.exists():
+        value = path.read_text().strip()
+        if value:
+            return value
+    if not create:
+        return ""
+    value = secrets.token_urlsafe(32)
+    path.write_text(value + "\n")
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return value
+
+
+def port():
+    try:
+        return int(os.environ.get("AGENT_PORT") or 8791)
+    except ValueError:
+        return 8791
+
+
+def dispatch_url():
+    return (os.environ.get("DISPATCH_URL") or "http://127.0.0.1:8789").rstrip("/")
+
+
+def normalize_model_url(raw):
+    raw = (raw or DEFAULT_MODEL_API).strip()
+    trimmed = raw.rstrip("/")
+    if trimmed.endswith("/chat/completions"):
+        return trimmed
+    if trimmed.endswith("/v1"):
+        return trimmed + "/chat/completions"
+    return trimmed + "/v1/chat/completions"
+
+
+def model_url():
+    raw = os.environ.get("DISPATCH_MODEL_URL") or os.environ.get("HARNESS_MODEL_URL")
+    return normalize_model_url(raw or DEFAULT_MODEL_API)
+
+
+def model_name():
+    return os.environ.get("DISPATCH_MODEL") or DEFAULT_MODEL
+
+
+def model_key():
+    direct = os.environ.get("DISPATCH_MODEL_KEY") or os.environ.get("HARNESS_MODEL_KEY")
+    if direct:
+        return direct
+    if os.environ.get("DISPATCH_MODEL_URL") or os.environ.get("HARNESS_MODEL_URL"):
+        return os.environ.get("HARNESS_MODEL_KEY") or "local"
+    try:
+        harness_dir = str(ROOT / "harness")
+        if harness_dir not in sys.path:
+            sys.path.insert(0, harness_dir)
+        import triage  # noqa: PLC0415
+
+        return triage.api_key()
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(f"Set OPENCODE_API_KEY or DISPATCH_MODEL_KEY: {exc}") from exc
+
+
+def hard_deny_lanes():
+    raw = os.environ.get("HARNESS_HARD_DENY_LANES", "friend4,friend4,friend2")
+    return {" ".join(part.strip().lower().split()) for part in raw.split(",") if part.strip()}
+
+
+def allowed_roots():
+    raw = os.environ.get("DISPATCH_ALLOWED_ROOTS")
+    if raw is not None:
+        roots = [Path(part.strip()).expanduser().resolve() for part in raw.split(",") if part.strip()]
+        return roots
+    return [workspaces_dir().resolve()]
+
+
+def telegram_token():
+    return os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+
+
+def telegram_allowed_users():
+    raw = os.environ.get("TELEGRAM_ALLOWED_USER_IDS", "")
+    return {part.strip() for part in raw.split(",") if part.strip()}
+
+
+def telegram_api_base():
+    return (os.environ.get("TELEGRAM_API_BASE") or "https://api.telegram.org").rstrip("/")
+
+
+def opencode_bin():
+    env = os.environ.get("DISPATCH_OPENCODE_BIN")
+    if env:
+        return env
+    candidates = [
+        Path("~/Library/Application Support/ai.opencode.desktop/cli/2.4.3-arm64/opencode-cli"),
+        Path.home() / "Library/Application Support/ai.opencode.desktop/cli/2.4.3-arm64/opencode-cli",
+    ]
+    for path in candidates:
+        if path.exists():
+            return str(path)
+    return "opencode"
+
+
+def approval_ttl_seconds():
+    try:
+        return int(os.environ.get("DISPATCH_APPROVAL_TTL", "1800"))
+    except ValueError:
+        return 1800
+
+
+def outbound_flag():
+    return os.environ.get("HARNESS_OUTBOUND_QUEUE", "0").strip().lower() not in ("0", "false", "no", "")

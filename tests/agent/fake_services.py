@@ -1,0 +1,324 @@
+"""Fake HTTP services and fixtures for agent tests. No live data or ports."""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import stat
+import subprocess
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+
+def free_port():
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    return port
+
+
+class BackgroundServer:
+    def __init__(self, handler_cls):
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
+        self.port = self.httpd.server_address[1]
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = f"http://127.0.0.1:{self.port}"
+
+    def stop(self):
+        try:
+            self.httpd.shutdown()
+            self.httpd.server_close()
+        except Exception:
+            pass
+
+
+def json_reply(handler, payload, status=200):
+    body = json.dumps(payload).encode()
+    handler.send_response(status)
+    handler.send_header("Content-Type", "application/json")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.end_headers()
+    handler.wfile.write(body)
+
+
+def read_json(handler):
+    length = int(handler.headers.get("Content-Length") or 0)
+    if not length:
+        return {}
+    try:
+        return json.loads(handler.rfile.read(length) or b"{}")
+    except ValueError:
+        return {}
+
+
+class FakeModel:
+    def __init__(self):
+        self.requests = []
+        self.responses = []
+        self.responder = None
+        self.lock = threading.Lock()
+        parent = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                pass
+
+            def do_POST(self):
+                body = read_json(self)
+                with parent.lock:
+                    parent.requests.append(body)
+                    if parent.responder is not None:
+                        response = parent.responder(body)
+                    elif parent.responses:
+                        response = parent.responses.pop(0)
+                    else:
+                        response = {"content": "ok"}
+                if callable(response):
+                    response = response(body)
+                content = response.get("content", "")
+                tool_calls = []
+                for index, call in enumerate(response.get("tool_calls") or []):
+                    if isinstance(call, dict):
+                        name = call["name"]
+                        args = call.get("arguments") or call.get("args") or {}
+                        call_id = call.get("id") or f"call_{len(parent.requests)}_{index}"
+                    else:
+                        name, args = call
+                        call_id = f"call_{len(parent.requests)}_{index}"
+                    tool_calls.append({
+                        "id": call_id,
+                        "type": "function",
+                        "function": {"name": name, "arguments": json.dumps(args)},
+                    })
+                message = {"role": "assistant", "content": content or None}
+                if tool_calls:
+                    message["tool_calls"] = tool_calls
+                json_reply(self, {"id": "chatcmpl-fake", "choices": [{"message": message}]})
+
+        self.server = BackgroundServer(Handler)
+        self.url = self.server.base + "/v1/chat/completions"
+
+    def queue(self, **response):
+        with self.lock:
+            self.responses.append(response)
+
+    def set_responder(self, responder):
+        with self.lock:
+            self.responder = responder
+
+    def stop(self):
+        self.server.stop()
+
+
+class FakeDispatch:
+    def __init__(self, threads=None):
+        self.threads = threads if threads is not None else [
+            {
+                "thread_id": "discord:friend5",
+                "name": "Friend5",
+                "lane": "friend5",
+                "paused": True,
+                "ai": False,
+                "hyper": False,
+                "current": True,
+                "last_text": "yo",
+                "last_ts": "2026-12-14T20:00:00+00:00",
+                "last_author": "Friend5",
+            },
+            {
+                "thread_id": "discord:friend2",
+                "name": "friend2",
+                "lane": "friend2",
+                "paused": True,
+                "ai": False,
+                "hyper": False,
+                "current": True,
+                "last_text": "wild",
+                "last_ts": "2026-12-14T19:00:00+00:00",
+                "last_author": "friend2",
+            },
+        ]
+        self.outbound = {}
+        self.outbound_order = []
+        self.posts = []
+        self.lock = threading.Lock()
+        parent = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                pass
+
+            def do_GET(self):
+                path = urlparse(self.path).path
+                if path == "/api/status":
+                    json_reply(self, {"running": True, "paused": False, "reply_lanes": ["friend5"]})
+                elif path == "/api/threads":
+                    json_reply(self, {"items": parent.threads})
+                elif path.startswith("/api/thread/"):
+                    json_reply(self, {"thread_id": path.rsplit("/", 1)[-1], "name": "Friend5", "paused": True,
+                                       "ai": False, "messages": [{"who": "them", "author": "Friend5", "text": "yo", "ts": "2026-12-14T20:00:00+00:00"}]})
+                elif path == "/api/needs":
+                    json_reply(self, {"items": []})
+                elif path == "/api/lanes":
+                    json_reply(self, {"items": []})
+                elif path == "/api/standing":
+                    json_reply(self, {"items": []})
+                elif path == "/api/advice":
+                    json_reply(self, {"items": []})
+                elif path == "/api/log":
+                    json_reply(self, {"lines": []})
+                elif path == "/api/outbound":
+                    json_reply(self, {"items": [parent.outbound[k] for k in reversed(parent.outbound_order)]})
+                else:
+                    json_reply(self, {"error": "not found"}, 404)
+
+            def do_POST(self):
+                path = urlparse(self.path).path
+                body = read_json(self)
+                with parent.lock:
+                    parent.posts.append({"path": path, "body": body})
+                if path == "/api/outbound":
+                    key = body.get("idempotency_key") or f"auto-{len(parent.outbound_order)}"
+                    existing = parent.outbound.get(key)
+                    if existing:
+                        json_reply(self, {"item": existing})
+                        return
+                    item = {
+                        "id": len(parent.outbound_order) + 1,
+                        "idempotency_key": key,
+                        "thread_id": body.get("thread_id"),
+                        "thread_name": body.get("thread_name") or "",
+                        "message": body.get("message"),
+                        "approval_id": body.get("approval_id"),
+                        "force": bool(body.get("force")),
+                        "status": "queued",
+                        "error": "",
+                        "external_id": "",
+                        "created_at": "2026-12-14T20:00:00+00:00",
+                        "updated_at": "2026-12-14T20:00:00+00:00",
+                    }
+                    parent.outbound[key] = item
+                    parent.outbound_order.append(key)
+                    json_reply(self, {"item": item})
+                    return
+                json_reply(self, {"ok": True})
+
+        self.server = BackgroundServer(Handler)
+        self.url = self.server.base
+
+    def stop(self):
+        self.server.stop()
+
+
+class FakeTelegram:
+    def __init__(self, token="test-token"):
+        self.token = token
+        self.updates = []
+        self.sent = []
+        self.next_update = 100
+        self.lock = threading.Lock()
+        parent = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                pass
+
+            def do_GET(self):
+                parsed = urlparse(self.path)
+                if parsed.path == f"/bot{parent.token}/getUpdates":
+                    query = parse_qs(parsed.query)
+                    offset = int((query.get("offset") or ["0"])[0] or 0)
+                    with parent.lock:
+                        result = [u for u in parent.updates if int(u["update_id"]) >= offset]
+                    json_reply(self, {"ok": True, "result": result})
+                    return
+                json_reply(self, {"ok": False, "description": "not found"}, 404)
+
+            def do_POST(self):
+                parsed = urlparse(self.path)
+                body = read_json(self)
+                if parsed.path == f"/bot{parent.token}/sendMessage":
+                    with parent.lock:
+                        parent.sent.append(body)
+                        mid = len(parent.sent)
+                    json_reply(self, {"ok": True, "result": {"message_id": mid}})
+                    return
+                json_reply(self, {"ok": False, "description": "not found"}, 404)
+
+        self.server = BackgroundServer(Handler)
+        self.base = self.server.base
+
+    def push_message(self, text, chat_id=555, user_id=42):
+        update_id = self.next_update
+        self.next_update += 1
+        with self.lock:
+            self.updates.append({
+                "update_id": update_id,
+                "message": {
+                    "message_id": update_id,
+                    "chat": {"id": chat_id},
+                    "from": {"id": user_id},
+                    "text": text,
+                },
+            })
+        return update_id
+
+    def wait_sent(self, count=1, timeout=10):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            with self.lock:
+                if len(self.sent) >= count:
+                    return list(self.sent)
+            time.sleep(0.1)
+        with self.lock:
+            return list(self.sent)
+
+    def stop(self):
+        self.server.stop()
+
+
+def make_fixture_repo(root=None):
+    root = Path(root or tempfile.mkdtemp(prefix="dispatch-repo-"))
+    repo = root / "sample-project"
+    repo.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.email", "test@local"], cwd=repo, check=True)
+    (repo / "README.md").write_text("# sample\n\nold readme\n")
+    subprocess.run(["git", "add", "README.md"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "initial"], cwd=repo, check=True)
+    return repo
+
+
+def make_fake_worker(path, mode="edit_readme"):
+    path = Path(path)
+    if mode == "edit_readme":
+        body = """#!/usr/bin/env python3
+import os
+from pathlib import Path
+Path("README.md").write_text("# sample\\n\\nnew readme from dispatch\\n")
+print('{"event":"done","text":"updated README"}')
+"""
+    elif mode == "bad_path":
+        body = """#!/usr/bin/env python3
+from pathlib import Path
+Path("outside.txt").write_text("oops\\n")
+print("wrote outside allowed path")
+"""
+    elif mode == "sleep":
+        body = """#!/usr/bin/env python3
+import time
+time.sleep(60)
+"""
+    else:
+        body = "#!/usr/bin/env python3\nprint('ok')\n"
+    path.write_text(body)
+    path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return path

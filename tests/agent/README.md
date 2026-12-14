@@ -1,0 +1,29 @@
+# Agent tests
+
+Two suites run without touching live Dispatch state. They use temp homes,
+temp ports, fake model/Dispatch/Telegram services, a fixture git repo, a fake
+coding worker, and a real stdio MCP test server.
+
+```
+harness/.venv/bin/python tests/agent/test_unit.py
+harness/.venv/bin/python tests/agent/test_agent.py
+```
+
+`test_unit.py` covers policy risk tiers, schedule parsing, approval hashing and
+expiry, and interrupted-run recovery.
+
+`test_agent.py` starts the real `python -m agent` daemon as a subprocess and
+covers:
+
+- bearer auth, status, WebChat messages, memory, skills, events
+- approval deny, approve, expiry, hard-denied lanes, exact payload outbound
+- coding jobs in worktrees, wake-up runs, merge approval, allowed-path checks
+- a combined README + Friend5 request with parallel branches
+- Telegram inbound/outbound with an allowlisted owner
+- reminders, routines, pause kill switch, stop
+- stdio MCP discovery, read-only auto-allow, and tool calls
+- memory writes after tool output requiring approval
+
+`fake_services.py` holds the fake model, fake Dispatch dashboard, fake Telegram
+Bot API, git fixture, and fake OpenCode worker. `fake_mcp_server.py` is a tiny
+stdio MCP server with one read-only tool and one mutating tool.
