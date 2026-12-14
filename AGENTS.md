@@ -17,6 +17,10 @@ Orientation:
 - `harness/store.py` owns hyper sessions, goal plans, and persistent goal advice; `harness/run.py` owns the fast reply loop and the final send guards. The dashboard exposes both in the goal form and conversation header.
 - `harness/persona.py` — switchable voice clones. The Voices tab builds one from a Discord export, a live thread, or pasted lines; the active row drives replies and proactive openers. The default is `ahsan`.
 
+- `agent/` — personal agent daemon on `127.0.0.1:8792` (dashboard proxies `/api/agent/*`): chat channels, identity/skills, policy approvals, memory/reminders/routines, MCP registry, coding worktrees, and the harness outbound queue consumer. See `docs/agent/README.md`.
+- `deploy/` — LaunchAgents for dashboard, harness, and agent (`./deploy/install.sh`); runtime data under `~/.dispatch`.
+- `tests/agent/` — fake-service unit and end-to-end agent tests; never touches live state.
+
 MCP: `mcp_server/README.md` and `.mcp.json`. The server needs the dashboard at
 `http://127.0.0.1:8789` and `mcp>=2` in `harness/.venv`.
 
@@ -27,5 +31,5 @@ python3 tools/discord_corpus.py combined data/discord/raw/full --out data/discor
 python3 tools/blog_corpus.py
 ```
 
-Tests: `scripts/test.sh` runs the recovery tests, rule/heartbeat tests, fake DM
-smoke test, and UI smoke suite. See `README.md` for setup and commands.
+Tests: `scripts/test.sh` runs recovery, rule, backend, outbound, agent unit/e2e,
+fake DM smoke, and UI smoke suites. See `README.md` for setup and commands.
