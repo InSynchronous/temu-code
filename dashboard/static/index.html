@@ -16,7 +16,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="/ui.css?v=5">
+  <link rel="stylesheet" href="/ui.css?v=6">
 </head>
 <body>
   <h1 class="visually-hidden">Dispatch</h1>
@@ -61,6 +61,7 @@
         <button class="viewtab" data-view="board" aria-pressed="true" type="button">Inbox</button>
         <button class="viewtab" data-view="lanes" aria-pressed="false" type="button">Lanes</button>
         <button class="viewtab" data-view="personas" aria-pressed="false" type="button">Voices</button>
+        <button class="viewtab" data-view="agent" aria-pressed="false" type="button">Agent</button>
       </nav>
 
       <section class="board" id="board">
@@ -431,6 +432,231 @@
         </div>
       </section>
 
+      <section class="agent-view" id="agent-view" hidden aria-label="Dispatch agent">
+        <div class="agent-auth" id="agent-auth" hidden>
+          <div class="agent-auth-card">
+            <p class="label">Agent access</p>
+            <h2>Connect to Dispatch</h2>
+            <p class="agent-auth-copy">The agent API checks a local token. Read it from <code>~/.dispatch/agent/agent.token</code> on this Mac, then paste it here.</p>
+            <form class="agent-auth-form" id="agent-auth-form">
+              <label for="agent-token">Agent token
+                <input id="agent-token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="paste token" required>
+              </label>
+              <button class="button" id="agent-auth-save" type="submit">Save token</button>
+            </form>
+            <p class="agent-inline-error" id="agent-auth-error" role="alert" hidden></p>
+            <p class="agent-auth-status" id="agent-auth-status" role="status"></p>
+            <p class="agent-auth-hint">The token stays in this browser's localStorage and goes only in the Authorization header. It is never logged.</p>
+          </div>
+        </div>
+
+        <div id="agent-app" hidden>
+          <header class="agent-head" id="agent-head">
+            <div class="agent-identity">
+              <span class="agent-avatar" aria-hidden="true">D</span>
+              <div class="agent-title-block">
+                <div class="agent-name-row">
+                  <h2 id="agent-name">Dispatch</h2>
+                  <span class="agent-state" id="agent-state" data-state="loading">
+                    <span class="mark" aria-hidden="true"></span>
+                    <span id="agent-state-text">connecting</span>
+                  </span>
+                </div>
+                <p class="agent-sub" id="agent-sub">Agent console</p>
+                <p class="agent-meta" id="agent-meta"></p>
+              </div>
+            </div>
+            <div class="agent-head-actions">
+              <button class="button" id="agent-pause" type="button" aria-pressed="false">pause agent</button>
+              <button class="button agent-stop" id="agent-stop" type="button">Stop work</button>
+              <button class="quiet-link" id="agent-logout" type="button">forget token</button>
+            </div>
+          </header>
+          <p class="agent-inline-error" id="agent-head-error" role="alert" hidden></p>
+          <p class="agent-action-status" id="agent-action-status" role="status"></p>
+
+          <section class="agent-panel agent-approvals" id="agent-approvals-panel" aria-labelledby="agent-approvals-title">
+            <div class="agent-panel-head">
+              <div>
+                <h3 id="agent-approvals-title" tabindex="-1">Approvals</h3>
+                <p class="agent-panel-sub">Actions that wait for your yes before Dispatch runs them.</p>
+              </div>
+              <span class="count" id="agent-approvals-count"></span>
+            </div>
+            <div class="agent-approvals-list" id="agent-approvals"></div>
+          </section>
+
+          <div class="agent-layout">
+            <section class="agent-panel agent-chat" aria-labelledby="agent-chat-title">
+              <div class="agent-panel-head">
+                <div>
+                  <h3 id="agent-chat-title">Messages</h3>
+                  <p class="agent-panel-sub" id="agent-chat-sub">webchat:main</p>
+                </div>
+                <span class="agent-sync" id="agent-chat-sync"></span>
+              </div>
+              <div class="agent-messages" id="agent-messages" tabindex="0" role="log" aria-label="Conversation with Dispatch"></div>
+              <p class="agent-typing" id="agent-typing" role="status" hidden></p>
+              <p class="agent-inline-error" id="agent-chat-error" role="alert" hidden></p>
+              <form class="agent-composer" id="agent-composer">
+                <label class="visually-hidden" for="agent-input">Message Dispatch</label>
+                <textarea id="agent-input" name="text" rows="2" placeholder="Message Dispatch" autocomplete="off"></textarea>
+                <button class="button" id="agent-send" type="submit">Send</button>
+              </form>
+              <p class="agent-hint">Enter sends. Shift+Enter adds a line.</p>
+            </section>
+
+            <div class="agent-rail">
+              <section class="agent-panel" aria-labelledby="agent-work-title">
+                <div class="agent-panel-head">
+                  <div>
+                    <h3 id="agent-work-title">Work</h3>
+                    <p class="agent-panel-sub" id="agent-work-summary">Runs and jobs</p>
+                  </div>
+                </div>
+                <p class="agent-inline-error" id="agent-work-error" role="alert" hidden></p>
+                <div class="agent-subblock">
+                  <div class="agent-subhead"><h4>Runs</h4><span class="count" id="agent-runs-count"></span></div>
+                  <div class="agent-list" id="agent-runs"></div>
+                </div>
+                <div class="agent-subblock">
+                  <div class="agent-subhead"><h4>Jobs</h4><span class="count" id="agent-jobs-count"></span></div>
+                  <div class="agent-list" id="agent-jobs"></div>
+                </div>
+                <details class="agent-events" id="agent-events-details">
+                  <summary>Recent events <span class="count" id="agent-events-count"></span></summary>
+                  <div class="agent-events-list" id="agent-events"></div>
+                </details>
+              </section>
+
+              <section class="agent-panel" aria-labelledby="agent-memory-title">
+                <div class="agent-panel-head">
+                  <div>
+                    <h3 id="agent-memory-title">Memory</h3>
+                    <p class="agent-panel-sub">Facts Dispatch keeps between runs.</p>
+                  </div>
+                  <span class="count" id="agent-memory-count"></span>
+                </div>
+                <div class="agent-list" id="agent-memory-list"></div>
+                <form class="agent-form" id="agent-memory-form">
+                  <label class="agent-field">Memory
+                    <input name="content" placeholder="likes the lake, not the exam" autocomplete="off" required>
+                  </label>
+                  <label class="agent-field agent-field-narrow">Scope
+                    <input name="scope" placeholder="optional" autocomplete="off">
+                  </label>
+                  <div class="agent-form-actions">
+                    <button class="button" type="submit">Add memory</button>
+                    <span class="agent-form-note" id="agent-memory-status" role="status"></span>
+                  </div>
+                  <p class="agent-inline-error" id="agent-memory-error" role="alert" hidden></p>
+                </form>
+              </section>
+
+              <section class="agent-panel" aria-labelledby="agent-reminders-title">
+                <div class="agent-panel-head">
+                  <div>
+                    <h3 id="agent-reminders-title">Reminders</h3>
+                    <p class="agent-panel-sub">One-shot pings Dispatch will send.</p>
+                  </div>
+                  <span class="count" id="agent-reminders-count"></span>
+                </div>
+                <div class="agent-list" id="agent-reminders-list"></div>
+                <form class="agent-form" id="agent-reminder-form">
+                  <label class="agent-field">Reminder
+                    <input name="text" placeholder="ask Friend3 about the build" autocomplete="off" required>
+                  </label>
+                  <label class="agent-field agent-field-narrow">In minutes
+                    <input name="minutes" type="number" min="1" step="1" value="30" required>
+                  </label>
+                  <div class="agent-form-actions">
+                    <button class="button" type="submit">Add reminder</button>
+                    <span class="agent-form-note" id="agent-reminder-status" role="status"></span>
+                  </div>
+                  <p class="agent-inline-error" id="agent-reminder-error" role="alert" hidden></p>
+                </form>
+              </section>
+
+              <section class="agent-panel" aria-labelledby="agent-routines-title">
+                <div class="agent-panel-head">
+                  <div>
+                    <h3 id="agent-routines-title">Routines</h3>
+                    <p class="agent-panel-sub">Scheduled runs with their own prompt.</p>
+                  </div>
+                  <span class="count" id="agent-routines-count"></span>
+                </div>
+                <div class="agent-list" id="agent-routines-list"></div>
+                <form class="agent-form" id="agent-routine-form">
+                  <label class="agent-field">Name
+                    <input name="name" placeholder="Monday inbox check" autocomplete="off" required>
+                  </label>
+                  <label class="agent-field">Schedule
+                    <input name="schedule" placeholder="0 9 * * 1" autocomplete="off" required>
+                  </label>
+                  <label class="agent-field">Prompt
+                    <textarea name="prompt" rows="2" placeholder="Summarize unread DMs and list what needs a reply." required></textarea>
+                  </label>
+                  <div class="agent-form-actions">
+                    <button class="button" type="submit">Add routine</button>
+                    <span class="agent-form-note" id="agent-routine-status" role="status"></span>
+                  </div>
+                  <p class="agent-inline-error" id="agent-routine-error" role="alert" hidden></p>
+                </form>
+              </section>
+
+              <section class="agent-panel" aria-labelledby="agent-mcp-title">
+                <div class="agent-panel-head">
+                  <div>
+                    <h3 id="agent-mcp-title">MCP servers</h3>
+                    <p class="agent-panel-sub">Extra tools Dispatch can call.</p>
+                  </div>
+                  <span class="count" id="agent-mcp-count"></span>
+                </div>
+                <div class="agent-list" id="agent-mcp-list"></div>
+                <p class="agent-inline-error" id="agent-mcp-error" role="alert" hidden></p>
+                <div class="agent-subblock">
+                  <div class="agent-subhead"><h4>Tools</h4><span class="count" id="agent-tools-count"></span></div>
+                  <label class="agent-field agent-search-field" for="agent-tool-search">Search tools
+                    <input id="agent-tool-search" type="search" placeholder="search tools" autocomplete="off" spellcheck="false">
+                  </label>
+                  <div class="agent-tools-list" id="agent-tools-list"></div>
+                </div>
+                <details class="agent-mcp-add" id="agent-mcp-add">
+                  <summary>Add MCP server</summary>
+                  <form class="agent-form" id="agent-mcp-form">
+                    <label class="agent-field">Name
+                      <input name="name" placeholder="filesystem" autocomplete="off" required>
+                    </label>
+                    <label class="agent-field">Transport
+                      <select name="transport" id="agent-mcp-transport">
+                        <option value="stdio">stdio</option>
+                        <option value="http">http</option>
+                      </select>
+                    </label>
+                    <label class="agent-field" data-mcp-field="stdio">Command
+                      <input name="command" placeholder="npx" autocomplete="off">
+                    </label>
+                    <label class="agent-field" data-mcp-field="stdio">Arguments
+                      <textarea name="args" rows="2" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;/tmp" autocomplete="off"></textarea>
+                    </label>
+                    <label class="agent-field" data-mcp-field="stdio">Env
+                      <textarea name="env" rows="2" placeholder="KEY=value" autocomplete="off"></textarea>
+                    </label>
+                    <label class="agent-field" data-mcp-field="http" hidden>URL
+                      <input name="url" placeholder="http://127.0.0.1:9000/mcp" autocomplete="off">
+                    </label>
+                    <div class="agent-form-actions">
+                      <button class="button" type="submit">Add server</button>
+                      <span class="agent-form-note" id="agent-mcp-form-status" role="status"></span>
+                    </div>
+                  </form>
+                </details>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="conversation" id="conversation" hidden>
         <header class="conv-head">
           <button id="conv-back" class="button" type="button">back</button>
@@ -487,6 +713,6 @@
     <p class="foot-note">The dashboard queues DMs and the harness sends them. Pause stops polling; the LAN has no login.</p>
   </footer>
 
-  <script src="/app.js?v=5"></script>
+  <script src="/app.js?v=6"></script>
 </body>
 </html>

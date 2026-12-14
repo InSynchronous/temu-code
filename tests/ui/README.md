@@ -75,13 +75,17 @@ deterministic enough to use as a pre-merge check.
 | `/api/proactive` | no active draft |
 | `/api/personas` | Ahsan (self), Friend5, Kaida |
 | `/api/log` | one fake run-log line |
+| `/api/agent/*` | token-gated agent fixture: 2 messages, 1 pending approval, 1 running run + 1 done run, 1 queued job + 1 done job, 3 events, 2 memories, 2 reminders, 1 routine, 2 MCP servers with 3 tools; missing or wrong Bearer token returns 401 |
 
 `index.html`, `ui.css`, and `app.js` are served by the real dashboard, not
 intercepted, so the suite always tests the current UI files.
 
-Reads are deterministic. Writes are refused: every non-GET `/api/*` request gets
-a 500 and is recorded as a hard failure. The suite never clicks pause, send,
-queue, clear, arm, scan, or save. Only two deliberate exceptions exist:
+Reads are deterministic. Non-agent writes are refused: every non-GET
+dashboard `/api/*` request gets a 500 and is recorded as a hard failure. Agent
+writes to `/api/agent/*` require the fixture Bearer token, update the in-memory
+fixture copy inside the browser context, and are recorded in `d.agent_writes`;
+they never touch live state or files. The suite never clicks dashboard pause,
+send, queue, clear, arm, scan, or save. Only two deliberate exceptions exist:
 
 - `/favicon.ico` is intercepted with a 204 so Chromium does not log a 404.
 - Error cases deliberately return a mocked 500 (status load and thread load) or
@@ -131,13 +135,23 @@ requests are recorded but do not fail a case; any other failed request does.
     target heights; skip-reason toggles; focus restore and accessible labels,
     live status regions, reduced-motion scroll, clone step-1 Enter guard, and
     the `/` search shortcut.
+14. **Agent view** — tab and `?view=agent` routing, token gate and 401 clearing,
+    chat send/Enter/Shift+Enter, safe escaping, polling after last id, approval
+    approve/deny and args, pause/resume/stop, memory/reminder/routine CRUD and
+    run/toggle, MCP add/refresh/delete and tool search, job cancel and event
+    timeline, empty states, inline panel errors with retry, responsive
+    390/768/1024/1440 layout, target sizes, accessible labels, and dark/light
+    contrast.
+15. **Agent mocks** — all agent endpoints from `docs/agent/CONTRACTS.md`,
+    including `/api/agent/skills`, are answered from the fixture; missing or
+    wrong Authorization headers get 401.
 
 ## Layout
 
 ```
 tests/ui/
   smoke.py     runner, CLI, pass/fail counts
-  tests.py     the 48 cases
+  tests.py     the 59 cases
   mock.py      route interception and runtime-error collection
   fixture.py   deterministic API payloads
   checks.py    assertion helpers, overflow, focus, contrast sampling
@@ -158,7 +172,11 @@ clock beyond broad labels: fixture timestamps are relative to the run.
 
 ## Known failures
 
-None. All 48 cases pass. The runner still supports `xfail` and `XPASS` for
+None. All 59 cases pass. The runner still supports `xfail` and `XPASS` for
 future findings: mark a case `xfail=True`, and if it starts passing the run
 reports `XPASS` and exits 1 so the marker is removed. See `FINDINGS.md` for the
 bugs found and verified fixed during this work.
+
+For local runs where the live dashboard serves a deployed copy of the static
+files, set `DISPATCH_UI_BASE_URL` and pass `--base-url` to point browser cases
+at a server rooted in the workspace `dashboard/static` directory.

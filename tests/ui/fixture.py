@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 
 TARGET_THREAD_ID = "discord:1316478337459159062"
 TARGET_AT = "2026-12-14T04:51:29.981000+00:00"
+AGENT_TOKEN = "ui-agent-token"
 
 _TARGET_IMAGE = "data:image/svg+xml;base64," + base64.b64encode(
     b'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">'
@@ -790,6 +791,237 @@ def build_fixture(now: datetime | None = None) -> dict:
         },
     }
 
+    agent = {
+        "token": AGENT_TOKEN,
+        "name": "Dispatch",
+        "version": "1",
+        "paused": False,
+        "pid": 4243,
+        "started_at": iso(now - timedelta(hours=2)),
+        "model": "deepseek-v4.1-flash",
+        "session": "main",
+        "channels": {"webchat": {"enabled": True}, "telegram": {"enabled": False}},
+        "last_message_at": iso(now - timedelta(minutes=9)),
+        "next": {
+            "message": 3,
+            "run": 3,
+            "job": 22,
+            "event": 4,
+            "memory": 13,
+            "reminder": 33,
+            "routine": 42,
+            "approval": 2,
+        },
+        "messages": [
+            {
+                "id": 1,
+                "conversation_id": "webchat:main",
+                "role": "owner",
+                "text": "hey, check my inbox before lab",
+                "created_at": iso(now - timedelta(minutes=10)),
+                "channel": "webchat",
+                "run_id": None,
+                "meta": {},
+            },
+            {
+                "id": 2,
+                "conversation_id": "webchat:main",
+                "role": "agent",
+                "text": "Checked five DMs. Friend5 asked about Saturday at the lake, and friend2 needs the calibration numbers. Nothing else is urgent.",
+                "created_at": iso(now - timedelta(minutes=9)),
+                "channel": "webchat",
+                "run_id": 1,
+                "meta": {},
+            },
+        ],
+        "approvals": [
+            {
+                "id": "appr_1",
+                "code": "A7K2",
+                "status": "pending",
+                "tool": "dispatch_send_dm",
+                "summary": "Send Friend5 a message asking if he is free Saturday at the lake.",
+                "args": {
+                    "thread_id": "discord:friend5",
+                    "thread_name": "Friend5",
+                    "message": "u free saturday at the lake?",
+                },
+                "risk": "high",
+                "run_id": 2,
+                "job_id": None,
+                "created_at": iso(now - timedelta(minutes=2)),
+                "expires_at": iso(now + timedelta(minutes=8)),
+                "resolved_at": None,
+            }
+        ],
+        "runs": [
+            {
+                "id": 2,
+                "status": "running",
+                "prompt": "Check unread DMs and list what needs a reply.",
+                "created_at": iso(now - timedelta(minutes=3)),
+                "started_at": iso(now - timedelta(minutes=2)),
+                "finished_at": None,
+                "error": "",
+            },
+            {
+                "id": 1,
+                "status": "done",
+                "prompt": "Draft a reply to Friend5 about Saturday.",
+                "created_at": iso(now - timedelta(minutes=20)),
+                "started_at": iso(now - timedelta(minutes=19)),
+                "finished_at": iso(now - timedelta(minutes=18)),
+                "error": "",
+            },
+        ],
+        "jobs": [
+            {
+                "id": 21,
+                "kind": "summarize_thread",
+                "status": "queued",
+                "input": {"thread_id": "t-friend5", "limit": 40},
+                "result": None,
+                "error": "",
+                "run_id": 2,
+                "created_at": iso(now - timedelta(minutes=4)),
+                "updated_at": iso(now - timedelta(minutes=4)),
+            },
+            {
+                "id": 20,
+                "kind": "memory_prune",
+                "status": "done",
+                "input": {"scope": "friend5"},
+                "result": {"removed": 0},
+                "error": "",
+                "run_id": 1,
+                "created_at": iso(now - timedelta(minutes=25)),
+                "updated_at": iso(now - timedelta(minutes=24)),
+            },
+        ],
+        "events": [
+            {
+                "id": 1,
+                "run_id": 1,
+                "job_id": None,
+                "kind": "run_done",
+                "text": "Finished drafting a reply to Friend5.",
+                "data": {},
+                "created_at": iso(now - timedelta(minutes=18)),
+            },
+            {
+                "id": 2,
+                "run_id": 2,
+                "job_id": None,
+                "kind": "approval_requested",
+                "text": "Waiting for approval to send a DM to Friend5.",
+                "data": {"approval_id": "appr_1"},
+                "created_at": iso(now - timedelta(minutes=2)),
+            },
+            {
+                "id": 3,
+                "run_id": 2,
+                "job_id": 20,
+                "kind": "job_done",
+                "text": "Memory prune finished with 0 removals.",
+                "data": {},
+                "created_at": iso(now - timedelta(minutes=24)),
+            },
+        ],
+        "memory": [
+            {
+                "id": 11,
+                "content": "Friend5 is planning a lake trip on Saturday.",
+                "scope": "friend5",
+                "source": "chat",
+                "created_at": iso(now - timedelta(days=2)),
+                "updated_at": iso(now - timedelta(days=2)),
+            },
+            {
+                "id": 12,
+                "content": "Do not message Friend4 automatically.",
+                "scope": "lanes",
+                "source": "manual",
+                "created_at": iso(now - timedelta(days=1)),
+                "updated_at": iso(now - timedelta(days=1)),
+            },
+        ],
+        "reminders": [
+            {
+                "id": 31,
+                "text": "Ask Friend3 about the build.",
+                "due_at": iso(now + timedelta(minutes=20)),
+                "status": "pending",
+                "created_at": iso(now - timedelta(minutes=10)),
+                "fired_at": None,
+            },
+            {
+                "id": 32,
+                "text": "Ping friend2 about the writeup.",
+                "due_at": iso(now - timedelta(hours=1)),
+                "status": "done",
+                "created_at": iso(now - timedelta(hours=3)),
+                "fired_at": iso(now - timedelta(hours=1)),
+            },
+        ],
+        "routines": [
+            {
+                "id": 41,
+                "name": "Monday inbox check",
+                "prompt": "Summarize unread DMs and list what needs a reply.",
+                "schedule": "0 9 * * 1",
+                "enabled": True,
+                "last_run_at": None,
+                "next_run_at": iso(now + timedelta(days=1)),
+                "created_at": iso(now - timedelta(days=3)),
+            }
+        ],
+        "mcp": [
+            {
+                "name": "filesystem",
+                "transport": "stdio",
+                "enabled": True,
+                "status": "ok",
+                "error": "",
+                "tools": [
+                    {
+                        "name": "read_file",
+                        "description": "Read a file from disk.",
+                        "risk": "low",
+                        "enabled": True,
+                    },
+                    {
+                        "name": "write_file",
+                        "description": "Write a file to disk.",
+                        "risk": "high",
+                        "enabled": True,
+                    },
+                ],
+            },
+            {
+                "name": "calendar",
+                "transport": "http",
+                "enabled": True,
+                "status": "ok",
+                "error": "",
+                "tools": [
+                    {
+                        "name": "list_events",
+                        "description": "List upcoming calendar events.",
+                        "risk": "medium",
+                        "enabled": True,
+                    }
+                ],
+            },
+        ],
+        "skills": [
+            {
+                "name": "inbox-triage",
+                "description": "Sort unread DMs by who needs a reply.",
+                "path": "skills/inbox-triage",
+            }
+        ],
+    }
+
     return copy.deepcopy(
         {
             "status": status,
@@ -806,5 +1038,6 @@ def build_fixture(now: datetime | None = None) -> dict:
             ],
             "proactive": {},
             "log_lines": ["ui smoke fixture: no live log"],
+            "agent": agent,
         }
     )

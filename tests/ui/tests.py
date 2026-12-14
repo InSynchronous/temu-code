@@ -10,6 +10,7 @@ that answers every /api/* call locally. The suite never mutates live state.
 
 from __future__ import annotations
 
+import copy
 import re
 from dataclasses import dataclass
 from urllib.parse import quote
@@ -1897,3 +1898,650 @@ def test_slash_focus_search(d: Dashboard):
     page.keyboard.press("/")
     eq(page.locator("#search").input_value(), "/", "slash types inside search")
     eq(page.evaluate("document.activeElement && document.activeElement.id"), "search", "search keeps focus")
+
+
+# ---------------------------------------------------------------------------
+# 12. agent view
+# ---------------------------------------------------------------------------
+
+AGENT_CONTRAST = [
+    ("agent name", "#agent-name"),
+    ("agent state", "#agent-state-text"),
+    ("agent sub", "#agent-sub"),
+    ("agent meta", "#agent-meta"),
+    ("agent channel on", ".agent-channel[data-on='true']"),
+    ("agent channel off", ".agent-channel[data-on='false']"),
+    ("panel sub", ".agent-panel-sub"),
+    ("chat sync", "#agent-chat-sync"),
+    ("composer hint", ".agent-hint"),
+    ("agent author", ".agent-msg[data-role='agent'] .agent-msg-author"),
+    ("agent time", ".agent-msg[data-role='agent'] .agent-msg-head time"),
+    ("agent bubble", ".agent-msg[data-role='agent'] .agent-bubble"),
+    ("owner bubble", ".agent-msg[data-role='owner'] .agent-bubble"),
+    ("owner author", ".agent-msg[data-role='owner'] .agent-msg-author"),
+    ("agent typing", "#agent-typing"),
+    ("approval tool", ".approval-tool"),
+    ("approval code", ".approval-code"),
+    ("approval expiry", ".approval-expiry"),
+    ("approval meta", ".approval-meta"),
+    ("approval summary", ".approval-summary"),
+    ("approval args pre", ".approval-args pre"),
+    ("approval approve button", ".approval-approve"),
+    ("approval deny button", ".approval-deny"),
+    ("risk high chip", ".agent-chip[data-state='risk-high']"),
+    ("risk low chip", ".agent-tool-row .agent-chip[data-state='risk-low']"),
+    ("risk medium chip", ".agent-tool-row .agent-chip[data-state='risk-medium']"),
+    ("work summary", "#agent-work-summary"),
+    ("run text", "#agent-runs .agent-row-text"),
+    ("run meta", "#agent-runs .agent-row-meta"),
+    ("running chip", "#agent-runs .agent-chip[data-state='running']"),
+    ("queued chip", "#agent-jobs .agent-chip[data-state='queued']"),
+    ("done chip", "#agent-jobs .agent-chip[data-state='done']"),
+    ("cancel job link", "#agent-jobs [data-job-cancel]"),
+    ("event time", "#agent-events .agent-event time"),
+    ("event kind", "#agent-events .agent-event-kind"),
+    ("event text", "#agent-events .agent-event-text"),
+    ("event meta", "#agent-events .agent-event-meta"),
+    ("memory row text", "#agent-memory-list .agent-row-text"),
+    ("memory row meta", "#agent-memory-list .agent-row-meta"),
+    ("memory delete", "#agent-memory-list [data-memory-delete]"),
+    ("reminder pending chip", "#agent-reminders-list .agent-chip[data-state='pending']"),
+    ("routine name", "#agent-routines-list .agent-row-title"),
+    ("routine schedule", "#agent-routines-list .agent-schedule"),
+    ("routine switch", ".agent-switch[aria-checked='true']"),
+    ("mcp server name", ".agent-mcp-name"),
+    ("mcp refresh", ".agent-mcp-server [data-mcp-refresh]"),
+    ("tool name", ".agent-tool-name"),
+    ("tool desc", ".agent-tool-desc"),
+    ("form label", "#agent-memory-form .agent-field"),
+    ("form input", "#agent-memory-form input[name='content']"),
+    ("mcp add summary", "#agent-mcp-add summary"),
+    ("mcp add field", "#agent-mcp-form .agent-field"),
+    ("tool search label", ".agent-search-field"),
+]
+
+
+def agent_login(d: Dashboard, token=None, wait_for="#agent-messages .agent-msg"):
+    page = d.page
+    token = token or d.fixture["agent"]["token"]
+    d.goto("/?view=agent")
+    wait_selector(page, "#agent-auth")
+    page.fill("#agent-token", token)
+    page.click("#agent-auth-save")
+    wait_selector(page, "#agent-app")
+    if wait_for:
+        wait_selector(page, wait_for)
+    return page
+
+
+def agent_writes(d: Dashboard, method, path):
+    return [
+        item
+        for item in d.agent_writes
+        if item["method"] == method and item["path"] == path
+    ]
+
+
+@ui_test("agent tab gates on token, loads chat, and survives navigation")
+def test_agent_tab_and_auth_gate(d: Dashboard):
+    page = d.page
+    d.goto("/")
+    wait_count(page, "#thread-list .thread", 7)
+    eq(page.locator('#viewbar [data-view="agent"]').count(), 1, "Agent tab exists")
+    page.locator('#viewbar [data-view="agent"]').click()
+    wait_selector(page, "#agent-auth")
+    wait_url(d, "view=agent")
+    eq(attr(page, '#viewbar [data-view="agent"]', "aria-pressed"), "true", "Agent tab pressed")
+    eq(page.locator("#agent-view").is_visible(), True, "agent view visible")
+    eq(page.locator("#agent-app").is_hidden(), True, "agent app hidden before token")
+    eq(page.locator(".lanes").is_hidden(), True, "lane strip hidden in Agent")
+    eq(page.locator(".foot").is_hidden(), True, "footer hidden in Agent")
+    eq(page.locator("#agent-token").get_attribute("type"), "password", "token input is masked")
+    contains(text(page, ".agent-auth-copy"), "~/.dispatch/agent/agent.token", "token path shown")
+    eq(page.locator('label[for="agent-token"]').count(), 1, "token input has a label")
+    eq(
+        any(request.startswith("GET /api/agent/") or "/api/agent/" in request for request in d.requests),
+        False,
+        "no agent API call before a token is saved",
+    )
+
+    token = d.fixture["agent"]["token"]
+    page.fill("#agent-token", token)
+    page.click("#agent-auth-save")
+    wait_selector(page, "#agent-messages .agent-msg")
+    wait_count(page, "#agent-messages .agent-msg", 2)
+    eq(page.locator("#agent-auth").is_hidden(), True, "auth panel hidden after save")
+    eq(page.locator("#agent-app").is_visible(), True, "agent app visible after save")
+    eq(page.evaluate("localStorage.getItem('dispatch-agent-token')"), token, "token stored in localStorage")
+    eq(page.evaluate("document.querySelector('.statusbar').innerText.includes('ui-agent-token')"), False, "token not rendered")
+    eq(text(page, "#agent-name"), "Dispatch", "agent name")
+    contains(text(page, "#agent-sub"), "deepseek-v4.1-flash", "model shown")
+    eq(text(page, "#agent-state-text").lower(), "live", "live state")
+    contains(text(page, "#agent-meta"), "webchat on", "enabled channel shown")
+    contains(text(page, "#agent-meta"), "telegram off", "disabled channel shown")
+    eq(count(page, '#agent-messages .agent-msg[data-role="owner"]'), 1, "owner message")
+    eq(count(page, '#agent-messages .agent-msg[data-role="agent"]'), 1, "agent message")
+    contains(text(page, '#agent-messages .agent-msg[data-role="agent"]'), "Checked five DMs", "agent message text")
+    eq(count(page, "#agent-messages time"), 2, "message timestamps")
+    eq(page.locator("#agent-typing").is_visible(), True, "active run pending indicator visible")
+    contains(text(page, "#agent-typing"), "working · run #2", "pending indicator names run")
+    eq(page.locator("#agent-input").get_attribute("aria-label"), None, "input labelled by label element")
+    eq(page.locator('label[for="agent-input"]').count(), 1, "composer label")
+    eq(page.locator("#agent-messages").get_attribute("aria-label"), "Conversation with Dispatch", "chat log label")
+
+    page.go_back()
+    d.wait_view("board")
+    eq(page.locator("#agent-view").is_hidden(), True, "back leaves Agent view")
+    eq("agent-open" in (page.evaluate("document.body.className") or ""), False, "agent body class removed")
+    page.go_forward()
+    wait_selector(page, "#agent-messages .agent-msg")
+    eq(qv(d, "view"), "agent", "forward returns to Agent view")
+    eq(page.locator("#agent-app").is_visible(), True, "stored token restores app on forward")
+
+    d.goto("/?view=agent")
+    wait_selector(page, "#agent-messages .agent-msg")
+    eq(page.locator("#agent-auth").is_hidden(), True, "deep link uses stored token")
+
+
+@ui_test("wrong agent token is rejected and cleared; logout clears storage")
+def test_agent_auth_rejection_and_logout(d: Dashboard):
+    d.allow_http.add(401)
+    d.allow_console.append(re.compile(r"401|Unauthorized|Failed to load resource|agent token", re.I))
+    page = d.page
+    d.goto("/?view=agent")
+    wait_selector(page, "#agent-auth")
+    page.fill("#agent-token", "wrong-token")
+    page.click("#agent-auth-save")
+    wait_selector(page, "#agent-auth-error")
+    contains(text(page, "#agent-auth-error"), "didn't work", "rejected token copy")
+    contains(text(page, "#agent-auth-error"), "~/.dispatch/agent/agent.token", "rejected token points at path")
+    eq(page.locator("#agent-app").is_hidden(), True, "app stays hidden on 401")
+    eq(page.evaluate("localStorage.getItem('dispatch-agent-token')"), None, "bad token cleared from storage")
+    check("wrong-token" not in page.content(), "token value not rendered into the page")
+
+    page.fill("#agent-token", d.fixture["agent"]["token"])
+    page.click("#agent-auth-save")
+    wait_selector(page, "#agent-messages .agent-msg")
+    page.locator("#agent-logout").click()
+    wait_selector(page, "#agent-auth")
+    contains(text(page, "#agent-auth-status"), "Token removed", "logout status")
+    eq(page.locator("#agent-app").is_hidden(), True, "app hidden after logout")
+    eq(page.evaluate("localStorage.getItem('dispatch-agent-token')"), None, "logout clears storage")
+    eq(page.evaluate("document.activeElement && document.activeElement.id"), "agent-token", "focus returns to token input")
+
+    page.fill("#agent-token", d.fixture["agent"]["token"])
+    page.click("#agent-auth-save")
+    wait_selector(page, "#agent-messages .agent-msg")
+    d.overrides["/api/agent/messages"] = (401, {"error": "unauthorized"})
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    wait_selector(page, "#agent-auth")
+    wait_selector(page, "#agent-auth-error")
+    eq(page.locator("#agent-app").is_hidden(), True, "mid-session 401 gates the app")
+    eq(page.evaluate("localStorage.getItem('dispatch-agent-token')"), None, "mid-session 401 clears storage")
+
+
+@ui_test("agent chat sends with Enter, escapes HTML, links safely, and polls after last id")
+def test_agent_chat_send_escape_and_poll(d: Dashboard):
+    agent = d.fixture["agent"]
+    agent["messages"][1]["text"] = (
+        'Checked. <img src=x onerror="window.__agentXss=1"> notes at http://example.com/notes'
+    )
+    page = agent_login(d)
+    eq(count(page, "#agent-messages img"), 0, "message HTML is escaped")
+    eq(page.evaluate("window.__agentXss || 0"), 0, "inline handler never runs")
+    contains(text(page, '#agent-messages .agent-msg[data-role="agent"]'), "<img", "raw html shown as text")
+    link = page.locator('#agent-messages a[href="http://example.com/notes"]')
+    eq(link.count(), 1, "http link rendered as anchor")
+    eq(link.get_attribute("rel"), "noopener noreferrer", "link rel")
+    eq(link.get_attribute("target"), "_blank", "link target")
+
+    input_box = page.locator("#agent-input")
+    input_box.focus()
+    page.keyboard.type("check the lab")
+    page.keyboard.press("Shift+Enter")
+    page.keyboard.type("also ping Friend5")
+    eq(input_box.input_value(), "check the lab\nalso ping Friend5", "Shift+Enter adds a newline")
+    page.keyboard.press("Enter")
+    wait_count(page, "#agent-messages .agent-msg", 3)
+    eq(input_box.input_value(), "", "composer clears after send")
+    owner = page.locator('#agent-messages .agent-msg[data-role="owner"]').last
+    contains(owner.inner_text(), "check the lab", "sent text shown")
+    contains(owner.inner_text(), "also ping Friend5", "newline text shown")
+    writes = agent_writes(d, "POST", "/api/agent/message")
+    eq(len(writes), 1, "one agent message POST")
+    eq(writes[0]["body"]["text"], "check the lab\nalso ping Friend5", "message body text")
+    eq(writes[0]["body"]["channel"], "webchat", "message channel")
+    eq(writes[0]["body"]["conversation_id"], "webchat:main", "message conversation")
+    includes_after_zero = any(
+        request["path"] == "/api/agent/messages"
+        and request["query"].get("after") == ["0"]
+        and request["query"].get("conversation_id") == ["webchat:main"]
+        for request in d.agent_requests
+    )
+    check(includes_after_zero, "initial messages request should ask after=0 for webchat:main")
+    includes_after_last = any(
+        request["path"] == "/api/agent/messages" and request["query"].get("after") == ["3"]
+        for request in d.agent_requests
+    )
+    check(includes_after_last, "poll should ask for messages after the last id")
+
+    next_id = agent["next"]["message"]
+    agent["messages"].append(
+        {
+            "id": next_id,
+            "conversation_id": "webchat:main",
+            "role": "agent",
+            "text": "Checked. Friend5 is free Saturday.",
+            "created_at": "2026-12-14T05:00:00Z",
+            "channel": "webchat",
+            "run_id": None,
+            "meta": {},
+        }
+    )
+    agent["next"]["message"] = next_id + 1
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    wait_text(page, '#agent-messages .agent-msg[data-role="agent"]:last-child .agent-bubble', "Checked. Friend5 is free Saturday.")
+    eq(count(page, '#agent-messages .agent-msg[data-role="agent"]'), 2, "new agent message appended by polling")
+
+    input_box.fill("   ")
+    page.locator("#agent-send").click()
+    wait_selector(page, "#agent-chat-error")
+    contains(text(page, "#agent-chat-error"), "Write a message first", "empty composer validation")
+    eq(len(agent_writes(d, "POST", "/api/agent/message")), 1, "empty text does not POST")
+
+
+@ui_test("agent approvals show readable args and approve or deny via resolve")
+def test_agent_approvals_approve_and_deny(d: Dashboard):
+    page = agent_login(d)
+    wait_count(page, ".approval-card", 1)
+    eq(text(page, "#agent-approvals-count"), "1", "pending approval count")
+    contains(text(page, ".approval-card"), "dispatch_send_dm", "tool name")
+    contains(text(page, ".approval-card"), "high risk", "risk badge")
+    contains(text(page, ".approval-card"), "A7K2", "approval code")
+    contains(text(page, ".approval-summary"), "Send Friend5 a message", "approval summary")
+    contains(text(page, ".approval-expiry"), "expires", "approval expiry")
+    page.locator(".approval-args summary").click()
+    wait_selector(page, ".approval-args pre")
+    contains(text(page, ".approval-args pre"), "discord:friend5", "args preview")
+    contains(text(page, ".approval-args pre"), "u free saturday at the lake?", "args message")
+
+    page.locator('.approval-card [data-decision="approve"]').click()
+    wait_count(page, ".approval-card", 0)
+    wait_selector(page, "#agent-approvals .agent-empty")
+    contains(text(page, "#agent-approvals .agent-empty"), "No approvals waiting", "calm empty state")
+    eq(text(page, "#agent-approvals-count"), "", "approval count clears")
+    writes = agent_writes(d, "POST", "/api/agent/approvals/resolve")
+    eq(writes[-1]["body"], {"id": "appr_1", "decision": "approve"}, "approve payload")
+    eq(d.fixture["agent"]["approvals"][0]["status"], "approved", "approval approved in fixture")
+    contains(text(page, "#agent-action-status"), "Approved A7K2", "approve confirmation")
+
+    agent = d.fixture["agent"]
+    second = copy.deepcopy(agent["approvals"][0])
+    second.update(
+        {
+            "id": "appr_2",
+            "code": "B8M4",
+            "status": "pending",
+            "tool": "dispatch_run_command",
+            "summary": "Run the UI smoke suite in the workspace.",
+            "args": {"command": "harness/.venv/bin/python tests/ui/smoke.py"},
+            "risk": "medium",
+            "created_at": "2026-12-14T05:00:00Z",
+            "expires_at": "2099-01-01T00:00:00Z",
+            "resolved_at": None,
+        }
+    )
+    agent["approvals"].append(second)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    wait_count(page, ".approval-card", 1)
+    page.locator('.approval-card [data-decision="deny"]').click()
+    wait_count(page, ".approval-card", 0)
+    writes = agent_writes(d, "POST", "/api/agent/approvals/resolve")
+    eq(writes[-1]["body"], {"id": "appr_2", "decision": "deny"}, "deny payload")
+    eq(second["status"], "denied", "approval denied in fixture")
+    contains(text(page, "#agent-action-status"), "Denied B8M4", "deny confirmation")
+
+
+@ui_test("agent pause, resume, and stop update header and fixture")
+def test_agent_pause_resume_stop(d: Dashboard):
+    page = agent_login(d)
+    eq(text(page, "#agent-state-text").lower(), "live", "starts live")
+    page.locator("#agent-pause").click()
+    wait_text(page, "#agent-state-text", "paused")
+    eq(attr(page, "#agent-pause", "aria-pressed"), "true", "pause pressed")
+    eq(text(page, "#agent-pause"), "resume agent", "pause button label")
+    writes = agent_writes(d, "POST", "/api/agent/pause")
+    eq(writes[-1]["body"], {"paused": True}, "pause request body")
+    eq(d.fixture["agent"]["paused"], True, "fixture paused")
+
+    page.locator("#agent-pause").click()
+    wait_text(page, "#agent-state-text", "live")
+    eq(text(page, "#agent-pause"), "pause agent", "resume button label")
+    writes = agent_writes(d, "POST", "/api/agent/pause")
+    eq(writes[-1]["body"], {"paused": False}, "resume request body")
+
+    page.locator("#agent-stop").click()
+    page.wait_for_function(
+        "() => document.querySelector('#agent-action-status').textContent.includes('Stopped 1 run and 1 job.')"
+    )
+    stop_writes = agent_writes(d, "POST", "/api/agent/stop")
+    eq(len(stop_writes), 1, "one stop request")
+    contains(text(page, "#agent-action-status"), "Stopped 1 run and 1 job.", "stop confirmation")
+    wait_count(page, "#agent-jobs .agent-chip[data-state='cancelled']", 1)
+    eq(count(page, "#agent-jobs [data-job-cancel]"), 0, "no cancel action on cancelled job")
+    wait_count(page, "#agent-runs .agent-chip[data-state='cancelled']", 1)
+    eq(page.locator("#agent-typing").is_hidden(), True, "pending indicator hides with no active run")
+
+
+@ui_test("agent memory, reminders, and routines add, toggle, run, cancel, and delete")
+def test_agent_memory_reminders_routines(d: Dashboard):
+    d.allow_http.add(400)
+    d.allow_console.append(re.compile(r"content too short|Failed to load resource|400"))
+    page = agent_login(d)
+    wait_count(page, "#agent-memory-list .agent-row", 2)
+
+    page.fill('#agent-memory-form input[name="content"]', "Friend3 likes the lake.")
+    page.fill('#agent-memory-form input[name="scope"]', "friend3")
+    page.locator('#agent-memory-form button[type="submit"]').click()
+    wait_count(page, "#agent-memory-list .agent-row", 3)
+    writes = agent_writes(d, "POST", "/api/agent/memory")
+    eq(writes[-1]["body"], {"content": "Friend3 likes the lake.", "scope": "friend3"}, "memory payload")
+    eq(d.fixture["agent"]["memory"][-1]["content"], "Friend3 likes the lake.", "memory added in fixture")
+    row = page.locator("#agent-memory-list .agent-row", has_text="Friend3 likes the lake.")
+    row.locator("[data-memory-delete]").click()
+    wait_count(page, "#agent-memory-list .agent-row", 2)
+    delete_writes = agent_writes(d, "DELETE", "/api/agent/memory/13")
+    eq(len(delete_writes), 1, "memory delete request")
+    eq(len(d.fixture["agent"]["memory"]), 2, "memory removed in fixture")
+
+    d.overrides["POST /api/agent/memory"] = (400, {"error": "content too short"})
+    page.fill('#agent-memory-form input[name="content"]', "x")
+    page.locator('#agent-memory-form button[type="submit"]').click()
+    wait_selector(page, "#agent-memory-error")
+    contains(text(page, "#agent-memory-error"), "content too short", "inline memory error")
+    eq(page.locator('#agent-memory-form input[name="content"]').input_value(), "x", "form keeps text after error")
+    d.overrides.pop("POST /api/agent/memory")
+    page.fill('#agent-memory-form input[name="content"]', "")
+
+    wait_count(page, "#agent-reminders-list .agent-row", 2)
+    page.fill('#agent-reminder-form input[name="text"]', "Check the build log.")
+    page.fill('#agent-reminder-form input[name="minutes"]', "15")
+    page.locator('#agent-reminder-form button[type="submit"]').click()
+    wait_count(page, "#agent-reminders-list .agent-row", 3)
+    writes = agent_writes(d, "POST", "/api/agent/reminders")
+    eq(writes[-1]["body"]["text"], "Check the build log.", "reminder text")
+    eq(writes[-1]["body"]["delay_seconds"], 900, "reminder delay seconds")
+    row = page.locator("#agent-reminders-list .agent-row", has_text="Check the build log.")
+    row.locator("[data-reminder-cancel]").click()
+    wait_selector(page, "#agent-reminders-list .agent-row[data-reminder-id='33'] .agent-chip[data-state='cancelled']")
+    eq(len(agent_writes(d, "DELETE", "/api/agent/reminders/33")), 1, "reminder cancel request")
+
+    wait_count(page, "#agent-routines-list .agent-row", 1)
+    page.fill('#agent-routine-form input[name="name"]', "Friday build check")
+    page.fill('#agent-routine-form input[name="schedule"]', "0 17 * * 5")
+    page.fill('#agent-routine-form textarea[name="prompt"]', "Check CI and list failed jobs.")
+    page.locator('#agent-routine-form button[type="submit"]').click()
+    wait_count(page, "#agent-routines-list .agent-row", 2)
+    writes = agent_writes(d, "POST", "/api/agent/routines")
+    eq(
+        writes[-1]["body"],
+        {
+            "name": "Friday build check",
+            "prompt": "Check CI and list failed jobs.",
+            "schedule": "0 17 * * 5",
+            "enabled": True,
+        },
+        "routine create payload",
+    )
+    routine_row = page.locator("#agent-routines-list .agent-row[data-routine-id='42']")
+    routine_row.locator("[data-routine-toggle='42']").click()
+    page.wait_for_function(
+        "() => document.querySelector(\"[data-routine-toggle='42']\").getAttribute('aria-checked') === 'false'"
+    )
+    writes = agent_writes(d, "POST", "/api/agent/routines")
+    eq(writes[-1]["body"]["enabled"], False, "routine toggle payload")
+    eq(writes[-1]["body"]["name"], "Friday build check", "routine toggle preserves name")
+    page.locator("[data-routine-run='42']").click()
+    page.wait_for_function(
+        "() => document.querySelector('#agent-routine-status').textContent.includes('Started run #3')"
+    )
+    contains(text(page, "#agent-routine-status"), "Started run #3", "routine run confirmation")
+    eq(len(agent_writes(d, "POST", "/api/agent/routines/42/run")), 1, "routine run request")
+    page.locator("[data-routine-delete='42']").click()
+    wait_count(page, "#agent-routines-list .agent-row", 1)
+    eq(len(agent_writes(d, "DELETE", "/api/agent/routines/42")), 1, "routine delete request")
+
+
+@ui_test("agent MCP servers and tools search add, refresh, delete; jobs cancel and events expand")
+def test_agent_mcp_jobs_events(d: Dashboard):
+    page = agent_login(d)
+    wait_count(page, "#agent-mcp-list .agent-mcp-server", 2)
+    wait_count(page, "#agent-tools-list .agent-tool-row", 3)
+    eq(text(page, "#agent-tools-count"), "3", "tool count")
+    contains(text(page, "#agent-mcp-list .agent-mcp-server[data-mcp-server='filesystem']"), "stdio", "stdio transport")
+    contains(text(page, "#agent-mcp-list .agent-mcp-server[data-mcp-server='filesystem']"), "2 tools", "tool count per server")
+    contains(text(page, "#agent-mcp-list .agent-mcp-server[data-mcp-server='calendar']"), "http", "http transport")
+    eq(
+        count(page, "#agent-tools-list .agent-chip[data-state='risk-high']"),
+        1,
+        "high risk badge",
+    )
+    contains(text(page, "#agent-tools-list"), "mcp__filesystem__write_file", "namespaced tool name")
+
+    page.fill("#agent-tool-search", "write")
+    wait_count(page, "#agent-tools-list .agent-tool-row", 1)
+    eq(text(page, "#agent-tools-count"), "1 of 3", "filtered tool count")
+    contains(text(page, "#agent-tools-list"), "write_file", "search filters tools")
+    page.fill("#agent-tool-search", "zzzz")
+    wait_selector(page, "#agent-tools-list .agent-empty")
+    contains(text(page, "#agent-tools-list .agent-empty"), "No tools match", "empty tool search")
+    page.fill("#agent-tool-search", "")
+    wait_count(page, "#agent-tools-list .agent-tool-row", 3)
+
+    page.locator("#agent-mcp-add summary").click()
+    wait_selector(page, "#agent-mcp-form")
+    page.fill('#agent-mcp-form input[name="name"]', "notes")
+    page.fill('#agent-mcp-form input[name="command"]', "npx")
+    page.fill('#agent-mcp-form textarea[name="args"]', "-y\nnotes-mcp")
+    page.fill('#agent-mcp-form textarea[name="env"]', "NOTES_DIR=/tmp")
+    page.locator('#agent-mcp-form button[type="submit"]').click()
+    wait_count(page, "#agent-mcp-list .agent-mcp-server", 3)
+    wait_selector(page, "#agent-mcp-list .agent-mcp-server[data-mcp-server='notes']")
+    writes = agent_writes(d, "POST", "/api/agent/mcp")
+    eq(writes[-1]["body"]["name"], "notes", "stdio server name")
+    eq(writes[-1]["body"]["transport"], "stdio", "stdio server transport")
+    eq(writes[-1]["body"]["command"], "npx", "stdio server command")
+    eq(writes[-1]["body"]["args"], ["-y", "notes-mcp"], "stdio server args")
+    eq(writes[-1]["body"]["env"], {"NOTES_DIR": "/tmp"}, "stdio server env")
+    contains(text(page, "#agent-mcp-form-status"), "Server saved and refreshed", "server add status")
+    eq(page.locator('#agent-mcp-form input[name="name"]').input_value(), "", "form resets after add")
+    wait_count(page, "#agent-tools-list .agent-tool-row", 4)
+
+    page.select_option("#agent-mcp-transport", "http")
+    eq(page.locator('[data-mcp-field="http"]').is_visible(), True, "http URL field visible")
+    eq(page.locator('[data-mcp-field="stdio"]').first.is_visible(), False, "stdio field hidden")
+    page.fill('#agent-mcp-form input[name="name"]', "remote")
+    page.fill('#agent-mcp-form input[name="url"]', "http://127.0.0.1:9000/mcp")
+    page.locator('#agent-mcp-form button[type="submit"]').click()
+    wait_count(page, "#agent-mcp-list .agent-mcp-server", 4)
+    writes = agent_writes(d, "POST", "/api/agent/mcp")
+    eq(writes[-1]["body"]["name"], "remote", "http server name")
+    eq(writes[-1]["body"]["transport"], "http", "http server transport")
+    eq(writes[-1]["body"]["url"], "http://127.0.0.1:9000/mcp", "http server url")
+    check("command" not in writes[-1]["body"], "http server omits stdio command")
+
+    page.locator("[data-mcp-refresh='notes']").click()
+    page.wait_for_function(
+        "() => document.querySelector('#agent-mcp-form-status').textContent.includes('Refreshed notes.')"
+    )
+    eq(len(agent_writes(d, "POST", "/api/agent/mcp/notes/refresh")), 1, "mcp refresh request")
+    page.locator("[data-mcp-delete='notes']").click()
+    wait_count(page, "#agent-mcp-list .agent-mcp-server", 3)
+    eq(len(agent_writes(d, "DELETE", "/api/agent/mcp/notes")), 1, "mcp delete request")
+
+    wait_count(page, "#agent-jobs .agent-row", 2)
+    eq(count(page, "#agent-jobs [data-job-cancel]"), 1, "only active job has cancel")
+    page.locator("[data-job-cancel='21']").click()
+    wait_count(page, "#agent-jobs .agent-row[data-job-id='21'] .agent-chip[data-state='cancelled']", 1)
+    eq(len(agent_writes(d, "POST", "/api/agent/jobs/21/cancel")), 1, "job cancel request")
+    contains(text(page, "#agent-action-status"), "Cancelled job #21", "job cancel status")
+    eq(count(page, "#agent-jobs [data-job-cancel]"), 0, "cancel removed after job cancel")
+
+    page.locator("#agent-events-details summary").click()
+    wait_selector(page, "#agent-events .agent-event")
+    eq(count(page, "#agent-events .agent-event"), 3, "event timeline rows")
+    contains(text(page, "#agent-events"), "Waiting for approval", "event timeline text")
+    eq(text(page, "#agent-events-count"), "3", "event count")
+
+
+@ui_test("agent view fits 390, 768, 1024, and 1440 and keeps controls accessible")
+def test_agent_responsive_and_targets(browser):
+    for width, height in ((390, 844), (768, 1024), (1024, 768), (1440, 900)):
+        d = Dashboard(browser, viewport={"width": width, "height": height})
+        try:
+            page = agent_login(d)
+            wait_count(page, ".approval-card", 1)
+            wait_count(page, "#agent-mcp-list .agent-mcp-server", 2)
+            check_no_horizontal_overflow(page, f"{width}px agent view")
+            eq(
+                attr(page, '#viewbar [data-view="agent"]', "aria-pressed"),
+                "true",
+                f"{width}px Agent tab pressed",
+            )
+            geometry = page.evaluate(
+                """() => {
+                     const chat = document.querySelector('.agent-chat').getBoundingClientRect();
+                     const rail = document.querySelector('.agent-rail').getBoundingClientRect();
+                     const controls = [...document.querySelectorAll('#agent-app button, #agent-app summary, #agent-app input, #agent-app select, #agent-app textarea')]
+                       .filter((el) => {
+                         if (el.disabled || el.closest('[hidden]')) return false;
+                         const rect = el.getBoundingClientRect();
+                         const style = getComputedStyle(el);
+                         return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+                       })
+                       .map((el) => {
+                         const rect = el.getBoundingClientRect();
+                         return {tag: el.tagName, text: (el.textContent || el.getAttribute('aria-label') || el.name || '').trim().slice(0, 30), h: Math.round(rect.height * 10) / 10};
+                       });
+                     return {chat, rail, controls};
+                   }"""
+            )
+            if width <= 1000:
+                check(
+                    geometry["rail"]["y"] >= geometry["chat"]["y"] + geometry["chat"]["height"] - 1,
+                    f"{width}px agent rail should stack under chat",
+                    f"chat.bottom={geometry['chat']['y'] + geometry['chat']['height']:.1f} rail.top={geometry['rail']['y']:.1f}",
+                )
+            else:
+                check(
+                    geometry["rail"]["x"] >= geometry["chat"]["x"] + geometry["chat"]["width"] - 1,
+                    f"{width}px agent rail should sit beside chat",
+                    f"chat.right={geometry['chat']['x'] + geometry['chat']['width']:.1f} rail.x={geometry['rail']['x']:.1f}",
+                )
+            minimum = 32 if width == 390 else 24
+            short = [item for item in geometry["controls"] if item["h"] < minimum - 0.5]
+            check(not short, f"{width}px controls below {minimum}px", f"{short[:8]}")
+            labels = page.evaluate(
+                """() => {
+                     const field = (selector) => {
+                       const el = document.querySelector(selector);
+                       if (!el) return false;
+                       return Boolean(el.getAttribute('aria-label')) || Boolean(el.id && document.querySelector(`label[for="${el.id}"]`))
+                         || Boolean(el.closest('label'));
+                     };
+                     return {
+                       input: field('#agent-input'),
+                       toolSearch: field('#agent-tool-search'),
+                       memory: field('#agent-memory-form input[name="content"]'),
+                       reminder: field('#agent-reminder-form input[name="text"]'),
+                       routine: field('#agent-routine-form input[name="name"]'),
+                     };
+                   }"""
+            )
+            for name, ok in labels.items():
+                check(ok, f"{width}px {name} control needs an accessible label")
+        finally:
+            d.finish()
+            d.close()
+
+
+@ui_test("agent surfaces stay readable in dark and light themes")
+def test_agent_contrast(d: Dashboard):
+    page = agent_login(d)
+    wait_count(page, ".approval-card", 1)
+    page.locator(".approval-args summary").click()
+    wait_selector(page, ".approval-args pre")
+    page.locator("#agent-events-details summary").click()
+    wait_selector(page, "#agent-events .agent-event")
+    page.locator("#agent-mcp-add summary").click()
+    wait_selector(page, "#agent-mcp-form")
+    check_contrast(page, AGENT_CONTRAST, 4.5, "dark agent contrast")
+
+    page.locator("#theme").click()
+    page.wait_for_function("() => document.documentElement.dataset.theme === 'light'")
+    page.wait_for_timeout(120)
+    check_contrast(page, AGENT_CONTRAST, 4.5, "light agent contrast")
+
+
+@ui_test("agent empty states stay calm across every panel")
+def test_agent_empty_states(d: Dashboard):
+    agent = d.fixture["agent"]
+    for key in (
+        "messages",
+        "approvals",
+        "runs",
+        "jobs",
+        "events",
+        "memory",
+        "reminders",
+        "routines",
+        "mcp",
+    ):
+        agent[key] = []
+    page = agent_login(d, wait_for="#agent-messages .agent-empty")
+    eq(count(page, "#agent-messages .agent-msg"), 0, "no messages")
+    contains(text(page, "#agent-messages .agent-empty"), "No messages yet", "messages empty copy")
+    eq(page.locator("#agent-typing").is_hidden(), True, "no pending indicator with no runs")
+    contains(text(page, "#agent-approvals .agent-empty"), "No approvals waiting", "approvals empty copy")
+    contains(text(page, "#agent-runs .agent-empty"), "No runs yet.", "runs empty copy")
+    contains(text(page, "#agent-jobs .agent-empty"), "No jobs yet.", "jobs empty copy")
+    page.locator("#agent-events-details summary").click()
+    wait_selector(page, "#agent-events .agent-empty")
+    contains(text(page, "#agent-events .agent-empty"), "No events yet.", "events empty copy")
+    contains(text(page, "#agent-memory-list .agent-empty"), "No memories yet", "memory empty copy")
+    contains(text(page, "#agent-reminders-list .agent-empty"), "No reminders yet", "reminders empty copy")
+    contains(text(page, "#agent-routines-list .agent-empty"), "No routines yet", "routines empty copy")
+    contains(text(page, "#agent-mcp-list .agent-empty"), "No MCP servers yet", "mcp empty copy")
+    contains(text(page, "#agent-tools-list .agent-empty"), "No tools discovered yet", "tools empty copy")
+
+
+@ui_test("agent panel errors surface inline and retry without hiding the rest")
+def test_agent_panel_errors_and_retry(d: Dashboard):
+    d.overrides["/api/agent/approvals"] = (500, {"error": "approvals unavailable"})
+    d.overrides["/api/agent/memory"] = (500, {"error": "memory unavailable"})
+    d.allow_http.add(500)
+    d.allow_console.append(
+        re.compile(r"approvals unavailable|memory unavailable|Failed to load resource")
+    )
+    page = agent_login(d)
+    wait_selector(page, "#agent-approvals .agent-inline-error")
+    contains(
+        text(page, "#agent-approvals .agent-inline-error"),
+        "Couldn't load approvals: approvals unavailable",
+        "approval panel error",
+    )
+    wait_selector(page, "#agent-memory-list .agent-inline-error")
+    contains(
+        text(page, "#agent-memory-list .agent-inline-error"),
+        "Couldn't load memories: memory unavailable",
+        "memory panel error",
+    )
+    eq(text(page, "#agent-state-text").lower(), "live", "header stays live when one panel fails")
+    eq(count(page, "#agent-messages .agent-msg"), 2, "chat still renders while other panels fail")
+    eq(count(page, ".approval-card"), 0, "no approval card during load error")
+
+    d.overrides.pop("/api/agent/approvals")
+    page.locator("#agent-approvals [data-agent-retry]").click()
+    wait_count(page, ".approval-card", 1)
+    eq(count(page, "#agent-approvals .agent-inline-error"), 0, "approval error clears after retry")
+    eq(page.locator("#agent-memory-list .agent-inline-error").is_visible(), True, "memory still shows its error")
