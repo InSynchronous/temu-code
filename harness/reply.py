@@ -25,7 +25,6 @@ from link_reader import extract_urls, format_links, read_image_data, read_many
 NAMES = {
     "friend5": "friend5",
     "friend1": "friend1",
-    "friend1": "friend1",
     "friend2": "friend2",
     "friend3": "friend3",
     "friend4": "friend4",
@@ -261,19 +260,6 @@ def bursts_block(bursts):
     return "\n\n".join(blocks)
 
 
-def fallback_hyper(text):
-    lower = (text or "").strip().lower()
-    if any(word in lower for word in ("confused", "wat", "huh", "what do you mean", "what do u mean")):
-        return "wait what do u mean"
-    if lower in {"yes", "yea", "yeah", "yep", "yup", "sure", "ok", "okay", "bet", "alright"}:
-        return "what u up to"
-    if lower in {"no", "nah", "nope", "can't", "cant"}:
-        return "how come"
-    if "?" in lower:
-        return "idk tbh, what u think"
-    return "wait what happened"
-
-
 def clean(text, name="Ahsan"):
     messages = []
     label = re.escape((name or "Ahsan").strip()) or "Ahsan"
@@ -491,17 +477,11 @@ def generate(message, goal=None, voice=None, hyper=False, followup=False):
             content = (data.get("choices") or [{}])[0].get("message", {}).get("content")
             messages = clean(content, name)
         if not messages and hyper:
-            messages = [
-                "what u up to" if followup else fallback_hyper(message.get("text"))
-            ]
+            raise RuntimeError("empty hyper generation")
         return messages[:1] if hyper else messages
     except Exception as exc:  # noqa: BLE001
         log.warning("reply generation failed: %s", str(exc)[:160])
-        if hyper:
-            return [
-                "what u up to" if followup else fallback_hyper(message.get("text"))
-            ]
-        return []
+        raise
 
 
 if __name__ == "__main__":
