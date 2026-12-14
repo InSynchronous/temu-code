@@ -56,6 +56,11 @@ fi
 if [ ! -d "$DEPLOY/projects/ahsan-clone/.git" ] && [ -d "$ROOT/.git" ]; then
   echo "cloning project for coding jobs to $DEPLOY/projects/ahsan-clone ..."
   git clone -q --local "$ROOT" "$DEPLOY/projects/ahsan-clone" || true
+elif [ -d "$DEPLOY/projects/ahsan-clone/.git" ] && [ -d "$ROOT/.git" ]; then
+  if [ -z "$(git -C "$DEPLOY/projects/ahsan-clone" status --porcelain 2>/dev/null)" ]; then
+    git -C "$DEPLOY/projects/ahsan-clone" fetch -q origin || true
+    git -C "$DEPLOY/projects/ahsan-clone" merge --ff-only -q origin/main >/dev/null 2>&1 || true
+  fi
 fi
 
 if [ ! -x "$PY" ]; then
