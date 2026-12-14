@@ -44,6 +44,10 @@
     </div>
   </header>
 
+  <div class="flash" id="flash">
+    <p class="error" id="error" hidden role="alert"></p>
+  </div>
+
   <main class="shell">
     <aside class="lanes" aria-label="Lanes">
       <h2 class="label">Lanes</h2>
@@ -60,7 +64,6 @@
       </nav>
 
       <section class="board" id="board">
-        <p class="error" id="error" hidden role="alert"></p>
         <button class="voice-banner" id="voice-banner" type="button" hidden></button>
 
         <section class="panel needs" id="needs" hidden>
@@ -468,7 +471,7 @@
         </div>
         <p class="proactive-note" id="proactive-note" hidden></p>
 
-        <div id="conv-body" class="conv-body"></div>
+        <div id="conv-body" class="conv-body" tabindex="0" aria-label="Messages"></div>
       </section>
     </section>
   </main>
