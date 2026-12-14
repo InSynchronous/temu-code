@@ -70,7 +70,7 @@ deterministic enough to use as a pre-merge check.
 | `/api/activity` | one held needs item and one replied message-log row |
 | `/api/standing` | two goals (Friend5, friend2) |
 | `/api/advice` | one Friend5 advice item |
-| `/api/thread/*` | Friend5 has 41 messages so the pane has to scroll |
+| `/api/thread/*` | Friend5 has 41 messages; a target thread carries the fixed `at` deep link |
 | `/api/proactive` | no active draft |
 | `/api/personas` | Ahsan (self), Friend5, Kaida |
 | `/api/log` | one fake run-log line |
@@ -96,18 +96,22 @@ requests are recorded but do not fail a case; any other failed request does.
    one thread while six goal slots stay global, All lanes restores, clear-pauses
    label is scoped to the filtered lane.
 2. **Goal editor** — one editor below the grid, grid still six slots, selected
-   slot marked, close, moving between slots, full-width span, no empty columns.
+   slot marked, close, moving between slots, full-width span, no empty columns,
+   Escape closing immediately with focus kept on the slot across a poll.
 3. **Views** — Inbox / Lanes / Voices round trip, lane strip visibility, picker
-   updates profile and URL, inbox filter survives, All lanes still works.
+   updates profile and URL, inbox filter survives, All lanes still works,
+   unsaved persona edits survive an external active-voice change.
 4. **Add and clone** — both forms open, cancel, and send no request.
 5. **Thread** — open from a filtered inbox, strip hidden, `?thread` URL, UI back
-   returns to the filter and to the thread row's focus, internal scroll,
-   transcript tabindex plus PageDown/PageUp, goal-line states.
-6. **Thread errors** — failed load shows the toast above the board and a working
-   retry, 404 thread state, retry clears the old toast.
+   returns to the filter and to the thread row's focus, message-log entry focus
+   returns with the log still open, internal scroll, transcript tabindex plus
+   PageDown/PageUp, goal-line states, `at` deep-link centering.
+6. **Thread errors** — failed load shows a fixed error toast and a working
+   retry, 404 thread state, retry clears the old toast, toast `pointer-events`
+   do not block lane chips at 1280 or 390px.
 7. **Deep links and history** — `?lane`, `?view=lanes&lane`,
-   `?view=personas&persona`, `?thread`, `?kind`/`?q` reload round trip,
-   browser back and forward.
+   `?view=personas&persona`, `?thread`, `?kind`/`?q` reload round trip, `?q`
+   opening the message log, browser back and forward.
 8. **Mobile 390px** — inbox, thread, Lanes, Voices, goal editor, lane-strip
    horizontal scroll, header actions above the message pane.
 9. **Themes** — meta `theme-color`, localStorage persistence, computed contrast
@@ -125,7 +129,7 @@ requests are recorded but do not fail a case; any other failed request does.
 ```
 tests/ui/
   smoke.py     runner, CLI, pass/fail counts
-  tests.py     the 30 cases
+  tests.py     the 36 cases
   mock.py      route interception and runtime-error collection
   fixture.py   deterministic API payloads
   checks.py    assertion helpers, overflow, focus, contrast sampling
@@ -146,7 +150,7 @@ clock beyond broad labels: fixture timestamps are relative to the run.
 
 ## Known failures
 
-None. All 30 cases pass. The runner still supports `xfail` and `XPASS` for
+None. All 36 cases pass. The runner still supports `xfail` and `XPASS` for
 future findings: mark a case `xfail=True`, and if it starts passing the run
 reports `XPASS` and exits 1 so the marker is removed. See `FINDINGS.md` for the
 four bugs found and verified fixed during this work.

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from checks import (
     Failure,
@@ -32,6 +33,7 @@ from checks import (
     wait_text,
 )
 from mock import Dashboard
+from fixture import TARGET_AT, TARGET_THREAD_ID
 
 
 @dataclass
@@ -327,6 +329,41 @@ def test_goal_editor(d: Dashboard):
     )
 
 
+@ui_test("Escape closes the goal editor immediately and keeps focus on the slot")
+def test_goal_editor_escape(d: Dashboard):
+    page = d.page
+    d.goto("/")
+    wait_count(page, ".goal-row", 6)
+    open_goal_editor(page, "friend5")
+    page.wait_for_function(
+        "() => document.activeElement && document.activeElement.id === 'goal-friend5'"
+    )
+
+    page.keyboard.press("Escape")
+    eq(count(page, ".goal-editor"), 0, "Escape removes the editor immediately")
+    page.wait_for_function(
+        """() => {
+             const el = document.activeElement;
+             return el && el.matches('.goal-row[data-lane="friend5"] .goal-line');
+           }"""
+    )
+    eq(
+        attr(page, '.goal-row[data-lane="friend5"] .goal-line', "aria-expanded"),
+        "false",
+        "slot is collapsed after Escape",
+    )
+
+    page.wait_for_timeout(5500)
+    eq(count(page, ".goal-editor"), 0, "editor stays closed after a poll")
+    page.wait_for_function(
+        """() => {
+             const el = document.activeElement;
+             return el && el.matches('.goal-row[data-lane="friend5"] .goal-line');
+           }""",
+        timeout=2000,
+    )
+
+
 # ---------------------------------------------------------------------------
 # 3. views round trip
 # ---------------------------------------------------------------------------
@@ -414,6 +451,40 @@ def test_add_and_clone_cancel(d: Dashboard):
     page.locator("#clone-cancel").click()
     wait_hidden(page, "#clone-form")
     eq(page.locator("#persona-new").is_visible(), True, "Clone a voice button returns")
+
+
+@ui_test("editing a persona field survives an external active-voice change")
+def test_persona_form_edit_survives_reload(d: Dashboard):
+    page = d.page
+    d.goto("/?view=personas&persona=friend5")
+    d.wait_view("personas")
+    wait_count(page, "#persona-list .persona-row", 3)
+    wait_text(page, "#persona-name", "Friend5")
+
+    card = page.locator('#persona-form textarea[name="card"]')
+    card.fill("my unsaved card edit")
+    check(
+        page.evaluate(
+            "() => document.activeElement && document.activeElement.name === 'card'"
+        ),
+        "persona card field should own focus while editing",
+    )
+
+    for item in d.fixture["personas"]:
+        item["active"] = item["key"] == "kaida"
+    d.fixture["status"]["persona"] = {"key": "kaida", "name": "Kaida", "kind": "friend"}
+
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    wait_text(page, "#voice-name", "Kaida")
+    eq(text(page, "#persona-name"), "Friend5", "selected persona stays Friend5")
+    eq(card.input_value(), "my unsaved card edit", "unsaved persona edit survives the reload")
+    check(
+        page.evaluate(
+            "() => document.activeElement && document.activeElement.name === 'card'"
+        ),
+        "persona card field keeps focus after the external voice change",
+    )
+    eq(qv(d, "persona"), "friend5", "persona URL is unchanged by the active-voice change")
 
 
 # ---------------------------------------------------------------------------
@@ -542,6 +613,57 @@ def test_message_log_row_shape(d: Dashboard):
     )
 
 
+@ui_test("message log focus returns to the same entry after back")
+def test_message_log_focus_return(d: Dashboard):
+    page = d.page
+    d.goto("/")
+    page.locator("#decisions summary").click()
+    wait_selector(page, "#feed .entry")
+
+    entry = page.locator("#feed .entry").first
+    thread_id = entry.get_attribute("data-thread")
+    stamp = entry.get_attribute("data-ts")
+    check(thread_id and stamp, "first log entry needs data-thread and data-ts")
+    entry.focus()
+    eq(
+        page.evaluate("document.activeElement && document.activeElement.classList.contains('entry')"),
+        True,
+        "log entry owns focus before Enter",
+    )
+
+    page.keyboard.press("Enter")
+    d.wait_thread(thread_id)
+    eq(qv(d, "thread"), thread_id, "Enter opens the entry thread")
+    eq(qv(d, "at"), stamp, "Enter carries the entry timestamp")
+
+    page.locator("#conv-back").click()
+    d.wait_view("board")
+    page.wait_for_function(
+        """([threadId, stamp]) => {
+             const el = document.activeElement;
+             return el && el.classList.contains('entry')
+               && el.dataset.thread === threadId
+               && el.dataset.ts === stamp;
+           }""",
+        arg=[thread_id, stamp],
+    )
+    eq(
+        page.evaluate("document.querySelector('#decisions').open"),
+        True,
+        "message log stays open after back",
+    )
+    eq(
+        page.evaluate("document.activeElement.dataset.thread"),
+        thread_id,
+        "same thread entry has focus",
+    )
+    eq(
+        page.evaluate("document.activeElement.dataset.ts"),
+        stamp,
+        "same timestamp entry has focus",
+    )
+
+
 @ui_test("failed thread load shows a visible toast and a working retry")
 def test_thread_load_error_retry(d: Dashboard):
     d.overrides["/api/thread/t-friend5"] = (500, {"error": "thread fixture failed"})
@@ -617,6 +739,55 @@ def test_thread_404_state(d: Dashboard):
     contains(text(page, "#conv-body .empty"), "no fixture thread t-missing", "404 body text")
     eq(page.locator("#conv-retry").is_visible(), True, "404 retry button visible")
     eq(qv(d, "thread"), "t-missing", "404 URL keeps the requested thread")
+
+
+@ui_test("error toast does not block lane chip navigation")
+def test_error_toast_does_not_block_lanes(d: Dashboard):
+    page = d.page
+    d.goto("/")
+    wait_count(page, "#thread-list .thread", 7)
+
+    d.overrides["/api/activity"] = (500, {"error": "activity poll failed"})
+    d.allow_http.add(500)
+    d.allow_console.append(re.compile(r"activity poll failed|Failed to load resource"))
+    page.wait_for_selector("#error", state="visible", timeout=9000)
+
+    pointer_events = page.evaluate(
+        """() => ({
+             error: getComputedStyle(document.querySelector('#error')).pointerEvents,
+             flash: getComputedStyle(document.querySelector('#flash')).pointerEvents,
+           })"""
+    )
+    eq(pointer_events["error"], "none", "error toast pointer-events")
+    eq(pointer_events["flash"], "none", "flash container pointer-events")
+
+    keys = page.evaluate(
+        "() => [...document.querySelectorAll('#lane-list .lane')].map((n) => n.dataset.lane)"
+    )
+    eq(len(keys), 8, "lane chip count at 1280")
+    for key in keys:
+        page.locator(f'.lane[data-lane="{key}"]').click()
+        eq(
+            attr(page, f'.lane[data-lane="{key}"]', "aria-pressed"),
+            "true",
+            f"lane {key!r} receives the click through the toast",
+        )
+        eq(page.locator("#error").is_visible(), True, "toast stays visible while activity fails")
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.locator('.lane[data-lane="friend2"]').click()
+    eq(
+        attr(page, '.lane[data-lane="friend2"]', "aria-pressed"),
+        "true",
+        "friend2 receives the click at 390px",
+    )
+    wait_count(page, "#thread-list .thread", 2)
+    eq(page.locator("#error").is_visible(), True, "toast visible at 390px")
+    eq(
+        page.evaluate("getComputedStyle(document.querySelector('#error')).pointerEvents"),
+        "none",
+        "toast pointer-events at 390px",
+    )
 
 
 @ui_test("transcript is tabbable and PageDown scrolls it")
@@ -710,8 +881,12 @@ def test_filter_url_round_trip(d: Dashboard):
     page = d.page
     d.goto("/?kind=replied&q=lol")
     wait_count(page, "#feed .entry", 1)
-    page.locator("#decisions summary").click()
-    wait_selector(page, '.filter[data-kind=""]')
+    page.wait_for_selector('.filter[data-kind=""]', state="visible")
+    eq(
+        page.evaluate("document.querySelector('#decisions').open"),
+        True,
+        "kind/q deep link opens the message log",
+    )
     eq(
         attr(page, '.filter[data-kind="replied"]', "aria-pressed"),
         "true",
@@ -724,8 +899,7 @@ def test_filter_url_round_trip(d: Dashboard):
 
     d.reload()
     wait_count(page, "#feed .entry", 1)
-    page.locator("#decisions summary").click()
-    wait_selector(page, '.filter[data-kind=""]')
+    page.wait_for_selector('.filter[data-kind=""]', state="visible")
     eq(page.locator("#search").input_value(), "lol", "reload restores the search value")
     eq(
         attr(page, '.filter[data-kind="replied"]', "aria-pressed"),
@@ -748,6 +922,77 @@ def test_filter_url_round_trip(d: Dashboard):
     wait_count(page, "#feed .entry", 2)
     eq(page.locator("#search").input_value(), "", "search cleared")
     eq(qv(d, "q"), None, "clearing the search clears the URL")
+
+
+@ui_test("?q opens the message log on the visible Nothing matches state")
+def test_query_opens_log_empty_state(d: Dashboard):
+    page = d.page
+    d.goto("/?q=zzzz")
+    wait_selector(page, "#empty")
+    eq(
+        page.evaluate("document.querySelector('#decisions').open"),
+        True,
+        "message log opens from ?q",
+    )
+    eq(page.locator("#empty").is_visible(), True, "empty state is visible")
+    eq(
+        text(page, "#empty"),
+        "Nothing matches. Clear the search or pick another lane.",
+        "search empty message",
+    )
+    eq(count(page, "#feed .entry"), 0, "no entries for the search")
+    eq(page.locator("#search").input_value(), "zzzz", "search field carries the query")
+    eq(qv(d, "q"), "zzzz", "query stays in the URL")
+
+
+@ui_test("at deep link centers the target message inside the transcript")
+def test_target_message_centered(d: Dashboard):
+    page = d.page
+    url = f"/?thread={quote(TARGET_THREAD_ID, safe='')}&at={quote(TARGET_AT, safe='')}"
+    d.goto(url)
+    wait_selector(page, "#conv-body .msg.is-target")
+    wait_text(page, "#conv-title", "Target Thread")
+    eq(qv(d, "thread"), TARGET_THREAD_ID, "thread id survives URL decoding")
+    eq(qv(d, "at"), TARGET_AT, "at timestamp survives URL decoding")
+    eq(count(page, "#conv-body .msg.is-target"), 1, "one centered target message")
+    eq(
+        text(page, "#conv-body .msg.is-target .msg-text"),
+        "this is the linked message",
+        "target message text",
+    )
+
+    page.wait_for_function(
+        """() => {
+             const images = [...document.querySelectorAll('#conv-body img')];
+             return images.length >= 2
+               && images.every((img) => img.complete && img.naturalWidth > 0);
+           }""",
+        timeout=7000,
+    )
+    page.wait_for_timeout(500)
+
+    center = page.evaluate(
+        """() => {
+             const body = document.querySelector('#conv-body');
+             const target = document.querySelector('.msg.is-target');
+             const bodyRect = body.getBoundingClientRect();
+             const targetRect = target.getBoundingClientRect();
+             return {
+               delta: (targetRect.top + targetRect.height / 2)
+                 - (bodyRect.top + bodyRect.height / 2),
+               bodyTop: bodyRect.top,
+               bodyHeight: bodyRect.height,
+               targetTop: targetRect.top,
+               targetHeight: targetRect.height,
+             };
+           }"""
+    )
+    check(
+        abs(center["delta"]) <= 8,
+        "target message is not centered within 8px",
+        f"center delta={center['delta']:.2f}px body={center['bodyTop']:.1f}+{center['bodyHeight']:.1f} "
+        f"target={center['targetTop']:.1f}+{center['targetHeight']:.1f}",
+    )
 
 
 @ui_test("browser back from a thread restores the filtered inbox")

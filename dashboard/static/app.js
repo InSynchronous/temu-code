@@ -20,6 +20,7 @@ const state = {
   convKey: null,
   proactive: null,
   standingItems: [],
+  feedKey: "",
   followOpen: false,
   deepLinkDone: false,
   reloadPending: false,
@@ -30,6 +31,7 @@ const state = {
   threadFromApp: false,
   returnScroll: null,
   returnFocus: null,
+  pendingFocus: null,
   goalDrafts: {},
   goalEdit: null,
   booted: false,
@@ -338,14 +340,31 @@ function renderFeed() {
   const feed = $("#feed");
   const empty = $("#empty");
   feed.setAttribute("aria-busy", "false");
+  const rows = (state.items || []).slice(0, state.feedLimit);
+  const signature = [
+    state.openThread || "",
+    state.feedLimit,
+    state.q || "",
+    state.kind || "",
+    state.lane || "",
+    state.items ? state.items.length : 0,
+    state.status ? state.status.missing : "",
+    state.status && state.status.counts ? state.status.counts.messages : "",
+    rows.map((item) => `${item.id}|${item.ts || ""}|${item.received_at || ""}|${item.text || ""}|${item.thread_id || ""}|${item.thread_name || ""}|${item.sender || ""}|${item.group ? 1 : 0}|${item.priority || ""}|${item.reason || ""}|${item.reply || ""}|${item.reply_status || ""}|${item.skip || ""}`).join("\n"),
+  ].join("\n");
+  if (signature === state.feedKey) return;
+  state.feedKey = signature;
+
   if (state.openThread) {
     feed.innerHTML = "";
     empty.hidden = true;
     return;
   }
 
-  if (!state.items.length) {
+  if (!rows.length) {
     feed.innerHTML = "";
+    $("#log-count").textContent = state.items.length ? String(state.items.length) : "";
+    $("#feed-more").hidden = true;
     empty.hidden = false;
     if (state.status && state.status.missing) {
       empty.textContent = `No database at ${state.status.database}. Start the harness first: harness/.venv/bin/python harness/run.py --send`;
@@ -360,7 +379,6 @@ function renderFeed() {
   }
 
   empty.hidden = true;
-  const rows = state.items.slice(0, state.feedLimit);
   const chunks = [];
   let lastDay = null;
   for (const item of rows) {
@@ -565,10 +583,17 @@ function renderConversation(options = {}) {
   const proactiveKey = state.proactive
     ? `${state.proactive.id}:${state.proactive.status}:${state.proactive.revision || 1}`
     : "";
+  let messageHash = conv.messages.length;
+  for (const item of conv.messages) {
+    const text = `${item.id}|${item.who || ""}|${item.text || ""}|${item.ts || ""}`;
+    for (let i = 0; i < text.length; i += 1) {
+      messageHash = (messageHash * 31 + text.charCodeAt(i)) | 0;
+    }
+  }
   const isGroup = conv.bucket === "group";
   const current = Boolean(conv.current);
   renderHyperBar(conv, { isGroup, current });
-  const key = `${conv.messages.length}|${last}|${conv.paused}|${conv.active}|${conv.ai}|${proactiveKey}|${state.confirmSend}`;
+  const key = `${conv.messages.length}|${last}|${messageHash}|${conv.paused}|${conv.active}|${conv.ai}|${proactiveKey}|${state.confirmSend}`;
   if (key === state.convKey) return;
   state.convKey = key;
 
@@ -926,6 +951,7 @@ function syncUrl(push = true) {
 
 async function openConversation(threadId, start, at, push = true) {
   const token = ++state.navToken;
+  state.pendingFocus = null;
   if (push && !state.openThread) {
     const origin = document.activeElement && document.activeElement.closest("[data-thread]");
     if (origin) {
@@ -1005,14 +1031,20 @@ async function openConversation(threadId, start, at, push = true) {
       if (target) {
         target.classList.add("is-target");
         const body = $("#conv-body");
-        const bodyRect = body.getBoundingClientRect();
-        const targetRect = target.getBoundingClientRect();
-        const delta = targetRect.top - bodyRect.top
-          + targetRect.height / 2 - body.clientHeight / 2;
-        body.scrollTop = Math.max(
-          0,
-          Math.min(body.scrollHeight - body.clientHeight, body.scrollTop + delta)
-        );
+        const centerTarget = () => {
+          if (!document.body.contains(target)) return;
+          const bodyRect = body.getBoundingClientRect();
+          const targetRect = target.getBoundingClientRect();
+          const delta = targetRect.top - bodyRect.top
+            + targetRect.height / 2 - body.clientHeight / 2;
+          body.scrollTop = Math.max(
+            0,
+            Math.min(body.scrollHeight - body.clientHeight, body.scrollTop + delta)
+          );
+        };
+        centerTarget();
+        requestAnimationFrame(centerTarget);
+        window.setTimeout(centerTarget, 300);
       }
     }
   } catch (error) {
@@ -1025,6 +1057,17 @@ async function openConversation(threadId, start, at, push = true) {
     const back = $("#conv-back");
     if (back) back.focus({ preventScroll: true });
   }
+}
+
+function focusReturnTarget(returnFocus) {
+  if (!returnFocus) return false;
+  const target = document.querySelector(returnFocus.selector)
+    || document.querySelector(`#thread-list .thread[data-thread="${CSS.escape(returnFocus.threadId)}"]`);
+  if (!target) return false;
+  const panel = target.closest("details");
+  if (panel) panel.open = true;
+  target.focus({ preventScroll: true });
+  return true;
 }
 
 function closeConversation(refresh = true, push = true) {
@@ -1046,11 +1089,8 @@ function closeConversation(refresh = true, push = true) {
   const returnFocus = state.returnFocus;
   state.returnFocus = null;
   if (returnFocus && state.view === "board") {
-    requestAnimationFrame(() => {
-      const target = document.querySelector(returnFocus.selector)
-        || document.querySelector(`#thread-list .thread[data-thread="${CSS.escape(returnFocus.threadId)}"]`);
-      if (target) target.focus({ preventScroll: true });
-    });
+    state.pendingFocus = returnFocus;
+    requestAnimationFrame(() => focusReturnTarget(returnFocus));
   }
   const restoreScroll = state.returnScroll;
   state.returnScroll = null;
@@ -1101,9 +1141,10 @@ function renderAll() {
 async function load() {
   if (state.busy) {
     state.reloadPending = true;
-    return;
+    return true;
   }
   state.busy = true;
+  let ok = true;
   try {
     if (!state.booted) {
       const boot = new URLSearchParams(location.search);
@@ -1121,6 +1162,7 @@ async function load() {
       }
       state.booted = true;
       paintFilters();
+      $("#decisions").open = Boolean(state.q || state.kind);
     }
     const params = new URLSearchParams();
     if (state.lane) params.set("lane", state.lane);
@@ -1221,8 +1263,20 @@ async function load() {
       $("#newbar").hidden = false;
     }
 
+    if (state.pendingFocus) {
+      const pending = state.pendingFocus;
+      const active = document.activeElement;
+      const target = document.querySelector(pending.selector)
+        || document.querySelector(`#thread-list .thread[data-thread="${CSS.escape(pending.threadId)}"]`);
+      const keep = !active || active === document.body || active === document.documentElement
+        || (target && target.contains(active));
+      state.pendingFocus = null;
+      if (keep) requestAnimationFrame(() => focusReturnTarget(pending));
+    }
+
     showError("");
   } catch (error) {
+    ok = false;
     showError(error.message);
   } finally {
     state.busy = false;
@@ -1231,11 +1285,13 @@ async function load() {
       load();
     }
   }
+  return ok;
 }
 
 function applyFilter(mutate) {
   state.returnScroll = null;
   state.returnFocus = null;
+  state.pendingFocus = null;
   if (state.openThread) closeConversation(false, false);
   mutate();
   state.nearTop = true;
@@ -1271,6 +1327,8 @@ $("#lane-list").addEventListener("click", (event) => {
   const key = button.dataset.lane;
   applyFilter(() => {
     state.lane = key;
+    state.showStale = false;
+    state.needsAll = false;
   });
   requestAnimationFrame(() => {
     const next = document.querySelector(`#lane-list .lane[data-lane="${CSS.escape(key)}"]`);
@@ -1527,6 +1585,15 @@ function renderPersonaList() {
 }
 
 function renderPersonaDetail(force = false) {
+  const active = document.activeElement;
+  if (
+    force
+    && active
+    && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")
+    && $("#persona-form").contains(active)
+  ) {
+    force = false;
+  }
   let item = personaByKey(state.personaKey);
   if (!item) item = state.personaActive || state.personas[0] || null;
   state.personaKey = item ? item.key : null;
@@ -2533,6 +2600,14 @@ $("#goal-list").addEventListener("input", (event) => {
 function closeGoalEditor() {
   const key = state.goalEdit;
   if (!key) return;
+  const active = document.activeElement;
+  if (
+    active
+    && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")
+    && $("#goal-list").contains(active)
+  ) {
+    active.blur();
+  }
   delete state.goalDrafts[key];
   state.goalEdit = null;
   state.goalsKey = null;
@@ -2720,6 +2795,7 @@ function goHome(keepLane = false) {
   state.feedLimit = 40;
   closeConversation(false, false);
   paintFilters();
+  $("#decisions").open = false;
   renderView();
   syncUrl(false);
   renderAll();
@@ -3006,6 +3082,7 @@ window.addEventListener("popstate", () => {
     state.q = "";
   }
   paintFilters();
+  if (state.q || state.kind) $("#decisions").open = true;
   if (thread) {
     openConversation(thread, null, at, false);
     return;
@@ -3039,5 +3116,12 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") load();
 });
 
-load();
-setInterval(load, 5000);
+let pollDelay = 5000;
+let pollTimer = null;
+async function poll() {
+  clearTimeout(pollTimer);
+  const ok = await load();
+  pollDelay = ok === false ? Math.min(pollDelay * 2, 30000) : 5000;
+  pollTimer = setTimeout(poll, pollDelay);
+}
+poll();

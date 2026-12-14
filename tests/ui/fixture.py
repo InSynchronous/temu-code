@@ -18,8 +18,87 @@ Shape notes, taken from dashboard/server.py:
 
 from __future__ import annotations
 
+import base64
 import copy
 from datetime import datetime, timedelta, timezone
+
+TARGET_THREAD_ID = "discord:1316478337459159062"
+TARGET_AT = "2026-12-14T04:51:29.981000+00:00"
+
+_TARGET_IMAGE = "data:image/svg+xml;base64," + base64.b64encode(
+    b'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">'
+    b'<rect width="600" height="400" fill="#7d95ff"/></svg>'
+).decode()
+
+
+def _target_conversation() -> dict:
+    """A deep-link fixture with the exact timestamp from the URL and images."""
+    target = datetime(2026, 12, 14, 4, 51, 29, 981000, tzinfo=timezone.utc)
+    lines = [
+        "the build broke again",
+        "which target",
+        "the esp32 one",
+        "I pushed a fix",
+        "did it flash",
+        "not yet",
+        "give me ten minutes",
+        "the battery is on the bench",
+        "ok",
+        "which pin is the trigger",
+        "gpio four",
+        "found it",
+        "it was the ground",
+        "of course it was",
+        "classic",
+    ]
+    messages = []
+    for index in range(45):
+        offset = index - 22
+        ts = target + timedelta(minutes=2 * offset)
+        who = "them" if index % 3 == 0 else ("me" if index % 3 == 1 else "ai")
+        media = {}
+        if index in (17, 19):
+            media = {
+                "attachments": [
+                    {"type": "image/svg+xml", "local": _TARGET_IMAGE, "url": ""}
+                ]
+            }
+        messages.append(
+            {
+                "id": f"target-m{index}",
+                "who": who,
+                "author": "Sam" if who == "them" else ("You" if who == "me" else "Ahsan"),
+                "text": "this is the linked message" if index == 22 else lines[index % len(lines)],
+                "ts": TARGET_AT if index == 22 else iso(ts),
+                "is_ai": who == "ai",
+                "priority": None,
+                "reason": "",
+                "reply": None,
+                "reply_status": None,
+                "skip": None,
+                "media": media,
+                "has_media": bool(media),
+            }
+        )
+    return {
+        "thread_id": TARGET_THREAD_ID,
+        "episode_id": "ep-target",
+        "name": "Target Thread",
+        "lane": "friend5",
+        "bucket": "friend5",
+        "start": messages[0]["ts"],
+        "end": messages[-1]["ts"],
+        "count": len(messages),
+        "current": True,
+        "paused": False,
+        "paused_source": "",
+        "ai": False,
+        "hyper": {"enabled": False},
+        "active": False,
+        "standing": None,
+        "goal_context": None,
+        "messages": messages,
+    }
 
 
 def iso(dt: datetime) -> str:
@@ -605,6 +684,7 @@ def build_fixture(now: datetime | None = None) -> dict:
             "messages": _messages(now, "friend2", 7, 20),
         },
     }
+    conversations[TARGET_THREAD_ID] = _target_conversation()
 
     personas = [
         {
