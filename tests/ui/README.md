@@ -1,0 +1,152 @@
+# Dispatch UI smoke suite
+
+Playwright tests for the Dispatch dashboard in `dashboard/static`. Every
+`/api/*` response is mocked in the browser, so the suite can exercise filters,
+views, the thread pane, themes, and empty states without reading or writing the
+live harness database.
+
+## Run
+
+From the repository root:
+
+```
+harness/.venv/bin/python tests/ui/smoke.py
+```
+
+The dashboard server must already be running:
+
+```
+python3 dashboard/server.py
+```
+
+Then open `http://127.0.0.1:8789` once to confirm it answers. The suite checks
+the origin before launching Chromium and prints the start command if it cannot
+reach it.
+
+If Chromium is missing:
+
+```
+harness/.venv/bin/playwright install chromium
+```
+
+## Options
+
+```
+--base-url URL     dashboard origin (default http://127.0.0.1:8789)
+--grep TEXT        only run cases whose name contains TEXT
+--headed           show the browser
+--list             list case names, then exit
+--viewport WxH     viewport for non-mobile cases (default 1280x900)
+```
+
+Examples:
+
+```
+harness/.venv/bin/python tests/ui/smoke.py --grep thread
+harness/.venv/bin/python tests/ui/smoke.py --headed --grep theme
+```
+
+## Result codes and exit status
+
+- `PASS` — the case passed and the page produced no page errors, console
+  errors, failed requests, HTTP errors, or POST requests.
+- `FAIL` — a real assertion failure, with expected/actual diff.
+- `XFAIL` — a known UI bug recorded in `FINDINGS.md`. The case still runs.
+- `XPASS` — a known bug no longer fails. That is treated as a suite failure so
+  the `xfail` marker and `FINDINGS.md` entry get removed.
+
+Exit status is 0 only when there are no `FAIL` or `XPASS` cases. Run results are
+deterministic enough to use as a pre-merge check.
+
+## What is mocked
+
+`mock.py` intercepts `**/api/**` before any page script runs. It answers:
+
+| Endpoint | Fixture |
+| --- | --- |
+| `/api/status` | live harness, send ready, Friend5 and Friend1 armed |
+| `/api/lanes` | six lanes plus Group DMs and Other |
+| `/api/threads` | nine threads: one paused, one AI, one group, two old |
+| `/api/activity` | one held needs item and one replied message-log row |
+| `/api/standing` | two goals (Friend5, friend2) |
+| `/api/advice` | one Friend5 advice item |
+| `/api/thread/*` | Friend5 has 41 messages so the pane has to scroll |
+| `/api/proactive` | no active draft |
+| `/api/personas` | Ahsan (self), Friend5, Kaida |
+| `/api/log` | one fake run-log line |
+
+`index.html`, `ui.css`, and `app.js` are served by the real dashboard, not
+intercepted, so the suite always tests the current UI files.
+
+Reads are deterministic. Writes are refused: every non-GET `/api/*` request gets
+a 500 and is recorded as a hard failure. The suite never clicks pause, send,
+queue, clear, arm, scan, or save. Only two deliberate exceptions exist:
+
+- `/favicon.ico` is intercepted with a 204 so Chromium does not log a 404.
+- Error cases deliberately return a mocked 500 (status load and thread load) or
+  a 404 (missing thread), and allow only those responses and their console
+  messages.
+
+A reload can cancel an in-flight `/api/` poll. Those `net::ERR_ABORTED`
+requests are recorded but do not fail a case; any other failed request does.
+
+## Cases
+
+1. **Inbox** — goals, threads, needs, counts, visual order, Friend5 filter shows
+   one thread while six goal slots stay global, All lanes restores, clear-pauses
+   label is scoped to the filtered lane.
+2. **Goal editor** — one editor below the grid, grid still six slots, selected
+   slot marked, close, moving between slots, full-width span, no empty columns.
+3. **Views** — Inbox / Lanes / Voices round trip, lane strip visibility, picker
+   updates profile and URL, inbox filter survives, All lanes still works.
+4. **Add and clone** — both forms open, cancel, and send no request.
+5. **Thread** — open from a filtered inbox, strip hidden, `?thread` URL, UI back
+   returns to the filter and to the thread row's focus, internal scroll,
+   transcript tabindex plus PageDown/PageUp, goal-line states.
+6. **Thread errors** — failed load shows the toast above the board and a working
+   retry, 404 thread state, retry clears the old toast.
+7. **Deep links and history** — `?lane`, `?view=lanes&lane`,
+   `?view=personas&persona`, `?thread`, `?kind`/`?q` reload round trip,
+   browser back and forward.
+8. **Mobile 390px** — inbox, thread, Lanes, Voices, goal editor, lane-strip
+   horizontal scroll, header actions above the message pane.
+9. **Themes** — meta `theme-color`, localStorage persistence, computed contrast
+   in dark and light for inbox and conversation surfaces.
+10. **Runtime** — no page errors, console errors, failed requests, HTTP errors,
+    or mutation requests across the main routes.
+11. **Keyboard** — Tab reaches lane chips, view tabs, thread rows, and header
+    buttons; each shows a focus ring; focus reaches the footer and leaves the
+    page instead of trapping.
+12. **Empty states** — no goals, no threads, no needs, empty activity, and a
+    visible error when the status API fails.
+
+## Layout
+
+```
+tests/ui/
+  smoke.py     runner, CLI, pass/fail counts
+  tests.py     the 30 cases
+  mock.py      route interception and runtime-error collection
+  fixture.py   deterministic API payloads
+  checks.py    assertion helpers, overflow, focus, contrast sampling
+  README.md    this file
+  FINDINGS.md  real UI bugs the suite reports
+```
+
+## Adding a case
+
+Add a `@ui_test("name")` function in `tests.py`. A case that takes `d` gets a
+fresh mocked context. A case that takes `browser` creates its own viewport (the
+mobile cases do this). Use `d.overrides` / `d.fixture` mutations before `d.goto`
+for alternate data, and call `dashboard.finish()` only through the runner (the
+browser-based cases call it themselves).
+
+Keep assertions on visible state or computed geometry. Do not assert on the
+clock beyond broad labels: fixture timestamps are relative to the run.
+
+## Known failures
+
+None. All 30 cases pass. The runner still supports `xfail` and `XPASS` for
+future findings: mark a case `xfail=True`, and if it starts passing the run
+reports `XPASS` and exits 1 so the marker is removed. See `FINDINGS.md` for the
+four bugs found and verified fixed during this work.

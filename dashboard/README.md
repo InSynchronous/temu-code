@@ -35,8 +35,8 @@ The harness must be running first, or the page reports `no database`.
 - A conversation view that fills the viewport: avatar header, bubbles, date
   dividers, image attachments, lane goal, and one pause/resume control. Only the
   message pane scrolls.
-- URL state: `?lane=friend5`, `?thread=<id>`, and `?at=<timestamp>` survive
-  reload and browser back.
+- URL state: `?lane`, `?view`, `?persona`, `?thread`, `?at`, `?kind`, and `?q`
+  survive reload and browser back/forward.
 - A dark/light toggle in the top bar. Dark is the default; the choice persists
   in localStorage.
 
