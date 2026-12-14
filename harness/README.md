@@ -145,17 +145,19 @@ existing reply. The forced request is stored in `forced_replies` so a harness
 restart does not lose it. Resume and takeover also clear the global harness
 pause, because the explicit action is meant to produce a reply now.
 
-A goal only steers replies after an opener has been sent. The proactive planner
-writes three concrete steps. Each reply gets the current step, not the raw goal,
-and a refusal (`nah`, `no`, `can't`, `busy`, `finals`) clears the goal before the
-model runs. Goals are never injected into a thread that has no sent opener.
+A goal steers replies from the moment it is set, with or without a sent opener.
+The proactive planner writes three concrete steps. Each reply gets the goal and
+the current step; a refusal (`nah`, `no`, `can't`, `busy`, `finals`) clears the
+goal before the model runs. After the last step the plan is marked exhausted
+and the goal keeps steering instead of going silent.
 
 The proactive queue checks a 60-minute quiet window (`HARNESS_PROACTIVE_MIN_QUIET_MIN`).
-If the thread was active more recently, queueing returns a confirmation step.
-A forced send is stored with `force_send=1`. Before any reply is sent, the
-harness re-checks global pause, thread pause, lane/AI state, and whether a newer
-message arrived during generation. If any changed, the send is cancelled and
-the newer message is handled instead.
+If the thread was active more recently, the row stays queued with
+`error='thread active'` and the next loop sends it once the window clears. A
+forced send is stored with `force_send=1` and skips the window. Before any reply
+is sent, the harness re-checks global pause, thread pause, lane/AI state, and
+whether a newer message arrived during generation. If any changed, the send is
+cancelled and the newer message is handled instead.
 
 Hyper mode is an explicit per-thread switch, off by default. It is for one
 person and one conversation, not a lane.
@@ -205,13 +207,15 @@ switches in the dashboard rail. The
 switch writes `state:reply:lanes`; `HARNESS_REPLY_LANES` only seeds the first
 run. A lane can be turned on or off while the harness is running.
 
-The dashboard holds one standing goal per lane. `set goal` drafts immediately,
-even into an active thread, because a draft cannot send itself. The automatic
-pass drafts after six hours of quiet, only between 9:00 and 23:00, and only
-when no other opener was made for that person in the last week.
+The dashboard holds one standing goal per lane. `start goal` plans and queues
+the opener in one request. The automatic pass drafts after six hours of quiet,
+only between 9:00 and 23:00, and only when no other opener was made for that
+person in the last week. That pass is the backup for a goal that was never
+started.
 
-A Discord call message (type 3) in the thread clears the active goal with reason
-`call` and posts a macOS notification. The dashboard can also clear a goal by
+A new Discord call message (type 3) clears the active goal with reason `call`
+when the goal text asks for a call and the call is newer than both the poll
+cursor and the goal. It posts a macOS notification. The dashboard can also clear a goal by
 hand. The cleared row remains as a tombstone so the old proactive goal cannot
 steer a later reply.
 

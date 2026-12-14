@@ -1322,6 +1322,34 @@ def latest_sent_proactive(thread_id, hours=36):
         return dict(row) if row else None
 
 
+def latest_sent_proactive_for_goal(thread_id, goal, after=None):
+    """The sent opener for this exact goal, ignoring the 36-hour window."""
+    query = (
+        "select * from proactive where thread_id = ? and status = 'sent' "
+        "and goal = ?"
+    )
+    args = [thread_id, goal]
+    if after:
+        query += " and sent_at >= ?"
+        args.append(after)
+    query += " order by sent_at desc, id desc limit 1"
+    with conn() as db:
+        row = db.execute(query, args).fetchone()
+        return dict(row) if row else None
+
+
+def latest_proactive_for_goal(thread_id, goal, after=None):
+    query = "select * from proactive where thread_id = ? and goal = ?"
+    args = [thread_id, goal]
+    if after:
+        query += " and created_at >= ?"
+        args.append(after)
+    query += " order by created_at desc, id desc limit 1"
+    with conn() as db:
+        row = db.execute(query, args).fetchone()
+        return dict(row) if row else None
+
+
 def set_proactive_force(row_id, force=True):
     with conn() as db:
         db.execute(
@@ -1341,20 +1369,31 @@ def advance_goal_step(row_id):
 
 
 def goal_context(thread_id):
-    """Goal + opener plan + current step, only after an opener was sent."""
+    """Goal, plan, and current step. A goal does not need a sent opener."""
     goal = standing_goal(thread_id)
     if not goal or (goal.get("status") not in (None, "active")) or not goal.get("enabled"):
         return None
-    opener = latest_sent_proactive(thread_id)
+    opener = latest_sent_proactive_for_goal(
+        thread_id, goal.get("goal") or "", after=goal.get("updated_at")
+    )
     if not opener:
-        return None
+        return {
+            "goal": goal.get("goal") or "",
+            "plan": "",
+            "steps": [],
+            "step": 0,
+            "opener": "",
+            "proactive_id": None,
+            "exhausted": False,
+        }
     try:
         steps = json.loads(opener.get("steps") or "[]")
     except ValueError:
         steps = []
     step = int(opener.get("step") or 0)
-    if steps and step >= len(steps):
-        return None
+    exhausted = bool(steps) and step >= len(steps)
+    if steps:
+        step = min(step, len(steps) - 1)
     return {
         "goal": goal.get("goal") or "",
         "plan": opener.get("plan") or "",
@@ -1362,6 +1401,7 @@ def goal_context(thread_id):
         "step": max(0, step),
         "opener": opener.get("message") or "",
         "proactive_id": opener.get("id"),
+        "exhausted": exhausted,
     }
 
 

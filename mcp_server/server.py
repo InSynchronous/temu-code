@@ -310,19 +310,21 @@ def set_hyper(thread_id: str, enabled: bool, max_turns: int = 24,
 
 
 @mcp.tool()
-def set_goal(thread_id: str, goal: str, mode: str = "watch", advice: str = "") -> dict:
-    """Save a lane goal and draft one opener. Nothing is sent.
+def set_goal(thread_id: str, goal: str, mode: str = "watch", advice: str = "", start: bool = True) -> dict:
+    """Save a lane goal and start it. Nothing sends directly.
 
     thread_id: the lane's DM thread.
     goal: what the conversation should achieve, for example
     "convince him to come over today at 5".
-    mode: "watch" keeps the goal and drafts when the thread is quiet;
+    mode: "watch" keeps the goal and starts when the thread is quiet;
     "once" drafts only.
     advice: optional persistent guidance saved for this lane and used in
     future planners and regenerations.
+    start: queue the opener. Set false to review a draft first.
 
-    Returns {item, standing}; item is the draft to review, standing is the
-    saved lane goal. Queue it with queue_opener, or discard with cancel_opener.
+    Returns {item, standing}; item is the opener, standing is the saved lane
+    goal. A queued opener is sent by the harness when the thread is clear.
+    Cancel it with cancel_opener.
     """
     conv = _conversation(thread_id)
     if not conv.get("current"):
@@ -339,6 +341,7 @@ def set_goal(thread_id: str, goal: str, mode: str = "watch", advice: str = "") -
             "advice": advice,
             "mode": mode,
             "force": True,
+            "queue": start,
         },
     )
 

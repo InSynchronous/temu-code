@@ -1138,8 +1138,10 @@ button { cursor: pointer; }
   text-transform: uppercase;
   color: var(--muted);
 }
-.goal-status[data-state="done"] { color: var(--green); }
-.goal-status[data-state="active"] { color: var(--rust); }
+.goal-status[data-state="done"],
+.goal-status[data-state="running"] { color: var(--green); }
+.goal-status[data-state="active"],
+.goal-status[data-state="held"] { color: var(--rust); }
 .goal-form {
   display: flex;
   gap: 6px;
