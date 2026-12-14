@@ -731,7 +731,7 @@ def standing_public(thread_id):
 
 
 def plan_proactive(thread_id, start, goal, force=False, advice="", regenerate_id=None):
-    goal = (goal or "").strip()
+    goal = " ".join((goal or "").split())[:300]
     if not goal:
         raise ValueError("Give it a goal.")
     conv = conversation(thread_id, start)
