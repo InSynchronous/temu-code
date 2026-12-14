@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -84,6 +85,23 @@ class RuleTests(unittest.TestCase):
                 replygen.generate({"thread_name": "Friend5", "text": "yo", "recent": "[]"})
         finally:
             triage.post = original
+
+    def test_conn_closes_after_context(self):
+        with store.conn() as db:
+            handle = db
+        with self.assertRaises(sqlite3.ProgrammingError):
+            handle.execute("select 1")
+
+    def test_backfill_context_insert_placeholders(self):
+        with store.conn() as db:
+            db.execute(
+                "insert or ignore into messages (id, platform, thread_id, thread_name, sender, sender_id, text, ts, recent)"
+                " values (?,?,?,?,?,?,?,?,?)",
+                ("discord:ctx-test", "discord", "discord:ctx-thread", "Ctx",
+                 "them", "", "hello", "2026-12-14T01:00:00+00:00",
+                 json.dumps([{"who": "them", "text": "old line",
+                              "ts": "2026-12-14T00:00:00+00:00"}])))
+        self.assertGreaterEqual(store.backfill_context(), 0)
 
     def test_commit_poll_saves_messages_before_cursor(self):
         message = {
