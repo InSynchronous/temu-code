@@ -44,6 +44,9 @@ dashboard_answers() {
 run_step "recovery tests" "$PY" tests/harness/test_recovery.py
 run_step "rule and heartbeat tests" "$PY" tests/harness/test_rules.py
 run_step "backend tests" "$PY" tests/harness/test_backend.py
+run_step "outbound tests" "$PY" tests/harness/test_outbound.py
+run_step "agent unit tests" "$PY" tests/agent/test_unit.py
+run_step "agent end-to-end tests" "$PY" tests/agent/test_agent.py
 run_step "fake dm smoke test" "$PY" tests/fake_dm/smoke.py
 
 if dashboard_answers; then

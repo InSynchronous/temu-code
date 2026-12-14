@@ -1,16 +1,19 @@
 # Deploy
 
-Dispatch runs as two per-user macOS LaunchAgents from a self-contained copy at
+Dispatch runs as three per-user macOS LaunchAgents from a self-contained copy at
 `~/.dispatch/app` (override the root with `DISPATCH_HOME`):
 
 - `ai.dispatch.dashboard`: the HTTP dashboard on `0.0.0.0:8789`, LAN reachable.
-- `ai.dispatch.harness`: the Discord poller and sender (`harness/run.py --send`).
+- `ai.dispatch.harness`: the Discord poller and sender (`harness/run.py --send`) with the approved outbound queue enabled.
+- `ai.dispatch.agent`: the personal agent daemon on `127.0.0.1:8791` (`python -m agent`). The daemon owns chat, approvals, memory, reminders, routines, MCP servers, coding jobs, and its own SQLite database at `~/.dispatch/agent/agent.db`. Its bearer token is at `~/.dispatch/agent/agent.token`.
 
 The copy lives outside `~/Documents` because launchd jobs get `Operation not
 permitted` when they try to read TCC-protected folders without Full Disk Access.
 Runtime state lives under `~/.dispatch/app/harness/`: `harness.db`, `logs/`,
-`media/`, `profiles/`, and `notifications.log`. Code updates are synced from
-this repo on each install; runtime state is preserved.
+`media/`, `profiles/`, and `notifications.log`. Agent state lives under
+`~/.dispatch/agent/` and coding projects under `~/.dispatch/projects/` (the
+first install clones this repo there for coding jobs). Code updates are synced
+from this repo on each install; runtime state is preserved.
 
 ## Install
 
@@ -27,7 +30,10 @@ the live database and state on the first deploy, renders the plists from
 for the dashboard API.
 
 Open `http://127.0.0.1:8789` on the Mac, or `http://172.17.56.161:8789` from a
-phone on the same LAN. If you use a hostname instead of an IP, add it to
+phone on the same LAN. Open the **Agent** tab and paste the token from
+`~/.dispatch/agent/agent.token` once to enable chat, approvals, and the agent
+control panels. Telegram is optional: set `TELEGRAM_BOT_TOKEN` and
+`TELEGRAM_ALLOWED_USER_IDS` in `.env` and rerun `./deploy/install.sh`. If you use a hostname instead of an IP, add it to
 `DASHBOARD_ALLOWED_HOSTS` in `.env`. Public internet exposure is not part of
 this deployment: the dashboard has no login and holds private DMs.
 
@@ -36,11 +42,15 @@ this deployment: the dashboard has no login and holds private DMs.
 ```
 launchctl print gui/$(id -u)/ai.dispatch.dashboard
 launchctl print gui/$(id -u)/ai.dispatch.harness
+launchctl print gui/$(id -u)/ai.dispatch.agent
 launchctl kickstart -k gui/$(id -u)/ai.dispatch.dashboard
 launchctl kickstart -k gui/$(id -u)/ai.dispatch.harness
+launchctl kickstart -k gui/$(id -u)/ai.dispatch.agent
 tail -f ~/.dispatch/app/harness/logs/dashboard.log
 tail -f ~/.dispatch/app/harness/logs/dashboard.error.log
 tail -f ~/.dispatch/app/harness/logs/harness.log
+tail -f ~/.dispatch/app/harness/logs/agent.log
+tail -f ~/.dispatch/app/harness/logs/agent.error.log
 ```
 
 The dashboard API publishes state at `/api/status` and the held queue at

@@ -7,7 +7,8 @@ A project to build an AI that writes and talks like Ahsan, split into two modes:
 - **clone / eval (`eval/`, `data/`)**: per-friend lane cards, prompt baseline conditions, held-out split, blind grading site on port 8787, practice chat on 8788, and research notes. The baseline runs through the local OpenCode service and sends real chat text to hosted DeepSeek; read the privacy caveat in `eval/README.md`.
 - **DM harness (`harness/`)**: Playwright polls Discord DMs through a persistent profile, stores messages in `harness/harness.db`, triages with a direct model API, sends macOS notifications for important messages, and drafts or sends casual replies through per-lane cards and examples. It publishes `state["harness:heartbeat"]` and recovers from a closed browser with `browser_restart` events.
 - **dashboard (`dashboard/`)**: local console at `http://localhost:8789` for held messages, threads, goals, lanes, voices, advice, and logs. It never sends directly; it writes controls and queued openers into SQLite and the harness sends them.
-- **MCP server (`mcp_server/`)**: stdio server that drives the same dashboard HTTP API, so an agent can read state, set goals, manage lanes and voices, and queue openers.
+- **personal agent (`agent/`)**: local daemon with its own identity. Text it from the dashboard Agent tab or Telegram; it remembers facts, sets reminders and routines, uses MCP tools, starts background coding jobs in isolated git worktrees, and sends Discord messages through the same Dispatch approval and outbound path. See `docs/agent/README.md`.
+- **MCP server (`mcp_server/`)**: stdio server that drives the same dashboard HTTP API, so an agent can read state, set goals, manage lanes and voices, and queue openers. It also exposes `dispatch_send_dm` over the outbound queue.
 
 ## setup
 
@@ -58,6 +59,13 @@ python3 dashboard/server.py
 # http://localhost:8789, or launch with DASHBOARD_HOST=127.0.0.1 for local-only access
 ```
 
+Agent daemon (dashboard should be running; token at `~/.dispatch/agent/agent.token`):
+
+```
+harness/.venv/bin/python -m agent
+# http://127.0.0.1:8791/health
+```
+
 MCP server (dashboard must already be running):
 
 ```
@@ -91,7 +99,7 @@ Tests:
 scripts/test.sh
 ```
 
-`scripts/test.sh` runs the recovery tests (`tests/harness/test_recovery.py`), rule and heartbeat tests (`tests/harness/test_rules.py`), backend tests (`tests/harness/test_backend.py`), the fake DM smoke test (`tests/fake_dm/smoke.py`), and the Playwright UI smoke suite (`tests/ui/smoke.py`). The UI suite mocks every `/api/*` response in the browser and loads the real static files from a dashboard at `http://127.0.0.1:8789`. If nothing is answering there, `scripts/test.sh` starts a temporary dashboard on `127.0.0.1:8789` with a temp database and logs, waits for `/api/status`, runs the suite, and stops it. If a dashboard already answers there, it reuses it and leaves it running.
+`scripts/test.sh` runs the recovery, rule, backend, and outbound tests under `tests/harness/`, the agent unit and end-to-end tests under `tests/agent/`, the fake DM smoke test (`tests/fake_dm/smoke.py`), and the Playwright UI smoke suite (`tests/ui/smoke.py`). The UI suite mocks every `/api/*` response in the browser and loads the real static files from a dashboard at `http://127.0.0.1:8789`. If nothing is answering there, `scripts/test.sh` starts a temporary dashboard on `127.0.0.1:8789` with a temp database and logs, waits for `/api/status`, runs the suite, and stops it. If a dashboard already answers there, it reuses it and leaves it running.
 
 Individual tests use `harness/.venv/bin/python`:
 
@@ -99,6 +107,9 @@ Individual tests use `harness/.venv/bin/python`:
 harness/.venv/bin/python tests/harness/test_recovery.py
 harness/.venv/bin/python tests/harness/test_rules.py
 harness/.venv/bin/python tests/harness/test_backend.py
+harness/.venv/bin/python tests/harness/test_outbound.py
+harness/.venv/bin/python tests/agent/test_unit.py
+harness/.venv/bin/python tests/agent/test_agent.py
 harness/.venv/bin/python tests/fake_dm/smoke.py
 harness/.venv/bin/python tests/ui/smoke.py
 ```
@@ -114,13 +125,15 @@ Deploy the dashboard and Discord harness as per-user macOS LaunchAgents:
 ```
 
 The script syncs a self-contained copy to `~/.dispatch/app` (outside TCC-protected
-`~/Documents`), copies the live database and state on the first run, and starts
-`ai.dispatch.dashboard` and `ai.dispatch.harness`. Both start at login and
-restart after crashes. Open `http://172.17.56.161:8789` from a phone on the same
-LAN, or `http://127.0.0.1:8789` on this Mac. Logs live under
+`~/Documents`), copies the live database and state on the first run, clones this
+repo to `~/.dispatch/projects/ahsan-clone` for coding jobs, and starts
+`ai.dispatch.dashboard`, `ai.dispatch.harness`, and `ai.dispatch.agent`. They
+start at login and restart after crashes. Open `http://172.17.56.161:8789` from
+a phone on the same LAN, or `http://127.0.0.1:8789` on this Mac, then paste the
+token from `~/.dispatch/agent/agent.token` in the Agent tab. Logs live under
 `~/.dispatch/app/harness/logs/`; `./deploy/uninstall.sh` stops and removes the
-agents without deleting the deployed data. This is LAN-only: the dashboard has
-no login and holds private DMs, so do not expose it to the public internet.
+services without deleting deployed data. This is LAN-only: the dashboard has no
+login and holds private DMs, so do not expose it to the public internet.
 
 ## safety notes
 
@@ -128,6 +141,8 @@ no login and holds private DMs, so do not expose it to the public internet.
 - `--send` uses your real Discord account and sends as you. Platform automation is against Discord and Instagram terms of service; use your own account at your own risk. The token is captured in memory and never logged or written to the database.
 - Do not commit `.env`, `harness/harness.db`, `harness/logs/`, `harness/profiles/`, `harness/media/`, or `eval/runs/`. They are gitignored.
 - The dashboard binds `0.0.0.0:8789` with no authentication. Anyone on the LAN can read message text and write controls. Use `DASHBOARD_HOST=127.0.0.1` to keep it local. Host headers are allowlisted, POSTs require JSON and same-origin Origin, and cached media is raster-only; LAN hostnames beyond IP literals and `localhost` need `DASHBOARD_ALLOWED_HOSTS`.
+- Agent APIs bind loopback and require the bearer token. Actions that send a Discord message, change Dispatch state, merge code, or write memory after tool output need an approval bound to the exact payload. Friend4 and friend2 are hard-denied for agent sends, global pause stays a hard stop, and interrupted outbound rows become `uncertain` instead of resending. Coding jobs run in worktrees under allowed roots.
+- Telegram is optional and requires `TELEGRAM_BOT_TOKEN` plus your numeric ID in `TELEGRAM_ALLOWED_USER_IDS`. Without them the agent is WebChat only. Coding workers run OpenCode CLI with a scrubbed environment.
 - Harness triage and reply calls send message text to the direct OpenCode Go API. The eval baseline sends real chat contexts and blog paragraphs through the local OpenCode service to hosted DeepSeek, which breaks the project's local-first rule; see `eval/README.md`.
 - The live harness database currently contains a couple of test rows (`discord:test-goal-send`, test goal records). Use temp databases for testing and don't treat the live DB as a clean baseline dataset.
 
@@ -139,6 +154,7 @@ no login and holds private DMs, so do not expose it to the public internet.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): live harness, dashboard, eval, storage, flows, failure handling.
 - [harness/README.md](harness/README.md): harness design, setup, policy, auto-reply, hyper, proactive openers, logs.
 - [dashboard/README.md](dashboard/README.md): dashboard features, pause, goals, writes, configuration, security.
+- [docs/agent/README.md](docs/agent/README.md) and [docs/agent/CONTRACTS.md](docs/agent/CONTRACTS.md): agent architecture, tools, approvals, MCP, Telegram, coding jobs, and API contracts.
 - [mcp_server/README.md](mcp_server/README.md): MCP tools, resources, client config.
 - [eval/README.md](eval/README.md): baseline conditions, split, links, current results, grading, practice, caveats.
 - [tests/fake_dm/README.md](tests/fake_dm/README.md): fake Discord/model smoke test.
@@ -146,6 +162,8 @@ no login and holds private DMs, so do not expose it to the public internet.
 - [tests/harness/test_recovery.py](tests/harness/test_recovery.py): closed Playwright page/browser recovery tests.
 - [tests/harness/test_rules.py](tests/harness/test_rules.py): refusal rules, media validation, cursor commit, model failure, and `harness:heartbeat` tests.
 - [tests/harness/test_backend.py](tests/harness/test_backend.py): `/api/needs`, status, host/JSON/media hardening, WAL, and migration tests.
+- [tests/harness/test_outbound.py](tests/harness/test_outbound.py): approved outbound queue store, API, proxy, and consumer guards.
+- [tests/agent/README.md](tests/agent/README.md): agent test layout and fakes.
 - [scripts/test.sh](scripts/test.sh): single test runner.
 - [deploy/README.md](deploy/README.md): LaunchAgents deployment, logs, and uninstall steps.
 - [dashboard/PLAN.md](dashboard/PLAN.md): superseded original dashboard plan, kept for history.

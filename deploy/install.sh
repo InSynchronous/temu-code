@@ -16,7 +16,7 @@ if [ ! -x "$ROOT/harness/.venv/bin/python" ]; then
   exit 1
 fi
 
-for name in ai.dispatch.dashboard ai.dispatch.harness; do
+for name in ai.dispatch.dashboard ai.dispatch.harness ai.dispatch.agent; do
   launchctl bootout "gui/$UID_NUM/$name" 2>/dev/null || true
 done
 sleep 1
@@ -26,7 +26,7 @@ if curl -fsS --max-time 2 http://127.0.0.1:8789/api/status >/dev/null 2>&1; then
   exit 1
 fi
 
-mkdir -p "$APP/harness/logs" "$DEST"
+mkdir -p "$APP/harness/logs" "$DEST" "$DEPLOY/projects"
 
 # Sync code and assets. Runtime state (DB, logs, media, profiles, .venv) stays.
 rsync -a --delete \
@@ -45,8 +45,17 @@ rsync -a --delete --exclude '.cache' --exclude 'runs' \
 
 rsync -a --exclude '__pycache__' --exclude '*.pyc' "$ROOT/data/" "$APP/data/"
 
+rsync -a --delete --exclude '__pycache__' --exclude '*.pyc' "$ROOT/agent/" "$APP/agent/"
+
+rsync -a --delete --exclude '__pycache__' --exclude '*.pyc' "$ROOT/mcp_server/" "$APP/mcp_server/"
+
 if [ -f "$ROOT/.env" ]; then
   cp "$ROOT/.env" "$APP/.env"
+fi
+
+if [ ! -d "$DEPLOY/projects/ahsan-clone/.git" ] && [ -d "$ROOT/.git" ]; then
+  echo "cloning project for coding jobs to $DEPLOY/projects/ahsan-clone ..."
+  git clone -q --local "$ROOT" "$DEPLOY/projects/ahsan-clone" || true
 fi
 
 if [ ! -x "$PY" ]; then
@@ -81,7 +90,7 @@ fi
 
 mkdir -p "$APP/harness/logs"
 
-for name in ai.dispatch.dashboard ai.dispatch.harness; do
+for name in ai.dispatch.dashboard ai.dispatch.harness ai.dispatch.agent; do
   src="$ROOT/deploy/$name.plist.in"
   out="$DEST/$name.plist"
   sed -e "s|__APP__|$APP|g" -e "s|__HOME__|$HOME|g" "$src" > "$out"
@@ -90,8 +99,10 @@ done
 
 launchctl bootstrap "gui/$UID_NUM" "$DEST/ai.dispatch.dashboard.plist"
 launchctl bootstrap "gui/$UID_NUM" "$DEST/ai.dispatch.harness.plist"
-launchctl enable "gui/$UID_NUM/ai.dispatch.dashboard"
-launchctl enable "gui/$UID_NUM/ai.dispatch.harness"
+launchctl bootstrap "gui/$UID_NUM" "$DEST/ai.dispatch.agent.plist"
+for name in ai.dispatch.dashboard ai.dispatch.harness ai.dispatch.agent; do
+  launchctl enable "gui/$UID_NUM/$name"
+done
 
 i=0
 while [ "$i" -lt 80 ]; do
@@ -107,10 +118,25 @@ if ! curl -fsS --max-time 1 http://127.0.0.1:8789/api/status >/dev/null 2>&1; th
   exit 1
 fi
 
+i=0
+while [ "$i" -lt 80 ]; do
+  if curl -fsS --max-time 1 http://127.0.0.1:8791/health >/dev/null 2>&1; then
+    break
+  fi
+  sleep 0.25
+  i=$((i + 1))
+done
+
+if ! curl -fsS --max-time 1 http://127.0.0.1:8791/health >/dev/null 2>&1; then
+  echo "agent did not answer on 127.0.0.1:8791; check $APP/harness/logs/agent.error.log" >&2
+  exit 1
+fi
+
 echo "deployed: $APP"
-for name in ai.dispatch.dashboard ai.dispatch.harness; do
+for name in ai.dispatch.dashboard ai.dispatch.harness ai.dispatch.agent; do
   pid=$(launchctl print "gui/$UID_NUM/$name" 2>/dev/null | awk '/^[[:space:]]*pid = /{print $3; exit}')
   echo "  $name pid=${pid:-starting}"
 done
 echo "dashboard: http://127.0.0.1:8789"
-echo "logs: $APP/harness/logs/dashboard.log and $APP/harness/logs/harness.log"
+echo "agent api: http://127.0.0.1:8791 (token: $DEPLOY/agent/agent.token)"
+echo "logs: $APP/harness/logs/dashboard.log, harness.log, agent.log"
