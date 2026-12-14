@@ -947,6 +947,8 @@ async function openConversation(threadId, start, at, push = true) {
   const known = (state.threads || []).find((item) => item.thread_id === threadId);
   state.openThread = threadId;
   state.at = at || null;
+  state.threadFromApp = push;
+  syncUrl(push);
   state.conversation = null;
   state.convKey = null;
   state.proactive = null;
@@ -992,8 +994,6 @@ async function openConversation(threadId, start, at, push = true) {
       state.proactive = null;
     }
     state.followOpen = Boolean(state.conversation.current) && !at;
-    state.threadFromApp = push;
-    syncUrl(push);
     renderConversation({ scroll: true });
     const back = $("#conv-back");
     if (back) back.focus({ preventScroll: true });
@@ -1050,6 +1050,11 @@ function closeConversation(refresh = true, push = true) {
         || document.querySelector(`#thread-list .thread[data-thread="${CSS.escape(returnFocus.threadId)}"]`);
       if (target) target.focus({ preventScroll: true });
     });
+  }
+  const restoreScroll = state.returnScroll;
+  state.returnScroll = null;
+  if (restoreScroll && state.view === "board") {
+    requestAnimationFrame(() => window.scrollTo(restoreScroll.x, restoreScroll.y));
   }
   if (state.view === "lanes") {
     state.profileKey = null;
