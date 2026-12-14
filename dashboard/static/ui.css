@@ -249,6 +249,7 @@ img { max-width: 100%; }
   border-color: var(--red);
   color: #1b0b0e;
 }
+[data-theme="light"] #pause[aria-pressed="true"] { color: #ffffff; }
 
 .quiet-link {
   padding: 0;
@@ -343,7 +344,7 @@ img { max-width: 100%; }
 .lane-count {
   font-family: var(--mono);
   font-size: 10px;
-  opacity: 0.65;
+  opacity: 0.8;
   font-variant-numeric: tabular-nums;
 }
 .lane-off {
