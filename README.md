@@ -63,7 +63,7 @@ Agent daemon (dashboard should be running; token at `~/.dispatch/agent/agent.tok
 
 ```
 harness/.venv/bin/python -m agent
-# http://127.0.0.1:8791/health
+# http://127.0.0.1:8792/health
 ```
 
 MCP server (dashboard must already be running):

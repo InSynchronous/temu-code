@@ -10,7 +10,7 @@ updating every consumer and test.
 - Runtime home: `DISPATCH_HOME` (default `~/.dispatch`), runtime state under
   `$DISPATCH_HOME/agent/agent.db`, token at `$DISPATCH_HOME/agent/agent.token`
   (mode 600), workspaces under `$DISPATCH_HOME/workspaces`.
-- Agent daemon binds `127.0.0.1:8791` (`AGENT_PORT` overrides).
+- Agent daemon binds `127.0.0.1:8792` (`AGENT_PORT` overrides).
 - Every `/api/*` request to the daemon needs
   `Authorization: Bearer <token>`. `GET /health` is unauthenticated.
 - Model endpoint: `DISPATCH_MODEL_URL` / `HARNESS_MODEL_URL` else the existing
@@ -102,7 +102,7 @@ All JSON. Errors are `{"error": "..."}` with 400/401/404/409/502.
 ## Dashboard proxy
 
 - `dashboard/server.py` forwards `/api/agent/*` for GET/POST/PUT/DELETE/PATCH to
-  `AGENT_URL` default `http://127.0.0.1:8791`, preserving query and
+  `AGENT_URL` default `http://127.0.0.1:8792`, preserving query and
   `Authorization` header (and `Content-Type: application/json`). It must not
   inject a token; agentd returns 401 when the browser has none. Host allowlist,
   Origin check, and JSON-body rules still apply to the dashboard request.

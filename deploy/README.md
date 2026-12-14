@@ -5,7 +5,7 @@ Dispatch runs as three per-user macOS LaunchAgents from a self-contained copy at
 
 - `ai.dispatch.dashboard`: the HTTP dashboard on `0.0.0.0:8789`, LAN reachable.
 - `ai.dispatch.harness`: the Discord poller and sender (`harness/run.py --send`) with the approved outbound queue enabled.
-- `ai.dispatch.agent`: the personal agent daemon on `127.0.0.1:8791` (`python -m agent`). The daemon owns chat, approvals, memory, reminders, routines, MCP servers, coding jobs, and its own SQLite database at `~/.dispatch/agent/agent.db`. Its bearer token is at `~/.dispatch/agent/agent.token`.
+- `ai.dispatch.agent`: the personal agent daemon on `127.0.0.1:8792` (`python -m agent`). The daemon owns chat, approvals, memory, reminders, routines, MCP servers, coding jobs, and its own SQLite database at `~/.dispatch/agent/agent.db`. Its bearer token is at `~/.dispatch/agent/agent.token`.
 
 The copy lives outside `~/Documents` because launchd jobs get `Operation not
 permitted` when they try to read TCC-protected folders without Full Disk Access.

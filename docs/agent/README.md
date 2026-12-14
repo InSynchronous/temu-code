@@ -11,7 +11,7 @@ same outbound queue, global pause, hard-deny lanes, and per-thread checks.
 
 ## pieces
 
-- `agent/daemon.py` runs an HTTP API on `127.0.0.1:8791` and workers for the
+- `agent/daemon.py` runs an HTTP API on `127.0.0.1:8792` and workers for the
   coordinator, jobs, scheduler, outbox, Telegram polling, and MCP refresh.
 - `agent/orchestrator.py` builds the system prompt from `agent/identity/` and
   `agent/skills/`, calls the model with tool schemas, runs policy, suspends for
@@ -48,7 +48,7 @@ same outbound queue, global pause, hard-deny lanes, and per-thread checks.
 
 ## dashboard
 
-The dashboard proxies `/api/agent/*` to `127.0.0.1:8791` and forwards your
+The dashboard proxies `/api/agent/*` to `127.0.0.1:8792` and forwards your
 `Authorization` header. Open **Agent**, paste the token once, and you get chat,
 approval cards, runs, jobs, memory, reminders, routines, and MCP server
 controls. There is no token in the static bundle. The proxy returns 502 if the
@@ -100,7 +100,7 @@ No token means WebChat only. Unknown Telegram senders are ignored and logged as
 Add a server from the Agent tab or:
 
 ```
-curl -X POST http://127.0.0.1:8791/api/agent/mcp \
+curl -X POST http://127.0.0.1:8792/api/agent/mcp \
   -H "Authorization: Bearer $(cat ~/.dispatch/agent/agent.token)" \
   -H 'Content-Type: application/json' \
   -d '{"name":"fetch","transport":"stdio","command":"uvx","args":["mcp-server-fetch"]}'
