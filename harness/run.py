@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Local DM triage harness.
 
-Reads Instagram and Discord DMs through two dedicated Playwright profiles,
-classifies new messages with the OpenCode Go model API, and sends a macOS
-notification only for important messages. It never sends a reply, never marks a
-thread read, and never opens a thread in the UI.
+Reads Discord and fake DMs through one source adapter at a time, triages every
+message that is not a duplicate, group, or closer, and sends a macOS
+notification for important ones. With --send it can answer casual messages in
+an enabled lane. It never marks a thread read and never opens a thread in the
+UI.
 
-Human pacing: one source at a time, 75-210 seconds between polls, a 20% chance
-to skip, long breaks, and quiet hours. No fixed cadence.
+Human pacing: 75-210 seconds between polls, a 20% chance to skip, long breaks,
+and quiet hours. No fixed cadence.
 """
 
 import argparse
