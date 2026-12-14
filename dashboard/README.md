@@ -62,17 +62,20 @@ The dashboard checks saved goals every five minutes. When the thread has been
 quiet for six hours and nothing was drafted or sent for that person in seven
 days, it writes a new draft and posts a macOS notification.
 
-A goal is cleared when a Discord call appears in the thread, or when you press
-`done` on the lane row. Clearing removes the goal from the lane, stops steering
+A goal is cleared by `done` or `clear`, by a refusal in the thread, or by a
+Discord call when the goal itself asks for a call and that call is new. An old
+call row cannot kill a goal, and neither can a call in a thread whose goal is
+about something else. Clearing removes the goal from the lane, stops steering
 replies, and stops drafting. The record keeps `done_reason` for audit. Setting
-a new goal reopens the lane. `clear` removes the
-goal. The dashboard process must stay running for this.
+a new goal reopens the lane. The dashboard process must stay running for this.
 
 The harness sends one queued opener on its next loop when it is not paused,
 not in quiet hours, and the conversation has not moved since the draft was
-made. The opener is stored as an AI message. If the friend replies, the normal
-auto-reply path takes over. If nobody replies, there is no second unprompted
-message. One automatic opener is allowed per person every seven days.
+made. The opener is stored as an AI message, and a hyper session starts so the
+fast back-and-forth begins without a second switch. If the friend replies, the
+normal auto-reply path takes over. If nobody replies, hyper sends the
+configured nudges and then stops. One automatic opener is allowed per person
+every seven days.
 
 The goal is per lane, so it survives new conversation episodes. Setting a new
 goal replaces the old one.
