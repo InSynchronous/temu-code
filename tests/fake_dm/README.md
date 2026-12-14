@@ -63,6 +63,7 @@ The smoke script sets these for the dashboard and harness subprocesses.
 | `HARNESS_NOTIFY_DRY` | `1` skips `osascript` but still writes the notification log. Default is off. |
 | `HARNESS_NOTIFY_LOG` | Notification JSONL path. Default is `harness/notifications.log`. |
 | `HARNESS_PLATFORMS` | Source selection. The test passes `--platforms fake` as well. |
+| `HARNESS_OUTBOUND_QUEUE` | Enables the approved outbound queue consumer for the outbound scenario. |
 | `DASHBOARD_PORT` | Dashboard port. The script supplies a free one. |
 | `DASHBOARD_HOST` | The script uses `127.0.0.1`. |
 
@@ -154,6 +155,9 @@ the dashboard tries to send during the run.
 11. Hyper starts, sends turns, and stops at the turn limit.
 12. Activating a persona changes the reply prompt and a preview line works.
     Persona scan/draft and lane analysis also run against the fake model.
+13. An approved outbound message queues through `/api/outbound`, is idempotent
+    by key, sends once through the harness, records the reply and sent id, and
+    hard-denied/paused guards mark errors without sending.
 
 ## deliberately not covered
 

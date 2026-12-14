@@ -12,8 +12,8 @@ python3 dashboard/server.py
 ```
 
 The MCP server is read/write through that API. It never contacts Discord and
-never sends directly. Queueing an opener is the only send path; the harness
-sends it on its next poll.
+never sends directly. Queueing an opener or an approved outbound DM puts the
+message on the harness outbound queue; the harness sends it on its next poll.
 
 ## Run
 
@@ -55,6 +55,7 @@ The server uses stdio. `DISPATCH_URL` defaults to `http://127.0.0.1:8789`.
 | `clear_goal` | clear a lane goal |
 | `queue_opener` | queue a draft (`confirm: true`; `force: true` overrides the quiet guard) |
 | `cancel_opener` | cancel a draft or queued opener |
+| `dispatch_send_dm` | queue an approved outbound DM by `thread_id` or `recipient` |
 | `add_lane` | add a lane/person; auto-replies start off |
 | `set_lane_enabled` | auto-replies on or off for one lane |
 | `set_harness_paused` | pause or resume the whole harness |

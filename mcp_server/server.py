@@ -378,6 +378,87 @@ def cancel_opener(draft_id: int) -> dict:
 
 
 @mcp.tool()
+def dispatch_send_dm(thread_id: str = "", recipient: str = "",
+                     text: str = "", approval_id: str = "",
+                     force: bool = False, idempotency_key: str = "") -> dict:
+    """Queue an approved outbound DM through the harness outbound queue.
+
+    Pass thread_id or recipient (thread name, display name, or lane key).
+    text must be non-empty and at most 2000 characters. approval_id is required.
+    The harness consumer hard-denies configured lanes, rejects group threads,
+    and requires force=true plus approval_id for a paused thread. Repeated
+    idempotency_key values return the existing queued item without sending twice.
+    """
+    text = str(text or "").strip()
+    approval = str(approval_id or "").strip()
+    if not text:
+        raise ToolError("text required")
+    if len(text) > 2000:
+        raise ToolError("text too long (max 2000)")
+    if not approval:
+        raise ToolError("approval_id required")
+    resolved = str(thread_id or "").strip()
+    thread_name = ""
+    if not resolved:
+        wanted = str(recipient or "").strip()
+        if not wanted:
+            raise ToolError("thread_id or recipient required")
+        items = _get("/api/threads").get("items", [])
+        lowered = wanted.lower()
+        match = next(
+            (item for item in items
+             if str(item.get("thread_id") or "").lower() == lowered),
+            None,
+        )
+        if not match:
+            match = next(
+                (item for item in items
+                 if str(item.get("name") or "").strip().lower() == lowered
+                 or str(item.get("lane") or "").strip().lower() == lowered),
+                None,
+            )
+        if not match:
+            lanes = _get("/api/lanes").get("items", [])
+            lane_match = next(
+                (
+                    lane for lane in lanes
+                    if lowered == str(lane.get("key") or "").lower()
+                    or lowered == str(lane.get("name") or "").lower()
+                    or lowered in {
+                        part.strip().lower()
+                        for part in str(lane.get("aliases") or "").split(",")
+                        if part.strip()
+                    }
+                ),
+                None,
+            )
+            if lane_match:
+                match = next(
+                    (item for item in items
+                     if str(item.get("lane") or "").lower()
+                     == str(lane_match.get("key") or "").lower()),
+                    None,
+                )
+        if not match:
+            raise ToolError(f"no thread found for recipient {wanted!r}; pass thread_id")
+        resolved = str(match.get("thread_id") or "").strip()
+        thread_name = str(match.get("name") or "").strip()
+        if not resolved:
+            raise ToolError(f"no thread found for recipient {wanted!r}; pass thread_id")
+    payload = {
+        "thread_id": resolved,
+        "message": text,
+        "approval_id": approval,
+        "force": bool(force),
+    }
+    if idempotency_key:
+        payload["idempotency_key"] = str(idempotency_key).strip()
+    if thread_name:
+        payload["thread_name"] = thread_name
+    return _post("/api/outbound", payload)
+
+
+@mcp.tool()
 def add_lane(name: str, key: str = "", aliases: str = "", card: str = "") -> dict:
     """Add a lane/person. Auto-replies start off; use set_lane_enabled after.
 

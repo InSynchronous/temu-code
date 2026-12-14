@@ -11,6 +11,8 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -1292,6 +1294,9 @@ class Handler(SimpleHTTPRequestHandler):
         if not host_allowed(self.headers.get("Host")):
             self.send_json({"error": "host not allowed"}, 403)
             return
+        if self.agent_path(parsed.path):
+            self.proxy_agent("GET", parsed)
+            return
         if parsed.path.startswith("/media/"):
             name = Path(unquote(parsed.path[len("/media/"):])).name
             path = MEDIA / name
@@ -1328,6 +1333,14 @@ class Handler(SimpleHTTPRequestHandler):
                         and not item.get("skip")
                     ]
                     self.send_json({"items": items})
+                elif parsed.path == "/api/outbound":
+                    raw_limit = (query.get("limit") or ["20"])[0]
+                    try:
+                        limit = max(1, min(int(raw_limit), 200))
+                    except ValueError:
+                        self.send_json({"error": "bad limit"}, 400)
+                        return
+                    self.send_json({"items": store.list_outbound(limit)})
                 elif parsed.path == "/api/exceptions":
                     self.send_json({"items": exceptions(activity())})
                 elif parsed.path == "/api/lanes":
@@ -1388,10 +1401,107 @@ class Handler(SimpleHTTPRequestHandler):
         raw = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
         return raw == "application/json"
 
+    @staticmethod
+    def agent_path(path):
+        return path == "/api/agent" or path.startswith("/api/agent/")
+
+    def read_json_object(self):
+        try:
+            length = max(0, min(int(self.headers.get("Content-Length") or 0), 512000))
+            raw = self.rfile.read(length) or b"{}"
+            body = json.loads(raw)
+            if not isinstance(body, dict):
+                raise ValueError("body must be a JSON object")
+            return raw, body
+        except (ValueError, OSError):
+            return None, None
+
+    def send_raw_json(self, code, body):
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def proxy_agent(self, method, parsed, body=None):
+        base = os.environ.get("AGENT_URL", "http://127.0.0.1:8791").rstrip("/")
+        target = base + parsed.path + (f"?{parsed.query}" if parsed.query else "")
+        headers = {"Accept": "application/json"}
+        if body is not None:
+            headers["Content-Type"] = self.headers.get("Content-Type") or "application/json"
+        authorization = self.headers.get("Authorization")
+        if authorization is not None:
+            headers["Authorization"] = authorization
+        agent_token = self.headers.get("X-Dispatch-Agent-Token")
+        if agent_token is not None:
+            headers["X-Dispatch-Agent-Token"] = agent_token
+        request = urllib.request.Request(target, data=body, headers=headers, method=method)
+        timeout = float(os.environ.get("AGENT_TIMEOUT", "60"))
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                payload = response.read()
+                code = response.status
+        except urllib.error.HTTPError as exc:
+            try:
+                payload = exc.read()
+            finally:
+                exc.close()
+            code = exc.code
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            self.send_json({"error": "agent daemon unreachable"}, 502)
+            return
+        self.send_raw_json(code, payload)
+
+    def handle_agent_write(self, method, parsed):
+        if not self.origin_ok():
+            self.send_json({"error": "origin mismatch"}, 403)
+            return
+        try:
+            length = max(0, int(self.headers.get("Content-Length") or 0))
+        except ValueError:
+            length = 1
+        has_body = method in ("POST", "PUT", "PATCH") or length > 0
+        if has_body:
+            if not self.json_content_type():
+                self.send_json({"error": "content type must be application/json"}, 415)
+                return
+            raw, body = self.read_json_object()
+            if body is None:
+                self.send_json({"error": "bad json"}, 400)
+                return
+            self.proxy_agent(method, parsed, raw)
+            return
+        self.proxy_agent(method, parsed, None)
+
+    def handle_agent_method(self, method):
+        parsed = urlparse(self.path)
+        if not host_allowed(self.headers.get("Host")):
+            self.send_json({"error": "host not allowed"}, 403)
+            return
+        if not self.agent_path(parsed.path):
+            self.send_json({"error": "not found"}, 404)
+            return
+        self.handle_agent_write(method, parsed)
+
+    def do_PUT(self):
+        self.handle_agent_method("PUT")
+
+    def do_PATCH(self):
+        self.handle_agent_method("PATCH")
+
+    def do_DELETE(self):
+        self.handle_agent_method("DELETE")
+
     def do_POST(self):
         parsed = urlparse(self.path)
         if not host_allowed(self.headers.get("Host")):
             self.send_json({"error": "host not allowed"}, 403)
+            return
+        if self.agent_path(parsed.path):
+            self.handle_agent_write("POST", parsed)
             return
         if parsed.path not in ("/api/pause", "/api/thread", "/api/proactive/plan",
                                "/api/proactive/send", "/api/proactive/cancel",
@@ -1402,7 +1512,7 @@ class Handler(SimpleHTTPRequestHandler):
                                "/api/personas/activate", "/api/personas/delete",
                                "/api/advice", "/api/advice/delete", "/api/hyper",
                                "/api/proactive/regenerate", "/api/threads/resume",
-                               "/api/needs/handled"):
+                               "/api/needs/handled", "/api/outbound"):
             self.send_json({"error": "not found"}, 404)
             return
         if not self.origin_ok():
@@ -1592,6 +1702,56 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             store.save_skip(message_id, row.get("thread_id") or "", "handled")
             self.send_json({"ok": True, "message_id": message_id})
+            return
+        if parsed.path == "/api/outbound":
+            thread_id = body.get("thread_id")
+            message = body.get("message")
+            approval_id = body.get("approval_id")
+            force = body.get("force", False)
+            idempotency_key = body.get("idempotency_key", "")
+            thread_name = body.get("thread_name", "")
+            if not isinstance(thread_id, str) or not thread_id.strip():
+                self.send_json({"error": "thread_id required"}, 400)
+                return
+            if not isinstance(message, str) or not message.strip():
+                self.send_json({"error": "message required"}, 400)
+                return
+            if len(message) > 2000:
+                self.send_json({"error": "message too long"}, 400)
+                return
+            if not isinstance(approval_id, str) or not approval_id.strip():
+                self.send_json({"error": "approval_id required"}, 400)
+                return
+            if not isinstance(force, bool):
+                self.send_json({"error": "force must be true or false"}, 400)
+                return
+            if not isinstance(idempotency_key, str):
+                self.send_json({"error": "idempotency_key must be text"}, 400)
+                return
+            if not isinstance(thread_name, str):
+                self.send_json({"error": "thread_name must be text"}, 400)
+                return
+            thread_id = thread_id.strip()
+            thread_name = thread_name.strip()[:120]
+            if not thread_name:
+                thread_name = store.thread_name_for(thread_id)
+            try:
+                item = store.enqueue_outbound(
+                    thread_id,
+                    message,
+                    approval_id,
+                    force=force,
+                    idempotency_key=idempotency_key,
+                    thread_name=thread_name,
+                )
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, 400)
+                return
+            try:
+                store.set_state("dashboard:poll", datetime.now(timezone.utc).isoformat())
+            except sqlite3.Error:
+                pass
+            self.send_json({"item": item})
             return
         if parsed.path == "/api/threads/resume":
             lane = str(body.get("lane") or "").strip()
