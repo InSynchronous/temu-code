@@ -59,14 +59,21 @@ def _filtered(items, query):
 class Dashboard:
     """One isolated browser context with all API traffic mocked."""
 
-    def __init__(self, browser, base_url="http://127.0.0.1:8789", fixture=None, viewport=None):
+    def __init__(
+        self,
+        browser,
+        base_url="http://127.0.0.1:8789",
+        fixture=None,
+        viewport=None,
+        reduced_motion="reduce",
+    ):
         self.browser = browser
         self.base_url = base_url.rstrip("/")
         self.fixture = copy.deepcopy(fixture) if fixture is not None else build_fixture()
         self.context = browser.new_context(
             viewport=viewport or {"width": 1280, "height": 900},
             color_scheme="dark",
-            reduced_motion="reduce",
+            reduced_motion=reduced_motion,
         )
         self.page = self.context.new_page()
         self.page.set_default_timeout(7000)
@@ -164,6 +171,16 @@ class Dashboard:
             items = _filtered(fixture["activity"], query)
             limit = int((query.get("limit") or ["400"])[0])
             self._json(route, {"items": items[: max(1, min(limit, 1000))]})
+            return
+        if path == "/api/needs":
+            items = [
+                item
+                for item in fixture["activity"]
+                if item.get("priority") == "important"
+                and not item.get("reply")
+                and not item.get("skip")
+            ]
+            self._json(route, {"items": copy.deepcopy(items)})
             return
         if path == "/api/standing":
             self._json(route, {"items": fixture["standing"]})

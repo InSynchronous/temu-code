@@ -133,6 +133,14 @@ INBOX_CONTRAST = [
     ("thread name", '#thread-list .thread[data-thread="t-friend5"] .thread-name'),
     ("thread preview", '#thread-list .thread[data-thread="t-friend5"] .thread-preview'),
     ("thread time", '#thread-list .thread[data-thread="t-friend5"] .thread-meta'),
+    ("thread goal chip", '#thread-list .thread[data-thread="t-friend5"] .thread-goal'),
+    ("thread AI state", '#thread-list .thread[data-thread="t-friend5"] .thread-state[data-state="ai"]'),
+    ("thread paused state", '#thread-list .thread[data-thread="t-kaida"] .thread-state[data-state="paused"]'),
+    ("thread active state", '#thread-list .thread[data-thread="t-friend4"] .thread-state[data-state="active"]'),
+    ("held chip", '.chip[data-kind="held"]'),
+    ("replied chip", '.chip[data-kind="replied"]'),
+    ("failed chip", '.chip[data-kind="error"]'),
+    ("failed count", "#log-failed"),
     ("theme button", "#theme"),
     ("pause button", "#pause"),
     ("search field", "#search"),
@@ -149,7 +157,40 @@ CONV_CONTRAST = [
     ("friend bubble", '.msg[data-who="them"] .msg-text'),
     ("your bubble", '.msg[data-who="me"] .msg-text'),
     ("AI bubble", '.msg[data-who="ai"] .msg-text'),
+    ("AI chip", '.msg[data-who="ai"] .chip[data-kind="ai"]'),
 ]
+
+LANES_CONTRAST = [
+    ("lane switch", "#profile-switch"),
+]
+
+VOICES_CONTRAST = [
+    ("persona badge", ".persona-badge"),
+]
+
+
+def seed_error_activity(d: Dashboard):
+    item = dict(d.fixture["activity"][1])
+    item.update(
+        {
+            "id": "m-error",
+            "text": "failed outbound reply",
+            "priority": "casual",
+            "reply": None,
+            "reply_status": "error",
+            "skip": None,
+            "reason": "send failed",
+        }
+    )
+    d.fixture["activity"].append(item)
+    d.fixture["status"]["counts"]["errors"] = 2
+
+
+def tune_contrast_fixture(d: Dashboard):
+    seed_error_activity(d)
+    for thread in d.fixture["threads"]:
+        if thread["thread_id"] == "t-friend4":
+            thread["active"] = True
 
 
 # ---------------------------------------------------------------------------
@@ -1279,10 +1320,13 @@ def test_theme_toggle_persists(d: Dashboard):
 
 @ui_test("dark theme stays readable in the inbox and thread")
 def test_dark_contrast(d: Dashboard):
+    tune_contrast_fixture(d)
     page = d.page
     d.goto("/")
     wait_count(page, "#thread-list .thread", 7)
     eq(page.evaluate("document.documentElement.dataset.theme"), "dark", "dark theme active")
+    page.locator("#decisions > summary").click()
+    wait_selector(page, "#feed .entry")
     check_contrast(page, INBOX_CONTRAST, 4.5, "dark inbox contrast")
 
     page.locator('#thread-list .thread[data-thread="t-friend5"]').click()
@@ -1291,14 +1335,26 @@ def test_dark_contrast(d: Dashboard):
     page.locator("#conv-back").click()
     d.wait_view("board")
 
+    page.locator('#viewbar [data-view="lanes"]').click()
+    d.wait_view("lanes")
+    check_contrast(page, LANES_CONTRAST, 4.5, "dark lane switch contrast")
+    page.locator('#viewbar [data-view="personas"]').click()
+    d.wait_view("personas")
+    wait_count(page, "#persona-list .persona-row", 3)
+    check_contrast(page, VOICES_CONTRAST, 4.5, "dark persona badge contrast")
+
 
 @ui_test("light theme stays readable in the inbox and thread")
 def test_light_contrast(d: Dashboard):
+    tune_contrast_fixture(d)
     page = d.page
     d.goto("/")
     wait_count(page, "#thread-list .thread", 7)
     page.locator("#theme").click()
     page.wait_for_function("() => document.documentElement.dataset.theme === 'light'")
+    page.wait_for_timeout(80)
+    page.locator("#decisions > summary").click()
+    wait_selector(page, "#feed .entry")
     check_contrast(page, INBOX_CONTRAST, 4.5, "light inbox contrast")
 
     page.locator('#thread-list .thread[data-thread="t-friend5"]').click()
@@ -1306,6 +1362,14 @@ def test_light_contrast(d: Dashboard):
     check_contrast(page, CONV_CONTRAST, 4.5, "light conversation contrast")
     page.locator("#conv-back").click()
     d.wait_view("board")
+
+    page.locator('#viewbar [data-view="lanes"]').click()
+    d.wait_view("lanes")
+    check_contrast(page, LANES_CONTRAST, 4.5, "light lane switch contrast")
+    page.locator('#viewbar [data-view="personas"]').click()
+    d.wait_view("personas")
+    wait_count(page, "#persona-list .persona-row", 3)
+    check_contrast(page, VOICES_CONTRAST, 4.5, "light persona badge contrast")
 
 
 # ---------------------------------------------------------------------------
@@ -1471,3 +1535,365 @@ def test_api_error(d: Dashboard):
     wait_selector(page, "#error")
     contains(text(page, "#error"), "status fixture failed", "visible error text")
     eq(attr(page, "#error", "role"), "alert", "error role")
+
+
+# ---------------------------------------------------------------------------
+# 11. audit regressions
+# ---------------------------------------------------------------------------
+
+
+@ui_test("needs panel ignores message log filters and search")
+def test_needs_global_under_log_filters(d: Dashboard):
+    page = d.page
+    d.goto("/")
+    wait_count(page, "#thread-list .thread", 7)
+    eq(count(page, ".need-row"), 1, "initial needs row")
+    page.locator("#decisions > summary").click()
+    wait_selector(page, "#feed .entry")
+
+    page.locator('.filter[data-kind="replied"]').click()
+    wait_count(page, "#feed .entry", 1)
+    eq(attr(page, '.filter[data-kind="replied"]', "aria-pressed"), "true", "replied filter pressed")
+    eq(page.locator("#needs").is_visible(), True, "needs visible under replied filter")
+    eq(count(page, ".need-row"), 1, "needs populated under replied filter")
+
+    page.locator('.filter[data-kind="skipped"]').click()
+    wait_selector(page, "#empty")
+    eq(page.locator("#needs").is_visible(), True, "needs visible under skipped filter")
+    eq(count(page, ".need-row"), 1, "needs populated under skipped filter")
+
+    page.locator('.filter[data-kind=""]').click()
+    wait_count(page, "#feed .entry", 2)
+    page.fill("#search", "zzzz")
+    page.wait_for_function("() => new URLSearchParams(location.search).get('q') === 'zzzz'")
+    wait_selector(page, "#empty")
+    eq(page.locator("#needs").is_visible(), True, "needs visible during search")
+    eq(count(page, ".need-row"), 1, "needs populated during search")
+
+
+@ui_test("failed filter reveals send failures and status error count")
+def test_failed_filter_and_count(d: Dashboard):
+    seed_error_activity(d)
+    page = d.page
+    d.goto("/?kind=error")
+    wait_count(page, "#feed .entry", 1)
+    wait_selector(page, "#log-failed")
+    eq(attr(page, '.filter[data-kind="error"]', "aria-pressed"), "true", "failed filter pressed from URL")
+    eq(qv(d, "kind"), "error", "kind=error stays in URL")
+    eq(attr(page, ".entry", "data-kind"), "error", "error entry shown")
+    eq(text(page, "#log-failed"), "2 failed", "status error count shown in log summary")
+    eq(
+        page.evaluate("document.querySelector('#decisions').open"),
+        True,
+        "?kind=error opens the message log",
+    )
+
+    page.locator('.filter[data-kind=""]').click()
+    wait_count(page, "#feed .entry", 3)
+    page.locator('.filter[data-kind="error"]').click()
+    wait_count(page, "#feed .entry", 1)
+    eq(attr(page, '.filter[data-kind="error"]', "aria-pressed"), "true", "failed filter pressable")
+    eq(qv(d, "kind"), "error", "failed filter updates URL")
+
+
+@ui_test("failed polls mark the status pill error and recover")
+def test_status_error_and_recovery(d: Dashboard):
+    d.overrides["/api/activity"] = (500, {"error": "activity poll failed"})
+    d.allow_http.add(500)
+    d.allow_console.append(re.compile(r"activity poll failed|Failed to load resource"))
+    page = d.page
+    d.goto("/", wait_ready=False)
+    wait_selector(page, "#error")
+    page.wait_for_function(
+        "() => document.querySelector('#state').dataset.state === 'error' "
+        "&& document.querySelector('#state-text').textContent === 'error'"
+    )
+    contains(text(page, "#error"), "activity poll failed", "error toast text")
+    contains(attr(page, "#state", "title") or "", "activity poll failed", "status title carries load error")
+    contains(attr(page, "#state", "aria-label") or "", "status error", "status aria carries error")
+
+    d.overrides.pop("/api/activity")
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function(
+        "() => document.querySelector('#state').dataset.state === 'live' "
+        "&& document.querySelector('#state-text').textContent === 'live'"
+    )
+    eq(page.locator("#error").is_hidden(), True, "error toast cleared after recovery")
+    wait_count(page, "#thread-list .thread", 7)
+
+
+@ui_test("last poll stays visible at 768 and status carries it at 390")
+def test_status_responsive_poll(browser):
+    for width in (768, 390):
+        d = Dashboard(browser, viewport={"width": width, "height": 900})
+        try:
+            page = d.page
+            d.goto("/")
+            wait_count(page, "#thread-list .thread", 7)
+            check_no_horizontal_overflow(page, f"{width}px inbox")
+            contains(attr(page, "#state", "title") or "", "last poll", f"{width}px status title has last poll")
+            contains(
+                attr(page, "#state", "aria-label") or "",
+                "last poll",
+                f"{width}px status aria has last poll",
+            )
+            if width == 768:
+                check(page.locator("#last-poll").is_visible(), "last poll should be visible at 768px")
+            else:
+                check(
+                    page.locator("#last-poll").is_visible()
+                    or "last poll" in (attr(page, "#state", "aria-label") or ""),
+                    "last poll should be compact or in status aria at 390px",
+                )
+        finally:
+            d.finish()
+            d.close()
+
+
+@ui_test("backend status heartbeat fields surface in the status tooltip")
+def test_backend_status_fields(d: Dashboard):
+    d.fixture["status"].update(
+        {
+            "last_error": "gateway timeout",
+            "last_error_at": "2026-12-14T04:51:29Z",
+            "error_streak": 3,
+            "browser_restarts": 2,
+            "source_state": "degraded",
+            "heartbeat": {"last_seen": "2026-12-14T04:51:29Z"},
+        }
+    )
+    page = d.page
+    d.goto("/")
+    wait_count(page, "#thread-list .thread", 7)
+    eq(attr(page, "#state", "data-state"), "live", "live state survives extra heartbeat fields")
+    title = attr(page, "#state", "title") or ""
+    for piece in (
+        "last error: gateway timeout",
+        "3 in a row",
+        "source: degraded",
+        "browser restarts: 2",
+        "heartbeat",
+    ):
+        contains(title, piece, f"status tooltip includes {piece!r}")
+
+
+@ui_test("cloned voice is named in the thread meta and AI messages")
+def test_cloned_voice_in_thread(d: Dashboard):
+    d.fixture["status"]["persona"] = {"key": "friend5", "name": "Friend5", "kind": "friend"}
+    for item in d.fixture["personas"]:
+        item["active"] = item["key"] == "friend5"
+    page = d.page
+    d.goto("/?thread=t-friend5")
+    d.wait_thread("t-friend5")
+    contains(text(page, "#conv-meta"), "voice: Friend5", "thread meta names the active cloned voice")
+    eq(attr(page, "#conv-meta", "title"), "Replying as Friend5", "thread meta tooltip names the voice")
+    authors = page.evaluate(
+        """() => [...new Set([...document.querySelectorAll('#conv-body .msg[data-who="ai"] .msg-author')]
+          .map((node) => node.textContent.trim()))]"""
+    )
+    eq(authors, ["Friend5"], "AI message bubbles use the active voice name")
+
+
+@ui_test("quiet links, empty goal slots, and thread actions meet target heights")
+def test_target_heights(d: Dashboard):
+    page = d.page
+    d.goto("/")
+    wait_count(page, "#thread-list .thread", 7)
+
+    def heights(selectors):
+        return page.evaluate(
+            """(selectors) => Object.fromEntries(selectors.map((selector) => {
+                 const el = document.querySelector(selector);
+                 if (!el) return [selector, null];
+                 const rect = el.getBoundingClientRect();
+                 return [selector, Math.round(rect.height * 10) / 10];
+               }))""",
+            selectors,
+        )
+
+    board_specs = [
+        "#lane-add-shortcut",
+        "#thread-clear",
+        "#show-old",
+        '.goal-row[data-empty="true"] .goal-line',
+    ]
+    for selector, height in heights(board_specs).items():
+        check(height is not None and height >= 24, f"{selector} too short on desktop", f"height={height}")
+
+    page.locator('#thread-list .thread[data-thread="t-friend5"]').click()
+    d.wait_thread("t-friend5")
+    for selector, height in heights(["#conv-goal", "#conv-takeover"]).items():
+        check(height is not None and height >= 24, f"{selector} too short on desktop", f"height={height}")
+
+    page.locator("#conv-back").click()
+    d.wait_view("board")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.wait_for_timeout(100)
+    check_no_horizontal_overflow(page, "390 target sizes inbox")
+    mobile_board_specs = [
+        "#thread-clear",
+        "#show-old",
+        '.goal-row[data-empty="true"] .goal-line',
+    ]
+    for selector, height in heights(mobile_board_specs).items():
+        check(height is not None and height >= 32, f"{selector} not touch-friendly at 390", f"height={height}")
+
+    page.locator('#thread-list .thread[data-thread="t-friend5"]').click()
+    d.wait_thread("t-friend5")
+    mobile_thread = heights(["#conv-goal", "#conv-takeover"])
+    check(
+        mobile_thread["#conv-goal"] is not None and mobile_thread["#conv-goal"] >= 32,
+        "conversation goal not touch-friendly on mobile",
+        f"height={mobile_thread['#conv-goal']}",
+    )
+    check(
+        mobile_thread["#conv-takeover"] is not None and mobile_thread["#conv-takeover"] >= 32,
+        "reply-once action not touch-friendly on mobile",
+        f"height={mobile_thread['#conv-takeover']}",
+    )
+
+
+@ui_test("skipped message reason toggles by keyboard and touch")
+def test_skip_reason_toggle(d: Dashboard):
+    d.fixture["conversations"]["t-friend5"]["messages"][0]["skip"] = "user replied"
+    page = d.page
+    d.goto("/?thread=t-friend5")
+    d.wait_thread("t-friend5")
+    toggle = page.locator("#conv-body .msg-skip-toggle")
+    note = page.locator("#conv-body .msg-note[data-note-kind='skip']")
+    eq(count(page, "#conv-body .msg-skip-toggle"), 1, "one skip toggle")
+    eq(attr(page, "#conv-body .msg-skip-toggle", "aria-expanded"), "false", "starts collapsed")
+    eq(note.is_visible(), False, "reason hidden before toggle")
+
+    toggle.focus()
+    page.keyboard.press("Enter")
+    eq(attr(page, "#conv-body .msg-skip-toggle", "aria-expanded"), "true", "keyboard expands reason")
+    eq(note.is_visible(), True, "reason visible after keyboard toggle")
+    contains(text(page, "#conv-body .msg-note[data-note-kind='skip']"), "skipped · you answered first", "reason text")
+
+    toggle.click()
+    eq(attr(page, "#conv-body .msg-skip-toggle", "aria-expanded"), "false", "click collapses reason")
+    eq(note.is_visible(), False, "reason hidden after second click")
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    toggle.click()
+    eq(attr(page, "#conv-body .msg-skip-toggle", "aria-expanded"), "true", "touch toggles at 390")
+    eq(note.is_visible(), True, "reason visible on mobile")
+
+
+@ui_test("voice selection keeps focus and form/status semantics are labelled")
+def test_focus_and_semantics(d: Dashboard):
+    page = d.page
+    d.goto("/?view=personas")
+    d.wait_view("personas")
+    wait_count(page, "#persona-list .persona-row", 3)
+    row = page.locator('#persona-list .persona-row[data-persona="friend5"]')
+    row.focus()
+    page.keyboard.press("Enter")
+    wait_text(page, "#persona-name", "Friend5")
+    page.wait_for_function(
+        """() => {
+             const el = document.activeElement;
+             return el && el.matches('#persona-list .persona-row[data-persona="friend5"]');
+           }"""
+    )
+
+    semantics = page.evaluate(
+        """() => {
+             const attrs = (selector) => {
+               const el = document.querySelector(selector);
+               if (!el) return null;
+               return {
+                 label: el.getAttribute('aria-label'),
+                 role: el.getAttribute('role'),
+                 live: el.getAttribute('aria-live'),
+               };
+             };
+             return {
+               personaTest: attrs('#persona-test-text'),
+               cloneTest: attrs('#clone-test-text'),
+               proactiveAdvice: attrs('#proactive-advice'),
+               statuses: [
+                 '#onboard-status',
+                 '#profile-message',
+                 '#clone-status',
+                 '#clone-save-status',
+                 '#persona-message',
+                 '#proactive-note',
+               ].map((selector) => ({selector, ...attrs(selector)})),
+             };
+           }"""
+    )
+    for key in ("personaTest", "cloneTest", "proactiveAdvice"):
+        check(
+            semantics[key] and semantics[key]["label"],
+            f"{key} input needs an accessible label",
+            f"got={semantics[key]!r}",
+        )
+    for item in semantics["statuses"]:
+        check(
+            item and (item["role"] == "status" or item["live"] == "polite"),
+            f"{item['selector']} should be a live status region",
+            f"got={item!r}",
+        )
+
+    page.locator('#viewbar [data-view="board"]').click()
+    d.wait_view("board")
+    open_goal_editor(page, "friend5")
+    eq(
+        page.locator('form.goal-editor input[name="advice"]').get_attribute("aria-label"),
+        "Advice for Friend5",
+        "goal advice input labelled",
+    )
+
+
+@ui_test("reduced motion uses instant JS scrolling")
+def test_reduced_motion_scroll(browser):
+    reduced = Dashboard(browser, reduced_motion="reduce")
+    try:
+        reduced.goto("/")
+        wait_count(reduced.page, "#thread-list .thread", 7)
+        eq(reduced.page.evaluate("preferredScrollBehavior()"), "auto", "reduced motion uses auto scroll")
+    finally:
+        reduced.finish()
+        reduced.close()
+
+    normal = Dashboard(browser, reduced_motion="no-preference")
+    try:
+        normal.goto("/")
+        wait_count(normal.page, "#thread-list .thread", 7)
+        eq(normal.page.evaluate("preferredScrollBehavior()"), "smooth", "normal motion keeps smooth scroll")
+    finally:
+        normal.finish()
+        normal.close()
+
+
+@ui_test("Enter in clone Name field does not submit an empty save")
+def test_clone_enter_does_not_save(d: Dashboard):
+    page = d.page
+    d.goto("/?view=personas")
+    d.wait_view("personas")
+    wait_count(page, "#persona-list .persona-row", 3)
+    page.locator("#persona-new").click()
+    wait_selector(page, "#clone-form")
+    name = page.locator('#clone-form input[name="name"]')
+    name.fill("Tester")
+    name.press("Enter")
+    page.wait_for_timeout(120)
+    eq(page.locator("#clone-save-status").text_content().strip(), "", "no hidden empty-card error")
+    eq(page.locator('.clone-step[data-step="1"]').is_visible(), True, "stays on source step")
+    eq(d.posts, [], "Enter does not trigger a mutation")
+
+
+@ui_test("/ focuses message log search unless typing")
+def test_slash_focus_search(d: Dashboard):
+    page = d.page
+    d.goto("/")
+    wait_count(page, "#thread-list .thread", 7)
+    page.evaluate("document.activeElement && document.activeElement.blur()")
+    page.keyboard.press("/")
+    eq(page.evaluate("document.activeElement && document.activeElement.id"), "search", "slash focuses search")
+    eq(page.evaluate("document.querySelector('#decisions').open"), True, "slash opens the message log")
+    page.keyboard.press("/")
+    eq(page.locator("#search").input_value(), "/", "slash types inside search")
+    eq(page.evaluate("document.activeElement && document.activeElement.id"), "search", "search keeps focus")

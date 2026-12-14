@@ -103,6 +103,7 @@
           <summary>
             <span>Message log</span>
             <span class="count" id="log-count"></span>
+            <span class="count" id="log-failed" hidden></span>
           </summary>
           <div class="log-body">
             <div class="feed-head">
@@ -110,6 +111,7 @@
                 <button class="filter" data-kind="" aria-pressed="true">All</button>
                 <button class="filter" data-kind="held" aria-pressed="false">Important</button>
                 <button class="filter" data-kind="replied" aria-pressed="false">Replied</button>
+                <button class="filter" data-kind="error" aria-pressed="false">Failed</button>
                 <button class="filter" data-kind="skipped" aria-pressed="false">Skipped</button>
               </div>
               <label class="search">
@@ -163,7 +165,7 @@
           <div class="onboard-actions">
             <button class="button" type="submit">add lane</button>
             <button id="onboard-cancel" class="quiet-link" type="button">cancel</button>
-            <span id="onboard-status"></span>
+            <span id="onboard-status" role="status"></span>
           </div>
         </form>
 
@@ -224,7 +226,7 @@
             <div class="profile-actions">
               <button class="button" type="submit">save lane</button>
               <button id="profile-scan" class="button" type="button">scan thread</button>
-              <span id="profile-message" class="proactive-note"></span>
+              <span id="profile-message" class="proactive-note" role="status"></span>
             </div>
           </form>
 
@@ -283,7 +285,7 @@
             </label>
             <div class="onboard-actions">
               <button id="clone-scan" class="button" type="button">scan + draft</button>
-              <span id="clone-status" class="proactive-note"></span>
+              <span id="clone-status" class="proactive-note" role="status"></span>
             </div>
             <div id="clone-scanline" class="profile-scanline" hidden></div>
             <div id="clone-stats" class="clone-stats" hidden></div>
@@ -329,14 +331,14 @@
             <div class="onboard-actions">
               <button id="clone-back" class="quiet-link" type="button">back to source</button>
               <button id="clone-to-test" class="button" type="button">test it</button>
-              <span id="clone-voice-message" class="proactive-note"></span>
+              <span id="clone-voice-message" class="proactive-note" role="status"></span>
             </div>
           </div>
 
           <div class="clone-step" data-step="3" hidden>
             <div class="clone-test">
               <label>Their message
-                <input id="clone-test-text" placeholder="did you finish the problem set" autocomplete="off">
+                <input id="clone-test-text" aria-label="Their message" placeholder="did you finish the problem set" autocomplete="off">
               </label>
               <button id="clone-preview" class="button" type="button">test reply</button>
             </div>
@@ -344,7 +346,7 @@
             <div class="onboard-actions clone-save">
               <label class="clone-check"><input type="checkbox" id="clone-activate" checked> use this voice for replies</label>
               <button class="button" type="submit">save voice</button>
-              <span id="clone-save-status" class="proactive-note"></span>
+              <span id="clone-save-status" class="proactive-note" role="status"></span>
             </div>
           </div>
         </form>
@@ -409,13 +411,13 @@
               </div>
               <div class="profile-actions">
                 <button class="button" type="submit">save voice</button>
-                <span id="persona-message" class="proactive-note"></span>
+                <span id="persona-message" class="proactive-note" role="status"></span>
               </div>
             </form>
             <div class="persona-test" id="persona-test-block" hidden>
               <p class="label">Test the saved voice</p>
               <div class="clone-test">
-                <input id="persona-test-text" placeholder="did you finish the problem set" autocomplete="off">
+                <input id="persona-test-text" aria-label="Their message" placeholder="did you finish the problem set" autocomplete="off">
                 <button id="persona-test" class="button" type="button">test reply</button>
               </div>
               <div id="persona-test-lines" class="clone-preview" hidden></div>
@@ -465,12 +467,12 @@
           <div class="proactive-actions" id="proactive-actions"></div>
           <p class="proactive-hyper-hint" id="proactive-hyper-hint" hidden></p>
           <div class="proactive-regen" id="proactive-regen" hidden>
-            <input id="proactive-advice" placeholder="one-off advice" autocomplete="off">
+            <input id="proactive-advice" aria-label="One-off advice" placeholder="one-off advice" autocomplete="off">
             <label class="remember"><input type="checkbox" id="proactive-remember"> remember</label>
             <button id="proactive-regen-button" class="quiet-link" type="button">regenerate</button>
           </div>
         </div>
-        <p class="proactive-note" id="proactive-note" hidden></p>
+        <p class="proactive-note" id="proactive-note" role="status" hidden></p>
 
         <div id="conv-body" class="conv-body" tabindex="0" aria-label="Messages"></div>
       </section>

@@ -68,6 +68,7 @@ deterministic enough to use as a pre-merge check.
 | `/api/lanes` | six lanes plus Group DMs and Other |
 | `/api/threads` | nine threads: one paused, one AI, one group, two old |
 | `/api/activity` | one held needs item and one replied message-log row |
+| `/api/needs` | unfiltered important items with no reply and no skip |
 | `/api/standing` | two goals (Friend5, friend2) |
 | `/api/advice` | one Friend5 advice item |
 | `/api/thread/*` | Friend5 has 41 messages; a target thread carries the fixed `at` deep link |
@@ -123,13 +124,20 @@ requests are recorded but do not fail a case; any other failed request does.
     page instead of trapping.
 12. **Empty states** — no goals, no threads, no needs, empty activity, and a
     visible error when the status API fails.
+13. **Audit regressions** — Needs stays populated while the log is filtered or
+    searched; Failed filter and status error count; failed polls turn the state
+    pill red and recover; last poll visibility at 768/390; optional backend
+    heartbeat fields in the status tooltip; cloned voice names in thread view;
+    target heights; skip-reason toggles; focus restore and accessible labels,
+    live status regions, reduced-motion scroll, clone step-1 Enter guard, and
+    the `/` search shortcut.
 
 ## Layout
 
 ```
 tests/ui/
   smoke.py     runner, CLI, pass/fail counts
-  tests.py     the 36 cases
+  tests.py     the 48 cases
   mock.py      route interception and runtime-error collection
   fixture.py   deterministic API payloads
   checks.py    assertion helpers, overflow, focus, contrast sampling
@@ -150,7 +158,7 @@ clock beyond broad labels: fixture timestamps are relative to the run.
 
 ## Known failures
 
-None. All 36 cases pass. The runner still supports `xfail` and `XPASS` for
+None. All 48 cases pass. The runner still supports `xfail` and `XPASS` for
 future findings: mark a case `xfail=True`, and if it starts passing the run
 reports `XPASS` and exits 1 so the marker is removed. See `FINDINGS.md` for the
-four bugs found and verified fixed during this work.
+bugs found and verified fixed during this work.
