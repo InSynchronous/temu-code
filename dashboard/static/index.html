@@ -62,18 +62,6 @@
         <p class="error" id="error" hidden role="alert"></p>
         <button class="voice-banner" id="voice-banner" type="button" hidden></button>
 
-        <section class="automation" id="automation" aria-label="Harness status">
-          <div class="auto-main">
-            <span class="label">Harness</span>
-            <strong id="auto-state">paused</strong>
-            <span id="auto-detail">checking…</span>
-          </div>
-          <div class="auto-stats" id="auto-stats"></div>
-          <div class="auto-actions">
-            <button id="auto-clear" class="quiet-link" type="button" hidden>clear pauses</button>
-          </div>
-        </section>
-
         <section class="panel needs" id="needs" hidden>
           <div class="panel-head">
             <h2>Needs you</h2>
@@ -86,7 +74,10 @@
         <section class="panel" id="threads">
           <div class="panel-head">
             <h2>Threads</h2>
-            <span class="count" id="threads-count"></span>
+            <div class="panel-tools">
+              <span class="count" id="threads-count"></span>
+              <button id="thread-clear" class="quiet-link" type="button" hidden>clear pauses</button>
+            </div>
           </div>
           <div id="thread-list" class="thread-list"></div>
           <button id="show-old" class="quiet-link thread-old" type="button" hidden></button>

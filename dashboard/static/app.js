@@ -223,7 +223,6 @@ function renderStatus() {
   pause.disabled = !status.running;
   pause.textContent = status.paused ? "resume" : "pause";
   pause.setAttribute("aria-pressed", String(Boolean(status.paused)));
-  renderAutomation();
 }
 
 function renderLanes() {
@@ -410,6 +409,12 @@ function renderThreads() {
   const old = all.filter((thread) => thread.stale);
   const rows = state.showStale ? all : all.filter((thread) => !thread.stale);
   $("#threads-count").textContent = rows.length ? String(rows.length) : "";
+  const pausedThreads = state.threads.filter(
+    (thread) => thread.paused && thread.bucket !== "group"
+  ).length;
+  const clear = $("#thread-clear");
+  clear.hidden = !pausedThreads;
+  clear.textContent = `clear ${pausedThreads} pause${pausedThreads === 1 ? "" : "s"}`;
   const toggle = $("#show-old");
   toggle.hidden = !old.length;
   toggle.textContent = state.showStale
@@ -854,47 +859,12 @@ async function loadEarlier() {
   }
 }
 
-function renderAutomation() {
-  const status = state.status;
-  if (!status) return;
-  const pausedThreads = (state.threads || []).filter(
-    (thread) => thread.paused && thread.bucket !== "group"
-  ).length;
-  const lanes = (status.reply_lanes || []).length;
-  const goals = (state.standingItems || []).filter((goal) => goal.status === "active").length;
-  const hyper = status.hyper;
-  const panel = $("#automation");
-  const compact = window.matchMedia("(max-width: 720px)").matches;
-  panel.hidden = compact && !pausedThreads && !hyper;
-  const stateEl = $("#auto-state");
-  stateEl.textContent = status.paused ? "paused" : "live";
-  stateEl.dataset.state = status.paused ? "paused" : "live";
-  let detail = "polling live";
-  if (compact) {
-    detail = `${lanes} lane${lanes === 1 ? "" : "s"} armed · ${goals} goal${goals === 1 ? "" : "s"}`;
-  } else if (status.paused) {
-    detail = "polling stopped";
-  }
-  if (pausedThreads) {
-    detail = `${pausedThreads} thread${pausedThreads === 1 ? "" : "s"} paused`;
-  }
-  $("#auto-detail").textContent = detail;
-  $("#auto-stats").innerHTML = [
-    `${lanes} lane${lanes === 1 ? "" : "s"} armed`,
-    `${goals} goal${goals === 1 ? "" : "s"}`,
-    hyper ? `hyper · ${hyper.turns || 0}/${hyper.max_turns || 24}` : "no hyper",
-  ].map((text) => `<span>${esc(text)}</span>`).join("");
-  $("#auto-clear").hidden = !pausedThreads;
-  $("#auto-clear").textContent = `clear ${pausedThreads} pause${pausedThreads === 1 ? "" : "s"}`;
-}
-
 function renderAll() {
   renderStatus();
   renderLanes();
   renderGoals();
   renderNeeds();
   renderThreads();
-  renderAutomation();
   renderFeed();
 }
 
@@ -959,7 +929,6 @@ async function load() {
     renderGoals();
     renderNeeds();
     renderThreads();
-    renderAutomation();
     if (!state.openThread) renderView();
     if (state.view === "lanes" && state.settingsLane && state.profileKey !== state.settingsLane) {
       state.profileKey = state.settingsLane;
@@ -1254,9 +1223,9 @@ function renderSampleLines(target, lines, limit = 18) {
 
 function sourceText(item) {
   if (!item || item.kind === "self") return "the original clone";
-  if (item.source === "export") return "from a Discord export";
-  if (item.source === "thread") return "from a live thread";
-  if (item.source === "text") return "from pasted messages";
+  if (item.source === "export") return "Discord export";
+  if (item.source === "thread") return "live thread";
+  if (item.source === "text") return "pasted messages";
   return "built by hand";
 }
 
@@ -1705,8 +1674,8 @@ async function saveClone(event) {
   }
 }
 
-$("#auto-clear").addEventListener("click", async () => {
-  const button = $("#auto-clear");
+$("#thread-clear").addEventListener("click", async () => {
+  const button = $("#thread-clear");
   if (!window.confirm("Clear all thread pauses? The AI can answer in those threads again.")) {
     return;
   }

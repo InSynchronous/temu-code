@@ -120,10 +120,12 @@ One SQLite database: `harness/harness.db`.
   `hyper_max_followups`, `hyper_followup_seconds`, `hyper_last_ai_at`,
   `hyper_started_at`).
 
-The poll turns Discord call messages (type 3) into `[call]` rows and clears the
-active standing goal with reason `call`. Images are downloaded once into
-`harness/media` and served from `/media/<id>.<ext>`, so the dashboard does not
-depend on the Discord CDN.
+The poll turns Discord call messages (type 3) into `[call]` rows. A call
+completes the standing goal with reason `call` only when the goal text mentions
+a call and the call is newer than both the poll cursor and the goal's
+`created_at`. An old call row, or a goal about something else, leaves the goal
+alone. Images are downloaded once into `harness/media` and served from
+`/media/<id>.<ext>`, so the dashboard does not depend on the Discord CDN.
 
 A pause compares the message timestamp with the pause `updated_at`. A newer
 message clears a manual pause and continues; a `human` pause stays stopped.
