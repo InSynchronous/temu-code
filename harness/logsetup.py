@@ -18,12 +18,12 @@ def logdir():
 
 
 def setup(level="INFO"):
-    LOGDIR = logdir()
-    LOGDIR.mkdir(parents=True, exist_ok=True)
+    path = logdir()
+    path.mkdir(parents=True, exist_ok=True)
     LOG.setLevel(getattr(logging, str(level).upper(), logging.INFO))
     LOG.handlers.clear()
     formatter = logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s", "%H:%M:%S")
-    file_handler = logging.FileHandler(LOGDIR / "harness.log")
+    file_handler = logging.FileHandler(path / "harness.log")
     file_handler.setFormatter(formatter)
     LOG.addHandler(file_handler)
     if sys.stdout.isatty():
@@ -35,12 +35,12 @@ def setup(level="INFO"):
 
 
 def event(name, **fields):
-    LOGDIR = logdir()
-    LOGDIR.mkdir(parents=True, exist_ok=True)
+    path = logdir()
+    path.mkdir(parents=True, exist_ok=True)
     record = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "event": name}
     for key, value in fields.items():
         if isinstance(value, str) and len(value) > 400:
             value = value[:400]
         record[key] = value
-    with (LOGDIR / "events.jsonl").open("a") as handle:
+    with (path / "events.jsonl").open("a") as handle:
         handle.write(json.dumps(record, ensure_ascii=False) + "\n")
