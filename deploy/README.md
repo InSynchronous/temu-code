@@ -57,6 +57,16 @@ The dashboard API publishes state at `/api/status` and the held queue at
 `/api/needs`. To redeploy after code changes, run `./deploy/install.sh` again;
 the script keeps the deployed database, logs, media, profiles, and virtualenv.
 
+## Backup
+
+```
+./scripts/backup.sh
+```
+
+Uses SQLite's online backup API to write `harness.db` and `agent.db` to
+`~/.dispatch/backups/<timestamp>/` and removes backup directories older than 14
+days.
+
 ## Uninstall
 
 ```

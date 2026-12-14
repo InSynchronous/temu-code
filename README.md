@@ -59,6 +59,12 @@ python3 dashboard/server.py
 # http://localhost:8789, or launch with DASHBOARD_HOST=127.0.0.1 for local-only access
 ```
 
+Online backup of both deployed SQLite databases:
+
+```
+./scripts/backup.sh
+```
+
 Agent daemon (dashboard should be running; token at `~/.dispatch/agent/agent.token`):
 
 ```
@@ -165,6 +171,7 @@ login and holds private DMs, so do not expose it to the public internet.
 - [tests/harness/test_outbound.py](tests/harness/test_outbound.py): approved outbound queue store, API, proxy, and consumer guards.
 - [tests/agent/README.md](tests/agent/README.md): agent test layout and fakes.
 - [scripts/test.sh](scripts/test.sh): single test runner.
+- [scripts/backup.sh](scripts/backup.sh): SQLite backup for deployed harness and agent databases.
 - [deploy/README.md](deploy/README.md): LaunchAgents deployment, logs, and uninstall steps.
 - [dashboard/PLAN.md](dashboard/PLAN.md): superseded original dashboard plan, kept for history.
 - [eval/personality-analysis.md](eval/personality-analysis.md), [eval/research-similar-products.md](eval/research-similar-products.md), [eval/instagram-analysis.md](eval/instagram-analysis.md): lane, research, and reel analysis.

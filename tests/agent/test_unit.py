@@ -42,7 +42,7 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(policy.evaluate("dispatch_send_dm", {"thread_id": "t", "text": "hi", "thread_name": "Friend5"}, {})["action"], "approve")
         self.assertEqual(policy.evaluate("coding_merge", {"job_id": 1}, {})["action"], "approve")
         self.assertEqual(policy.evaluate("coding_start", {}, {})["action"], "allow")
-        self.assertEqual(policy.evaluate("mcp__none__tool", {}, {})["action"], "approve")
+        self.assertEqual(policy.evaluate("mcp__none__tool", {}, {})["action"], "deny")
         self.assertIn("send Friend5", policy.summarize("dispatch_send_dm", {"thread_name": "Friend5", "text": "yo"}))
 
     def test_schedule_parser(self):

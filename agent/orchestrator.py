@@ -113,6 +113,12 @@ def _process_calls(run_row, transcript, calls, start_index=0, preset_args=None, 
     for index in range(start_index, len(calls)):
         call = calls[index]
         name = call.get("name") or ""
+        if name not in tools.BUILTIN_NAMES and not name.startswith("mcp__"):
+            payload = {"error": f"unknown tool: {name}"}
+            transcript.append(_tool_message(call, payload))
+            db.update_run(run_id, transcript=transcript, pending="")
+            db.add_event(run_id, kind="tool_blocked", text=f"{name}: unknown tool", data={"tool": name})
+            continue
         if preset_args is not None and index == start_index:
             args = preset_args
         else:

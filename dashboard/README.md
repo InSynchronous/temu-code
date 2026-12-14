@@ -40,7 +40,17 @@ harness start command, then exits. Start the harness (or run a dry pass) first.
   dividers, image attachments, a goal button that opens the Goals editor, and
   thread AI/hyper/pause controls. Only the message pane scrolls.
 - URL state: `?lane`, `?view`, `?persona`, `?thread`, `?at`, `?kind`, and `?q`
-  survive reload and browser back/forward.
+  survive reload and browser back/forward. `?view=agent` opens the Agent tab.
+- Agent tab: Dispatch chat with owner and agent bubbles, composer, pending
+  indicator, and 4-second incremental polling. Above the two-column body is the
+  approval panel: exact tool action, risk chip, code, expiry, collapsible args,
+  and Approve/Deny buttons. The right rail holds Work (runs, jobs, event
+  timeline), Memory, Reminders, Routines, and MCP servers with a searchable
+  tool catalog and add/refresh/delete controls. A header block shows identity,
+  live/paused state, model, channels, and pause/resume plus Stop work. The tab
+  is token gated: paste the value from `~/.dispatch/agent/agent.token` once;
+  the browser stores it in localStorage under `dispatch-agent-token`, sends it
+  as `Authorization: Bearer`, and clears it on 401 or forget-token.
 - A dark/light toggle in the top bar. Dark is the default; the choice persists
   in localStorage.
 
@@ -148,6 +158,7 @@ episode stays pinned.
 | `DASHBOARD_HOST` | `0.0.0.0` | Bind address. Use `127.0.0.1` for local only. |
 | `DASHBOARD_PORT` | `8789` | Port. |
 | `DASHBOARD_ALLOWED_HOSTS` | empty | Extra comma-separated hostnames allowed in the Host header. IP literals and `localhost` are allowed already. |
+| `AGENT_URL` | `http://127.0.0.1:8792` | Agent daemon base URL for the `/api/agent/*` proxy. |
 
 ## Security
 
