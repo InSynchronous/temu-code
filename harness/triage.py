@@ -22,6 +22,21 @@ MODEL = "deepseek-v4.1-flash"
 UA = "ahsan-harness/1.0"
 log = logging.getLogger("harness.triage")
 
+
+def api_url():
+    """HARNESS_MODEL_URL may be a full endpoint or a base URL for tests."""
+    raw = (os.environ.get("HARNESS_MODEL_URL") or API).strip()
+    trimmed = raw.rstrip("/")
+    if trimmed.endswith("/chat/completions"):
+        return trimmed
+    if trimmed.endswith("/v1"):
+        return trimmed + "/chat/completions"
+    return trimmed + "/v1/chat/completions"
+
+
+def uses_local_model():
+    return bool(os.environ.get("HARNESS_MODEL_URL"))
+
 SYSTEM = """You triage direct messages for Ahsan. Decide whether a new message
 needs him now or is just mid-conversation. Output one JSON object and nothing
 else.
@@ -63,6 +78,8 @@ CASUAL = {
 
 
 def api_key():
+    if uses_local_model():
+        return os.environ.get("HARNESS_MODEL_KEY") or "local"
     key = os.environ.get("OPENCODE_API_KEY")
     if key:
         return key
@@ -79,7 +96,7 @@ def api_key():
 
 def post(body):
     req = urllib.request.Request(
-        API,
+        api_url(),
         data=json.dumps(body).encode(),
         headers={
             "Authorization": "Bearer " + api_key(),

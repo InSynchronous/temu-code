@@ -10,7 +10,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-DB = Path(__file__).resolve().parent / "harness.db"
+DB = Path(os.environ.get("HARNESS_DB") or (Path(__file__).resolve().parent / "harness.db"))
 
 
 def conn():

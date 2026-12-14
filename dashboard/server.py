@@ -32,11 +32,11 @@ def load_env():
 
 load_env()
 
-DB = ROOT / "harness" / "harness.db"
-LOGS = ROOT / "harness" / "logs"
+DB = Path(os.environ.get("HARNESS_DB") or (ROOT / "harness" / "harness.db"))
+LOGS = Path(os.environ.get("HARNESS_LOG_DIR") or (ROOT / "harness" / "logs"))
 STATIC = HERE / "static"
 MEDIA = ROOT / "harness" / "media"
-PIDFILE = LOGS / "harness.pid"
+PIDFILE = Path(os.environ.get("HARNESS_PID") or (LOGS / "harness.pid"))
 EVENTS = LOGS / "events.jsonl"
 HARNESS_LOG = LOGS / "harness.log"
 
@@ -1208,7 +1208,11 @@ class Handler(SimpleHTTPRequestHandler):
                     start = (query.get("start") or [None])[0]
                     at = (query.get("at") or [None])[0]
                     touch_dashboard(tid)
-                    self.send_json(conversation(tid, start, at))
+                    data = conversation(tid, start, at)
+                    if not data.get("messages"):
+                        self.send_json({"error": "thread not found"}, 404)
+                        return
+                    self.send_json(data)
                 elif parsed.path == "/api/proactive":
                     episode_id = (query.get("episode_id") or [""])[0]
                     self.send_json({"item": proactive_public(store.proactive_for(episode_id))})
@@ -1437,9 +1441,12 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json({"ok": True, "message_id": message_id})
             return
         if parsed.path == "/api/threads/resume":
+            lane = str(body.get("lane") or "").strip()
             cleared = 0
             for item in thread_summaries(200):
                 if item.get("bucket") == "group" or not item.get("paused"):
+                    continue
+                if lane and item.get("bucket") != lane:
                     continue
                 store.set_thread_paused(item["thread_id"], False)
                 cleared += 1

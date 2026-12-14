@@ -2,12 +2,23 @@
 """macOS notification for important messages."""
 
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
 
 LOG = Path(__file__).resolve().parent / "notifications.log"
+
+
+def log_path():
+    return Path(os.environ.get("HARNESS_NOTIFY_LOG") or LOG)
+
+
+def dry_run():
+    return os.environ.get("HARNESS_NOTIFY_DRY", "").strip().lower() not in (
+        "", "0", "false", "no",
+    )
 
 
 def escape(text):
@@ -18,19 +29,29 @@ def send(title, subtitle, body):
     title = escape(title)[:80]
     subtitle = escape(subtitle)[:120]
     body = escape(body)[:160]
-    script = (
-        f'display notification "{body}" with title "{title}" '
-        f'subtitle "{subtitle}" sound name "Glass"'
-    )
-    try:
-        subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=10)
+    dry = dry_run()
+    if dry:
         ok = True
-    except Exception:
-        ok = False
-    LOG.open("a").write(json.dumps({
+    else:
+        script = (
+            f'display notification "{body}" with title "{title}" '
+            f'subtitle "{subtitle}" sound name "Glass"'
+        )
+        try:
+            subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=10)
+            ok = True
+        except Exception:
+            ok = False
+    path = log_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {
         "time": datetime.now().isoformat(timespec="seconds"),
         "title": title, "subtitle": subtitle, "body": body, "sent": ok,
-    }, ensure_ascii=False) + "\n")
+    }
+    if dry:
+        record["dry"] = True
+    with path.open("a") as handle:
+        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
     return ok
 
 

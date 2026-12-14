@@ -3,6 +3,7 @@
 
 import json
 import logging
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -11,7 +12,13 @@ LOGDIR = Path(__file__).resolve().parent / "logs"
 LOG = logging.getLogger("harness")
 
 
+def logdir():
+    """Resolve at call time so HARNESS_LOG_DIR can come from .env or a test."""
+    return Path(os.environ.get("HARNESS_LOG_DIR") or LOGDIR)
+
+
 def setup(level="INFO"):
+    LOGDIR = logdir()
     LOGDIR.mkdir(parents=True, exist_ok=True)
     LOG.setLevel(getattr(logging, str(level).upper(), logging.INFO))
     LOG.handlers.clear()
@@ -28,6 +35,7 @@ def setup(level="INFO"):
 
 
 def event(name, **fields):
+    LOGDIR = logdir()
     LOGDIR.mkdir(parents=True, exist_ok=True)
     record = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "event": name}
     for key, value in fields.items():
