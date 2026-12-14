@@ -1,44 +1,38 @@
 ---
 name: Dispatch
-description: Local control surface for the Discord DM harness
+description: Local DM console for the Discord harness
 colors:
-  paper: "#edf0ea"
-  paper-raised: "#f8f9f5"
-  ink: "#141815"
-  muted: "#5f665d"
-  rust: "#bd3d29"
-  rust-dark: "#a63221"
-  rust-wash: "#f7e7e2"
-  line: "#d2d7ce"
-  line-strong: "#b6bdb2"
-  wash: "#e4e8e0"
-  wash-strong: "#d8ded4"
-  green: "#22734c"
-  green-wash: "#e4f0e9"
-  console: "#141815"
-  console-ink: "#f1f4ee"
-  console-muted: "#a3aaa0"
-  console-line: "#333b34"
-  console-live: "#6fd39d"
-  console-warn: "#ff8a66"
+  bg: "#0f1013"
+  surface: "#17191f"
+  surface-2: "#1d2027"
+  surface-3: "#262a33"
+  ink: "#edeef2"
+  muted: "#9aa0ac"
+  faint: "#858b98"
+  line: "#292d36"
+  line-strong: "#3a3f4b"
+  accent: "#7d95ff"
+  accent-ink: "#0b0d14"
+  green: "#5fd6a4"
+  amber: "#ffb454"
+  red: "#ff7a88"
+  light-bg: "#f3f3ef"
+  light-surface: "#ffffff"
+  light-ink: "#15161a"
+  light-muted: "#5f6470"
+  light-accent: "#2f4fd8"
 typography:
   display:
     fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
-    fontSize: "20px"
+    fontSize: "24px"
     fontWeight: 700
-    lineHeight: 1
+    lineHeight: 1.1
     letterSpacing: "-0.035em"
   title:
     fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
-    fontSize: "18px"
+    fontSize: "16px"
     fontWeight: 650
     lineHeight: 1.3
-  page-title:
-    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
-    fontSize: "24px"
-    fontWeight: 650
-    lineHeight: 1.2
-    letterSpacing: "-0.03em"
   body:
     fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
     fontSize: "14px"
@@ -46,28 +40,19 @@ typography:
     lineHeight: 1.45
   message:
     fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
-    fontSize: "13px"
+    fontSize: "13.5px"
     fontWeight: 400
     lineHeight: 1.45
-  nav:
-    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
-    fontSize: "12px"
-    fontWeight: 500
-    lineHeight: 1.25
-  label:
-    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
-    fontSize: "10px"
-    fontWeight: 600
-    lineHeight: 1.4
   data:
     fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
     fontSize: "10px"
     fontWeight: 400
     lineHeight: 1.4
 rounded:
-  tag: "2px"
-  lane: "3px"
-  control: "4px"
+  chip: "999px"
+  control: "8px"
+  card: "10px"
+  panel: "14px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -77,175 +62,152 @@ spacing:
   xxl: "40px"
 components:
   button:
-    backgroundColor: "transparent"
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
-    padding: "0 12px"
+    padding: "0 11px"
     height: "30px"
   button-hover:
-    backgroundColor: "{colors.wash}"
-  button-pressed:
-    backgroundColor: "{colors.rust}"
-    textColor: "{colors.paper}"
-    rounded: "{rounded.control}"
-  chip:
-    backgroundColor: "transparent"
+    backgroundColor: "{colors.surface-2}"
+  lane-chip:
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.muted}"
-    rounded: "{rounded.tag}"
-    padding: "1px 4px"
+    rounded: "{rounded.chip}"
+    padding: "0 10px"
+    height: "28px"
+  lane-chip-active:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.bg}"
+  card:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.card}"
+    padding: "11px 12px"
 ---
 
 # Design System: Dispatch
 
 ## Overview
 
-Dispatch is the board you leave open while the harness runs. It answers four things without a click: whether the poll is live, which lanes are armed, which threads stopped because a human touched them, and what the AI is about to send. Everything below that is history.
+Dispatch is a DM client with a mission board. The person using it checks who needs a human, opens one thread, sees what the AI is doing, and closes it. The interface should feel like a tool left open in a second monitor, not a page that explains itself.
 
-The direction is a control room, not a logbook. A near-black bar carries the live state and the pause switch. The surface under it is cool paper, with one rust accent for human intervention and green for machine state. There is no serif, no cream ground, no tracked uppercase eyebrow on every block. Type is the system sans; mono is reserved for times, counts, and IDs.
+The default surface is dark charcoal. The conversation is the brightest part of the screen; the inbox is a list of people with avatars; goals are a row of small slots above or below the inbox depending on width. There is no left sidebar and no page-level right rail. Settings are separate views that reuse the same lane strip.
 
 **Key characteristics:**
 
-- Dark chrome, light work surface.
-- Rust marks the thing a human has to look at. Green reports live state and AI activity.
-- Structure comes from 1px rules and tonal washes. Nothing floats and nothing casts a shadow.
-- Dense thread rows, one right rail for goals, no hero and no marketing section.
-- A phone gets the same board: a horizontal lane strip, one-line thread rows, a 96px conversation header.
+- Dark by default, with a real light theme.
+- System sans everywhere. Mono only for times, counts, and IDs.
+- One accent blue, plus green for live, amber for needs, red for stopped.
+- People are identified by initials in muted color circles.
+- Thread view fills the viewport and scrolls inside the message pane.
+- No shadows, no gradients, no glass.
 
 ## Colors
 
-### Light
-
-- **Paper** (#edf0ea): page ground.
-- **Raised Paper** (#f8f9f5): inputs and bubbles.
-- **Ink** (#141815): body text and structural rules.
-- **Muted** (#5f665d): times, counts, previews, reasons.
-- **Rust** (#bd3d29): paused threads, held messages, goals, the active tab underline, and the pause switch.
-- **Rust Dark** (#a63221): hover on a rust control.
-- **Rust Wash** (#f7e7e2): held rows and a stopped thread.
-- **Rule** (#d2d7ce) and **Rule Strong** (#b6bdb2): dividers and input borders.
-- **Wash** (#e4e8e0): hover.
-- **Wash Strong** (#d8ded4): the selected lane.
-- **Green** (#22734c): live, AI-controlled, sent.
-
 ### Dark
 
-Paper `#0d0f0d`, raised `#151815`, ink `#edf0e9`, muted `#9ba298`, rust `#e3755c`, rule `#242a24`, strong rule `#3b423b`. The top bar goes to `#070907`; live green is `#6fd39d`.
+- **Ground** (#0f1013): the page.
+- **Surface** (#17191f): cards, lists, inputs.
+- **Surface 2** (#1d2027): hover and friend bubbles.
+- **Surface 3** (#262a33): selected tabs and your own messages.
+- **Ink** (#edeef2): text.
+- **Muted** (#9aa0ac): previews, metadata.
+- **Faint** (#858b98): timestamps, counts.
+- **Rule** (#292d36) and **Strong Rule** (#3a3f4b): borders.
+- **Accent** (#7d95ff): links, selected lane, AI bubbles, active goal.
+- **Green** (#5fd6a4): live and armed.
+- **Amber** (#ffb454): a message that needs a human.
+- **Red** (#ff7a88): paused or failed.
 
-### Console
+### Light
 
-The bar is the only large dark block: ground `#141815`, text `#f1f4ee`, muted `#a3aaa0`, rules `#333b34`. A dark bar in the light theme is deliberate; it separates the controls from the board and keeps the eye on the pause state.
+Ground `#f3f3ef`, surface `#ffffff`, surface 2 `#ecece7`, surface 3 `#e1e1da`, ink `#15161a`, muted `#5f6470`, accent `#2f4fd8`, green `#0a7a55`, amber `#8a4b00`, red `#b3263a`. The light theme is a real token set, not a filter.
 
 ### Named Rules
 
-**The One Rust Rule.** Rust appears where a human decision or a stopped state is being marked. A row never carries two competing rust marks.
+**The One Signal Rule.** Blue is for the active control or the AI. Green is for live state. Amber is for a human decision. Red is for a stop. A row or card carries one signal color; the top bar may show live green and a red stop control at the same time.
 
-**The Hairline Rule.** Structure is drawn with one-pixel lines and paper tones. No element casts a shadow.
-
-**The Console Rule.** Only the status bar and explicit console surfaces are dark in the light theme. Content never turns into a dark card.
+**The No Costume Rule.** There are no gradients, glows, glass panels, or decorative grids. The only animation is a 1px scan line while a lane or voice is being read.
 
 ## Typography
 
-**Display:** system sans, 20px, 700, -0.035em. The wordmark only.
-**Page titles:** 24px, 650, -0.03em.
-**Thread titles:** 18px, 650.
-**Body:** 14px, 1.45.
-**Messages:** 13px.
-**Labels:** 10px, 600, sentence case.
-**Data:** system mono, 10 to 11px.
+**Family:** system UI sans for every heading, label, button, and message. System mono for timestamps, counts, and IDs.
 
-The old serif signature is gone. The wordmark is set in the same family as the interface, just heavier and tighter, because the header is a tool strip rather than a masthead. Labels are sentence case: `Lanes`, `Threads`, `Goals`, `Voice`, `Turn`, `Minutes`. There is no uppercase tracking except inside a status tag.
+**Scale:**
 
-**The Data Rule.** Mono is for fixed-column data: times, counts, session IDs, and state tags. It is not a costume for headings, buttons, or section labels.
+- Page title: 24px, 700, -0.035em.
+- Section title: 16px, 650.
+- Thread title: 16px, 650.
+- Body and message: 13.5 to 14px, 1.45.
+- Small: 11 to 12px.
+- Data: 9 to 10px mono.
+
+**The Data Rule.** Mono is not a label font. It appears where the column matters: times, counts, session numbers. Status tags use 9px sans with a tinted background, not tracked uppercase mono.
 
 ## Layout
 
-A 54px sticky bar spans the page. Under it, a 1180px container holds a 200px lane rail and a flexible board with a 40px gap. At 1200px and up the board adds a 320px goals rail, sticky under the bar.
+A 52px sticky bar holds the brand, live state, send mode, voice, theme, and pause. Under it, a 46px lane strip filters the inbox. The content is a single 1200px column with 20px gutters.
 
-Thread rows are a three-column grid: a 6px state square, a flexible text block, and a right-aligned age. The text block carries the name, optional lane label, state tag, goal tag, and one line of the last message. Rows are 10 to 11px tall vertically and separated by hairlines.
+The inbox is ordered by attention: `Needs you` first when present, then `Goals`, then `Threads`, then `Message log`. Below 1000px, Threads moves ahead of Goals so the inbox is not pushed below the fold.
 
-At 960px the lane rail becomes a horizontal strip above the board. At 720px the strip is one 34px row of chips with the lane note and `add a lane` link hidden, the bar drops the poll and voice readouts, and thread rows keep the same three columns. The conversation header is 97px tall on a phone: back and title on the first row, actions on the second.
+Goals use a 3-column grid on wide screens and 2 columns below 1000px. Threads are a single bordered list. Each row is 56px: avatar and status dot, name and preview, age.
 
-Spacing uses a 4px base: 4, 8, 12, 16, 24, 40. Section gaps run 24 to 40px. Inputs and buttons are 30px tall on desktop and at least 38px on touch.
+The thread view takes the full viewport under the top bar. The lane strip and footer disappear. The header and thread controls are fixed; only the message pane scrolls. On mobile the header actions take a second row and the message pane gets the rest.
 
 ## Elevation and Depth
 
-No shadows, no gradients, no blur. Depth is tonal and structural: Raised Paper for an input, Wash for hover, Rust Wash for a held row. The dark bar sits above the page because it is chrome, not because it floats.
+There are no shadows. Depth comes from the surface steps: ground, surface, surface 2, surface 3. A 1px rule is used where two surfaces meet. The conversation has no card around it; it is the page.
 
 ## Shapes
 
-Corners are close to square. Tags use 2px, lane chips 3px, buttons and inputs 4px. Borders are always 1px. The recurring geometry is the 6px square lane marker and the 6px square state mark. There are no circles and no pills.
+Lane chips and the voice pill are full pills. Buttons and inputs use 8px. Goal cards and list containers use 10px. Settings panels use 14px. Avatars are circles because they identify a person, not a control. The state dot is a 10px circle with a 2px surface ring.
 
 ## Components
 
-### Status Bar
+### Top Bar
 
-54px tall, dark ground, sticky. Left: `Dispatch` and `DM harness`, with the wordmark acting as the home button. Right: a live square and `LIVE` or `PAUSED`, last poll, platform, send mode, `voice: Ahsan`, `dark`/`light`, and `pause`. The pause button fills rust when the harness is stopped.
+Brand mark and `Dispatch` on the left. Right: live dot and `LIVE`, last poll, send mode, active voice, theme toggle, pause. On mobile the poll, platform, and voice readouts are hidden; live, theme, and pause remain.
 
-On mobile the poll and voice pill are hidden. The theme and pause buttons stay visible at 36px.
+### Lane Strip
 
-### Lanes
+A horizontal row of pills: lane name, count, and a dot that reports armed state. The selected lane inverts to ink. The row scrolls, never wraps. The arm switches live in the Lanes view, not in the strip.
 
-A 200px rail. Each lane is a full-width row with a 6px marker, name, count, and an `ARM`/`OFF` switch. The selected lane gets a strong wash, a rust marker, and 600 weight. `Armed for ...` sits below the list and says which lanes can reply. `add a lane` opens Lane settings.
+### Inbox
 
-On mobile the rows become 34px chips in a horizontal scroller. The armed note disappears; the switches are hidden, because arming a lane is a settings action, not a board action.
+`Needs you` is an amber-bordered row with a person, their message, age, and `done`. `Goals` is a set of compact lane slots; a slot with a goal becomes a card with the goal text and run state (`SET`, `IDLE`, `QUEUED`, `HELD`, `RUNNING`, `DONE`, `OFF`). `Threads` is one row per conversation with an avatar, status dot, name, state tags, preview, and age.
 
-### Threads
+### Conversation
 
-One row per conversation. The state square is green for AI, rust for paused, and grey for idle. The name is followed by the lane label and a `PAUSED`, `AI`, or `GOAL` tag. The preview is one truncated line. Age is right-aligned and tabular.
+Header: back, 38px avatar, name, message count and time range, run state, then the one primary action (`resume + reply`, `pause AI`, or `AI take over`). The goal line sits under the meta and opens the goal form.
 
-`clear N pauses` appears in the panel head when any thread is paused. It asks for confirmation and clears all thread pauses, not the global pause.
+Messages are bubbles. Friend messages are left, surface 2, with the author and time above. Your messages are right, surface 3. AI messages are right, accent-tinted, with an `AI` tag. Skipped notes are hidden until hover on desktop and hidden on touch; held and failed notes always show. Images cap at 300px, or 240px on a phone.
 
-### Goals
+The hyper bar is a compact pill, not a full-width card. The proactive opener card has a 3px accent edge and shows the plan, step, opener, and actions. The message pane scrolls; the header and controls do not.
 
-A 320px right rail on wide screens. The row status is the goal's run state: `SET`, `IDLE`, `QUEUED`, `HELD`, `RUNNING`, `DONE`, or `OFF`. `IDLE` means the goal exists but has no opener. `HELD` means the opener is queued behind the 60-minute quiet window. A goal form opens inline, with `start goal` or `save goal`, `new opener`, `clear`, `done`, and `open`.
+### Settings
 
-`start goal` writes a three-step plan and a short opener, then queues the opener in the same request. The harness sends it when the thread has been quiet for 60 minutes, unless the card's `send now` sets `force_send`. A queued opener is cancelled if the goal is cleared, the thread stops, the plan expires, the conversation moves, or a newer goal replaces it.
+Lanes and Voices are full views under the same lane strip. Content caps at 980px and centers. Cards use surface, 1px rule, 14px radius. Inputs are dark wells with 8px radius. The Lanes view owns the arm switch. The Voices view is a voice list and a detail panel; on mobile the list becomes two columns of bordered rows.
 
-A goal steers replies from the moment it is set, with or without a sent opener. Editing a goal drops the previous plan; only a sent opener for the same goal text and newer than the goal update is used. After the last step the plan is marked exhausted and the goal keeps steering instead of going silent. A refusal clears it before generation. A call clears it only when the goal asks for a call and the call is newer than both the poll cursor and the goal. Otherwise the goal stays until `done` or `clear`.
+### Message Log
 
-Sending an opener starts a hyper session by default (`HARNESS_GOAL_HYPER=1`). The bar shows turns, minutes left, and nudges; `stop hyper` ends it.
-
-### Conversation Header
-
-Sticky under the status bar. Back, thread name, message count, date range, and the current goal. Actions are `AI take over` when a human owns the episode, `force takeover` for one forced reply, and `pause AI` or `resume & reply`. On mobile the actions move to a second row and the back button is 34px.
-
-### Hyper Bar
-
-`start hyper` reveals turns, minutes, nudge delay, and max nudges. A running session shows `3/24 turns · 18m left · 1/6 nudges` and `stop hyper`. Hyper sends one short line per turn, watches only that channel every 2 to 4 seconds, and stops on a human message, pause, closer, lane off, or limit.
-
-### Proactive Card
-
-The card shows the plan, the current step, the opener, and the run state. A queued card says `queued · sends on the next poll`, or `queued · held: thread active` when the quiet window is open, with `send now` and `cancel`. A draft, made with `new opener`, still has `queue` or `discard`. `regenerate` rewrites a draft from a one-off advice field; `remember` saves that advice to the lane. A draft says `queue starts a hyper session`.
-
-### Voices
-
-The `Voices` tab (URL still `view=personas`) leads with a bordered Active Voice card, then a list and a detail panel. A row shows the name, message count, and source. Picking a row only opens it; `use this voice` is the switch. Ahsan is read-only and points at `eval/style/chat.md`. Clone onboarding is a three-step form: source, profile, test line.
-
-### Lane Settings
-
-`Lane settings` is the second tab. A lane card holds name, aliases, tone, avoid, traits, interests, keywords, style card, and notes. `Add a lane` opens a thread picker, creates the lane with replies off, and scans the thread into a profile. The scan can return questions that fold into notes on save.
-
-### Decisions and Harness Log
-
-`Decisions` is a full-width `<details>` under the board. The summary carries the count and filters for All, Important, Replied, and Skipped, plus search. Held rows use Rust Wash. The footer holds `Harness log`, a monospace tail of the run loop.
+A collapsed `<details>` at the bottom of the inbox. Summary is `Message log` and the count. The body has All, Important, Replied, Skipped filters and a search field. Rows are 54px time column plus message, reason, and verdict. Held rows get an amber edge.
 
 ## Do's and Don'ts
 
 ### Do
 
-- Keep the bar dark and the work surface light.
-- Use rust for one thing per row.
-- Show the reason under a skip in 12px muted text.
-- Keep thread rows to one preview line and a right-aligned age.
-- Use the same 4px radius and 1px border on controls.
-- Keep the phone header under 100px.
+- Keep the conversation the brightest, most spacious part of the screen.
+- Use an avatar whenever a person is the subject.
+- Keep the lane strip to one row and let it scroll.
+- Hide skip notes in the chat; keep them in the message log.
+- Keep the thread header under 110px on a phone.
+- Use the accent for one active thing per surface.
 
 ### Don't
 
-- Add shadows, gradients, glass, or card grids.
-- Set a heading in a serif face.
-- Use uppercase tracking outside a state tag.
-- Add a second accent hue; green reports state, not theme.
-- Put a hero, marketing copy, or an onboarding tour on the board.
-- Auto-refresh the feed while the reader is scrolled down; surface `new messages` instead.
-- Make a skip look as urgent as a held message.
+- Add a left sidebar, a right rail, or a marketing hero.
+- Use serif faces, tracked uppercase eyebrows, or mono labels.
+- Put a shadow, gradient, or glass panel on a card.
+- Show the same empty goal card six times at full height.
+- Repeat `paused` in a tag and a sentence in the same row.
+- Let a chat message run wider than 640px.

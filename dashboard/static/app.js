@@ -82,6 +82,21 @@ function esc(value) {
     .replace(/"/g, "&quot;");
 }
 
+
+function avatarFor(name) {
+  const text = String(name || "?").trim();
+  const clean = text.replace(/[^\p{L}\p{N}]/gu, "");
+  const initials = (clean.slice(0, 2) || "?").toUpperCase();
+  let hue = 7;
+  for (const ch of text) hue = (hue * 31 + ch.codePointAt(0)) % 360;
+  return { initials, hue };
+}
+
+function avatarMarkup(name, extra = "") {
+  const parts = avatarFor(name);
+  return `<span class="avatar${extra ? ` ${extra}` : ""}" style="--hue:${parts.hue}" aria-hidden="true">${esc(parts.initials)}</span>`;
+}
+
 async function api(path, options) {
   const response = await fetch(path, options);
   let body = null;
@@ -368,7 +383,7 @@ function threadRow(thread) {
     ? laneName(thread.lane)
     : "";
   return `<button class="thread" type="button" data-thread="${esc(thread.thread_id)}" data-start="${esc(thread.start || "")}" data-state="${stateName}">
-    <span class="thread-mark" data-state="${stateName}" aria-hidden="true"></span>
+    <span class="avatar-wrap">${avatarMarkup(thread.name)}<span class="thread-mark" data-state="${stateName}" aria-hidden="true"></span></span>
     <span class="thread-main">
       <span class="thread-top">
         <span class="thread-name">${esc(thread.name)}</span>
@@ -391,6 +406,7 @@ function renderNeeds() {
   $("#needs-count").textContent = all.length ? String(all.length) : "";
   $("#needs-list").innerHTML = rows.map((item) => `<div class="need-row">
     <button class="need" type="button" data-thread="${esc(item.thread_id)}" data-ts="${esc(item.ts || "")}">
+      ${avatarMarkup(displayThread(item), "avatar-sm")}
       <span class="need-name">${esc(displayThread(item))}</span>
       <span class="need-text">${esc(item.text)}</span>
       <span class="need-time">${ago(item.ts)}</span>
@@ -431,11 +447,21 @@ function convMessage(msg) {
   const who = msg.who || "them";
   const label = who === "ai" ? "Ahsan" : who === "them" ? (msg.author || "them") : "you";
   let note = "";
+  let noteKind = "";
   if (who === "them") {
-    if (msg.priority === "important") note = `held · ${msg.reason || "needs you"}`;
-    else if (msg.reply_status === "error") note = "send failed";
-    else if (msg.skip) note = `skipped · ${SKIP_TEXT[msg.skip] || msg.skip}`;
-    else if (msg.reason) note = msg.reason;
+    if (msg.priority === "important") {
+      note = `held · ${msg.reason || "needs you"}`;
+      noteKind = "held";
+    } else if (msg.reply_status === "error") {
+      note = "send failed";
+      noteKind = "error";
+    } else if (msg.skip) {
+      note = `skipped · ${SKIP_TEXT[msg.skip] || msg.skip}`;
+      noteKind = "skip";
+    } else if (msg.reason) {
+      note = msg.reason;
+      noteKind = "skip";
+    }
   }
   const text = (msg.text || "").replace(/<@!?\d+>/g, "@you");
   const media = msg.media || {};
@@ -452,7 +478,7 @@ function convMessage(msg) {
     ${text ? `<p class="msg-text">${esc(text)}</p>` : ""}
     ${image ? `<a class="msg-image-link" href="${esc(image)}" target="_blank" rel="noreferrer" title="Open full image"><img class="msg-image" src="${esc(image)}" alt="attachment" loading="lazy" onerror="this.hidden=true;this.parentElement.nextElementSibling.hidden=false"></a>` : ""}
     ${image ? '<span class="msg-media-fallback" hidden>image unavailable</span>' : ""}
-    ${note ? `<p class="msg-note">${esc(note)}</p>` : ""}
+    ${note ? `<p class="msg-note" data-note-kind="${noteKind}">${esc(note)}</p>` : ""}
   </article>`;
 }
 
@@ -472,6 +498,10 @@ function renderConversation(options = {}) {
   const hyper = conv.hyper || {};
 
   $("#conv-title").textContent = conv.name || "Thread";
+  const convAvatar = $("#conv-avatar");
+  const convParts = avatarFor(conv.name || "Thread");
+  convAvatar.textContent = convParts.initials;
+  convAvatar.style.setProperty("--hue", convParts.hue);
   const bits = [];
   const lane = LANE_NAMES[conv.lane];
   if (lane && lane !== conv.name) bits.push(lane);
@@ -558,8 +588,9 @@ function renderConversation(options = {}) {
   }
   $("#conv-body").innerHTML = chunks.join("");
 
-  if (options.scroll && !state.at) {
-    window.scrollTo(0, document.documentElement.scrollHeight);
+  const body = $("#conv-body");
+  if (options.scroll && !state.at && body) {
+    body.scrollTop = body.scrollHeight;
   }
 }
 
@@ -637,10 +668,6 @@ function renderProactive(conv, { isGroup, current }) {
     return;
   }
 
-  if (conv.paused && current && !isGroup) {
-    note.hidden = false;
-    note.textContent = "conversation paused";
-  }
 }
 
 function currentLaneThread(lane) {
@@ -650,13 +677,17 @@ function currentLaneThread(lane) {
 function renderConvGoal(conv) {
   const goal = (state.standingItems || []).find((g) => g.thread_id === conv.thread_id);
   const button = $("#conv-goal");
-  button.hidden = !goal || conv.bucket === "group";
+  const laneOn = ((state.status && state.status.reply_lanes) || []).includes(conv.lane);
+  const canSet = Boolean(conv.current) && conv.bucket !== "group" && (conv.ai || laneOn);
+  button.hidden = !canSet;
   if (goal) {
     const ctx = conv.goal_context;
     const plan = ctx && ctx.steps && ctx.steps.length
       ? ` · step ${Math.min(ctx.step + 1, ctx.steps.length)}/${ctx.steps.length}`
       : "";
     button.textContent = `goal: ${goal.goal}${plan}${goal.status === "done" ? " · done" : " · edit"}`;
+  } else if (canSet) {
+    button.textContent = "set a goal";
   }
 }
 
@@ -688,7 +719,11 @@ function renderGoals() {
   }
   state.goalsKey = signature;
   $("#goals").hidden = !lanes.length;
-  $("#goals-count").textContent = lanes.length ? String(lanes.length) : "";
+  const goalCount = lanes.filter((lane) => {
+    const thread = currentLaneThread(lane.key);
+    return thread && (state.standingItems || []).some((g) => g.thread_id === thread.thread_id);
+  }).length;
+  $("#goals-count").textContent = goalCount ? String(goalCount) : "";
 
   const currentIds = new Set(
     lanes.map((lane) => {
@@ -724,9 +759,10 @@ function renderGoals() {
     const held = stage === "queued" && Boolean(goal.stage_error);
     const statusText = !enabled ? "off" : isDone ? "done" : held ? "held" : stage === "queued" ? "queued" : stage === "sent" ? "running" : stage === "draft" ? "draft" : goal ? "idle" : "set";
     const statusKind = !enabled ? "off" : isDone ? "done" : held ? "held" : stage === "sent" ? "running" : stage === "queued" || stage === "draft" ? "active" : "none";
-    const primaryLabel = goal ? (stage ? "save goal" : "start goal") : "set goal";
+    const hasRun = ["draft", "queued", "sent"].includes(stage);
+    const primaryLabel = goal ? (hasRun ? "save goal" : "start goal") : "set goal";
     const draftLabel = "new opener";
-    return `<div class="goal-row" data-lane="${esc(lane.key)}">
+    return `<div class="goal-row" data-lane="${esc(lane.key)}" data-empty="${goal ? "false" : "true"}">
       <button class="goal-line" type="button" data-edit="${esc(lane.key)}" aria-expanded="${expanded}">
         <span class="goal-name">${esc(lane.name)}${isDone ? ' <span class="goal-done-mark">done</span>' : ""}</span>
         <span class="goal-text">${goal ? esc(goal.goal) : "No goal"}</span>
@@ -820,7 +856,8 @@ async function openConversation(threadId, start, at, push = true) {
       );
       if (target) {
         target.classList.add("is-target");
-        target.scrollIntoView({ block: "center" });
+        const body = $("#conv-body");
+        body.scrollTop = Math.max(0, target.offsetTop - body.clientHeight / 2);
       }
     }
   } catch (error) {
@@ -856,7 +893,8 @@ async function loadEarlier() {
   const conv = state.conversation;
   if (!conv || !conv.messages.length) return;
   const before = conv.messages[0].ts;
-  const height = document.documentElement.scrollHeight;
+  const body = $("#conv-body");
+  const height = body ? body.scrollHeight : 0;
   try {
     const data = await api(
       `/api/thread/${encodeURIComponent(conv.thread_id)}?limit=200&before=${encodeURIComponent(before)}`
@@ -865,7 +903,7 @@ async function loadEarlier() {
     conv.has_more = data.has_more;
     state.convKey = null;
     renderConversation();
-    window.scrollBy(0, document.documentElement.scrollHeight - height);
+    if (body) body.scrollTop = body.scrollHeight - height;
   } catch (error) {
     showError(error.message);
   }
@@ -1063,6 +1101,8 @@ function paintTheme(theme) {
   document.documentElement.dataset.theme = theme;
   themeButton.textContent = theme === "dark" ? "light" : "dark";
   themeButton.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = theme === "dark" ? "#0f1013" : "#f3f3ef";
 }
 
 themeButton.addEventListener("click", () => {
@@ -1086,7 +1126,7 @@ try {
   // older browsers keep the boot theme
 }
 
-paintTheme(document.documentElement.dataset.theme || "light");
+paintTheme(document.documentElement.dataset.theme || "dark");
 
 $("#pause").addEventListener("click", async () => {
   if (!state.status || !state.status.running) return;
@@ -1234,10 +1274,10 @@ function renderSampleLines(target, lines, limit = 18) {
 }
 
 function sourceText(item) {
-  if (!item || item.kind === "self") return "the original clone";
-  if (item.source === "export") return "Discord export";
-  if (item.source === "thread") return "live thread";
-  if (item.source === "text") return "pasted messages";
+  if (!item || item.kind === "self") return "the original voice";
+  if (item.source === "export") return "Discord";
+  if (item.source === "thread") return "thread";
+  if (item.source === "text") return "pasted";
   return "built by hand";
 }
 
@@ -1245,7 +1285,7 @@ function renderVoice() {
   const active = state.personaActive || { name: "Ahsan", kind: "self", key: "ahsan" };
   $("#voice-name").textContent = active.name;
   $("#voice-meta").textContent = active.kind === "self"
-    ? "the original clone"
+    ? "the original voice"
     : `${(active.stats && active.stats.messages) || 0} messages · ${sourceText(active)}`;
   const reset = $("#voice-default");
   reset.disabled = active.kind === "self";
@@ -1261,8 +1301,9 @@ function renderPersonaList() {
   list.innerHTML = state.personas.map((item) => {
     const count = item.kind === "self"
       ? "default voice"
-      : `${(item.stats && item.stats.messages) || 0} messages · ${sourceText(item)}`;
+      : `${(item.stats && item.stats.messages) || 0} msgs · ${sourceText(item)}`;
     return `<button class="persona-row" type="button" data-persona="${esc(item.key)}" aria-pressed="${item.key === state.personaKey}">
+      ${avatarMarkup(item.name, "avatar-sm")}
       <span class="persona-row-main">
         <span class="persona-row-name">${esc(item.name)}</span>
         <span class="persona-row-meta">${esc(count)}</span>

@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0f1013">
   <title>Dispatch · DM harness</title>
   <script>
     (() => {
       try {
         const saved = localStorage.getItem("dispatch-theme");
-        const system = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        document.documentElement.dataset.theme = saved || system;
+        document.documentElement.dataset.theme = saved || "dark";
       } catch (error) {
-        document.documentElement.dataset.theme = "light";
+        document.documentElement.dataset.theme = "dark";
       }
     })();
   </script>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/ui.css?v=5">
 </head>
 <body>
   <h1 class="visually-hidden">Dispatch</h1>
@@ -25,6 +25,7 @@
   <header class="statusbar">
     <div class="bar-inner">
       <button class="brand" id="home" type="button" aria-label="All lanes">
+        <span class="brand-mark" aria-hidden="true">D</span>
         <span class="wordmark">Dispatch</span>
         <span class="brand-sub">DM harness</span>
       </button>
@@ -53,8 +54,8 @@
 
     <section class="workarea">
       <nav class="viewbar" id="viewbar" aria-label="View">
-        <button class="viewtab" data-view="board" aria-pressed="true" type="button">Board</button>
-        <button class="viewtab" data-view="lanes" aria-pressed="false" type="button">Lane settings</button>
+        <button class="viewtab" data-view="board" aria-pressed="true" type="button">Inbox</button>
+        <button class="viewtab" data-view="lanes" aria-pressed="false" type="button">Lanes</button>
         <button class="viewtab" data-view="personas" aria-pressed="false" type="button">Voices</button>
       </nav>
 
@@ -71,6 +72,17 @@
           <button id="needs-more" class="quiet-link needs-more" type="button" hidden></button>
         </section>
 
+        <section class="panel" id="goals">
+          <div class="panel-head">
+            <h2>Goals</h2>
+            <div class="panel-tools">
+              <span class="count" id="goals-count"></span>
+            </div>
+          </div>
+          <p id="goal-done" class="goal-done" hidden></p>
+          <div id="goal-list" class="goal-list"></div>
+        </section>
+
         <section class="panel" id="threads">
           <div class="panel-head">
             <h2>Threads</h2>
@@ -83,20 +95,9 @@
           <button id="show-old" class="quiet-link thread-old" type="button" hidden></button>
         </section>
 
-        <section class="panel" id="goals">
-          <div class="panel-head">
-            <h2>Goals</h2>
-            <div class="panel-tools">
-              <span class="count" id="goals-count"></span>
-            </div>
-          </div>
-          <p id="goal-done" class="goal-done" hidden></p>
-          <div id="goal-list" class="goal-list"></div>
-        </section>
-
         <details class="panel log-panel" id="decisions">
           <summary>
-            <span>Decisions</span>
+            <span>Message log</span>
             <span class="count" id="log-count"></span>
           </summary>
           <div class="log-body">
@@ -126,7 +127,7 @@
         <div class="settings-head">
           <div>
             <h2>Lane settings</h2>
-            <p>How each lane sounds and what it knows.</p>
+            <p>Tone, topics, and the facts a lane should not invent.</p>
           </div>
           <button id="onboard-toggle" class="button" type="button">Add a lane</button>
         </div>
@@ -230,7 +231,7 @@
         <div class="settings-head">
           <div>
             <h2>Voices</h2>
-            <p>Clone how someone texts. Switch which voice replies.</p>
+            <p>Build a voice from a thread or an export, then test one line before switching.</p>
           </div>
           <button id="persona-new" class="button" type="button">Clone a voice</button>
         </div>
@@ -243,7 +244,7 @@
           </div>
           <button id="voice-default" class="button" type="button">back to Ahsan</button>
         </div>
-        <p class="persona-hint">Selecting a voice only opens it. Press <strong>use this voice</strong> to switch.</p>
+        <p class="persona-hint">Pick a voice to inspect it. <strong>use this voice</strong> switches.</p>
 
         <form id="clone-form" class="clone-form" hidden>
           <div class="onboard-head clone-head">
@@ -423,6 +424,7 @@
       <section class="conversation" id="conversation" hidden>
         <header class="conv-head">
           <button id="conv-back" class="button" type="button">back</button>
+          <span id="conv-avatar" class="avatar avatar-lg" aria-hidden="true">?</span>
           <div class="conv-title">
             <h2 id="conv-title">Thread</h2>
             <p class="conv-meta" id="conv-meta"></p>
@@ -469,12 +471,12 @@
 
   <footer class="foot">
     <details id="logbox">
-      <summary>Harness log</summary>
+      <summary>Run log</summary>
       <pre id="logtail" tabindex="0"></pre>
     </details>
     <p class="foot-note">The dashboard queues DMs and the harness sends them. Pause stops polling; the LAN has no login.</p>
   </footer>
 
-  <script src="/app.js?v=settings1"></script>
+  <script src="/app.js?v=5"></script>
 </body>
 </html>

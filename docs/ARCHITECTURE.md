@@ -429,9 +429,11 @@ bursts, the last 20 messages, and the goal, then calls the same direct model API
 message are stored as a `draft`. `POST /api/proactive/send` changes it to
 `queued`; `POST /api/proactive/cancel` discards it. The harness sends one
 queued row when it is not paused, not quiet, the episode is not stopped, the
-conversation has not moved, and the plan is under 24 hours old. One opener per
-episode per seven days. There is no follow-up if nobody answers. Incoming messages show the decision and outcome. AI messages carry an
-AI chip and a rust border.
+conversation has not moved, and the plan is under 24 hours old. The quiet
+watcher allows one opener per episode per seven days; a goal started from the
+UI bypasses that cooldown. A sent opener starts hyper, which handles the short
+follow-ups. Incoming messages show the decision and outcome. AI messages carry
+an AI chip and an accent-tinted bubble.
 
 Controls:
 
@@ -449,8 +451,10 @@ meaningful:
 - stop/resume on a current AI-controlled episode;
 - nothing on history or group threads.
 
-The page has a light/dark toggle. Dark is monochrome with rust and green used
-only for state. The choice is stored in localStorage.
+The page defaults to a dark charcoal theme with a cobalt accent, green for
+live state, amber for held messages, and red for stopped threads. Light is a
+second token set. The theme toggle is in the top bar and the choice is stored in
+localStorage.
 
 ## 12. Offline corpus and baseline
 
