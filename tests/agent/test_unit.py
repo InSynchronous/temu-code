@@ -48,8 +48,10 @@ class UnitTests(unittest.TestCase):
             policy.evaluate("remember", {"content": "x"}, {"untrusted_tool_results": True})["action"],
             "approve",
         )
-        self.assertEqual(policy.evaluate("dispatch_send_dm", {"thread_id": "t", "text": "hi", "thread_name": "pivonka"}, {})["action"], "deny")
+        self.assertEqual(policy.evaluate("dispatch_send_dm", {"thread_id": "t", "text": "hi", "thread_name": "pivonka"}, {})["action"], "approve")
+        self.assertEqual(policy.evaluate("dispatch_send_dm", {"thread_id": "t", "text": "hi", "thread_name": "Nimish"}, {})["action"], "approve")
         self.assertEqual(policy.evaluate("dispatch_send_dm", {"thread_id": "t", "text": "hi", "thread_name": "Roger"}, {})["action"], "approve")
+        self.assertEqual(policy.evaluate("dispatch_send_dm", {"text": "hi"}, {})["action"], "deny")
         self.assertEqual(policy.evaluate("coding_merge", {"job_id": 1}, {})["action"], "approve")
         self.assertEqual(policy.evaluate("coding_start", {}, {})["action"], "allow")
         self.assertEqual(policy.evaluate("mcp__none__tool", {}, {})["action"], "deny")

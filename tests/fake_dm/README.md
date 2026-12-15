@@ -156,8 +156,9 @@ the dashboard tries to send during the run.
 12. Activating a persona changes the reply prompt and a preview line works.
     Persona scan/draft and lane analysis also run against the fake model.
 13. An approved outbound message queues through `/api/outbound`, is idempotent
-    by key, sends once through the harness, records the reply and sent id, and
-    hard-denied/paused guards mark errors without sending.
+    by key, sends once through the harness, records the reply and sent id;
+    owner-approved sensitive-lane sends work, and paused guards mark errors
+    without sending.
 
 ## deliberately not covered
 

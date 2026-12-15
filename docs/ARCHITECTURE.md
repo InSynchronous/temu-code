@@ -727,8 +727,8 @@ Flow from an owner text:
    (`DISPATCH_AGENT_DB`, default `~/.dispatch/agent/agent.db`). The
    harness re-resolves the canonical name and re-verifies the approval before
    consuming the queue when `HARNESS_OUTBOUND_QUEUE=1`: global pause leaves rows
-   queued, unknown threads, hard-deny lanes, group threads, and invalid
-   approvals become errors, paused threads require `force` plus a verified
+   queued, unknown threads, group threads, and invalid approvals become
+   errors, paused threads require `force` plus a verified
    approval, and `sending` rows interrupted by a crash become `error`
    (`uncertain`) instead of resending.
 7. Agent messages go back to the owner's active channel: WebChat inserts into

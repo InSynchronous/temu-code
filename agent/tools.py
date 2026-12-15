@@ -195,9 +195,6 @@ def normalize_args(name, args):
             raise ToolError("text is too long (2000 chars max)")
         thread = _resolve_thread(args)
         lane = (thread.get("lane") or "").lower()
-        name_l = (thread.get("name") or "").lower()
-        if name_l in config.hard_deny_lanes() or lane in config.hard_deny_lanes():
-            raise ToolError(f"lane {thread.get('name') or lane} is hard-denied for agent sends")
         return {
             "thread_id": thread["thread_id"],
             "thread_name": thread.get("name") or thread["thread_id"],
