@@ -39,7 +39,7 @@ def _decision(text):
     return None
 
 
-def resolve_approval(ident=None, code=None, decision="approve"):
+def resolve_approval(ident=None, code=None, decision="approve", refresh=True):
     if decision not in ("approve", "deny"):
         raise ValueError("decision must be approve or deny")
     approval = db.get_approval(ident=ident, code=code)
@@ -55,10 +55,11 @@ def resolve_approval(ident=None, code=None, decision="approve"):
             db.add_event(updated["run_id"], kind="approval_resolved",
                          text=f"approval {updated['code']} {updated['status']}",
                          data={"approval_id": updated["id"], "decision": updated["status"]})
-    try:
-        channels.refresh_approval_batch()
-    except Exception:  # noqa: BLE001
-        pass
+    if refresh:
+        try:
+            channels.refresh_approval_batch()
+        except Exception:  # noqa: BLE001
+            pass
     return updated
 
 
