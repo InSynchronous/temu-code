@@ -91,6 +91,9 @@ BUILTIN_SPECS = [
     tool_spec("telegram_send_photo", "Send a stored PNG or JPEG image (for example a media_id from take_screenshot, dispatch_media, or dispatch_conversation) to an owner Telegram chat with an optional caption. Requires owner approval. Defaults to the current Telegram chat, or the owner's Telegram chat when the request came from WebChat.",
               {"media_id": {"type": "string"}, "caption": {"type": "string"}, "chat_id": {"type": "string"}},
               ["media_id"]),
+    tool_spec("chat_send_image", "Send a stored PNG, JPEG, GIF, or WebP image (for example a media_id from take_screenshot, dispatch_media, or dispatch_conversation) into the owner's WebChat dashboard chat with an optional caption, rendered inline in the chat UI. Defaults to the current WebChat conversation, or the owner's WebChat chat when the request came from another channel.",
+              {"media_id": {"type": "string"}, "caption": {"type": "string"}},
+              ["media_id"]),
     tool_spec("dispatch_needs", "List held messages that need Ahsan's attention.", {}, []),
     tool_spec("dispatch_lanes", "List lanes and which ones are armed for auto-replies.", {}, []),
     tool_spec("dispatch_goals", "List standing lane goals.", {}, []),
@@ -257,6 +260,29 @@ def normalize_args(name, args, ctx=None):
             "caption": caption,
             "chat_id": chat,
             "conversation_id": f"telegram:{chat}",
+        }
+    if name == "chat_send_image":
+        media_id = str(args.get("media_id") or "").strip()
+        if not media.IDENT_RE.match(media_id):
+            raise ToolError("media_id must be a stored 24-character image id")
+        media_meta = media.meta_for_id(media_id)
+        if not media_meta:
+            raise ToolError("image not found in uploads")
+        caption = str(args.get("caption") or "").strip()
+        if len(caption) > 1024:
+            raise ToolError("caption is too long (1024 chars max)")
+        ctx = ctx or {}
+        current_channel = str(ctx.get("channel") or "").strip().lower()
+        current_conv = str(ctx.get("conversation_id") or "").strip()
+        if current_channel == "webchat" and current_conv:
+            target_conv = current_conv
+        else:
+            saved = db.get_state("owner:conversation") or ""
+            target_conv = saved if saved.startswith("webchat:") else "webchat:main"
+        return {
+            "media_id": media_id,
+            "caption": caption,
+            "conversation_id": target_conv,
         }
     if name == "dispatch_send_dm":
         text = str(args.get("text") or "").strip()
@@ -527,6 +553,30 @@ def execute_tool(name, args, ctx=None):
             meta={"kind": "telegram_photo", "attachments": [media_meta], "delivery": "queued"},
         )
         return {"ok": True, "queued": item, "chat_id": chat_id, "media_id": media_id}
+    if name == "chat_send_image":
+        media_id = str(args.get("media_id") or "")
+        media_meta = media.meta_for_id(media_id)
+        if not media_meta:
+            raise ToolError("image not found in uploads")
+        conversation_id = str(args.get("conversation_id") or "webchat:main")
+        caption = str(args.get("caption") or "")
+        url = f"/api/agent/media/{media_id}"
+        attachment = {**media_meta, "url": url}
+        message_ids = channels.send_to_owner(
+            caption or "[image attached]",
+            run_id=ctx.get("run_id"),
+            channel="webchat",
+            conversation_id=conversation_id,
+            meta={"kind": "chat_image", "attachments": [attachment]},
+        )
+        return {
+            "ok": True,
+            "sent": bool(message_ids),
+            "message_id": message_ids[0] if message_ids else None,
+            "media_id": media_id,
+            "url": url,
+            "conversation_id": conversation_id,
+        }
     if name == "dispatch_needs":
         _request_poll()
         return dispatch_request("GET", "/api/needs")

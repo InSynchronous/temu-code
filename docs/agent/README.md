@@ -129,12 +129,14 @@ WebChat (`images` data URLs on `POST /api/agent/message` or the composer attach
 button/paste) and Telegram photos/image documents from allowlisted senders.
 `dispatch_conversation` includes attachment metadata and attaches recent
 cached Discord images directly to the model turn; `dispatch_media` reads any
-other cached attachment URL on demand. `take_screenshot` opens a public URL in headless
-Chrome and stores a PNG (JPEG fallback if too large) in the same media store.
-`telegram_send_photo` sends a stored PNG or JPEG image by media_id with an
-optional caption to a known owner Telegram chat
-(defaults to the current Telegram chat, or the owner's Telegram chat from
-WebChat); it requires exact approval and delivers through the outbox. Memory:
+other cached attachment URL on demand. `chat_send_image` posts a stored image
+inline into the owner's WebChat chat with an optional caption; it runs directly
+and defaults to the current WebChat conversation. `take_screenshot` opens a
+public URL in headless Chrome and stores a PNG (JPEG fallback if too large) in
+the same media store. `telegram_send_photo` sends a stored PNG or JPEG image by
+media_id with an optional caption to a known owner Telegram chat (defaults to
+the current Telegram chat, or the owner's Telegram chat from WebChat); it
+requires exact approval and delivers through the outbox. Memory:
 remember, search, forget.
 Reminders: add, list, cancel. Coding: list projects, start/status/diff/cancel/
 merge/merge+push/push. `coding_start` accepts an existing `repo_path` or a
@@ -186,6 +188,16 @@ the approval card shows the exact chat, media id, and caption. On approval it
 queues an outbox row with attachment metadata and the outbox worker uploads the
 image with Telegram `sendPhoto`; delivery failures follow the normal outbox
 retry/uncertain handling. Secretary mode never exposes these tools.
+
+`chat_send_image` takes the same `media_id` plus an optional `caption` (1024
+chars max) and writes an agent message with attachment metadata into the current
+WebChat conversation, or the saved owner WebChat conversation / `webchat:main`
+when the run came from another channel. It accepts stored PNG/JPEG/GIF/WebP
+images and is an R1 safe local action with no approval card. Both the primary
+dashboard chat (`/`) and the legacy harness Agent view render the attachment
+inline, fetching the image from the authenticated
+`/api/agent/media/<media_id>` endpoint. The tool returns `ok`, `sent`,
+`message_id`, `media_id`, `url`, and `conversation_id`.
 
 ## approved outbound messages
 

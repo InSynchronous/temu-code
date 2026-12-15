@@ -79,6 +79,25 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(policy.evaluate("telegram_send_photo", photo_args, {})["action"], "approve")
         self.assertEqual(policy.evaluate("telegram_send_photo", photo_args, {})["risk"], "R2")
         self.assertIn("send Telegram photo to chat 42", policy.summarize("telegram_send_photo", photo_args))
+        saved_image = media.save_bytes(
+            base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="),
+            name="shot.png",
+        )
+        chat_image_args = tools.normalize_args(
+            "chat_send_image",
+            {"media_id": saved_image["id"], "caption": " hi "},
+            {"channel": "webchat", "conversation_id": "webchat:research"},
+        )
+        self.assertEqual(chat_image_args, {
+            "media_id": saved_image["id"],
+            "caption": "hi",
+            "conversation_id": "webchat:research",
+        })
+        self.assertEqual(policy.evaluate("chat_send_image", chat_image_args, {})["action"], "allow")
+        self.assertEqual(policy.evaluate("chat_send_image", chat_image_args, {})["risk"], "R1")
+        self.assertIn("send image to chat webchat:research", policy.summarize("chat_send_image", chat_image_args))
+        with self.assertRaises(tools.ToolError):
+            tools.normalize_args("chat_send_image", {"media_id": "not-an-id"})
         self.assertIn("push to origin", policy.summarize("coding_merge", {"job_id": 1, "push": True}))
         self.assertEqual(policy.evaluate("mcp__none__tool", {}, {})["action"], "deny")
         self.assertIn("send Friend5", policy.summarize("dispatch_send_dm", {"thread_name": "Friend5", "text": "yo"}))
@@ -102,6 +121,7 @@ class UnitTests(unittest.TestCase):
             ("dispatch_set_hyper", {"thread_id": "t", "enabled": False}),
             ("dispatch_clear_pauses", {}),
             ("dispatch_mark_handled", {"message_id": "m"}),
+            ("chat_send_image", chat_image_args),
         ):
             decision = policy.evaluate(tool, args, {"untrusted_tool_results": True})
             self.assertEqual(decision["action"], "allow", tool)

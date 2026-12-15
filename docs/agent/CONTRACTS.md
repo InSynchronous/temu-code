@@ -126,6 +126,18 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   Telegram `sendPhoto` multipart (`chat_id`, optional `caption` max 1024, file
   field `photo`). The tool result is `{"ok": true, "queued": outbox item,
   "chat_id": str, "media_id": str}`.
+- `chat_send_image` (`{"media_id": "<24-hex>", "caption": str optional}`) sends
+  a stored PNG/JPEG/GIF/WebP image inline into the owner's WebChat chat. It
+  normalizes to `{"media_id": str, "caption": str, "conversation_id": str}`,
+  defaulting to the current WebChat conversation when the run came from
+  WebChat, or the saved owner WebChat conversation / `webchat:main` otherwise.
+  It is an R1 safe local tool and runs directly. It writes an agent message with
+  `meta={"kind": "chat_image", "attachments": [image metadata plus
+  "url": "/api/agent/media/<media_id>"]}` and text set to the caption or
+  `[image attached]`; the dashboard chat renders the attachment inline from the
+  authenticated media endpoint. The tool result is `{"ok": true, "sent": bool,
+  "message_id": int|null, "media_id": str, "url": "/api/agent/media/<id>",
+  "conversation_id": str}`.
 - `coding_start` accepts `repo_path` for an existing repo under
   `DISPATCH_ALLOWED_ROOTS` or `repo_url` for a GitHub URL (https or SSH); a
   missing destination is cloned under the first allowed root before the job is
@@ -149,11 +161,12 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   `orchestrator.context_report()` returns `{"messages", "chars", "tokens",
   "limit", "percent", "trimmed_messages", "cleared_after_id"}`.
 - R1 safe local controls that always run directly (even after untrusted output):
-  `coding_start`, `coding_cancel`, `take_screenshot`, `dispatch_set_chat_paused`,
-  `dispatch_set_chat_ai`, `dispatch_set_hyper`, `dispatch_clear_pauses`,
-  `dispatch_mark_handled`. R1 contextual local tools that require approval after
-  untrusted output: `remember`, `forget_memory`, `add_reminder`,
-  `cancel_reminder`. External sends (`dispatch_send_dm`, `telegram_send_photo`),
+  `coding_start`, `coding_cancel`, `take_screenshot`, `chat_send_image`,
+  `dispatch_set_chat_paused`, `dispatch_set_chat_ai`, `dispatch_set_hyper`,
+  `dispatch_clear_pauses`, `dispatch_mark_handled`. R1 contextual local tools
+  that require approval after untrusted output: `remember`, `forget_memory`,
+  `add_reminder`, `cancel_reminder`. External sends (`dispatch_send_dm`,
+  `telegram_send_photo`),
   goal/queue/advice/lane changes, `coding_merge`, `coding_push`, `deploy_self`,
   and non-read MCP tools still require exact-payload approval. In YOLO mode,
   actions that would require approval instead create the exact approval row,
