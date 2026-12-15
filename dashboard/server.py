@@ -1731,10 +1731,23 @@ class Handler(SimpleHTTPRequestHandler):
             if not isinstance(thread_name, str):
                 self.send_json({"error": "thread_name must be text"}, 400)
                 return
+            idem = idempotency_key.strip()
+            if idem:
+                existing = store.get_outbound_by_key(idem)
+                if existing:
+                    self.send_json({"item": existing})
+                    return
             thread_id = thread_id.strip()
-            thread_name = thread_name.strip()[:120]
+            thread_name = store.thread_name_for(thread_id)
             if not thread_name:
-                thread_name = store.thread_name_for(thread_id)
+                self.send_json({"error": "unknown thread"}, 400)
+                return
+            approval_ok, approval_reason = store.verify_agent_approval(
+                approval_id.strip(), thread_id, message
+            )
+            if not approval_ok:
+                self.send_json({"error": f"approval invalid: {approval_reason}"}, 403)
+                return
             try:
                 item = store.enqueue_outbound(
                     thread_id,

@@ -1925,6 +1925,45 @@ def outbound_item(row):
     }
 
 
+def verify_agent_approval(approval_id, thread_id, message):
+    """Verify an approval against the agent DB (default ~/.dispatch/agent/agent.db).
+
+    Returns (ok, reason). Every approved outbound send must match an approved
+    dispatch_send_dm approval for the same thread and exact message text.
+    """
+    approval_id = str(approval_id or "").strip()
+    if not approval_id:
+        return False, "approval_id required"
+    agent_db = (os.environ.get("DISPATCH_AGENT_DB") or "").strip()
+    path = Path(agent_db).expanduser() if agent_db else (Path.home() / ".dispatch" / "agent" / "agent.db")
+    if not path.exists():
+        return False, "approval database missing"
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=3)
+        conn.row_factory = sqlite3.Row
+        try:
+            row = conn.execute("select status, tool, args from approvals where id = ?", (approval_id,)).fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False, "approval could not be verified"
+    if not row:
+        return False, "approval not found"
+    if row["status"] != "approved":
+        return False, f"approval {row['status']}"
+    if row["tool"] != "dispatch_send_dm":
+        return False, "approval is for another tool"
+    try:
+        args = json.loads(row["args"] or "{}")
+    except ValueError:
+        return False, "approval args invalid"
+    if str(args.get("thread_id") or "") != str(thread_id or ""):
+        return False, "approval thread mismatch"
+    if str(args.get("text") or "") != str(message or ""):
+        return False, "approval message mismatch"
+    return True, ""
+
+
 def _outbound_text(value, name):
     if not isinstance(value, str):
         raise ValueError(f"{name} must be text")

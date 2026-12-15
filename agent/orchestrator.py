@@ -37,8 +37,8 @@ def _system_prompt(run_row):
     )
 
 
-def _conversation_transcript():
-    items = db.recent_messages(limit=24)
+def _conversation_transcript(conversation_id=None):
+    items = db.recent_messages(limit=24, conversation_id=conversation_id)
     transcript = []
     for item in items:
         role = "assistant" if item["role"] == "agent" else "user"
@@ -119,6 +119,12 @@ def _process_calls(run_row, transcript, calls, start_index=0, preset_args=None, 
             db.update_run(run_id, transcript=transcript, pending="")
             db.add_event(run_id, kind="tool_blocked", text=f"{name}: unknown tool", data={"tool": name})
             continue
+        if db.get_state("paused") == "1":
+            for rest in calls[index:]:
+                transcript.append(_tool_message(rest, {"error": "agent paused before executing this tool"}))
+            db.update_run(run_id, status="queued", transcript=transcript, pending="")
+            db.add_event(run_id, kind="paused", text="agent paused before tool execution; run requeued")
+            return "waiting"
         if preset_args is not None and index == start_index:
             args = preset_args
         else:
@@ -204,6 +210,10 @@ def _handle_pending(run_row, transcript):
     call = calls[index]
     expected = hashlib.sha256(json_dump(args).encode()).hexdigest()
     if approval["status"] == "approved" and approval.get("payload_hash") == expected:
+        if db.get_state("paused") == "1":
+            db.update_run(run_row["id"], status="queued")
+            db.add_event(run_row["id"], kind="paused", text="agent paused before approved action; requeued")
+            return "waiting"
         ctx = {"run_id": run_row["id"], "untrusted_tool_results": _has_tool_results(transcript)}
         recheck = policy.evaluate(call["name"], args, ctx)
         if recheck["action"] == "deny":
@@ -245,7 +255,7 @@ def execute_run(run_id):
         return
     transcript = json_load(run_row.get("transcript"), [])
     if not transcript:
-        transcript = _conversation_transcript()
+        transcript = _conversation_transcript(run_row.get("source_conversation_id"))
         if not any((m.get("role") == "user" and m.get("content", "").strip() == (run_row.get("prompt") or "").strip()) for m in transcript):
             transcript.append({"role": "user", "content": run_row.get("prompt") or ""})
         db.update_run(run_id, transcript=transcript)

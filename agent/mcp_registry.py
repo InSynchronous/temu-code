@@ -141,6 +141,21 @@ def delete_server(name):
     return db.delete_mcp_server(name)
 
 
+def set_tool_enabled(server_name, tool_name, enabled):
+    if not db.get_mcp_server(server_name):
+        raise MCPError("unknown MCP server")
+    row = db.get_mcp_tool_row(server_name, tool_name)
+    if not row:
+        raise MCPError("unknown MCP tool")
+    db.set_mcp_tool_enabled(server_name, tool_name, bool(enabled))
+    db.add_event(
+        kind="mcp_tool_toggled",
+        text=f"MCP tool {server_name}/{tool_name} {'enabled' if enabled else 'disabled'}",
+        data={"server": server_name, "tool": tool_name, "enabled": bool(enabled)},
+    )
+    return _public(server_name)
+
+
 def refresh_all():
     for server in db.list_mcp_servers():
         if server["enabled"]:

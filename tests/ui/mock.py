@@ -344,7 +344,11 @@ class Dashboard:
                 limit = 100
             items = [item for item in agent["events"] if int(item["id"]) > after]
             items.sort(key=lambda item: int(item["id"]))
-            self._json(route, {"items": copy.deepcopy(items[: max(1, min(limit, 500))])})
+            if first_query("tail", "0").lower() in ("1", "true", "yes") and after == 0:
+                items = items[-max(1, min(limit, 500)):]
+            else:
+                items = items[: max(1, min(limit, 500))]
+            self._json(route, {"items": copy.deepcopy(items)})
             return
 
         if method == "GET" and path == "/api/agent/memory":
@@ -750,6 +754,25 @@ class Dashboard:
                 return
             server["status"] = "ok"
             server["error"] = ""
+            self._json(route, {"item": copy.deepcopy(server)})
+            return
+
+        match = re.match(r"^/api/agent/mcp/([^/]+)/tools/([^/]+)$", path)
+        if method == "POST" and match:
+            name = unquote(match.group(1))
+            tool_name = unquote(match.group(2))
+            if not isinstance(body.get("enabled"), bool):
+                self._json(route, {"error": "enabled must be true or false"}, 400)
+                return
+            server = next((row for row in agent["mcp"] if row.get("name") == name), None)
+            if server is None:
+                self._json(route, {"error": "mcp server not found"}, 404)
+                return
+            tool = next((row for row in server.get("tools") or [] if row.get("name") == tool_name), None)
+            if tool is None:
+                self._json(route, {"error": "mcp tool not found"}, 404)
+                return
+            tool["enabled"] = body["enabled"]
             self._json(route, {"item": copy.deepcopy(server)})
             return
 

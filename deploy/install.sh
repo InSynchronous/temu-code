@@ -25,6 +25,10 @@ if curl -fsS --max-time 2 http://127.0.0.1:8789/api/status >/dev/null 2>&1; then
   echo "port 8789 is still in use; stop the manually started dashboard first" >&2
   exit 1
 fi
+if curl -fsS --max-time 2 http://127.0.0.1:8792/health >/dev/null 2>&1; then
+  echo "port 8792 is still in use; stop the manually started agent first" >&2
+  exit 1
+fi
 
 mkdir -p "$APP/harness/logs" "$DEST" "$DEPLOY/projects"
 
@@ -51,6 +55,7 @@ rsync -a --delete --exclude '__pycache__' --exclude '*.pyc' "$ROOT/mcp_server/" 
 
 if [ -f "$ROOT/.env" ]; then
   cp "$ROOT/.env" "$APP/.env"
+  chmod 600 "$APP/.env"
 fi
 
 if [ ! -d "$DEPLOY/projects/ahsan-clone/.git" ] && [ -d "$ROOT/.git" ]; then

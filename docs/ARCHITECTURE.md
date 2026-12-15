@@ -700,29 +700,43 @@ Flow from an owner text:
 2. The coordinator builds the system prompt from `agent/identity/` files and
    local `agent/skills/*.md`, recent messages, and memory FTS results, then calls
    the OpenAI-compatible model with built-in and MCP tool schemas.
-3. Tool calls pass policy in code. Read tools and local actions run directly.
-   External sends, Dispatch mutations, merges, and memory writes after tool
-   output create an approval with canonical JSON, a SHA-256 payload hash, a
-   4-character code, and a 30-minute expiry. The run suspends with its
-   transcript and pending call stored in SQLite.
-4. An owner approval resolves the exact payload once. The run resumes, rechecks
-   policy and hash, executes the tool, appends the result, and continues the
-   model loop. Denial or expiry skips the rest of that tool batch. The coordinator
-   loop lets other runs proceed while one run waits for approval.
+3. Tool calls pass policy in code. Read tools run directly; local actions run
+   directly only before any tool result in that run. External sends, Dispatch
+   mutations, merges, and any local side effect after tool output create an
+   approval with canonical JSON, a SHA-256 payload hash, a 4-character code, and
+   a 30-minute expiry. The run suspends with its transcript and pending call
+   stored in SQLite. Transcript history is filtered to the run's conversation.
+4. An owner approval resolves the exact payload once. Missing decisions are
+   rejected; already resolved, expired, or tampered approvals return a conflict
+   and never execute. The run resumes, rechecks policy and hash, executes the
+   tool, appends the result, and continues the model loop. Denial or expiry skips
+   the rest of that tool batch. The coordinator loop lets other runs proceed
+   while one run waits for approval. Pause stops tool batches mid-run and
+   requeues them.
 5. Coding tools queue a job. The job worker creates a git worktree under
-   `~/.dispatch/workspaces`, runs OpenCode CLI with a scrubbed environment,
-   validates changed paths against allowed roots and `allowed_paths`, commits the
-   branch, and queues a follow-up run in the parent conversation. Merge is a
-   separate approved tool.
-6. `dispatch_send_dm` posts to the dashboard's `POST /api/outbound`. The harness
-   consumes the outbound queue when `HARNESS_OUTBOUND_QUEUE=1`: global pause
-   leaves rows queued, hard-deny lanes and group threads become errors, paused
-   threads require `force` plus an approval ID, and `sending` rows interrupted by
-   a crash become `error` (`uncertain`) instead of resending.
+   `~/.dispatch/workspaces`, records the base commit, runs OpenCode CLI with a
+   scrubbed environment, validates the full branch diff plus working-tree
+   changes (including both sides of renames and worker self-commits) against
+   allowed roots and `allowed_paths`, commits the branch, and queues a follow-up
+   run in the parent conversation. Merge re-validates the diff and refuses if
+   the branch tip moved; it is a separate approved tool. Pause prevents the job
+   worker from claiming work and requeues/stops running workers.
+6. `dispatch_send_dm` posts to the dashboard's `POST /api/outbound`. The
+   dashboard resolves the canonical thread name from the store and, verifies the approved
+   `dispatch_send_dm` payload (thread id and text) against the agent database
+   (`DISPATCH_AGENT_DB`, default `~/.dispatch/agent/agent.db`). The
+   harness re-resolves the canonical name and re-verifies the approval before
+   consuming the queue when `HARNESS_OUTBOUND_QUEUE=1`: global pause leaves rows
+   queued, unknown threads, hard-deny lanes, group threads, and invalid
+   approvals become errors, paused threads require `force` plus a verified
+   approval, and `sending` rows interrupted by a crash become `error`
+   (`uncertain`) instead of resending.
 7. Agent messages go back to the owner's active channel: WebChat inserts into
    `messages`; Telegram goes through the agent outbox with allowlisted numeric
-   user IDs. Reminders, routines, MCP refresh, and approval expiry run in the
-   scheduler thread.
+   user IDs, advances its poll offset only after durable ingest, chunks long
+   replies without truncation, and marks ambiguous sends `uncertain`. Reminders,
+   routines, MCP refresh, and approval expiry run in the scheduler thread;
+   schema-changed MCP tools are disabled until re-enabled through the API/UI.
 
 Testing uses fake model, Dispatch, Telegram, MCP, and coding-worker services in
 `tests/agent/`; the harness outbound path is covered in

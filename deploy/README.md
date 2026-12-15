@@ -23,11 +23,15 @@ Stop any manually started dashboard or harness first, then:
 ./deploy/install.sh
 ```
 
-The script boots out old agents, syncs code/assets into `~/.dispatch/app`, copies
-the live database and state on the first deploy, renders the plists from
-`deploy/*.plist.in` into `~/Library/LaunchAgents/`, validates them with
-`plutil`, bootstraps both agents into the `gui/$UID` launchd domain, and waits
-for the dashboard API.
+The script boots out old agents, checks that ports 8789 and 8792 are free (so
+a manually started instance cannot mask a launchd bind failure), syncs
+code/assets into `~/.dispatch/app`, copies `.env` with mode 600, renders the
+plists from `deploy/*.plist.in` into `~/Library/LaunchAgents/`, validates them
+with `plutil`, bootstraps all three agents into the `gui/$UID` launchd domain,
+and waits for the dashboard and agent health endpoints. The dashboard and
+harness plists set `DISPATCH_AGENT_DB` explicitly so outbound approvals are
+verified against the live agent database; the same verification defaults to
+`~/.dispatch/agent/agent.db` when the env var is unset.
 
 Open `http://127.0.0.1:8789` on the Mac, or `http://172.17.56.161:8789` from a
 phone on the same LAN. Open the **Agent** tab and paste the token from

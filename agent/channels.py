@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import socket
 import threading
 import time
 import urllib.error
@@ -16,7 +17,7 @@ from . import config, db
 log = logging.getLogger("agent.channels")
 
 
-def split_text(text, limit=1200, max_parts=3):
+def split_text(text, limit=1200, max_parts=None):
     text = (text or "").strip()
     if not text:
         return []
@@ -24,7 +25,7 @@ def split_text(text, limit=1200, max_parts=3):
         return [text]
     parts = []
     remaining = text
-    while remaining and len(parts) < max_parts:
+    while remaining and (max_parts is None or len(parts) < max_parts):
         if len(remaining) <= limit:
             parts.append(remaining.strip())
             break
@@ -37,7 +38,7 @@ def split_text(text, limit=1200, max_parts=3):
             cut = limit
         parts.append(remaining[:cut].strip())
         remaining = remaining[cut:].strip()
-    if remaining and parts:
+    if remaining and parts and max_parts is not None:
         tail = parts[-1]
         room = max(0, limit - 2)
         parts[-1] = (tail[: room - len(remaining)] + "…") if len(tail) + 1 < limit else tail
@@ -91,6 +92,10 @@ def send_to_owner(text, run_id=None, channel=None, conversation_id=None, idempot
 
 # ---- Telegram --------------------------------------------------------------
 
+class DeliveryUncertain(RuntimeError):
+    pass
+
+
 class TelegramChannel:
     name = "telegram"
 
@@ -115,11 +120,23 @@ class TelegramChannel:
 
     def send(self, conversation_id, text):
         chat_id = str(conversation_id).split(":", 1)[-1]
-        result = self._call("sendMessage", {
-            "chat_id": chat_id,
-            "text": text[:4000],
-            "disable_web_page_preview": True,
-        })
+        try:
+            result = self._call("sendMessage", {
+                "chat_id": chat_id,
+                "text": text[:4000],
+                "disable_web_page_preview": True,
+            })
+        except urllib.error.HTTPError as exc:
+            if exc.code in (400, 401, 403, 404, 429):
+                raise RuntimeError(f"telegram rejected message: http {exc.code}") from exc
+            raise DeliveryUncertain(f"telegram http {exc.code}") from exc
+        except urllib.error.URLError as exc:
+            reason = getattr(exc, "reason", None)
+            if isinstance(reason, (ConnectionRefusedError, socket.gaierror)):
+                raise RuntimeError(f"telegram unreachable: {reason}") from exc
+            raise DeliveryUncertain(f"telegram delivery uncertain: {reason or exc}") from exc
+        except (TimeoutError, OSError, ValueError) as exc:
+            raise DeliveryUncertain(f"telegram delivery uncertain: {exc}") from exc
         if not result.get("ok"):
             raise RuntimeError(str(result.get("description") or "telegram send failed"))
         return str((result.get("result") or {}).get("message_id") or "")
@@ -134,18 +151,22 @@ class TelegramChannel:
             return
         for update in data.get("result") or []:
             update_id = update.get("update_id")
-            if update_id is not None:
-                db.set_state("telegram:offset", str(int(update_id) + 1))
             message = update.get("message") or update.get("edited_message") or {}
             text = (message.get("text") or "").strip()
             if not text:
+                if update_id is not None:
+                    db.set_state("telegram:offset", str(int(update_id) + 1))
                 continue
             chat_id = str((message.get("chat") or {}).get("id") or "")
             user_id = str((message.get("from") or {}).get("id") or "")
             if not chat_id or not user_id or user_id not in self.allowed:
                 db.add_event(kind="channel_blocked", text="ignored telegram message from unknown sender",
                              data={"chat_id": chat_id, "user_id": user_id})
+                if update_id is not None:
+                    db.set_state("telegram:offset", str(int(update_id) + 1))
                 continue
+            # Advance only after the update is durably ingested. A crash before
+            # this line replays the update; inbound dedup drops the duplicate.
             ingest(
                 channel="telegram",
                 conversation_id=f"telegram:{chat_id}",
@@ -153,6 +174,8 @@ class TelegramChannel:
                 text=text,
                 external_id=f"telegram:{update_id}",
             )
+            if update_id is not None:
+                db.set_state("telegram:offset", str(int(update_id) + 1))
 
     def run_poll(self, ingest, stop_event):
         if not self.enabled:
@@ -205,6 +228,13 @@ def outbox_worker_loop(stop_event):
                     db.update_outbox(row["id"], status="sent", external_id=ext, error="")
                     db.add_event(kind="outbox_sent", text=f"telegram message sent to {row['conversation_id']}",
                                  data={"id": row["id"], "external_id": ext})
+                except DeliveryUncertain as exc:
+                    attempts = int(row.get("attempts") or 0) + 1
+                    message = f"uncertain: {str(exc)[:280]}"
+                    db.update_outbox(row["id"], status="error", error=message, attempts=attempts)
+                    db.add_event(kind="outbox_failed", text=f"telegram delivery uncertain: {str(exc)[:150]}",
+                                 data={"id": row["id"], "uncertain": True})
+                    stop_event.wait(2)
                 except Exception as exc:  # noqa: BLE001
                     attempts = int(row.get("attempts") or 0) + 1
                     if attempts < 3:

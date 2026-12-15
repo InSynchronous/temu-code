@@ -862,20 +862,27 @@ def send_outbound(sources, send):
         row = pending[0]
         row_id = row["id"]
         thread_id = row["thread_id"]
-        thread_name = (row.get("thread_name") or "").strip()
+        thread_name = store.thread_name_for(thread_id)
         if not thread_name:
-            thread_name = store.thread_name_for(thread_id)
+            fail_outbound(row, "unknown thread")
+            continue
         if outbound_hard_denied(thread_name):
             fail_outbound(row, "hard-denied lane")
             continue
         if store.thread_is_group(thread_id, thread_name):
             fail_outbound(row, "group thread")
             continue
+        approval_id = str(row.get("approval_id") or "").strip()
         if store.thread_paused(thread_id):
-            approval_id = str(row.get("approval_id") or "").strip()
             if not (row.get("force") and approval_id):
                 fail_outbound(row, "thread paused")
                 continue
+        approval_ok, approval_reason = store.verify_agent_approval(
+            approval_id, thread_id, row["message"]
+        )
+        if not approval_ok:
+            fail_outbound(row, f"approval invalid: {approval_reason}")
+            continue
         source = source_for_thread(sources, thread_id)
         if not source:
             fail_outbound(row, "no source")
