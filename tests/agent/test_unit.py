@@ -121,15 +121,19 @@ class UnitTests(unittest.TestCase):
     def test_progress_helpers_and_prompt(self):
         from agent import orchestrator
 
-        self.assertEqual(orchestrator._fallback_progress("any blockers"), "checking")
-        self.assertEqual(orchestrator._fallback_progress("who is online rn"), "checking")
-        self.assertEqual(orchestrator._fallback_progress("fix the sidebar"), "one sec")
-        self.assertEqual(orchestrator._fallback_progress("send friend5 a message"), "one sec")
-        self.assertEqual(orchestrator._fallback_progress(""), "checking")
+        self.assertEqual(orchestrator._fallback_progress("any blockers"), "checking any blockers")
+        self.assertEqual(orchestrator._fallback_progress("who is online rn"), "checking who is online rn")
+        self.assertEqual(orchestrator._fallback_progress("fix the sidebar"), "on it")
+        self.assertEqual(orchestrator._fallback_progress("send friend5 a message"), "on it")
+        self.assertEqual(orchestrator._fallback_progress(""), "one sec")
         prompt = orchestrator._system_prompt({"prompt": "any blockers"})
         self.assertIn("one short progress line", prompt)
         self.assertIn("same turn as your first tool calls", prompt)
-        self.assertIn('Never use a canned "on it"', prompt)
+        self.assertIn('Never send the bare word "checking" as filler', prompt)
+        self.assertIn("make X happen", prompt)
+        self.assertIn('reply with a short acknowledgment like "on it"', prompt)
+        self.assertIn("don't re-ask or stall", prompt)
+        self.assertNotIn('Never use a canned "on it"', prompt)
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_DELAY_SECONDS": "0.5"}):
             self.assertEqual(config.progress_delay_seconds(), 0.5)
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_DELAY_SECONDS": "bogus"}):
