@@ -352,6 +352,22 @@ def test_agent_harness_chat_and_approvals(d: Dashboard):
     eq(len(agent_writes(d, "POST", "/api/agent/message")), 1, "empty message does not POST")
 
 
+@ui_test("agent harness yolo mode banner and turn off work", entry="/")
+def test_agent_harness_yolo_mode(d: Dashboard):
+    d.fixture["agent"]["yolo"] = True
+    page = login(d)
+    wait_sel(page, "#chat-banner")
+    contains(text(page, "#chat-banner"), "YOLO mode on", "yolo banner visible")
+    page.locator("#chat-banner [data-yolo-off]").click()
+    wait_function(
+        page,
+        "() => !document.querySelector('#chat-banner').innerText.includes('YOLO')",
+        label="yolo banner clears",
+    )
+    writes = agent_writes(d, "POST", "/api/agent/yolo")
+    eq(writes[-1]["body"], {"yolo": False}, "yolo toggle payload")
+
+
 @ui_test("agent harness timeline jobs link to diff, merge, cancel, and runs inspect transcripts", entry="/")
 def test_agent_harness_jobs_and_runs(d: Dashboard):
     page = login(d)

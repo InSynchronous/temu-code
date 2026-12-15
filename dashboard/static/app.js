@@ -1261,7 +1261,7 @@
           <div><dt>name</dt><dd>${esc(status.name || "Dispatch")}</dd></div>
           <div><dt>model</dt><dd>${esc(status.model || "—")}</dd></div>
           <div><dt>version</dt><dd>v${esc(status.version || "1")} · pid ${esc(status.pid || "—")}</dd></div>
-          <div><dt>state</dt><dd>${status.paused ? "paused" : "live"}</dd></div>
+          <div><dt>state</dt><dd>${status.paused ? "paused" : status.yolo ? "live · yolo" : "live"}</dd></div>
           <div><dt>channels</dt><dd>${channelBits || "—"}</dd></div>
         </dl>
       </section>
@@ -1405,6 +1405,11 @@
       bannerTone = "warn";
       bannerBits.push(`<span>Agent is paused. Messages queue but tools and runs stay stopped.</span>`);
       bannerBits.push(`<button class="btn btn-warn" type="button" data-resume-agent>Resume agent</button>`);
+    }
+    if (status.yolo) {
+      if (!bannerTone) bannerTone = "warn";
+      bannerBits.push(`<span>YOLO mode on. Approvals auto-approve.</span>`);
+      bannerBits.push(`<button class="btn btn-warn" type="button" data-yolo-off>Turn off</button>`);
     }
     if (activeRun) {
       if (!bannerTone) bannerTone = "live";
@@ -1613,6 +1618,8 @@
     }
     if (kind === "tool_blocked") return { label: "tool blocked", icon: "shield" };
     if (kind === "approval_resolved") return { label: "approval", icon: "shield" };
+    if (kind === "approval_auto_approved") return { label: "yolo", icon: "shield" };
+    if (kind === "yolo_toggled") return { label: "yolo", icon: "shield" };
     if (kind === "run_failed") return { label: "run failed", icon: "alert" };
     if (kind === "run_cancelled") return { label: "run stopped", icon: "stop" };
     if (kind === "paused") return { label: "paused", icon: "pause" };
@@ -2460,7 +2467,7 @@
         method: "POST",
         body,
       });
-      if (result && result.ignored && !result.approval_resolved) {
+      if (result && result.ignored && !result.approval_resolved && !result.command) {
         toast("Agent is paused or ignored that message. Resume it before sending.", "error");
       }
       if (result && result.message_id != null) {
@@ -2546,6 +2553,25 @@
       if (error.status !== 401) toast(`Couldn't ${next ? "pause" : "resume"}: ${errorMessage(error)}`, "error");
     } finally {
       els.pauseToggle.disabled = false;
+    }
+  }
+
+  async function setYolo(enabled) {
+    if (!state.status || state.busy.yolo) return;
+    state.busy.yolo = true;
+    try {
+      const result = await api("/api/agent/yolo", { method: "POST", body: { yolo: enabled } });
+      const autoApproved = Number(result && result.auto_approved ? result.auto_approved : 0);
+      if (enabled) {
+        toast(autoApproved ? `YOLO mode on. Auto-approved ${autoApproved} waiting.` : "YOLO mode on. Approvals auto-approve.", "info");
+      } else {
+        toast("YOLO mode off. Approvals gated again.", "ok");
+      }
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      if (error.status !== 401) toast(`Couldn't toggle YOLO mode: ${errorMessage(error)}`, "error");
+    } finally {
+      delete state.busy.yolo;
     }
   }
 
@@ -3210,10 +3236,12 @@
 
   function paletteActions() {
     const paused = Boolean(state.status && state.status.paused);
+    const yolo = Boolean(state.status && state.status.yolo);
     return [
       { group: "Actions", label: "New session", hint: "N", icon: "plus", run: () => newSession() },
       { group: "Actions", label: "Focus composer", hint: "chat", icon: "chat", run: () => { if (state.view !== "chat") setView("chat"); setTimeout(() => els.prompt.focus(), 30); } },
       { group: "Actions", label: paused ? "Resume agent" : "Pause agent", hint: "kill switch", icon: paused ? "play" : "pause", run: () => togglePause() },
+      { group: "Actions", label: yolo ? "Turn yolo mode off" : "Turn yolo mode on", hint: yolo ? "auto-approve on" : "/yolo", icon: "shield", run: () => setYolo(!yolo) },
       { group: "Actions", label: "Stop all work", hint: "cancel runs + jobs", icon: "stop", run: () => stopAll({ confirm: true }) },
       { group: "Actions", label: "Toggle theme", hint: "dark / light", icon: "sun", run: () => toggleTheme() },
       { group: "Actions", label: "Copy token path", hint: "~/.dispatch/agent/agent.token", icon: "copy", run: () => copyText("~/.dispatch/agent/agent.token") },
@@ -3469,6 +3497,7 @@
         return;
       }
       if (event.target.closest("[data-resume-agent]")) togglePause();
+      if (event.target.closest("[data-yolo-off]")) setYolo(false);
     });
     els.timeline.addEventListener("scroll", updateJumpLatest, { passive: true });
     els.jumpLatest.addEventListener("click", () => {

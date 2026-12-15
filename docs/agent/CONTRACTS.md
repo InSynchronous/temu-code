@@ -27,8 +27,8 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
 
 - `GET /health` -> `{"ok": true, "name": "Dispatch"}`
 - `GET /api/agent/status` ->
-  `{"ok": true, "name": "Dispatch", "version": "1", "paused": bool, "pid": int,
-    "started_at": iso, "model": str, "session": "main",
+  `{"ok": true, "name": "Dispatch", "version": "1", "paused": bool,
+    "yolo": bool, "pid": int, "started_at": iso, "model": str, "session": "main",
     "channels": {"webchat": {"enabled": true},
                  "telegram": {"enabled": bool}},
     "secretary": {"enabled": bool, "model": str,
@@ -47,14 +47,18 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   `images` also accepts `{"data": base64, "mime": str}` objects and max 4
   raster images (PNG, JPEG, GIF, WebP; max 10 MB each). SVG and other types are
   rejected with 400. A message with images and empty text stores
-  `[image attached]`. Owner messages starting with `/clear` or `/context` are
-  handled synchronously as commands and do not create runs: `/clear` replies
-  `context cleared.` and stores `state["context:clear:<conv>"]` as the latest
-  message id so older messages leave model context; `/context` replies with
-  `context: N msgs, ~T / 100k tokens (P%)`. Commands and replies carry
-  `meta.command` / `meta.kind="command_reply"` and are excluded from model
-  context. Other owner messages enqueue a run asynchronously; the call returns
-  immediately. Message `meta.attachments` stores safe metadata:
+  `[image attached]`. Owner messages starting with `/clear`, `/context`, or
+  `/yolo` are handled synchronously as commands and do not create runs:
+  `/clear` replies `context cleared.` and stores
+  `state["context:clear:<conv>"]` as the latest message id so older messages
+  leave model context; `/context` replies with
+  `context: N msgs, ~T / 100k tokens (P%)`; `/yolo` toggles YOLO mode
+  (`state["yolo"]`), `/yolo on` / `/yolo off` set it, and `/yolo status`
+  reports it. Command responses include `"command": "clear"|"context"|"yolo"`
+  (and `yolo`, `changed`, `auto_approved` for `/yolo`). Commands and replies
+  carry `meta.command` / `meta.kind="command_reply"` and are excluded from
+  model context. Other owner messages enqueue a run asynchronously; the call
+  returns immediately. Message `meta.attachments` stores safe metadata:
   `{"id": 24-hex, "kind": "image", "mime": str, "ext": str, "size": int,
   "name": str, "file": "<id>.<ext>"}`.
 - `GET /api/agent/media/{id}` requires the bearer token and streams the stored
@@ -151,7 +155,11 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   untrusted output: `remember`, `forget_memory`, `add_reminder`,
   `cancel_reminder`. External sends (`dispatch_send_dm`, `telegram_send_photo`),
   goal/queue/advice/lane changes, `coding_merge`, `coding_push`, `deploy_self`,
-  and non-read MCP tools still require exact-payload approval.
+  and non-read MCP tools still require exact-payload approval. In YOLO mode,
+  actions that would require approval instead create the exact approval row,
+  auto-approve it, execute immediately, log an `approval_auto_approved` event,
+  and record `decision="yolo"` in the audit log. The approval row still exists
+  as approved for external-send verification; `/yolo off` restores gating.
 - `GET /api/agent/projects` -> `{"allowed_roots": [str], "projects":
   [{"name": str, "path": str}]}` from the coding workspace scanner.
 - Message-read tools `dispatch_threads`, `dispatch_conversation`, and
@@ -191,6 +199,10 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   Kill switch: when paused, no new runs start, no tools execute, no outbox sends
   and no reminders fire. Running coding jobs are requeued and their workers are
   terminated.
+- `POST /api/agent/yolo` body `{"yolo": bool}` ->
+  `{"ok": true, "yolo": bool, "changed": bool, "auto_approved": int}`. Sets
+  `state["yolo"]` and logs `yolo_toggled`. Turning YOLO on resolves all pending
+  approvals as approved so their runs resume.
 - `GET /api/agent/memory?q=&limit=50` -> `{"items": [{"id": int, "content": str,
   "scope": str, "source": str, "created_at": iso, "updated_at": iso}]}`
 - `POST /api/agent/memory` body `{"content": str, "scope": str optional,

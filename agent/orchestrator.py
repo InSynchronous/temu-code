@@ -265,10 +265,12 @@ def _approval_text(approval):
     )
 
 
-def _execute_single(run_row, transcript, call, args, approval_id=""):
+def _execute_single(run_row, transcript, call, args, approval_id="", decision_label="", risk=""):
     name = call["name"]
     started = time.time()
     run_id = run_row["id"]
+    audit_risk = risk or ("R2" if approval_id else "R1")
+    audit_decision = decision_label or ("approved" if approval_id else "allow")
     ctx = {
         "run_id": run_id,
         "approval_id": approval_id,
@@ -279,8 +281,7 @@ def _execute_single(run_row, transcript, call, args, approval_id=""):
     try:
         result = tools.execute_tool(name, args, ctx)
         elapsed = int((time.time() - started) * 1000)
-        decision = "approved" if approval_id else "allow"
-        _audit(run_id, name, args, "R2" if approval_id else "R1", decision, approval_id,
+        _audit(run_id, name, args, audit_risk, audit_decision, approval_id,
                _result_text(result)[:2000], duration_ms=elapsed)
         db.add_event(run_id, kind="tool_result", text=f"{name} finished",
                      data={"tool": name, "ok": True, "excerpt": _result_text(result)[:300]})
@@ -288,7 +289,7 @@ def _execute_single(run_row, transcript, call, args, approval_id=""):
     except Exception as exc:  # noqa: BLE001
         message = str(exc)[:500]
         elapsed = int((time.time() - started) * 1000)
-        _audit(run_id, name, args, "R2" if approval_id else "R1", "error", approval_id, "", message, elapsed)
+        _audit(run_id, name, args, audit_risk, "error", approval_id, "", message, elapsed)
         db.add_event(run_id, kind="tool_result", text=f"{name} failed: {message}",
                      data={"tool": name, "ok": False, "error": message})
         return {"ok": False, "error": message}
@@ -374,6 +375,31 @@ def _process_calls(run_row, transcript, calls, start_index=0, preset_args=None, 
                 run_id, None, name, args, decision["risk"], summary,
                 config.approval_ttl_seconds(),
             )
+            if db.get_state("yolo") == "1":
+                approval = db.resolve_approval(approval["id"], "approve")
+                db.add_event(
+                    run_id, kind="approval_auto_approved",
+                    text=f"yolo auto-approved [{approval['code']}]: {summary}",
+                    data={
+                        "approval_id": approval["id"],
+                        "code": approval["code"],
+                        "tool": name,
+                        "risk": decision["risk"],
+                    },
+                )
+                latest = db.get_run_row(run_id)
+                if latest and (latest.get("stop_requested") or latest.get("status") == "cancelled"):
+                    db.update_run(run_id, status="cancelled", finished_at=iso(), error="stopped by owner")
+                    db.add_event(run_id, kind="run_cancelled", text="run stopped by owner")
+                    return "waiting"
+                outcome = _execute_single(
+                    run_row, transcript, call, args, approval_id=approval["id"],
+                    decision_label="yolo", risk=decision["risk"],
+                )
+                payload = outcome["result"] if outcome["ok"] else {"error": outcome["error"]}
+                _append_tool_result(transcript, call, payload, outcome)
+                db.update_run(run_id, transcript=transcript, pending="")
+                continue
             pending = {
                 "approval_id": approval["id"],
                 "calls": calls,
