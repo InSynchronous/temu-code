@@ -944,7 +944,12 @@ class AgentTests(unittest.TestCase):
                 if item["id"] == first["id"] and item["status"] == "approved"
             ), None), timeout=10))
             self.assertTrue(h.wait(lambda: any("approved" in item.get("text", "") for item in telegram.callbacks)))
-            self.assertTrue(h.wait(lambda: telegram.edits and second["code"] in telegram.edits[-1]["text"] and first["code"] not in telegram.edits[-1]["text"]))
+            self.assertTrue(h.wait(lambda: (
+                telegram.edits
+                and second["code"] in telegram.edits[-1]["text"]
+                and f"✓ Approved {first['code']}" in telegram.edits[-1]["text"]
+            )))
+            self.assertEqual(len(telegram.edits[-1]["reply_markup"]["inline_keyboard"]), 1)
 
             telegram.push_callback(f"a:{second['id']}:0", user_id=42)
             self.assertTrue(h.wait(lambda: next((
@@ -952,8 +957,17 @@ class AgentTests(unittest.TestCase):
                 if item["id"] == second["id"] and item["status"] == "denied"
             ), None), timeout=10))
             self.assertTrue(h.wait(lambda: any("denied" in item.get("text", "") for item in telegram.callbacks)))
-            self.assertTrue(h.wait(lambda: "No approvals waiting." in telegram.edits[-1]["text"]))
+            self.assertTrue(h.wait(lambda: (
+                telegram.edits
+                and f"✕ Denied {second['code']}" in telegram.edits[-1]["text"]
+                and f"✓ Approved {first['code']}" in telegram.edits[-1]["text"]
+            )))
             self.assertEqual(telegram.edits[-1]["reply_markup"], {"inline_keyboard": []})
+            self.assertEqual(telegram.edits[-1]["message_id"], 1)
+            self.assertNotIn("No approvals waiting", telegram.edits[-1]["text"].lower())
+            self.assertEqual(len([
+                item for item in telegram.sent if item.get("reply_markup")
+            ]), 1)
 
             # After the batch closes, the next approval must send a fresh
             # Telegram message instead of silently editing the old one.
@@ -1015,7 +1029,11 @@ class AgentTests(unittest.TestCase):
                 item for item in h.api("GET", "/api/agent/approvals")["items"]
                 if item["id"] == first["id"] and item["status"] == "approved"
             ), None), timeout=10))
-            self.assertTrue(h.wait(lambda: telegram.edits and second["code"] in telegram.edits[-1]["text"] and first["code"] not in telegram.edits[-1]["text"]))
+            self.assertTrue(h.wait(lambda: (
+                telegram.edits
+                and second["code"] in telegram.edits[-1]["text"]
+                and f"✓ Approved {first['code']}" in telegram.edits[-1]["text"]
+            )))
             self.assertEqual(len(telegram.edits[-1]["reply_markup"]["inline_keyboard"]), 1)
         finally:
             h.stop()

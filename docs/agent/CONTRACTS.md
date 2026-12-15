@@ -227,13 +227,14 @@ owner-only.
 - Telegram sends `sendMessage` with `reply_markup.inline_keyboard`; each row has
   `Approve <code>` and `Deny <code>` buttons with callback data
   `a:<approval id>:1` / `a:<approval id>:0`. While a batch is open, the same
-  Telegram message is edited as approvals arrive or resolve. When the queue
-  empties it is edited to `No approvals waiting.` with an empty inline
-  keyboard, and the stored message binding is cleared so the next approval
-  sends a fresh message (editing an old Telegram message does not notify or
-  move it). Batch state includes a `message_at` timestamp; legacy bindings
-  without it are replaced with a fresh message. The scheduler retries pending
-  batch delivery every 5 seconds.
+  Telegram message is edited as approvals arrive or resolve; resolved rows stay
+  on the card with `✓ Approved` / `✕ Denied` / `⌛ Expired` and only pending
+  rows keep buttons. When no approvals are pending the card remains in place
+  with an empty inline keyboard, and the stored message binding is cleared so
+  the next approval sends a fresh message (editing an old Telegram message does
+  not notify or move it). Batch state includes a `message_at` timestamp; legacy
+  bindings without it are replaced with a fresh message. The scheduler retries
+  pending batch delivery every 5 seconds.
 - Telegram `callback_query` updates are accepted only from the configured
   numeric IDs or usernames. The callback resolves the approval through the same
   daemon resolver as the HTTP API, answers the callback with the resulting
