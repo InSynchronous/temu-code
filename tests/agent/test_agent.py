@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import shutil
@@ -24,10 +25,13 @@ from fake_services import (  # noqa: E402
     FakeDispatch,
     FakeModel,
     FakeTelegram,
+    FakeWeb,
     free_port,
     make_fake_worker,
     make_fixture_repo,
 )
+
+TINY_PNG = b"\x89PNG\r\n\x1a\n" + b"dispatch-image-test" * 6
 
 VERSION_TOKEN = "agent-test-token"
 
@@ -573,6 +577,151 @@ class AgentTests(unittest.TestCase):
             self.assertIn("TAIL_MARKER", joined)
         finally:
             h.stop()
+
+    def test_webchat_image_attachment_is_read_by_model_and_served(self):
+        h = AgentHarness()
+        try:
+            image_data_url = "data:image/png;base64," + base64.b64encode(TINY_PNG).decode()
+            seen = {}
+
+            def responder(body):
+                messages = body.get("messages") or []
+                user = next((m for m in reversed(messages) if m.get("role") == "user"), {})
+                content = user.get("content")
+                if isinstance(content, list):
+                    seen["content"] = content
+                return {"content": "a tiny png."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {
+                "text": "what is in this image?",
+                "images": [{"name": "dot.png", "data_url": image_data_url}],
+            })
+            self.assertTrue(posted["ok"], posted)
+            self.assertEqual(len(posted["attachments"]), 1)
+            attachment = posted["attachments"][0]
+            self.assertEqual(attachment["name"], "dot.png")
+            self.assertTrue(h.wait_message("a tiny png.", role="agent"))
+            content = seen.get("content") or []
+            self.assertIsInstance(content, list)
+            self.assertIn("what is in this image?", " ".join(
+                part.get("text", "") for part in content if part.get("type") == "text"
+            ))
+            image_parts = [part for part in content if part.get("type") == "image_url"]
+            self.assertEqual(len(image_parts), 1)
+            self.assertEqual(image_parts[0]["image_url"]["url"], image_data_url)
+
+            messages = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            owner = next(m for m in messages if m["id"] == posted["message_id"])
+            self.assertEqual(owner["meta"]["attachments"][0]["id"], attachment["id"])
+
+            request = urllib.request.Request(
+                h.base + f"/api/agent/media/{attachment['id']}",
+                headers={"Authorization": "Bearer " + VERSION_TOKEN},
+            )
+            with urllib.request.urlopen(request, timeout=10) as response:
+                self.assertEqual(response.headers.get("Content-Type"), "image/png")
+                self.assertEqual(response.read(), TINY_PNG)
+            with self.assertRaises(urllib.error.HTTPError) as denied:
+                urllib.request.urlopen(h.base + f"/api/agent/media/{attachment['id']}", timeout=10)
+            self.assertEqual(denied.exception.code, 401)
+
+            runs = h.api("GET", "/api/agent/runs")["items"]
+            run = next(r for r in runs if "image" in r["prompt"])
+            detail = h.api("GET", f"/api/agent/runs/{run['id']}")["item"]
+            serialized = json.dumps(detail)
+            self.assertNotIn("data:image", serialized)
+            self.assertIn("dispatch-media:", serialized)
+
+            bad = h.api("POST", "/api/agent/message", {
+                "text": "bad image",
+                "images": [{"name": "x.svg", "data_url": "data:image/svg+xml;base64,PHN2Zy8+"}],
+            })
+            self.assertEqual(bad.get("http_error"), 400)
+        finally:
+            h.stop()
+
+    def test_telegram_photo_is_seen_by_model(self):
+        telegram = FakeTelegram()
+        h = AgentHarness(telegram=telegram)
+        try:
+            seen = []
+
+            def responder(body):
+                messages = body.get("messages") or []
+                user = next((m for m in reversed(messages) if m.get("role") == "user"), {})
+                seen.append(user.get("content"))
+                return {"content": "tiny png from telegram."}
+
+            h.model.set_responder(responder)
+            self.assertTrue(h.wait(lambda: h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"]))
+            telegram.push_photo(TINY_PNG, caption="what is this pic?")
+            sent = telegram.wait_sent(1, timeout=10)
+            self.assertEqual(len(sent), 1)
+            self.assertEqual(sent[0]["text"], "tiny png from telegram.")
+            content = seen[-1]
+            self.assertIsInstance(content, list)
+            texts = [part.get("text", "") for part in content if part.get("type") == "text"]
+            self.assertTrue(any("what is this pic?" in text for text in texts))
+            images = [part for part in content if part.get("type") == "image_url"]
+            self.assertEqual(len(images), 1)
+            self.assertTrue(images[0]["image_url"]["url"].startswith("data:image/png;base64,"))
+            messages = h.api("GET", "/api/agent/messages?conversation_id=telegram:555")["items"]
+            owner = next(m for m in messages if m["role"] == "owner")
+            self.assertEqual(owner["meta"]["attachments"][0]["kind"], "image")
+            self.assertEqual(owner["meta"]["attachments"][0]["name"], "photo.jpg")
+
+            telegram.push_photo(TINY_PNG + b"2", caption="", file_id="photo-no-caption")
+            sent = telegram.wait_sent(2, timeout=10)
+            self.assertEqual(len(sent), 2)
+            content = seen[-1]
+            self.assertIsInstance(content, list)
+            self.assertTrue(any(
+                part.get("type") == "text" and part.get("text") == "[image attached]"
+                for part in content
+            ))
+        finally:
+            h.stop()
+
+    def test_web_search_tool(self):
+        fake = FakeWeb()
+        h = AgentHarness(extra_env={
+            "DISPATCH_WEB_SEARCH_URL": fake.base + "/search?q={query}",
+            "DISPATCH_WEB_ALLOW_PRIVATE": "1",
+        })
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    return {"content": "found it."}
+                user = next((m for m in reversed(messages) if m.get("role") == "user"), {})
+                content = user.get("content")
+                text = content if isinstance(content, str) else " ".join(
+                    part.get("text", "") for part in content if isinstance(part, dict)
+                )
+                if "search pocket lab" in text:
+                    return {"tool_calls": [{"name": "web_search", "arguments": {"query": "pocket lab"}}]}
+                return {"content": "ok."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "search pocket lab"})
+            self.assertTrue(posted["ok"])
+            self.assertTrue(h.wait_message("found it.", role="agent"))
+            tool_messages = [
+                message for message in h.model.requests[-1]["messages"]
+                if message.get("role") == "tool"
+            ]
+            self.assertTrue(tool_messages)
+            self.assertIn("Pocket Lab result for pocket lab", tool_messages[-1]["content"])
+            audit = h.api("GET", "/api/agent/audit")["items"]
+            self.assertTrue(any(row["tool"] == "web_search" and row["decision"] == "allow" for row in audit))
+            tool_names = {item["name"]: item for item in h.api("GET", "/api/agent/tools")["items"]}
+            self.assertEqual(tool_names["web_search"]["risk"], "R0")
+            self.assertEqual(tool_names["web_fetch"]["risk"], "R0")
+        finally:
+            h.stop()
+            fake.stop()
 
     def test_conversation_transcripts_are_isolated(self):
         h = AgentHarness()

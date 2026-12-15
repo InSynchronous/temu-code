@@ -23,7 +23,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="/ui.css?v=8">
+  <link rel="stylesheet" href="/ui.css?v=9">
 </head>
 <body>
   <a class="skip" href="#main-content">Skip to main content</a>
@@ -219,6 +219,7 @@
           <div class="composer-shell">
             <p class="form-error composer-error" id="composer-error" role="alert" hidden></p>
             <form id="composer" class="composer">
+              <div id="attachment-preview" class="attachment-preview" hidden></div>
               <label class="visually-hidden" for="prompt">Message Dispatch</label>
               <textarea id="prompt" name="text" rows="1" placeholder="Ask Dispatch to check DMs, write code, run a job…" autocomplete="off" spellcheck="false"></textarea>
               <div class="composer-bar">
@@ -227,6 +228,10 @@
                   <span class="composer-hint">Enter sends · Shift+Enter newline · <kbd>⌘K</kbd> commands</span>
                 </div>
                 <div class="composer-actions">
+                  <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+                  <button class="icon-btn" id="attach-btn" type="button" aria-label="Attach images" title="Attach images">
+                    <span data-icon="image"></span>
+                  </button>
                   <button class="btn btn-quiet" id="composer-stop" type="button" hidden>
                     <span data-icon="stop"></span>
                     <span>Stop all</span>

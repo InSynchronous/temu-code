@@ -1557,9 +1557,9 @@ class Handler(SimpleHTTPRequestHandler):
     def agent_path(path):
         return path == "/api/agent" or path.startswith("/api/agent/")
 
-    def read_json_object(self):
+    def read_json_object(self, limit=512000):
         try:
-            length = max(0, min(int(self.headers.get("Content-Length") or 0), 512000))
+            length = max(0, min(int(self.headers.get("Content-Length") or 0), limit))
             raw = self.rfile.read(length) or b"{}"
             body = json.loads(raw)
             if not isinstance(body, dict):
@@ -1568,11 +1568,11 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, OSError):
             return None, None
 
-    def send_raw_json(self, code, body):
+    def send_raw_json(self, code, body, content_type="application/json; charset=utf-8"):
         if isinstance(body, str):
             body = body.encode("utf-8")
         self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -1592,10 +1592,14 @@ class Handler(SimpleHTTPRequestHandler):
             headers["X-Dispatch-Agent-Token"] = agent_token
         request = urllib.request.Request(target, data=body, headers=headers, method=method)
         timeout = float(os.environ.get("AGENT_TIMEOUT", "60"))
+        content_type = "application/json; charset=utf-8"
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 payload = response.read()
                 code = response.status
+                content_type = response.headers.get("Content-Type") or content_type
+                if content_type.lower().startswith("application/json"):
+                    content_type = "application/json; charset=utf-8"
         except urllib.error.HTTPError as exc:
             try:
                 payload = exc.read()
@@ -1605,7 +1609,7 @@ class Handler(SimpleHTTPRequestHandler):
         except (urllib.error.URLError, TimeoutError, OSError, ValueError):
             self.send_json({"error": "agent daemon unreachable"}, 502)
             return
-        self.send_raw_json(code, payload)
+        self.send_raw_json(code, payload, content_type=content_type)
 
     def handle_agent_write(self, method, parsed):
         if not self.origin_ok():
@@ -1620,7 +1624,8 @@ class Handler(SimpleHTTPRequestHandler):
             if not self.json_content_type():
                 self.send_json({"error": "content type must be application/json"}, 415)
                 return
-            raw, body = self.read_json_object()
+            limit = 20_000_000 if parsed.path == "/api/agent/message" else 512000
+            raw, body = self.read_json_object(limit=limit)
             if body is None:
                 self.send_json({"error": "bad json"}, 400)
                 return

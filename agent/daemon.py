@@ -12,7 +12,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import __version__, channels, coding, config, db, identity, mcp_registry, orchestrator, policy, scheduler, tools
+from . import __version__, channels, coding, config, db, identity, mcp_registry, media, orchestrator, policy, scheduler, tools
 from .util import iso, json_load, now, parse_when
 
 log = logging.getLogger("agent.daemon")
@@ -78,10 +78,16 @@ def approval_ack_text(updated, requested_decision):
     return f"that approval is {status}, so nothing ran."
 
 
-def ingest_owner_message(channel, conversation_id, sender, text, external_id):
+def ingest_owner_message(channel, conversation_id, sender, text, external_id, attachments=None):
     """Record an owner message and either resolve approval, stop, or queue a run."""
     text = (text or "").strip()
-    message_id, duplicate = db.record_inbound(channel, external_id, conversation_id, str(sender), text)
+    attachments = attachments if isinstance(attachments, list) else []
+    if not text and attachments:
+        text = "[image attached]"
+    meta = {"attachments": attachments} if attachments else None
+    message_id, duplicate = db.record_inbound(
+        channel, external_id, conversation_id, str(sender), text, meta=meta
+    )
     if duplicate:
         return {"message_id": message_id, "run_id": None, "approval_resolved": False, "ignored": True}
     db.set_state("owner:channel", channel)
@@ -131,8 +137,17 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id):
                 )
                 return {"message_id": message_id, "run_id": None, "approval_resolved": False, "ignored": True}
     run_id = db.create_run(text, trigger_message_id=message_id, conversation_id=conversation_id, channel=channel)
-    db.add_event(run_id, kind="message_received", text=f"owner message queued run {run_id}", data={"message_id": message_id})
-    return {"message_id": message_id, "run_id": run_id, "approval_resolved": False, "ignored": False}
+    db.add_event(
+        run_id, kind="message_received", text=f"owner message queued run {run_id}",
+        data={"message_id": message_id, "attachments": len(attachments)},
+    )
+    return {
+        "message_id": message_id,
+        "run_id": run_id,
+        "approval_resolved": False,
+        "ignored": False,
+        "attachments": attachments,
+    }
 
 
 class Service:
@@ -199,6 +214,7 @@ def ingest_owner_message_telegram(**kwargs):
         kwargs["sender"],
         kwargs["text"],
         kwargs["external_id"],
+        attachments=kwargs.get("attachments"),
     )
 
 
@@ -227,7 +243,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _body(self):
         try:
-            length = max(0, min(int(self.headers.get("Content-Length") or 0), 512000))
+            path = urlparse(self.path).path
+            limit = 20_000_000 if path == "/api/agent/message" else 512000
+            declared = int(self.headers.get("Content-Length") or 0)
+            if declared > limit:
+                raise ValueError("request body too large")
+            length = max(0, min(declared, limit))
             raw = self.rfile.read(length) if length else b"{}"
             body = json.loads(raw or b"{}")
         except (ValueError, OSError):
@@ -269,6 +290,20 @@ class Handler(BaseHTTPRequestHandler):
     def _get(self, path, query):
         if path == "/api/agent/status":
             self.send_json(self.service.status())
+            return
+        media_match = re.fullmatch(r"/api/agent/media/([a-f0-9]{24})", path)
+        if media_match:
+            mime, data = media.image_for_id(media_match.group(1))
+            if not data:
+                raise LookupError("media not found")
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "private, max-age=3600")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+            self.end_headers()
+            self.wfile.write(data)
             return
         if path == "/api/agent/messages":
             conv = (query.get("conversation_id") or ["webchat:main"])[0]
@@ -370,13 +405,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def _post(self, path, body):
         if path == "/api/agent/message":
+            raw_images = body.get("images")
+            if raw_images is None:
+                raw_images = body.get("attachments")
+            attachments = media.save_input_images(raw_images) if raw_images is not None else []
             text = str(body.get("text") or "").strip()
-            if not text:
-                raise ValueError("text is required")
+            if not text and not attachments:
+                raise ValueError("text or image is required")
             channel = str(body.get("channel") or "webchat")
             conv = str(body.get("conversation_id") or ("webchat:main" if channel == "webchat" else f"{channel}:main"))
             external_id = str(body.get("external_id") or f"api:{uuid.uuid4().hex}")
-            result = ingest_owner_message(channel, conv, "owner", text, external_id)
+            result = ingest_owner_message(channel, conv, "owner", text, external_id, attachments=attachments)
             self.send_json({"ok": True, **result})
             return
         if path == "/api/agent/conversations":

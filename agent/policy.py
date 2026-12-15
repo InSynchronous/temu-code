@@ -15,6 +15,8 @@ READ_TOOLS = {
     "dispatch_advice",
     "dispatch_log",
     "dispatch_outbound_list",
+    "web_search",
+    "web_fetch",
     "search_memory",
     "list_reminders",
     "list_jobs",

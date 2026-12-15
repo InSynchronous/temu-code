@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import shutil
@@ -21,9 +22,9 @@ os.environ["DISPATCH_AGENT_TOKEN"] = "unit-token"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agent import channels, coding, config, db, policy, scheduler  # noqa: E402
+from agent import channels, coding, config, db, media, policy, scheduler, web  # noqa: E402
 from agent.util import iso, now, parse_when  # noqa: E402
-from fake_services import make_fake_worker  # noqa: E402
+from fake_services import FakeWeb, make_fake_worker  # noqa: E402
 
 
 class UnitTests(unittest.TestCase):
@@ -39,6 +40,9 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(policy.evaluate("dispatch_status", {}, {})["action"], "allow")
         self.assertEqual(policy.evaluate("dispatch_presence", {}, {})["action"], "allow")
         self.assertEqual(policy.evaluate("dispatch_presence", {"recipient": "friend5"}, {})["risk"], "R0")
+        self.assertEqual(policy.evaluate("web_search", {"query": "pocket lab"}, {})["action"], "allow")
+        self.assertEqual(policy.evaluate("web_fetch", {"url": "https://example.com"}, {})["action"], "allow")
+        self.assertEqual(policy.evaluate("web_search", {"query": "x"}, {"untrusted_tool_results": True})["action"], "allow")
         self.assertEqual(policy.evaluate("remember", {"content": "x"}, {})["action"], "allow")
         self.assertEqual(
             policy.evaluate("remember", {"content": "x"}, {"untrusted_tool_results": True})["action"],
@@ -104,6 +108,55 @@ class UnitTests(unittest.TestCase):
                 os.environ.pop("DISPATCH_OPENCODE_BIN", None)
             else:
                 os.environ["DISPATCH_OPENCODE_BIN"] = old
+
+    def test_media_validation_and_storage(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"pocket-lab-image" * 4
+        data_url = "data:image/png;base64," + base64.b64encode(png).decode()
+        meta = media.save_data_url(data_url, name="../../dot.png")
+        self.assertEqual(meta["kind"], "image")
+        self.assertEqual(meta["mime"], "image/png")
+        self.assertEqual(meta["name"], "dot.png")
+        self.assertEqual(meta["size"], len(png))
+        self.assertEqual(media.data_url(meta), data_url)
+        self.assertEqual(media.image_for_id(meta["id"]), ("image/png", png))
+        self.assertEqual(media.data_url_by_id(meta["id"]), data_url)
+        again = media.save_bytes(png, name="again.png")
+        self.assertEqual(again["id"], meta["id"])
+        with self.assertRaises(ValueError):
+            media.save_bytes(b"<svg xmlns='http://www.w3.org/2000/svg'></svg>", name="x.svg")
+        with self.assertRaises(ValueError):
+            media.save_data_url("data:image/svg+xml;base64," + base64.b64encode(b"<svg/>").decode())
+        with self.assertRaises(ValueError):
+            media.save_input_images([data_url] * (media.MAX_ATTACHMENTS + 1))
+
+    def test_web_search_and_fetch(self):
+        fake = FakeWeb()
+        keys = ("DISPATCH_WEB_SEARCH_URL", "DISPATCH_WEB_ALLOW_PRIVATE")
+        saved = {key: os.environ.get(key) for key in keys}
+        try:
+            os.environ["DISPATCH_WEB_SEARCH_URL"] = fake.base + "/search?q={query}"
+            os.environ["DISPATCH_WEB_ALLOW_PRIVATE"] = "1"
+            found = web.search("pocket lab", limit=2)
+            self.assertEqual(found["query"], "pocket lab")
+            self.assertEqual(len(found["results"]), 2)
+            self.assertIn("Pocket Lab", found["results"][0]["title"])
+            self.assertEqual(found["results"][0]["url"], fake.base + "/page")
+            page = web.fetch(fake.base + "/page")
+            self.assertEqual(page["title"], "Pocket Lab Page")
+            self.assertIn("Focus timer details", page["text"])
+            self.assertNotIn("ignore me", page["text"])
+            os.environ.pop("DISPATCH_WEB_ALLOW_PRIVATE", None)
+            with self.assertRaises(web.WebError):
+                web.fetch(fake.base + "/page")
+            with self.assertRaises(web.WebError):
+                web.search("")
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+            fake.stop()
 
     def test_parse_when(self):
         base = now()

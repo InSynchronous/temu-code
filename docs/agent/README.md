@@ -14,8 +14,14 @@ same outbound queue, global pause, hard-deny lanes, and per-thread checks.
 - `agent/daemon.py` runs an HTTP API on `127.0.0.1:8792` and workers for the
   coordinator, jobs, scheduler, outbox, Telegram polling, and MCP refresh.
 - `agent/orchestrator.py` builds the system prompt from `agent/identity/` and
-  `agent/skills/`, calls the model with tool schemas, runs policy, suspends for
+  `agent/skills/`, calls the model with tool schemas, expands attached prompt
+  images into vision content for the model, runs policy, suspends for
   approvals, and sends short text messages back to the owner's channel.
+- `agent/media.py` validates raster image attachments (PNG/JPEG/GIF/WebP by
+  magic bytes, 10 MB max, 4 per message), stores them under
+  `$DISPATCH_HOME/agent/uploads/`, and serves authenticated media.
+- `agent/web.py` implements read-only `web_search` and `web_fetch` tools
+  (public http/https only, private networks blocked, 600 KB page cap).
 - `agent/policy.py` enforces risk tiers in code. Read tools run directly, local
   actions such as memory and reminders run directly unless a tool has already
   returned untrusted content in that run (then they need approval too), and
@@ -38,9 +44,10 @@ same outbound queue, global pause, hard-deny lanes, and per-thread checks.
   and calls tools through the same policy. Tools are named
   `mcp__<server>__<tool>`.
 - `agent/channels.py` owns WebChat message delivery, Telegram polling/sending,
-  and the agent outbox. Telegram accepts only allowlisted numeric user IDs,
-  advances its poll offset only after the update is stored, delivers long
-  replies in full as multiple chunks, and marks ambiguous send failures
+  and the agent outbox. Telegram accepts only allowlisted numeric user IDs or
+  usernames, downloads `photo` and image `document` attachments from allowlisted
+  senders, advances its poll offset only after the update is stored, delivers
+  long replies in full as multiple chunks, and marks ambiguous send failures
   `uncertain` instead of retrying and risking duplicates.
 - `agent/scheduler.py` fires reminders, runs routines (`every 10m`, `hourly`,
   `daily HH:MM`, `weekdays HH:MM`, `weekly mon HH:MM`, or five-field cron like
@@ -68,7 +75,9 @@ safe markdown/code blocks, command palette (`Ctrl/Cmd+K`), shortcuts (`N`, `/`,
 `?`), pause/stop, theme toggle, and responsive drawers down to 390px.
 
 The original DM console remains at `/harness.html` with inbox, threads, goals,
-lanes, voices, advice, and logs. DM thread rows show a Discord presence pill
+lanes, voices, advice, and logs. The agent harness composer attach button (and
+clipboard paste) sends up to four raster images with a message and renders
+owner attachments in the timeline. DM thread rows show a Discord presence pill
 (online, idle, dnd, offline) when the harness has collected presence, and the
 agent harness inspector has a Discord presence card. Paste the token on the first harness load; it
 stays in localStorage and goes only in the Authorization header. There is no
@@ -89,9 +98,15 @@ advice, log, outbound list, send DM, set/complete goal, chat AI/pause, hyper,
 advice, handle needs, clear pauses. `dispatch_presence` reads Discord online,
 idle, dnd, and offline status plus activities; pass an optional `recipient` to
 filter by friend name, username, lane, or thread. Presence is read-only and
-never changes Discord state. Memory: remember, search, forget. Reminders: add,
-list, cancel. Coding: list projects, start/status/diff/cancel/merge. MCP: every
-enabled tool from configured servers. `tool_search` searches the catalog.
+never changes Discord state. Web: `web_search` searches the live web (Bing RSS
+by default; `DISPATCH_WEB_SEARCH_URL` overrides the template) and `web_fetch`
+reads a public http/https page as text (private/local hosts blocked unless
+`DISPATCH_WEB_ALLOW_PRIVATE=1`). Images: the agent sees attached images from
+WebChat (`images` data URLs on `POST /api/agent/message` or the composer attach
+button/paste) and Telegram photos/image documents from allowlisted senders.
+Memory: remember, search, forget. Reminders: add, list, cancel. Coding: list
+projects, start/status/diff/cancel/merge. MCP: every enabled tool from
+configured servers. `tool_search` searches the catalog.
 
 Approval cards show the exact action, for example:
 

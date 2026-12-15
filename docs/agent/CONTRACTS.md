@@ -37,10 +37,20 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
                "mcp_servers": int},
     "identity": {"name": "Dispatch"}, "last_message_at": iso|null}`
 - `POST /api/agent/message` body `{"text": str, "channel": "webchat"|"telegram" optional,
-  "conversation_id": str optional}` -> `{"ok": true, "message_id": int,
-  "run_id": int|null, "approval_resolved": bool, "ignored": bool}`.
+  "conversation_id": str optional, "images": [{"name": str optional,
+  "data_url": "data:image/...;base64,..."} or "data:image/...;base64,..."] optional}` ->
+  `{"ok": true, "message_id": int, "run_id": int|null,
+  "approval_resolved": bool, "ignored": bool, "attachments": [image metadata]}`.
   WebChat defaults to channel `webchat`, conversation `webchat:main`.
-  Owner messages enqueue a run asynchronously; the call returns immediately.
+  `images` also accepts `{"data": base64, "mime": str}` objects and max 4
+  raster images (PNG, JPEG, GIF, WebP; max 10 MB each). SVG and other types are
+  rejected with 400. A message with images and empty text stores
+  `[image attached]`. Owner messages enqueue a run asynchronously; the call
+  returns immediately. Message `meta.attachments` stores safe metadata:
+  `{"id": 24-hex, "kind": "image", "mime": str, "ext": str, "size": int,
+  "name": str, "file": "<id>.<ext>"}`.
+- `GET /api/agent/media/{id}` requires the bearer token and streams the stored
+  image with its sniffed `image/*` content type and `nosniff`. Unknown ids 404.
 - `GET /api/agent/messages?conversation_id=webchat:main&after=0&limit=100` ->
   `{"items": [{"id": int, "conversation_id": str, "role": "owner"|"agent",
     "text": str, "created_at": iso, "channel": str, "run_id": int|null,
@@ -71,7 +81,13 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   "error": str, "duration_ms": int, "created_at": iso}]}` newest first.
 - `GET /api/agent/tools` -> `{"items": [{"name": str, "description": str,
   "parameters": object, "source": "builtin"|"mcp:<server>", "risk": str,
-  "enabled": bool}]}` including built-ins and discovered MCP tools.
+  "enabled": bool}]}` including built-ins and discovered MCP tools. Built-in
+  read tools include `web_search` (`{"query": str, "limit": int optional}` ->
+  titles, URLs, snippets; default Bing RSS via
+  `DISPATCH_WEB_SEARCH_URL`, `{query}` substituted, overridable for tests) and
+  `web_fetch` (`{"url": str}` -> title and readable text; only public
+  http/https URLs, private/loopback/link-local hosts blocked unless
+  `DISPATCH_WEB_ALLOW_PRIVATE=1`, max 600 KB read).
 - `GET /api/agent/projects` -> `{"allowed_roots": [str], "projects":
   [{"name": str, "path": str}]}` from the coding workspace scanner.
 - `GET /api/agent/events?after=0&limit=100&tail=0` -> `{"items": [{"id": int,
@@ -143,6 +159,27 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   still disable the tool until an owner re-enables it.
 - `GET /api/agent/skills` -> `{"items": [{"name": str, "description": str,
   "path": str}]}`
+
+## Image prompts
+
+Images are stored under `$DISPATCH_HOME/agent/uploads/` and validated by magic
+bytes (PNG/JPEG/GIF/WebP only; max 4 per message; max 10 MB each). WebChat
+uploads use `images` on `POST /api/agent/message`; the composer attach button,
+file picker, and clipboard paste accept raster images and render previews.
+
+Telegram polling accepts `photo` (largest size) and image `document`
+attachments from allowlisted senders, downloads them with `getFile` plus
+`/file/bot<token>/<file_path>`, validates them, and stores metadata on the
+owner message. Captions become the message text; an image with no caption uses
+`[image attached]`. Failed or rejected downloads log a `media_rejected` event
+and append an `[image could not be read: ...]` note. Unknown senders are still
+blocked before any download.
+
+The orchestrator sends the trigger message's images to the vision-capable
+model as `image_url` content parts with data URLs. Persisted run transcripts
+store compact `dispatch-media:<id>` references instead of base64 bytes; they
+are hydrated to data URLs only for the model request. Older messages with
+images carry an `[image attached]` text note without resending the bytes.
 
 ## Telegram approval buttons
 
