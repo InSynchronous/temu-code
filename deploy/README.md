@@ -36,8 +36,10 @@ verified against the live agent database; the same verification defaults to
 Open `http://127.0.0.1:8789` on the Mac, or `http://172.17.56.161:8789` from a
 phone on the same LAN. Open the **Agent** tab and paste the token from
 `~/.dispatch/agent/agent.token` once to enable chat, approvals, and the agent
-control panels. Telegram is optional: set `TELEGRAM_BOT_TOKEN` and
-`TELEGRAM_ALLOWED_USER_IDS` in `.env` and rerun `./deploy/install.sh`. If you use a hostname instead of an IP, add it to
+control panels. Telegram is optional: set `TELEGRAM_BOT_TOKEN` and either
+`TELEGRAM_ALLOWED_USER_IDS` or `TELEGRAM_ALLOWED_USERNAMES` in `.env` and rerun
+`./deploy/install.sh`. Approval prompts use inline buttons for allowlisted
+admins. If you use a hostname instead of an IP, add it to
 `DASHBOARD_ALLOWED_HOSTS` in `.env`. Public internet exposure is not part of
 this deployment: the dashboard has no login and holds private DMs.
 
