@@ -42,6 +42,16 @@ def dispatch_request(method, path, body=None, timeout=45):
         raise ToolError(f"dispatch dashboard unreachable at {config.dispatch_url()}: {exc.reason}") from exc
 
 
+def _request_poll(timeout=20):
+    """Ask the DM harness for an immediate poll and wait until it completes."""
+    try:
+        return dispatch_request(
+            "POST", "/api/poll", {"wait": True, "timeout": timeout}, timeout=timeout + 5
+        )
+    except ToolError:
+        return {"ok": False, "polled": False}
+
+
 def _trim_thread(item):
     return {
         "thread_id": item.get("thread_id"),
@@ -386,6 +396,7 @@ def execute_tool(name, args, ctx=None):
     if name == "dispatch_status":
         return dispatch_request("GET", "/api/status")
     if name == "dispatch_threads":
+        _request_poll()
         items = dispatch_request("GET", "/api/threads").get("items") or []
         return {"items": [_trim_thread(item) for item in items[:20]]}
     if name == "dispatch_presence":
@@ -425,8 +436,11 @@ def execute_tool(name, args, ctx=None):
             "items": items[:100],
         }
     if name == "dispatch_conversation":
+        _request_poll()
         thread_id = str(args.get("thread_id") or "").strip()
-        data = dispatch_request("GET", f"/api/thread/{urllib.parse.quote(thread_id, safe='')}")
+        data = dispatch_request(
+            "GET", f"/api/thread/{urllib.parse.quote(thread_id, safe='')}?touch=0"
+        )
         messages = data.get("messages") or []
         limit = max(1, min(int(args.get("limit") or 30), 80))
         trimmed = []
@@ -505,6 +519,7 @@ def execute_tool(name, args, ctx=None):
         )
         return {"ok": True, "queued": item, "chat_id": chat_id, "media_id": media_id}
     if name == "dispatch_needs":
+        _request_poll()
         return dispatch_request("GET", "/api/needs")
     if name == "dispatch_lanes":
         return dispatch_request("GET", "/api/lanes")

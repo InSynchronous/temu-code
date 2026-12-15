@@ -498,6 +498,64 @@ class DashboardOutboundProxyTests(unittest.TestCase):
             self.assertEqual(status, expected, (body, data))
         self.assertEqual(len(store.list_outbound(200)), before_count)
 
+    def test_poll_endpoint_requests_and_waits_for_fresh_poll(self):
+        headers = {"Content-Type": "application/json"}
+        status, _headers, data = request(
+            self.port, "POST", "/api/poll", body={"wait": False}, headers=headers
+        )
+        self.assertEqual(status, 200, data)
+        payload = json_body(data)
+        self.assertTrue(payload["ok"])
+        self.assertFalse(payload["polled"])
+        self.assertTrue(store.get_state("dashboard:poll"))
+        store.set_state("dashboard:poll", "")
+
+        # Simulate a live harness: pidfile points to a run.py process and the
+        # heartbeat updates with a fresh poll timestamp while the request waits.
+        pidfile = self.logs / "harness.pid"
+        dummy = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(8)", str(ROOT / "harness" / "run.py")]
+        )
+        pidfile.write_text(str(dummy.pid))
+
+        def mark_polled():
+            time.sleep(0.35)
+            stamp = datetime.now(timezone.utc).isoformat()
+            store.set_state("harness:heartbeat", json.dumps({
+                "pid": dummy.pid, "at": stamp, "state": "polling",
+                "source": "discord", "last_poll_ok_at": stamp,
+                "last_error": "", "error_streak": 0,
+            }))
+
+        thread = threading.Thread(target=mark_polled, daemon=True)
+        thread.start()
+        try:
+            started = time.time()
+            status, _headers, data = request(
+                self.port, "POST", "/api/poll",
+                body={"wait": True, "timeout": 5}, headers=headers,
+            )
+            elapsed = time.time() - started
+        finally:
+            thread.join(timeout=2)
+            dummy.terminate()
+            try:
+                dummy.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                dummy.kill()
+            try:
+                pidfile.unlink()
+            except OSError:
+                pass
+            store.set_state("harness:heartbeat", "")
+        self.assertEqual(status, 200, data)
+        payload = json_body(data)
+        self.assertTrue(payload["ok"])
+        self.assertTrue(payload["polled"], payload)
+        self.assertTrue(payload["running"])
+        self.assertFalse(payload["paused"])
+        self.assertLess(elapsed, 4.5)
+
     def test_agent_proxy_methods_headers_and_errors(self):
         self.agent.clear()
         status, headers, data = request(

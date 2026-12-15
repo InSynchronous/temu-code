@@ -1513,7 +1513,8 @@ class Handler(SimpleHTTPRequestHandler):
                     tid = unquote(parsed.path[len("/api/thread/"):])
                     start = (query.get("start") or [None])[0]
                     at = (query.get("at") or [None])[0]
-                    touch_dashboard(tid)
+                    if (query.get("touch") or ["1"])[0] != "0":
+                        touch_dashboard(tid)
                     data = conversation(tid, start, at)
                     if not data.get("messages"):
                         self.send_json({"error": "thread not found"}, 404)
@@ -1669,7 +1670,7 @@ class Handler(SimpleHTTPRequestHandler):
                                "/api/personas/activate", "/api/personas/delete",
                                "/api/advice", "/api/advice/delete", "/api/hyper",
                                "/api/proactive/regenerate", "/api/threads/resume",
-                               "/api/needs/handled", "/api/outbound"):
+                               "/api/needs/handled", "/api/outbound", "/api/poll"):
             self.send_json({"error": "not found"}, 404)
             return
         if not self.origin_ok():
@@ -1685,6 +1686,64 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("body must be a JSON object")
         except (ValueError, OSError):
             self.send_json({"error": "bad json"}, 400)
+            return
+        if parsed.path == "/api/poll":
+            try:
+                timeout = max(0.1, min(float(body.get("timeout", 20)), 30.0))
+            except (TypeError, ValueError):
+                timeout = 20.0
+            wait = body.get("wait", True) is not False
+            pid, started_at = pid_alive()
+            running_now = bool(pid and started_at)
+            paused_now = store.get_state("control:paused") == "1"
+            requested = datetime.now(timezone.utc)
+            requested_iso = requested.isoformat()
+            requested_ts = requested.timestamp()
+            try:
+                store.set_state("dashboard:poll", requested_iso)
+            except sqlite3.Error as exc:
+                self.send_json({"error": f"database error: {exc}"}, 500)
+                return
+            polled = False
+            heartbeat = {}
+            if wait and running_now and not paused_now:
+                deadline = time.time() + timeout
+                while time.time() < deadline:
+                    try:
+                        raw_heartbeat = store.get_state("harness:heartbeat")
+                        if store.get_state("control:paused") == "1":
+                            paused_now = True
+                            break
+                    except sqlite3.Error:
+                        raw_heartbeat = None
+                    heartbeat = {}
+                    if raw_heartbeat:
+                        try:
+                            parsed_heartbeat = json.loads(raw_heartbeat)
+                            if isinstance(parsed_heartbeat, dict):
+                                heartbeat = parsed_heartbeat
+                        except (TypeError, ValueError):
+                            heartbeat = {}
+                    last_ts = epoch(heartbeat.get("last_poll_ok_at"))
+                    if last_ts is not None and last_ts >= requested_ts:
+                        polled = True
+                        break
+                    time.sleep(0.15)
+                if not polled:
+                    try:
+                        if store.get_state("dashboard:poll") == requested_iso:
+                            store.set_state("dashboard:poll", "")
+                    except sqlite3.Error:
+                        pass
+            self.send_json({
+                "ok": True,
+                "requested_at": requested_iso,
+                "polled": polled,
+                "waited": bool(wait and running_now and not paused_now),
+                "running": running_now,
+                "paused": paused_now,
+                "last_poll_ok_at": heartbeat.get("last_poll_ok_at") if heartbeat else None,
+            })
             return
         if parsed.path == "/api/personas/scan":
             try:

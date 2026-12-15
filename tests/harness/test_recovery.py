@@ -118,6 +118,19 @@ class RecoveryTests(unittest.TestCase):
         with self.assertRaises(BrowserSessionLost):
             run.run_sources([LostSource(error)], args())
 
+    def test_nap_wakes_immediately_for_explicit_poll_request(self):
+        import time
+        from datetime import datetime, timezone
+        store.set_state("dashboard:poll", datetime.now(timezone.utc).isoformat())
+        try:
+            started = time.time()
+            result = run.nap(10, interrupt=False)
+            elapsed = time.time() - started
+        finally:
+            store.set_state("dashboard:poll", "")
+        self.assertFalse(result)
+        self.assertLess(elapsed, 2.0)
+
     def test_browser_loop_relaunches_once(self):
         calls = {"runs": 0, "slept": 0}
 

@@ -35,6 +35,7 @@ The server uses stdio. `DISPATCH_URL` defaults to `http://127.0.0.1:8789`.
 | Tool | Purpose |
 | --- | --- |
 | `dispatch_status` | running, paused, send mode, lanes, last poll |
+| `poll_now` | force an immediate harness poll and wait for fresh messages |
 | `list_lanes` | lane counts and auto-reply state |
 | `list_personas` | switchable voices, active voice, available sources |
 | `clone_persona` | measure, draft, and save a voice from an export, thread, or text |
@@ -65,7 +66,8 @@ The server uses stdio. `DISPATCH_URL` defaults to `http://127.0.0.1:8789`.
 | `read_log` | tail the harness log |
 
 Tool results are JSON. List tools return `{"items": [...]}`; `read_log` returns
-`{"lines": [...]}`.
+`{"lines": [...]}`. `list_threads`, `get_conversation`, and `list_needs` request
+a fresh poll first, so message checks always run the polling before reading.
 
 Voice cloning runs through the same dashboard API as the Voices tab. It
 never trains and never sends; `activate_persona` changes the voice used by the

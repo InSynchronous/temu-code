@@ -403,6 +403,9 @@ allowed because only `status='sent'` counts as already replied.
 - Long break: 6-18 minutes, checked every 50-100 minutes, skipped while an
   active conversation is fast-polling.
 - Quiet hours: 1:00-7:30 local, check the clock every 4 minutes.
+- Explicit poll requests (`POST /api/poll`): always wake sleeps, bypass quiet
+  hours and backoff for one immediate poll, and can wait for the next heartbeat
+  `last_poll_ok_at`; agent/MCP message checks use this before reading.
 - Fast mode: if any AI reply was sent in the last 30 minutes
   (`HARNESS_ACTIVE_WINDOW=1800`), a viewed thread is hot, or hyper is active,
   delay drops to 3-6 seconds; hyper polls every 2-4 seconds.
