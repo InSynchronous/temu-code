@@ -13,6 +13,7 @@ import urllib.parse
 import urllib.request
 
 from . import config, db, media
+from .util import iso
 
 log = logging.getLogger("agent.channels")
 
@@ -210,7 +211,12 @@ def send_approval_batch(approvals=None, run_id=None, channel=None, conversation_
     signature = _approval_signature(items)
     last_signature = db.get_state(f"{prefix}:signature")
     if signature == last_signature:
-        return
+        if target_channel != "telegram":
+            return
+        legacy_message = db.get_state(f"{prefix}:message_id")
+        legacy_at = db.get_state(f"{prefix}:message_at")
+        if not legacy_message or legacy_at:
+            return
     _register_approval_target(target_channel, target_conv)
 
     telegram = TelegramChannel()
@@ -218,19 +224,41 @@ def send_approval_batch(approvals=None, run_id=None, channel=None, conversation_
         text = approval_batch_text(items, telegram=True)
         markup = approval_batch_keyboard(items)
         message_id = db.get_state(f"{prefix}:message_id")
+        message_at = db.get_state(f"{prefix}:message_at")
+        if items and message_id and not message_at:
+            # Legacy batch binding from before freshness tracking: the stored
+            # message may be old and invisible after an edit, so send fresh.
+            message_id = ""
+        if not items:
+            # Close the current batch message, then drop the binding. Editing
+            # an old Telegram message does not move it or notify the owner, so
+            # the next approval has to start with a fresh message.
+            if message_id:
+                try:
+                    telegram.edit_message(target_conv, message_id, text, markup)
+                except Exception as exc:  # noqa: BLE001
+                    if "not modified" not in str(exc).lower():
+                        log.warning("approval batch clear failed: %s", str(exc)[:200])
+                db.set_state(f"{prefix}:message_id", "")
+            db.set_state(f"{prefix}:message_at", "")
+            db.set_state(f"{prefix}:signature", signature)
+            return
         if message_id:
             try:
                 telegram.edit_message(target_conv, message_id, text, markup)
+                db.set_state(f"{prefix}:message_at", iso())
                 db.set_state(f"{prefix}:signature", signature)
                 return
             except Exception as exc:  # noqa: BLE001
                 if "not modified" in str(exc).lower():
+                    db.set_state(f"{prefix}:message_at", iso())
                     db.set_state(f"{prefix}:signature", signature)
                     return
                 log.warning("approval batch edit failed: %s", str(exc)[:200])
         try:
             sent_id = telegram.send(target_conv, text, reply_markup=markup)
             db.set_state(f"{prefix}:message_id", sent_id)
+            db.set_state(f"{prefix}:message_at", iso())
             db.set_state(f"{prefix}:signature", signature)
             db.add_message(
                 target_conv, "agent", text, channel="telegram", run_id=run_id,

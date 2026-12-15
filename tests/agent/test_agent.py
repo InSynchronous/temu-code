@@ -832,6 +832,9 @@ class AgentTests(unittest.TestCase):
                 if "second" in text:
                     return {"tool_calls": [{"name": "dispatch_send_dm", "arguments": {
                         "recipient": "Friend5", "text": "second button message"}}]}
+                if "third" in text:
+                    return {"tool_calls": [{"name": "dispatch_send_dm", "arguments": {
+                        "recipient": "Friend5", "text": "third button message"}}]}
                 return {"content": "ok."}
 
             h.model.set_responder(responder)
@@ -895,6 +898,22 @@ class AgentTests(unittest.TestCase):
             self.assertTrue(h.wait(lambda: any("denied" in item.get("text", "") for item in telegram.callbacks)))
             self.assertTrue(h.wait(lambda: "No approvals waiting." in telegram.edits[-1]["text"]))
             self.assertEqual(telegram.edits[-1]["reply_markup"], {"inline_keyboard": []})
+
+            # After the batch closes, the next approval must send a fresh
+            # Telegram message instead of silently editing the old one.
+            h.api("POST", "/api/agent/message", {
+                "text": "send friend5 third thing",
+                "channel": "telegram",
+                "conversation_id": "telegram:555",
+            })
+            third = h.wait_approval()
+            self.assertIsNotNone(third)
+            self.assertTrue(h.wait(lambda: len([
+                item for item in telegram.sent if item.get("reply_markup")
+            ]) == 2, timeout=10))
+            batch_sends = [item for item in telegram.sent if item.get("reply_markup")]
+            self.assertIn(third["code"], batch_sends[-1]["text"])
+            self.assertTrue(batch_sends[-1]["reply_markup"].get("inline_keyboard"))
         finally:
             h.stop()
 
