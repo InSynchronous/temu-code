@@ -156,6 +156,15 @@ def telegram_allowed_users():
     return {part.strip() for part in raw.split(",") if part.strip()}
 
 
+def telegram_allowed_usernames():
+    raw = os.environ.get("TELEGRAM_ALLOWED_USERNAMES", "")
+    return {
+        " ".join(part.strip().lower().lstrip("@").split())
+        for part in raw.split(",")
+        if part.strip()
+    }
+
+
 def telegram_api_base():
     return (os.environ.get("TELEGRAM_API_BASE") or "https://api.telegram.org").rstrip("/")
 

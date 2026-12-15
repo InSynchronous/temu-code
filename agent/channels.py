@@ -102,11 +102,12 @@ class TelegramChannel:
     def __init__(self):
         self.token = config.telegram_token()
         self.allowed = config.telegram_allowed_users()
+        self.allowed_usernames = config.telegram_allowed_usernames()
         self.base = config.telegram_api_base()
 
     @property
     def enabled(self):
-        return bool(self.token and self.allowed)
+        return bool(self.token and (self.allowed or self.allowed_usernames))
 
     def _call(self, method, payload=None, query=None, timeout=20):
         url = f"{self.base}/bot{self.token}/{method}"
@@ -159,9 +160,11 @@ class TelegramChannel:
                 continue
             chat_id = str((message.get("chat") or {}).get("id") or "")
             user_id = str((message.get("from") or {}).get("id") or "")
-            if not chat_id or not user_id or user_id not in self.allowed:
+            username = str((message.get("from") or {}).get("username") or "").strip().lower().lstrip("@")
+            allowed = user_id in self.allowed or (username and username in self.allowed_usernames)
+            if not chat_id or not user_id or not allowed:
                 db.add_event(kind="channel_blocked", text="ignored telegram message from unknown sender",
-                             data={"chat_id": chat_id, "user_id": user_id})
+                             data={"chat_id": chat_id, "user_id": user_id, "username": username})
                 if update_id is not None:
                     db.set_state("telegram:offset", str(int(update_id) + 1))
                 continue

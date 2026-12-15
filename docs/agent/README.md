@@ -111,12 +111,16 @@ being resent.
 ## Telegram setup
 
 1. Create a bot with `@BotFather` and copy the token.
-2. Put `TELEGRAM_BOT_TOKEN=...` and `TELEGRAM_ALLOWED_USER_IDS=<your numeric id>` in `.env`.
+2. Put `TELEGRAM_BOT_TOKEN=...` in `.env`, plus either
+   `TELEGRAM_ALLOWED_USER_IDS=<your numeric id>` or
+   `TELEGRAM_ALLOWED_USERNAMES=joemamanonymous`. Usernames are compared
+   case-insensitively and the leading `@` is optional.
 3. Rerun `./deploy/install.sh` or restart `python -m agent`.
-4. Text the bot. Replies go back to the same chat through the agent outbox.
+4. Text the bot from an allowed account. Replies go back to the same chat
+   through the agent outbox.
 
 No token means WebChat only. Unknown Telegram senders are ignored and logged as
-`channel_blocked`.
+`channel_blocked`; there is no rate-limited guest path enabled.
 
 ## MCP setup
 
