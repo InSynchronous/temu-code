@@ -45,6 +45,7 @@ SAFE_LOCAL_TOOLS = {
     "dispatch_set_hyper",
     "dispatch_clear_pauses",
     "dispatch_mark_handled",
+    "chat_send_image",
 }
 APPROVE_TOOLS = {
     "dispatch_send_dm",
@@ -82,6 +83,12 @@ def summarize(tool, args):
         chat = args.get("chat_id") or args.get("conversation_id") or "telegram"
         caption = args.get("caption") or ""
         label = f"send Telegram photo to chat {chat} (image {args.get('media_id') or ''})"
+        if caption:
+            label += f" caption \"{caption[:200]}\""
+        return label
+    if tool == "chat_send_image":
+        caption = args.get("caption") or ""
+        label = f"send image to chat {args.get('conversation_id') or 'webchat'} (image {args.get('media_id') or ''})"
         if caption:
             label += f" caption \"{caption[:200]}\""
         return label

@@ -796,6 +796,77 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
 
+    def test_chat_send_image_posts_inline_attachment_to_agent_chat(self):
+        h = AgentHarness()
+        try:
+            image_data_url = "data:image/png;base64," + base64.b64encode(TINY_PNG).decode()
+            state = {"media_id": ""}
+
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                tool_msgs = [m for m in messages if m.get("role") == "tool"]
+                last_tool = tool_msgs[-1] if tool_msgs else None
+                if last_tool and last_tool.get("name") == "chat_send_image":
+                    return {"content": "sent it."}
+                user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                text = user if isinstance(user, str) else ""
+                if "send that image here" in text:
+                    return {"tool_calls": [{"name": "chat_send_image", "arguments": {
+                        "media_id": state["media_id"],
+                        "caption": "here it is",
+                    }}]}
+                return {"content": "got it."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {
+                "text": "keep this image",
+                "images": [{"name": "dot.png", "data_url": image_data_url}],
+            })
+            state["media_id"] = posted["attachments"][0]["id"]
+            self.assertTrue(h.wait_message("got it.", role="agent"))
+            h.api("POST", "/api/agent/message", {"text": "send that image here"})
+            self.assertTrue(h.wait_message("sent it.", role="agent"))
+
+            tools_by_name = {item["name"]: item for item in h.api("GET", "/api/agent/tools")["items"]}
+            self.assertEqual(tools_by_name["chat_send_image"]["risk"], "R1")
+
+            items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            sent = [m for m in items if m["role"] == "agent" and m["text"] == "here it is"]
+            self.assertEqual(len(sent), 1)
+            self.assertEqual(sent[0]["meta"]["kind"], "chat_image")
+            attachment = sent[0]["meta"]["attachments"][0]
+            self.assertEqual(attachment["id"], state["media_id"])
+            self.assertEqual(attachment["kind"], "image")
+            self.assertEqual(attachment["url"], f"/api/agent/media/{state['media_id']}")
+
+            tool_request = next(
+                req for req in h.model.requests
+                if any(
+                    m.get("role") == "tool" and m.get("name") == "chat_send_image"
+                    for m in req.get("messages", [])
+                )
+            )
+            tool_msg = next(
+                m for m in reversed(tool_request["messages"])
+                if m.get("role") == "tool" and m.get("name") == "chat_send_image"
+            )
+            result = json.loads(tool_msg["content"])
+            self.assertTrue(result["ok"])
+            self.assertTrue(result["sent"])
+            self.assertEqual(result["url"], f"/api/agent/media/{state['media_id']}")
+            self.assertEqual(result["conversation_id"], "webchat:main")
+
+            request = urllib.request.Request(
+                h.base + f"/api/agent/media/{state['media_id']}",
+                headers={"Authorization": "Bearer " + VERSION_TOKEN},
+            )
+            with urllib.request.urlopen(request, timeout=10) as response:
+                self.assertEqual(response.headers.get("Content-Type"), "image/png")
+                self.assertEqual(response.read(), TINY_PNG)
+        finally:
+            h.stop()
+
     def test_discord_conversation_media_is_seen_by_model(self):
         h = AgentHarness()
         try:
