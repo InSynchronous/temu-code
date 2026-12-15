@@ -189,6 +189,26 @@ def secretary_max_chars():
     return _env_int("DISPATCH_SECRETARY_MAX_CHARS", 1000)
 
 
+def secretary_new_peers_per_day():
+    return _env_int("DISPATCH_SECRETARY_NEW_PEERS_PER_DAY", 5)
+
+
+def secretary_model():
+    raw = os.environ.get("DISPATCH_SECRETARY_MODEL", "hy4").strip()
+    return raw or "hy4"
+
+
+def context_limit_tokens():
+    return _env_int("DISPATCH_CONTEXT_LIMIT_TOKENS", 100000)
+
+
+def self_repo_path():
+    raw = os.environ.get("DISPATCH_SELF_REPO", "").strip()
+    if raw:
+        return Path(raw).expanduser()
+    return dispatch_home() / "projects" / "ahsan-clone"
+
+
 def opencode_bin():
     env = os.environ.get("DISPATCH_OPENCODE_BIN")
     if env:

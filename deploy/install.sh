@@ -11,7 +11,7 @@ DEPLOY="${DISPATCH_HOME:-$HOME/.dispatch}"
 APP="$DEPLOY/app"
 PY="$APP/harness/.venv/bin/python"
 
-if [ ! -x "$ROOT/harness/.venv/bin/python" ]; then
+if [ ! -x "$ROOT/harness/.venv/bin/python" ] && [ ! -x "$PY" ]; then
   echo "missing $ROOT/harness/.venv/bin/python; create harness/.venv first" >&2
   exit 1
 fi

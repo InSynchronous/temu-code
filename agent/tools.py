@@ -143,10 +143,12 @@ BUILTIN_SPECS = [
     tool_spec("coding_status", "Read a coding job status and result.", {"job_id": {"type": "integer"}}, ["job_id"]),
     tool_spec("coding_diff", "Read the diff and changed files for a finished coding job.", {"job_id": {"type": "integer"}}, ["job_id"]),
     tool_spec("coding_cancel", "Cancel a queued or running coding job.", {"job_id": {"type": "integer"}}, ["job_id"]),
-    tool_spec("coding_merge", "Merge a finished coding job branch into its repo. Set push=true to also push the repo's current branch to origin. Requires approval.",
-              {"job_id": {"type": "integer"}, "push": {"type": "boolean"}}, ["job_id"]),
+    tool_spec("coding_merge", "Merge a finished coding job branch into its repo. Set push=true to also push the repo's current branch to origin. Set deploy=true when the repo is this Dispatch project (list_projects self=true) to merge, deploy the live app, and restart dashboard/harness/agent after one approval. Requires approval.",
+              {"job_id": {"type": "integer"}, "push": {"type": "boolean"}, "deploy": {"type": "boolean"}}, ["job_id"]),
     tool_spec("coding_push", "Push a repo's current branch (or a specific branch) to origin. Requires approval.",
               {"repo_path": {"type": "string"}, "branch": {"type": "string"}}, ["repo_path"]),
+    tool_spec("deploy_self", "Deploy the Dispatch self project clone to the live app and restart dashboard, harness, and agent. Requires approval. Only works for the project marked self=true by list_projects after changes are merged and the repo is clean.",
+              {"repo_path": {"type": "string"}}, []),
     tool_spec("tool_search", "Search available tools (built-in and MCP) by name or description.",
               {"query": {"type": "string"}, "limit": {"type": "integer"}}, ["query"]),
 ]
@@ -286,6 +288,13 @@ def normalize_args(name, args, ctx=None):
         recipient = str(args.get("recipient") or "").strip()
         if recipient:
             args["recipient"] = recipient
+    if name == "coding_merge":
+        deploy = args.get("deploy", False)
+        if not isinstance(deploy, bool):
+            raise ToolError("deploy must be true or false")
+        args["deploy"] = deploy
+    if name == "deploy_self":
+        args["repo_path"] = str(args.get("repo_path") or "").strip()
     if name == "coding_start":
         args["repo_path"] = str(args.get("repo_path") or "").strip()
         args["repo_url"] = str(args.get("repo_url") or "").strip()
@@ -645,12 +654,21 @@ def execute_tool(name, args, ctx=None):
         return {"job": job}
     if name == "coding_merge":
         try:
-            return coding.merge_job(int(args.get("job_id")), push=bool(args.get("push")))
+            return coding.merge_job(
+                int(args.get("job_id")),
+                push=bool(args.get("push")),
+                deploy=bool(args.get("deploy")),
+            )
         except coding.CodingError as exc:
             raise ToolError(str(exc)) from exc
     if name == "coding_push":
         try:
             return coding.push_repo(args.get("repo_path"), args.get("branch") or "")
+        except coding.CodingError as exc:
+            raise ToolError(str(exc)) from exc
+    if name == "deploy_self":
+        try:
+            return coding.deploy_self(args.get("repo_path") or "")
         except coding.CodingError as exc:
             raise ToolError(str(exc)) from exc
     if name == "tool_search":

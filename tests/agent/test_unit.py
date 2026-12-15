@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.error
 from datetime import timedelta
@@ -23,7 +24,7 @@ os.environ["DISPATCH_AGENT_TOKEN"] = "unit-token"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agent import channels, coding, config, db, media, policy, scheduler, screenshots, tools, web  # noqa: E402
+from agent import channels, coding, config, context, db, media, policy, scheduler, screenshots, tools, web  # noqa: E402
 from agent.util import iso, now, parse_when  # noqa: E402
 from fake_services import FakeWeb, make_fake_worker  # noqa: E402
 
@@ -55,6 +56,9 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(policy.evaluate("dispatch_send_dm", {"text": "hi"}, {})["action"], "deny")
         self.assertEqual(policy.evaluate("coding_merge", {"job_id": 1}, {})["action"], "approve")
         self.assertEqual(policy.evaluate("coding_push", {"repo_path": "/tmp/x"}, {})["action"], "approve")
+        self.assertEqual(policy.evaluate("deploy_self", {"repo_path": "/tmp/x"}, {})["action"], "approve")
+        self.assertIn("deploy the live Dispatch app", policy.summarize("coding_merge", {"job_id": 1, "deploy": True}))
+        self.assertIn("restart services", policy.summarize("deploy_self", {"repo_path": "/tmp/x"}))
         self.assertEqual(policy.evaluate("coding_start", {}, {})["action"], "allow")
         self.assertEqual(policy.evaluate("dispatch_media", {"url": "/media/x.png"}, {})["action"], "allow")
         screenshot_args = {"url": "https://example.com", "full_page": False}
@@ -274,6 +278,56 @@ class UnitTests(unittest.TestCase):
                 os.environ.pop("DISPATCH_OPENCODE_BIN", None)
             else:
                 os.environ["DISPATCH_OPENCODE_BIN"] = old_bin
+
+    def test_context_fit_messages_and_clear_marker(self):
+        messages = [
+            {"role": "user", "content": "a" * 400},
+            {"role": "assistant", "content": "b" * 400},
+            {"role": "user", "content": "c" * 400},
+        ]
+        fitted, trimmed = context.fit_messages(messages, max_tokens=250, reserve_tokens=0)
+        self.assertGreaterEqual(trimmed, 1)
+        self.assertEqual(fitted[-1]["content"], "c" * 400)
+        self.assertLessEqual(sum(context.message_tokens(item) for item in fitted), 250)
+        marker = context.clear_context("webchat:unit-context")
+        self.assertEqual(context.context_clear_after("webchat:unit-context"), marker)
+        msg_id = db.add_message("webchat:unit-context", "owner", "after clear", channel="webchat")
+        recent = db.recent_messages(limit=20, conversation_id="webchat:unit-context", after=marker)
+        self.assertEqual([item["id"] for item in recent], [msg_id])
+
+    def test_self_deploy_schedules_detached_script(self):
+        marker = TEMP / "self-deployed.txt"
+        repo = self._init_unit_repo("unit-self-deploy", {
+            "deploy/install.sh": f"#!/bin/sh\necho deployed > {marker}\n",
+        })
+        script = repo / "deploy" / "install.sh"
+        script.chmod(0o755)
+        subprocess.run(["git", "-C", str(repo), "add", "deploy/install.sh"], check=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@local",
+             "commit", "-q", "-m", "deploy script"],
+            check=True,
+        )
+        old = os.environ.get("DISPATCH_SELF_REPO")
+        try:
+            os.environ["DISPATCH_SELF_REPO"] = str(repo)
+            projects = coding.list_projects()["projects"]
+            self.assertTrue(any(item["name"] == "unit-self-deploy" and item["self"] for item in projects))
+            result = coding.deploy_self(str(repo), delay_seconds=0)
+            self.assertTrue(result["scheduled"])
+            deadline = time.time() + 5
+            while time.time() < deadline and not marker.exists():
+                time.sleep(0.05)
+            self.assertTrue(marker.exists())
+            self.assertIn("deployed", marker.read_text())
+            other = self._init_unit_repo("unit-not-self", {"README.md": "# x\n"})
+            with self.assertRaises(coding.CodingError):
+                coding.deploy_self(str(other), delay_seconds=0)
+        finally:
+            if old is None:
+                os.environ.pop("DISPATCH_SELF_REPO", None)
+            else:
+                os.environ["DISPATCH_SELF_REPO"] = old
 
     def test_media_validation_and_storage(self):
         png = b"\x89PNG\r\n\x1a\n" + b"pocket-lab-image" * 4
