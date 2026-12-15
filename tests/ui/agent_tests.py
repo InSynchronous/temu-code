@@ -271,6 +271,47 @@ def test_agent_harness_image_attachment(d: Dashboard):
     eq(count(page, ".attachment-chip"), 0, "attachment preview cleared after send")
 
 
+@ui_test("agent harness renders agent image messages inline", entry="/")
+def test_agent_harness_agent_image_message(d: Dashboard):
+    page = login(d)
+    agent = d.fixture["agent"]
+    next_id = agent["next"]["message"]
+    agent["messages"].append({
+        "id": next_id,
+        "conversation_id": "webchat:main",
+        "role": "agent",
+        "text": "here it is",
+        "created_at": "2026-12-14T05:00:00Z",
+        "channel": "webchat",
+        "run_id": None,
+        "meta": {
+            "kind": "chat_image",
+            "attachments": [{
+                "id": "a" * 24,
+                "kind": "image",
+                "mime": "image/png",
+                "ext": "png",
+                "size": 68,
+                "name": "shot.png",
+                "file": "aaaaaaaaaaaaaaaaaaaaaaaa.png",
+                "url": "/api/agent/media/" + "a" * 24,
+            }],
+        },
+    })
+    agent["next"]["message"] = next_id + 1
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    wait_function(
+        page,
+        """() => {
+          const img = document.querySelector('.msg-row.agent .msg-attachment img');
+          return Boolean(img && img.src.startsWith('blob:'));
+        }""",
+        label="agent image attachment rendered",
+    )
+    contains(text(page, ".msg-row.agent .msg-attachment"), "shot.png", "image name shown")
+    contains(text(page, ".msg-row.agent"), "here it is", "image caption shown")
+
+
 @ui_test("agent harness chat sends, escapes HTML, renders markdown, and handles approvals", entry="/")
 def test_agent_harness_chat_and_approvals(d: Dashboard):
     page = login(d)
