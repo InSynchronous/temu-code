@@ -61,6 +61,16 @@ class UnitTests(unittest.TestCase):
             self.assertEqual(decision["action"], "approve", tool)
         self.assertEqual(policy.evaluate("search_memory", {}, {"untrusted_tool_results": True})["action"], "allow")
 
+    def test_identity_voice_matches_ahsan_texting_style(self):
+        from agent import identity
+
+        prompt = identity.full_context()
+        self.assertIn("Ahsan's texting voice", prompt)
+        self.assertIn("Lowercase \"i\"", prompt)
+        self.assertIn("No greeting, sign-off", prompt)
+        self.assertIn("Don't invent personal facts", prompt)
+        self.assertNotIn("Don't pretend to be a person or borrow Ahsan's identity", prompt)
+
     def test_schedule_parser(self):
         base = now()
         nxt = scheduler.next_run("every 10m", after=base)

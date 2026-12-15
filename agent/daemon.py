@@ -55,6 +55,10 @@ def resolve_approval(ident=None, code=None, decision="approve"):
             db.add_event(updated["run_id"], kind="approval_resolved",
                          text=f"approval {updated['code']} {updated['status']}",
                          data={"approval_id": updated["id"], "decision": updated["status"]})
+    try:
+        channels.refresh_approval_batch()
+    except Exception:  # noqa: BLE001
+        pass
     return updated
 
 
@@ -90,6 +94,7 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id):
     if lower in ("stop", "/stop", "stop everything", "cancel everything"):
         runs, jobs = db.request_stop_all()
         coding.terminate_all()
+        channels.refresh_approval_batch()
         db.add_event(kind="stop_requested", text=f"owner stopped work: {runs} run(s), {jobs} job(s)")
         channels.send_to_owner("stopped.", run_id=None, channel=channel, conversation_id=conversation_id,
                                idempotency_key=f"stop:{message_id}")
@@ -147,12 +152,20 @@ class Service:
         ]
         for thread in self.threads:
             thread.start()
-        telegram = channels.start_telegram_thread(ingest_owner_message_telegram, self.stop_event)
+        telegram = channels.start_telegram_thread(
+            ingest_owner_message_telegram,
+            self.stop_event,
+            resolve_approval=resolve_approval,
+        )
         if telegram:
             self.threads.append(telegram)
         mcp_thread = mcp_registry.start_background_refresh(self.stop_event)
         if mcp_thread:
             self.threads.append(mcp_thread)
+        try:
+            channels.refresh_approval_batch()
+        except Exception:  # noqa: BLE001
+            pass
 
     def stop(self):
         self.stop_event.set()
@@ -430,6 +443,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/agent/stop":
             runs, jobs = db.request_stop_all()
             coding.terminate_all()
+            channels.refresh_approval_batch()
             db.add_event(kind="stop_requested", text=f"stop via API: {runs} run(s), {jobs} job(s)")
             self.send_json({"ok": True, "cancelled_runs": runs, "cancelled_jobs": jobs})
             return

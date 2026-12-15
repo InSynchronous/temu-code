@@ -222,6 +222,8 @@ class FakeTelegram:
         self.token = token
         self.updates = []
         self.sent = []
+        self.edits = []
+        self.callbacks = []
         self.next_update = 100
         self.lock = threading.Lock()
         parent = self
@@ -250,6 +252,16 @@ class FakeTelegram:
                         mid = len(parent.sent)
                     json_reply(self, {"ok": True, "result": {"message_id": mid}})
                     return
+                if parsed.path == f"/bot{parent.token}/editMessageText":
+                    with parent.lock:
+                        parent.edits.append(body)
+                    json_reply(self, {"ok": True, "result": True})
+                    return
+                if parsed.path == f"/bot{parent.token}/answerCallbackQuery":
+                    with parent.lock:
+                        parent.callbacks.append(body)
+                    json_reply(self, {"ok": True, "result": True})
+                    return
                 json_reply(self, {"ok": False, "description": "not found"}, 404)
 
         self.server = BackgroundServer(Handler)
@@ -273,6 +285,24 @@ class FakeTelegram:
             })
         return update_id
 
+    def push_callback(self, data, user_id=42, username=None, chat_id=555, message_id=1):
+        update_id = self.next_update
+        self.next_update += 1
+        sender = {"id": user_id}
+        if username:
+            sender["username"] = username
+        with self.lock:
+            self.updates.append({
+                "update_id": update_id,
+                "callback_query": {
+                    "id": f"cb-{update_id}",
+                    "from": sender,
+                    "message": {"message_id": message_id, "chat": {"id": chat_id}},
+                    "data": data,
+                },
+            })
+        return update_id
+
     def wait_sent(self, count=1, timeout=10):
         deadline = time.time() + timeout
         while time.time() < deadline:
@@ -282,6 +312,16 @@ class FakeTelegram:
             time.sleep(0.1)
         with self.lock:
             return list(self.sent)
+
+    def wait_edit(self, count=1, timeout=10):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            with self.lock:
+                if len(self.edits) >= count:
+                    return list(self.edits)
+            time.sleep(0.1)
+        with self.lock:
+            return list(self.edits)
 
     def stop(self):
         self.server.stop()

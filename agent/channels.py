@@ -90,6 +90,119 @@ def send_to_owner(text, run_id=None, channel=None, conversation_id=None, idempot
     )
 
 
+# ---- approvals -------------------------------------------------------------
+
+def approval_batch_text(approvals, telegram=False):
+    items = list(approvals or [])
+    if not items:
+        return "No approvals waiting."
+    lines = []
+    if len(items) == 1:
+        item = items[0]
+        lines.append(f"approval needed [{item.get('code') or item.get('id')}]: {item.get('summary') or item.get('tool') or 'approval'}")
+    else:
+        lines.append(f"{len(items)} approvals waiting")
+        lines.append("")
+        for item in items:
+            lines.append(f"{item.get('code') or item.get('id')} · {item.get('summary') or item.get('tool') or 'approval'}")
+    if not telegram:
+        lines.append("")
+        if len(items) == 1:
+            lines.append(f"reply yes {items[0].get('code') or items[0].get('id')} to approve or no {items[0].get('code') or items[0].get('id')} to deny.")
+        else:
+            lines.append("reply yes CODE or no CODE.")
+    return "\n".join(lines)
+
+
+def approval_batch_keyboard(approvals):
+    rows = []
+    for item in approvals or []:
+        code = str(item.get("code") or item.get("id") or "")
+        ident = str(item.get("id") or "")
+        if not ident:
+            continue
+        rows.append([
+            {"text": f"Approve {code}", "callback_data": f"a:{ident}:1"},
+            {"text": f"Deny {code}", "callback_data": f"a:{ident}:0"},
+        ])
+    return {"inline_keyboard": rows}
+
+
+def _approval_signature(approvals):
+    payload = [(str(item.get("id") or ""), str(item.get("status") or "")) for item in approvals or []]
+    return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
+
+
+def send_approval_batch(approvals=None, run_id=None, channel=None, conversation_id=None):
+    """Send one approval prompt, editing the Telegram message when possible."""
+    items = sorted(
+        list(approvals if approvals is not None else db.pending_approvals()),
+        key=lambda item: str(item.get("created_at") or ""),
+    )
+    target_channel, target_conv = owner_target(channel, conversation_id)
+    signature = _approval_signature(items)
+    last_signature = db.get_state("approval_batch:signature")
+    last_channel = db.get_state("approval_batch:channel")
+    last_conv = db.get_state("approval_batch:conversation")
+    if signature == last_signature and target_channel == last_channel and target_conv == last_conv:
+        return
+
+    telegram = TelegramChannel()
+    if target_channel == "telegram" and telegram.enabled:
+        text = approval_batch_text(items, telegram=True)
+        markup = approval_batch_keyboard(items)
+        message_id = db.get_state("approval_batch:message_id")
+        stored_conv = db.get_state("approval_batch:conversation")
+        if message_id and stored_conv == target_conv:
+            try:
+                telegram.edit_message(target_conv, message_id, text, markup)
+                db.set_state("approval_batch:signature", signature)
+                db.set_state("approval_batch:channel", target_channel)
+                db.set_state("approval_batch:conversation", target_conv)
+                return
+            except Exception as exc:  # noqa: BLE001
+                if "not modified" in str(exc).lower():
+                    db.set_state("approval_batch:signature", signature)
+                    return
+                log.warning("approval batch edit failed: %s", str(exc)[:200])
+        try:
+            sent_id = telegram.send(target_conv, text, reply_markup=markup)
+            db.set_state("approval_batch:message_id", sent_id)
+            db.set_state("approval_batch:signature", signature)
+            db.set_state("approval_batch:channel", target_channel)
+            db.set_state("approval_batch:conversation", target_conv)
+            db.add_message(
+                target_conv, "agent", text, channel="telegram", run_id=run_id,
+                meta={"kind": "approval_batch", "delivery": "sent"},
+            )
+        except Exception as exc:  # noqa: BLE001
+            db.add_event(
+                kind="approval_batch_failed",
+                text=f"approval batch failed: {str(exc)[:150]}",
+                data={"channel": target_channel, "conversation": target_conv},
+            )
+        return
+
+    if items:
+        send_agent_message(
+            target_conv, target_channel, approval_batch_text(items, telegram=False),
+            run_id=run_id, meta={"kind": "approval_batch"},
+        )
+    db.set_state("approval_batch:signature", signature)
+    db.set_state("approval_batch:channel", target_channel)
+    db.set_state("approval_batch:conversation", target_conv)
+
+
+def refresh_approval_batch():
+    """Update the existing Telegram batch, or send a WebChat batch if pending."""
+    channel = db.get_state("approval_batch:channel")
+    conversation = db.get_state("approval_batch:conversation")
+    if channel and conversation:
+        send_approval_batch(db.pending_approvals(), channel=channel, conversation_id=conversation)
+    else:
+        send_approval_batch(db.pending_approvals())
+
+
 # ---- Telegram --------------------------------------------------------------
 
 class DeliveryUncertain(RuntimeError):
@@ -119,14 +232,17 @@ class TelegramChannel:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read() or b"{}")
 
-    def send(self, conversation_id, text):
+    def send(self, conversation_id, text, reply_markup=None):
         chat_id = str(conversation_id).split(":", 1)[-1]
+        payload = {
+            "chat_id": chat_id,
+            "text": text[:4000],
+            "disable_web_page_preview": True,
+        }
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
         try:
-            result = self._call("sendMessage", {
-                "chat_id": chat_id,
-                "text": text[:4000],
-                "disable_web_page_preview": True,
-            })
+            result = self._call("sendMessage", payload)
         except urllib.error.HTTPError as exc:
             if exc.code in (400, 401, 403, 404, 429):
                 raise RuntimeError(f"telegram rejected message: http {exc.code}") from exc
@@ -142,7 +258,84 @@ class TelegramChannel:
             raise RuntimeError(str(result.get("description") or "telegram send failed"))
         return str((result.get("result") or {}).get("message_id") or "")
 
-    def poll_once(self, ingest, stop_event):
+    def edit_message(self, conversation_id, message_id, text, reply_markup=None):
+        chat_id = str(conversation_id).split(":", 1)[-1]
+        payload = {
+            "chat_id": chat_id,
+            "message_id": int(message_id),
+            "text": text[:4000],
+            "disable_web_page_preview": True,
+        }
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
+        try:
+            result = self._call("editMessageText", payload)
+        except urllib.error.HTTPError as exc:
+            detail = ""
+            try:
+                body = json.loads(exc.read() or b"{}")
+                detail = str(body.get("description") or "")
+            except Exception:  # noqa: BLE001
+                detail = ""
+            raise RuntimeError(detail or f"telegram edit failed: http {exc.code}") from exc
+        if not result.get("ok"):
+            raise RuntimeError(str(result.get("description") or "telegram edit failed"))
+        return True
+
+    def answer_callback(self, callback_id, text=""):
+        try:
+            self._call("answerCallbackQuery", {
+                "callback_query_id": str(callback_id),
+                "text": str(text or "")[:200],
+            }, timeout=10)
+            return True
+        except Exception as exc:  # noqa: BLE001
+            log.warning("telegram callback answer failed: %s", str(exc)[:160])
+            return False
+
+    def _sender_allowed(self, user_id, username):
+        user_id = str(user_id or "")
+        username = str(username or "").strip().lower().lstrip("@")
+        return user_id in self.allowed or (username and username in self.allowed_usernames)
+
+    def _handle_callback(self, callback, resolve_approval):
+        callback_id = callback.get("id")
+        sender = callback.get("from") or {}
+        user_id = str(sender.get("id") or "")
+        username = str(sender.get("username") or "")
+        if not self._sender_allowed(user_id, username):
+            db.add_event(
+                kind="channel_blocked",
+                text="ignored telegram approval button from unknown sender",
+                data={"user_id": user_id, "username": username},
+            )
+            self.answer_callback(callback_id, "not allowed")
+            return
+        data = str(callback.get("data") or "")
+        parts = data.split(":")
+        if len(parts) != 3 or parts[0] != "a" or not parts[1] or parts[2] not in ("0", "1"):
+            self.answer_callback(callback_id, "bad approval action")
+            return
+        decision = "approve" if parts[2] == "1" else "deny"
+        try:
+            if resolve_approval is None:
+                raise RuntimeError("approval resolver unavailable")
+            updated = resolve_approval(ident=parts[1], decision=decision)
+            status = (updated or {}).get("status") or "unknown"
+            code = (updated or {}).get("code") or parts[1]
+            if status == "approved":
+                answer = f"approved {code}"
+            elif status == "denied":
+                answer = f"denied {code}"
+            else:
+                answer = f"approval is {status}"
+            self.answer_callback(callback_id, answer)
+        except Exception as exc:  # noqa: BLE001
+            self.answer_callback(callback_id, f"couldn't resolve: {str(exc)[:120]}")
+        finally:
+            refresh_approval_batch()
+
+    def poll_once(self, ingest, stop_event, resolve_approval=None):
         offset = db.get_state("telegram:offset") or ""
         query = {"timeout": 1}
         if offset:
@@ -152,6 +345,12 @@ class TelegramChannel:
             return
         for update in data.get("result") or []:
             update_id = update.get("update_id")
+            callback = update.get("callback_query")
+            if callback:
+                self._handle_callback(callback, resolve_approval)
+                if update_id is not None:
+                    db.set_state("telegram:offset", str(int(update_id) + 1))
+                continue
             message = update.get("message") or update.get("edited_message") or {}
             text = (message.get("text") or "").strip()
             if not text:
@@ -161,8 +360,7 @@ class TelegramChannel:
             chat_id = str((message.get("chat") or {}).get("id") or "")
             user_id = str((message.get("from") or {}).get("id") or "")
             username = str((message.get("from") or {}).get("username") or "").strip().lower().lstrip("@")
-            allowed = user_id in self.allowed or (username and username in self.allowed_usernames)
-            if not chat_id or not user_id or not allowed:
+            if not chat_id or not user_id or not self._sender_allowed(user_id, username):
                 db.add_event(kind="channel_blocked", text="ignored telegram message from unknown sender",
                              data={"chat_id": chat_id, "user_id": user_id, "username": username})
                 if update_id is not None:
@@ -180,12 +378,12 @@ class TelegramChannel:
             if update_id is not None:
                 db.set_state("telegram:offset", str(int(update_id) + 1))
 
-    def run_poll(self, ingest, stop_event):
+    def run_poll(self, ingest, stop_event, resolve_approval=None):
         if not self.enabled:
             return
         while not stop_event.is_set():
             try:
-                self.poll_once(ingest, stop_event)
+                self.poll_once(ingest, stop_event, resolve_approval=resolve_approval)
             except Exception as exc:  # noqa: BLE001
                 log.warning("telegram poll failed: %s", str(exc)[:200])
                 stop_event.wait(2)
@@ -193,13 +391,13 @@ class TelegramChannel:
             stop_event.wait(0.5)
 
 
-def start_telegram_thread(ingest, stop_event):
+def start_telegram_thread(ingest, stop_event, resolve_approval=None):
     channel = TelegramChannel()
     if not channel.enabled:
         return None
 
     def loop():
-        channel.run_poll(ingest, stop_event)
+        channel.run_poll(ingest, stop_event, resolve_approval=resolve_approval)
 
     thread = threading.Thread(target=loop, name="telegram", daemon=True)
     thread.start()
