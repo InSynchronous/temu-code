@@ -16,7 +16,12 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
 - `agent/orchestrator.py` builds the system prompt from `agent/identity/` and
   `agent/skills/`, calls the model with tool schemas, expands attached prompt
   images into vision content for the model, runs policy, suspends for
-  approvals, and sends short text messages back to the owner's channel.
+  approvals, and sends short text messages back to the owner's channel. For
+  tool work, the model can include one short progress line like "checking" in
+  the same turn as its first tool calls. If the first model response takes
+  longer than `DISPATCH_PROGRESS_DELAY_SECONDS` (default 3s) and nothing has
+  been sent, one contextual fallback ("checking" for lookups, "one sec" for
+  actions) goes out first, so the owner isn't left waiting on tool calls.
 - `agent/media.py` validates raster image attachments (PNG/JPEG/GIF/WebP by
   magic bytes, 10 MB max, 4 per message), stores them under
   `$DISPATCH_HOME/agent/uploads/`, and serves authenticated media.

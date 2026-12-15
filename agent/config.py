@@ -202,6 +202,16 @@ def context_limit_tokens():
     return _env_int("DISPATCH_CONTEXT_LIMIT_TOKENS", 100000)
 
 
+def progress_delay_seconds():
+    raw = os.environ.get("DISPATCH_PROGRESS_DELAY_SECONDS")
+    if raw is None or not str(raw).strip():
+        return 3.0
+    try:
+        return max(0.1, float(raw))
+    except ValueError:
+        return 3.0
+
+
 def self_repo_path():
     raw = os.environ.get("DISPATCH_SELF_REPO", "").strip()
     if raw:

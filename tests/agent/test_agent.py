@@ -515,6 +515,65 @@ class AgentTests(unittest.TestCase):
             h.stop()
             shutil.rmtree(root, ignore_errors=True)
 
+    def test_progress_updates_before_tools_and_fallback(self):
+        h = AgentHarness(extra_env={"DISPATCH_PROGRESS_DELAY_SECONDS": "0.25"})
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if "any blockers" in user:
+                    if last.get("role") == "tool":
+                        return {"content": "nothing blocked."}
+                    return {
+                        "content": "checking",
+                        "tool_calls": [{"name": "dispatch_status", "arguments": {}}],
+                    }
+                if "slow check" in user:
+                    if last.get("role") == "tool":
+                        return {"content": "slow check done."}
+                    time.sleep(0.8)
+                    return {
+                        "content": "checking every detail",
+                        "tool_calls": [{"name": "dispatch_status", "arguments": {}}],
+                    }
+                return {"content": "ok."}
+
+            h.model.set_responder(responder)
+            started = h.api("POST", "/api/agent/message", {"text": "any blockers"})
+            self.assertTrue(h.wait_message("nothing blocked.", role="agent"))
+            items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            agent_texts = [
+                item["text"] for item in items
+                if item.get("run_id") == started["run_id"] and item["role"] == "agent"
+            ]
+            self.assertEqual(agent_texts, ["checking", "nothing blocked."])
+            events = [
+                event for event in h.api("GET", "/api/agent/events?limit=200")["items"]
+                if event.get("run_id") == started["run_id"]
+            ]
+            progress_at = next(
+                index for index, event in enumerate(events)
+                if event["kind"] == "agent_message" and event["text"] == "checking"
+            )
+            tool_at = next(
+                index for index, event in enumerate(events)
+                if event["kind"] == "tool_result" and event["data"].get("tool") == "dispatch_status"
+            )
+            self.assertLess(progress_at, tool_at)
+
+            slow = h.api("POST", "/api/agent/message", {"text": "slow check"})
+            self.assertTrue(h.wait_message("slow check done.", role="agent"))
+            items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            slow_texts = [
+                item["text"] for item in items
+                if item.get("run_id") == slow["run_id"] and item["role"] == "agent"
+            ]
+            self.assertEqual(slow_texts, ["checking", "slow check done."])
+            self.assertFalse(any(text == "on it." for text in slow_texts))
+        finally:
+            h.stop()
+
     def test_coding_job_can_be_cancelled(self):
         root = Path(tempfile.mkdtemp(prefix="agent-cancel-"))
         repo = make_fixture_repo(root)
