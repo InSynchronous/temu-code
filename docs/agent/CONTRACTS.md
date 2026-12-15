@@ -167,6 +167,13 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   "run_id": int|null, "job_id": int|null, "kind": str, "text": str,
   "data": object, "created_at": iso}]}` ascending ids after `after`. With
   `tail=1` and `after=0`, returns the newest `limit` events in ascending order.
+- Run progress: a tool-using assistant turn may include a short progress line
+  (for example `checking`) in `content` alongside its first `tool_calls`; it is
+  stored as an agent message before tool results run. If no message has been
+  sent after `DISPATCH_PROGRESS_DELAY_SECONDS` (default 3.0), the orchestrator
+  sends one fallback progress message (`checking` for lookup requests, `one sec`
+  for action requests) with `meta.kind="progress"`. Resumed runs do not resend
+  progress when an earlier agent message exists for that run.
 - `GET /api/agent/approvals?status=pending` -> `{"items": [{"id": str,
   "code": str, "status": "pending"|"approved"|"denied"|"expired",
   "tool": str, "summary": str, "args": object, "risk": str,

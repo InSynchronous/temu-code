@@ -118,6 +118,23 @@ class UnitTests(unittest.TestCase):
         self.assertIn("Don't invent personal facts", prompt)
         self.assertNotIn("Don't pretend to be a person or borrow Ahsan's identity", prompt)
 
+    def test_progress_helpers_and_prompt(self):
+        from agent import orchestrator
+
+        self.assertEqual(orchestrator._fallback_progress("any blockers"), "checking")
+        self.assertEqual(orchestrator._fallback_progress("who is online rn"), "checking")
+        self.assertEqual(orchestrator._fallback_progress("fix the sidebar"), "one sec")
+        self.assertEqual(orchestrator._fallback_progress("send friend5 a message"), "one sec")
+        self.assertEqual(orchestrator._fallback_progress(""), "checking")
+        prompt = orchestrator._system_prompt({"prompt": "any blockers"})
+        self.assertIn("one short progress line", prompt)
+        self.assertIn("same turn as your first tool calls", prompt)
+        self.assertIn('Never use a canned "on it"', prompt)
+        with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_DELAY_SECONDS": "0.5"}):
+            self.assertEqual(config.progress_delay_seconds(), 0.5)
+        with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_DELAY_SECONDS": "bogus"}):
+            self.assertEqual(config.progress_delay_seconds(), 3.0)
+
     def test_schedule_parser(self):
         base = now()
         nxt = scheduler.next_run("every 10m", after=base)

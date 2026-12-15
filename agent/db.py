@@ -589,6 +589,15 @@ def latest_message_id(conversation_id):
     return int(row[0] or 0)
 
 
+def run_has_agent_message(run_id):
+    with conn() as db:
+        row = db.execute(
+            "select 1 from messages where run_id = ? and role = 'agent' limit 1",
+            (int(run_id),),
+        ).fetchone()
+    return bool(row)
+
+
 def record_inbound(channel, external_id, conversation_id, sender, text, meta=None):
     """Store an inbound message once; returns (message_id, duplicate)."""
     stamp = iso()
