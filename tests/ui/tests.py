@@ -2314,9 +2314,20 @@ def test_agent_memory_reminders_routines(d: Dashboard):
 
 @ui_test("agent MCP servers and tools search add, refresh, delete; jobs cancel and events expand")
 def test_agent_mcp_jobs_events(d: Dashboard):
+    d.fixture["agent"]["mcp"][0]["tools"][1]["enabled"] = False
     page = agent_login(d)
     wait_count(page, "#agent-mcp-list .agent-mcp-server", 2)
     wait_count(page, "#agent-tools-list .agent-tool-row", 3)
+    tool_row = page.locator("#agent-tools-list .agent-tool-row[data-tool-name='write_file']")
+    wait_selector(page, "#agent-tools-list .agent-tool-row[data-tool-name='write_file'] [data-mcp-tool-name='write_file']")
+    contains(tool_row.inner_text(), "off", "disabled tool chip")
+    tool_row.locator("[data-mcp-tool-name='write_file']").click()
+    page.wait_for_function(
+        "() => { const row = document.querySelector(\"#agent-tools-list .agent-tool-row[data-tool-name='write_file']\"); return row && !row.textContent.includes('off'); }"
+    )
+    toggle_writes = agent_writes(d, "POST", "/api/agent/mcp/filesystem/tools/write_file")
+    eq(toggle_writes[-1]["body"], {"enabled": True}, "mcp tool enable payload")
+    eq(d.fixture["agent"]["mcp"][0]["tools"][1]["enabled"], True, "mcp tool enabled in fixture")
     eq(text(page, "#agent-tools-count"), "3", "tool count")
     contains(text(page, "#agent-mcp-list .agent-mcp-server[data-mcp-server='filesystem']"), "stdio", "stdio transport")
     contains(text(page, "#agent-mcp-list .agent-mcp-server[data-mcp-server='filesystem']"), "2 tools", "tool count per server")
@@ -2392,6 +2403,53 @@ def test_agent_mcp_jobs_events(d: Dashboard):
     eq(count(page, "#agent-events .agent-event"), 3, "event timeline rows")
     contains(text(page, "#agent-events"), "Waiting for approval", "event timeline text")
     eq(text(page, "#agent-events-count"), "3", "event count")
+
+
+@ui_test("agent events poll after the last id and stale approvals surface as errors")
+def test_agent_events_poll_and_approval_conflict(d: Dashboard):
+    d.allow_http.add(409)
+    d.allow_console.append(re.compile(r"409|Failed to load resource|approval already resolved"))
+    page = agent_login(d)
+    wait_count(page, ".approval-card", 1)
+    initial_event_requests = [
+        request for request in d.agent_requests
+        if request["path"] == "/api/agent/events" and request["query"].get("tail") == ["1"]
+    ]
+    check(initial_event_requests, "initial event load asks for the tail")
+
+    page.locator("#agent-events-details summary").click()
+    wait_count(page, "#agent-events .agent-event", 3)
+    agent = d.fixture["agent"]
+    agent["events"].append(
+        {
+            "id": 4,
+            "run_id": 2,
+            "job_id": None,
+            "kind": "run_started",
+            "text": "Fresh event after the first page.",
+            "data": {},
+            "created_at": "2026-12-14T05:00:00Z",
+        }
+    )
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    wait_text(page, "#agent-events .agent-event-kind", "run_started")
+    includes_after_last = any(
+        request["path"] == "/api/agent/events" and request["query"].get("after") == ["3"]
+        for request in d.agent_requests
+    )
+    check(includes_after_last, "events poll asks after the last event id")
+    contains(text(page, "#agent-events"), "Fresh event after the first page.", "new event rendered")
+
+    # An approval that expired elsewhere returns 409; the card disappears and
+    # the UI reports the failure instead of claiming it was approved.
+    agent["approvals"][0]["status"] = "expired"
+    page.locator('.approval-card [data-decision="approve"]').click()
+    wait_count(page, ".approval-card", 0)
+    page.wait_for_function(
+        "() => document.querySelector('#agent-action-status').textContent.includes('already resolved')"
+    )
+    contains(text(page, "#agent-action-status"), "already resolved", "stale approval error status")
+    eq("Approved" in text(page, "#agent-action-status"), False, "stale approval is not reported approved")
 
 
 @ui_test("agent view fits 390, 768, 1024, and 1440 and keeps controls accessible")

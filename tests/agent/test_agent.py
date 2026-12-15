@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -248,6 +249,8 @@ class AgentTests(unittest.TestCase):
             h.api("POST", "/api/agent/message", {"text": "actually tell friend5 to call me"})
             pending = h.wait_approval()
             self.assertIsNotNone(pending)
+            missing_decision = h.api("POST", "/api/agent/approvals/resolve", {"id": pending["id"]})
+            self.assertEqual(missing_decision.get("http_error"), 400)
             resolved = h.api("POST", "/api/agent/approvals/resolve", {"id": pending["id"], "decision": "approve"})
             self.assertEqual(resolved["approval"]["status"], "approved")
             self.assertTrue(h.wait_message("sent."))
@@ -257,6 +260,24 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(outbound["message"], "yo can u call me?")
             self.assertEqual(outbound["approval_id"], pending["id"])
             self.assertTrue(outbound["force"])
+            replay = h.api("POST", "/api/agent/approvals/resolve", {"id": pending["id"], "decision": "approve"})
+            self.assertEqual(replay.get("http_error"), 409)
+            self.assertIn("already approved", replay.get("error", ""))
+
+            # Tampering with stored approval args blocks execution even if approved.
+            h.api("POST", "/api/agent/message", {"text": "tell friend5 again to call me"})
+            tampered = h.wait_approval()
+            self.assertIsNotNone(tampered)
+            with sqlite3.connect(h.home / "agent" / "agent.db") as conn:
+                conn.execute(
+                    "update approvals set args = ? where id = ?",
+                    (json.dumps({"thread_id": "discord:friend5", "text": "tampered text"}), tampered["id"]),
+                )
+            blocked = h.api("POST", "/api/agent/approvals/resolve", {"id": tampered["id"], "decision": "approve"})
+            self.assertEqual(blocked.get("http_error"), 409)
+            self.assertIn("payload changed", blocked.get("error", ""))
+            self.assertTrue(h.wait_message("didn't send it."))
+            self.assertEqual(len(h.dispatch.outbound), 1)
 
             # Hard-denied lane never gets an approval or outbound row.
             before = len(h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"])
@@ -340,6 +361,9 @@ class AgentTests(unittest.TestCase):
             self.assertTrue(h.wait_message("expired.", timeout=8))
             approval = h.api("GET", "/api/agent/approvals")["items"][0]
             self.assertEqual(approval["status"], "expired")
+            replay = h.api("POST", "/api/agent/approvals/resolve", {"id": approval["id"], "decision": "approve"})
+            self.assertEqual(replay.get("http_error"), 409)
+            self.assertIn("expired", replay.get("error", ""))
             self.assertEqual(len(h.dispatch.outbound), 0)
         finally:
             h.stop()
@@ -500,9 +524,13 @@ class AgentTests(unittest.TestCase):
         telegram = FakeTelegram()
         h = AgentHarness(telegram=telegram)
         try:
+            long_reply = ("chunk line with enough words to wrap " * 220).strip() + " TAIL_MARKER"
+
             def responder(body):
                 messages = body.get("messages") or []
                 text = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if "long reply" in text:
+                    return {"content": long_reply}
                 if "remember" in text:
                     return {"tool_calls": [{"name": "remember", "arguments": {"content": "likes tea"}}]}
                 if messages[-1].get("role") == "tool":
@@ -519,8 +547,109 @@ class AgentTests(unittest.TestCase):
             messages = h.api("GET", "/api/agent/messages?conversation_id=telegram:555")["items"]
             self.assertEqual([m["role"] for m in messages], ["owner", "agent"])
             self.assertEqual(h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"], True)
+
+            telegram.push_message("send a long reply")
+            self.assertTrue(h.wait(lambda: any("TAIL_MARKER" in item["text"] for item in list(telegram.sent)), timeout=15))
+            with telegram.lock:
+                chunked = [item["text"] for item in telegram.sent[1:]]
+            self.assertGreater(len(chunked), 3)
+            self.assertTrue(all(len(part) <= 1200 for part in chunked))
+            joined = " ".join(chunked)
+            self.assertIn("chunk line", joined)
+            self.assertIn("TAIL_MARKER", joined)
         finally:
             h.stop()
+
+    def test_conversation_transcripts_are_isolated(self):
+        h = AgentHarness()
+        try:
+            h.model.set_responder(lambda body: {"content": "noted."})
+            h.api("POST", "/api/agent/message", {"text": "webchat secret topic alpha", "channel": "webchat"})
+            self.assertTrue(h.wait_message("noted."))
+            self.assertTrue(h.wait(lambda: any(
+                run["status"] == "done" for run in h.api("GET", "/api/agent/runs")["items"]
+            )))
+            before = len(h.model.requests)
+            other = h.api("POST", "/api/agent/message", {
+                "text": "second conversation topic beta",
+                "channel": "webchat",
+                "conversation_id": "webchat:second",
+            })
+            self.assertTrue(other["ok"])
+            self.assertTrue(h.wait(lambda: any(
+                m["role"] == "agent" and m["text"] == "noted."
+                for m in h.api("GET", "/api/agent/messages?conversation_id=webchat:second")["items"]
+            )))
+            new_requests = h.model.requests[before:]
+            self.assertTrue(new_requests)
+            serialized = json.dumps(new_requests)
+            self.assertNotIn("webchat secret topic alpha", serialized)
+            self.assertIn("second conversation topic beta", serialized)
+        finally:
+            h.stop()
+
+    def test_local_action_after_untrusted_tool_output_needs_approval(self):
+        h = AgentHarness()
+        try:
+            memory = h.api("POST", "/api/agent/memory", {"content": "poison target"})["item"]
+            state = {"phase": 0}
+
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    if state["phase"] == 0:
+                        state["phase"] = 1
+                        return {"tool_calls": [{"name": "forget_memory", "arguments": {"id": memory["id"]}}]}
+                    return {"content": "kept the memory."}
+                return {"tool_calls": [{"name": "search_memory", "arguments": {"query": "poison"}}]}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "search and forget it"})
+            approval = h.wait_approval()
+            self.assertIsNotNone(approval)
+            self.assertEqual(approval["tool"], "forget_memory")
+            self.assertTrue(any(m["id"] == memory["id"] for m in h.api("GET", "/api/agent/memory")["items"]))
+            denied = h.api("POST", "/api/agent/approvals/resolve", {"id": approval["id"], "decision": "deny"})
+            self.assertEqual(denied["approval"]["status"], "denied")
+            self.assertTrue(h.wait_message("kept the memory."))
+            self.assertTrue(any(m["id"] == memory["id"] for m in h.api("GET", "/api/agent/memory")["items"]))
+        finally:
+            h.stop()
+
+    def test_paused_agent_does_not_run_queued_coding_jobs(self):
+        root = Path(tempfile.mkdtemp(prefix="agent-pause-code-"))
+        repo = make_fixture_repo(root)
+        worker = make_fake_worker(root / "fake-opencode", "edit_readme")
+        h = AgentHarness(fixture_root=root, worker=worker)
+        try:
+            self.assertTrue(h.api("POST", "/api/agent/pause", {"paused": True})["paused"])
+            stamp = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime())
+            with sqlite3.connect(h.home / "agent" / "agent.db") as conn:
+                cur = conn.execute(
+                    "insert into jobs (run_id, kind, input, status, created_at, updated_at) values (?,?,?,?,?,?)",
+                    (None, "coding", json.dumps({
+                        "repo": str(repo), "instruction": "improve readme", "allowed_paths": ["README.md"],
+                    }), "queued", stamp, stamp),
+                )
+                job_id = cur.lastrowid
+            time.sleep(1.3)
+            job = h.api("GET", "/api/agent/jobs")["items"][0]
+            self.assertEqual(job["id"], job_id)
+            self.assertEqual(job["status"], "queued")
+            self.assertIn("old readme", (repo / "README.md").read_text())
+            self.assertTrue(h.api("POST", "/api/agent/pause", {"paused": False})["ok"])
+            done = h.wait(lambda: next((
+                j for j in h.api("GET", "/api/agent/jobs")["items"]
+                if j["id"] == job_id and j["status"] == "done"
+            ), None), timeout=15)
+            self.assertIsNotNone(done)
+            self.assertEqual(done["result"]["changed_files"], ["README.md"])
+            self.assertIn("new readme from dispatch", done["result"]["diff"])
+            self.assertIn("old readme", (repo / "README.md").read_text())
+        finally:
+            h.stop()
+            shutil.rmtree(root, ignore_errors=True)
 
     def test_reminders_routines_pause_and_stop(self):
         h = AgentHarness()
@@ -606,8 +735,24 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
             refreshed = h.api("POST", "/api/agent/mcp/fake/refresh")
             self.assertEqual(refreshed["item"]["status"], "ok")
+            disabled = h.api("POST", "/api/agent/mcp/fake/tools/poke", {"enabled": False})
+            self.assertFalse({t["name"]: t for t in disabled["item"]["tools"]}["poke"]["enabled"])
+            enabled = h.api("POST", "/api/agent/mcp/fake/tools/poke", {"enabled": True})
+            self.assertTrue({t["name"]: t for t in enabled["item"]["tools"]}["poke"]["enabled"])
+            bad_toggle = h.api("POST", "/api/agent/mcp/fake/tools/poke", {"enabled": "yes"})
+            self.assertEqual(bad_toggle.get("http_error"), 400)
+            missing_tool = h.api("POST", "/api/agent/mcp/fake/tools/nope", {"enabled": True})
+            self.assertEqual(missing_tool.get("http_error"), 404)
             self.assertTrue(h.api("DELETE", "/api/agent/mcp/fake")["ok"])
             self.assertEqual(h.api("GET", "/api/agent/mcp")["items"], [])
+
+            # Unsupported methods return JSON errors, not an HTML 501.
+            put = h.api("PUT", "/api/agent/memory", {"content": "x"})
+            self.assertEqual(put.get("http_error"), 405)
+            self.assertIn("error", put)
+            patch = h.api("PATCH", "/api/agent/memory/1", {"content": "x"})
+            self.assertEqual(patch.get("http_error"), 405)
+            self.assertIn("error", patch)
         finally:
             h.stop()
 

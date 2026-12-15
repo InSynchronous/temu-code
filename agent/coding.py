@@ -107,18 +107,63 @@ def _worktree_setup(repo, job_id):
     return path, branch
 
 
-def _changed_files(worktree):
-    status = _git(worktree, ["status", "--porcelain", "--untracked-files=all"])
-    files = []
-    for line in status.stdout.splitlines():
-        if not line.strip():
+def _unique_paths(paths):
+    out = []
+    seen = set()
+    for path in paths:
+        path = str(path or "").strip()
+        if path and path not in seen:
+            seen.add(path)
+            out.append(path)
+    return out
+
+
+def _diff_paths(repo, base, tip="HEAD"):
+    """Paths changed between two commits, including both sides of renames."""
+    result = _git(repo, ["diff", "--name-status", "-z", "--find-renames=50%", f"{base}..{tip}"])
+    tokens = result.stdout.split("\0")
+    paths = []
+    index = 0
+    while index < len(tokens):
+        status = tokens[index]
+        index += 1
+        if not status:
             continue
-        path = line[3:].strip()
-        if " -> " in path:
-            path = path.split(" -> ", 1)[1]
-        if path:
-            files.append(path.strip('"'))
-    return files
+        if status[0] in ("R", "C"):
+            if index + 1 >= len(tokens):
+                break
+            paths.append(tokens[index])
+            paths.append(tokens[index + 1])
+            index += 2
+        else:
+            if index >= len(tokens):
+                break
+            paths.append(tokens[index])
+            index += 1
+    return _unique_paths(paths)
+
+
+def _status_paths(worktree):
+    result = _git(worktree, ["status", "--porcelain=v1", "-z", "--untracked-files=all"])
+    tokens = result.stdout.split("\0")
+    paths = []
+    index = 0
+    while index < len(tokens):
+        entry = tokens[index]
+        index += 1
+        if not entry or len(entry) < 4:
+            continue
+        code = entry[:2]
+        paths.append(entry[3:])
+        if "R" in code or "C" in code:
+            if index < len(tokens):
+                paths.append(tokens[index])
+                index += 1
+    return _unique_paths(paths)
+
+
+def _changed_files(worktree):
+    return _status_paths(worktree)
 
 
 def _validate_paths(worktree, files, allowed_paths):
@@ -207,35 +252,58 @@ def run_job(job):
     try:
         repo = validate_repo(input_data.get("repo"))
         worktree, branch = _worktree_setup(repo, job_id)
+        base = _git(worktree, ["rev-parse", "HEAD"]).stdout.strip()
         db.add_event(job.get("run_id"), job_id, "job_started",
                      f"coding job {job_id} started in {worktree.name}",
-                     {"branch": branch, "worktree": str(worktree)})
+                     {"branch": branch, "worktree": str(worktree), "base_commit": base})
+        if db.get_state("paused") == "1":
+            db.update_job(job_id, status="queued", error="")
+            db.add_event(job.get("run_id"), job_id, "job_paused", f"coding job {job_id} paused before starting")
+            return
         code, stdout, stderr = _run_worker(job, worktree, repo, input_data)
         fresh = db.get_job(job_id)
         if fresh and fresh["status"] == "cancelled":
             db.add_event(job.get("run_id"), job_id, "job_cancelled", f"coding job {job_id} cancelled")
             return
+        if fresh and fresh["status"] == "queued":
+            db.add_event(job.get("run_id"), job_id, "job_paused", f"coding job {job_id} paused while running")
+            return
+        if db.get_state("paused") == "1":
+            db.update_job(job_id, status="queued", error="")
+            db.add_event(job.get("run_id"), job_id, "job_paused", f"coding job {job_id} paused while running")
+            return
         if code != 0:
             raise CodingError(f"coding worker exited {code}: {(stderr or stdout).strip()[-400:]}")
-        files = _changed_files(worktree)
-        _validate_paths(worktree, files, input_data.get("allowed_paths") or [])
-        commit = ""
-        if files:
+        if _git(worktree, ["merge-base", "--is-ancestor", base, "HEAD"], check=False).returncode != 0:
+            raise CodingError("coding worker rewrote branch history")
+        allowed_paths = input_data.get("allowed_paths") or []
+        committed_paths = _diff_paths(worktree, base, "HEAD")
+        working_paths = _status_paths(worktree)
+        _validate_paths(worktree, _unique_paths(committed_paths + working_paths), allowed_paths)
+        if working_paths:
             _git(worktree, ["add", "-A"])
             _git(worktree, [
                 "-c", "user.name=Dispatch", "-c", "user.email=dispatch@local",
                 "commit", "-m", f"dispatch: {(input_data.get('instruction') or 'coding job')[:72]}",
             ])
-            commit = _git(worktree, ["rev-parse", "HEAD"]).stdout.strip()
-        diff_stat = _git(worktree, ["diff", "--stat", "HEAD~1", "HEAD"], check=False).stdout.strip() if commit else ""
+        # Validate the complete branch diff against the base commit, including
+        # commits the worker made itself.
+        files = _diff_paths(worktree, base, "HEAD")
+        _validate_paths(worktree, files, allowed_paths)
+        head = _git(worktree, ["rev-parse", "HEAD"]).stdout.strip()
+        ahead = int(_git(worktree, ["rev-list", "--count", f"{base}..HEAD"]).stdout.strip() or "0")
+        commit = head if ahead > 0 else ""
+        diff_stat = ""
         diff_text = ""
         if commit:
-            diff_text = _git(worktree, ["diff", "--no-color", "HEAD~1", "HEAD"], check=False).stdout[:12000]
+            diff_stat = _git(worktree, ["diff", "--stat", base, head], check=False).stdout.strip()
+            diff_text = _git(worktree, ["diff", "--no-color", base, head], check=False).stdout[:12000]
         result = {
             "job_id": job_id,
             "repo": str(repo),
             "branch": branch,
             "worktree": str(worktree),
+            "base_commit": base,
             "commit": commit,
             "changed_files": files,
             "diff_stat": diff_stat,
@@ -308,6 +376,21 @@ def terminate_all():
         _terminate_process(process)
 
 
+def pause_running_jobs():
+    """Requeue running jobs and stop their workers when the kill switch flips."""
+    with _ACTIVE_LOCK:
+        active_ids = list(ACTIVE.keys())
+    requeued = 0
+    for job_id in active_ids:
+        job = db.get_job(job_id)
+        if job and job["status"] == "running":
+            db.update_job(job_id, status="queued", error="")
+            db.add_event(job.get("run_id"), job_id, "job_paused", f"coding job {job_id} paused by owner")
+            requeued += 1
+    terminate_all()
+    return requeued
+
+
 def merge_job(job_id):
     job = db.get_job(job_id)
     if not job:
@@ -315,11 +398,27 @@ def merge_job(job_id):
     if job["status"] != "done":
         raise CodingError(f"job is {job['status']}, not done")
     result = job.get("result") or {}
+    input_data = job.get("input") if isinstance(job.get("input"), dict) else {}
     repo = result.get("repo")
     branch = result.get("branch")
     if not repo or not branch:
         raise CodingError("job has no branch to merge")
     repo_path = validate_repo(repo)
+    branch_head = _git(repo_path, ["rev-parse", branch]).stdout.strip()
+    expected_commit = str(result.get("commit") or "")
+    base = str(result.get("base_commit") or "")
+    if expected_commit and branch_head != expected_commit:
+        raise CodingError("branch changed since the job finished")
+    if not base:
+        base = _git(repo_path, ["merge-base", "HEAD", branch], check=False).stdout.strip()
+    if not base:
+        raise CodingError("job has no base commit")
+    if _git(repo_path, ["merge-base", "--is-ancestor", base, branch_head], check=False).returncode != 0:
+        raise CodingError("job branch history changed since the job finished")
+    if not expected_commit and branch_head != base:
+        raise CodingError("branch changed since the job finished")
+    files = _diff_paths(repo_path, base, branch_head)
+    _validate_paths(repo_path, files, input_data.get("allowed_paths") or [])
     dirty = _git(repo_path, ["status", "--porcelain"], check=False).stdout.strip()
     if dirty:
         raise CodingError("repo has uncommitted changes; commit or stash them first")
@@ -340,8 +439,15 @@ def merge_job(job_id):
 def job_worker_loop(stop_event):
     while not stop_event.is_set():
         try:
+            if db.get_state("paused") == "1":
+                stop_event.wait(0.5)
+                continue
             job = db.claim_job()
             if not job:
+                stop_event.wait(0.5)
+                continue
+            if db.get_state("paused") == "1":
+                db.update_job(job["id"], status="queued", error="")
                 stop_event.wait(0.5)
                 continue
             kind = job.get("kind")

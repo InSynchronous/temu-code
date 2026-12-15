@@ -48,7 +48,7 @@ def resolve_approval(ident=None, code=None, decision="approve"):
     updated = db.resolve_approval(approval["id"], decision)
     if not updated:
         raise ValueError("approval not found")
-    if updated.get("run_id"):
+    if updated.get("status") in ("approved", "denied") and updated.get("run_id"):
         run = db.get_run_row(updated["run_id"])
         if run and run.get("status") == "waiting_approval":
             db.update_run(updated["run_id"], status="queued", error="")
@@ -56,6 +56,21 @@ def resolve_approval(ident=None, code=None, decision="approve"):
                          text=f"approval {updated['code']} {updated['status']}",
                          data={"approval_id": updated["id"], "decision": updated["status"]})
     return updated
+
+
+def approval_ack_text(updated, requested_decision):
+    status = updated.get("status")
+    if status == "approved" and requested_decision == "approve":
+        return "approved."
+    if status == "denied":
+        if updated.get("decision") == "payload changed":
+            return "that approval is blocked because its payload changed."
+        return "denied."
+    if status == "expired":
+        return "that approval expired, so nothing ran."
+    if status == "approved":
+        return "that approval was already approved."
+    return f"that approval is {status}, so nothing ran."
 
 
 def ingest_owner_message(channel, conversation_id, sender, text, external_id):
@@ -92,11 +107,11 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id):
             if chosen:
                 updated = resolve_approval(ident=chosen["id"], decision=decision)
                 channels.send_to_owner(
-                    ("approved." if decision == "approve" else "denied.") ,
+                    approval_ack_text(updated, decision),
                     run_id=updated.get("run_id"),
                     channel=channel,
                     conversation_id=conversation_id,
-                    idempotency_key=f"approval-ack:{updated['id']}:{decision}",
+                    idempotency_key=f"approval-ack:{updated['id']}:{decision}:{updated.get('status')}",
                     meta={"kind": "approval_ack", "approval_id": updated["id"]},
                 )
                 return {"message_id": message_id, "run_id": updated.get("run_id"), "approval_resolved": True, "ignored": False}
@@ -254,7 +269,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/agent/events":
             after = int((query.get("after") or ["0"])[0] or 0)
             limit = int((query.get("limit") or ["100"])[0] or 100)
-            self.send_json({"items": db.list_events(after, limit)})
+            tail = str((query.get("tail") or ["0"])[0]).lower() in ("1", "true", "yes")
+            self.send_json({"items": db.list_events(after, limit, tail=tail)})
             return
         if path == "/api/agent/approvals":
             status = (query.get("status") or [None])[0]
@@ -296,12 +312,39 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True, **result})
             return
         if path == "/api/agent/approvals/resolve":
-            decision = str(body.get("decision") or "approve")
+            raw_decision = body.get("decision")
+            if raw_decision is None:
+                raise ValueError("decision must be approve or deny")
+            decision = str(raw_decision).strip().lower()
             if decision in ("yes", "approved", "ok"):
                 decision = "approve"
             if decision in ("no", "denied", "cancel"):
                 decision = "deny"
-            updated = resolve_approval(ident=body.get("id"), code=body.get("code"), decision=decision)
+            if decision not in ("approve", "deny"):
+                raise ValueError("decision must be approve or deny")
+            current = db.get_approval(ident=body.get("id"), code=body.get("code"))
+            if not current:
+                raise LookupError("approval not found")
+            if current["status"] != "pending":
+                self.send_json(
+                    {"error": f"approval is already {current['status']}; nothing ran",
+                     "approval": db.approval_public(current)},
+                    409,
+                )
+                return
+            updated = resolve_approval(ident=current["id"], code=None, decision=decision)
+            expected = "approved" if decision == "approve" else "denied"
+            if updated.get("status") != expected:
+                message = (
+                    "approval payload changed; execution blocked"
+                    if updated.get("decision") == "payload changed"
+                    else f"approval is {updated.get('status')}; nothing ran"
+                )
+                self.send_json(
+                    {"error": message, "approval": db.approval_public(updated)},
+                    409,
+                )
+                return
             self.send_json({"ok": True, "approval": db.approval_public(updated), "run_id": updated.get("run_id")})
             return
         if path == "/api/agent/stop":
@@ -314,6 +357,8 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body.get("paused"), bool):
                 raise ValueError("paused must be true or false")
             db.set_state("paused", "1" if body["paused"] else "0")
+            if body["paused"]:
+                coding.pause_running_jobs()
             db.add_event(kind="paused" if body["paused"] else "resumed", text="agent paused" if body["paused"] else "agent resumed")
             self.send_json({"ok": True, "paused": body["paused"]})
             return
@@ -389,6 +434,18 @@ class Handler(BaseHTTPRequestHandler):
                 raise LookupError("MCP server not found")
             self.send_json({"item": mcp_registry.refresh_server(name)})
             return
+        match = re.fullmatch(r"/api/agent/mcp/([^/]+)/tools/([^/]+)", path)
+        if match:
+            if "enabled" not in body or not isinstance(body.get("enabled"), bool):
+                raise ValueError("enabled must be true or false")
+            server_name = unquote(match.group(1))
+            tool_name = unquote(match.group(2))
+            if not db.get_mcp_server(server_name):
+                raise LookupError("MCP server not found")
+            if not db.get_mcp_tool_row(server_name, tool_name):
+                raise LookupError("MCP tool not found")
+            self.send_json({"item": mcp_registry.set_tool_enabled(server_name, tool_name, body["enabled"])})
+            return
         self.send_json({"error": "not found"}, 404)
 
     def _delete(self, path):
@@ -421,6 +478,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         self._dispatch("DELETE")
+
+    def do_PUT(self):
+        self._dispatch("PUT")
+
+    def do_PATCH(self):
+        self._dispatch("PATCH")
 
 
 

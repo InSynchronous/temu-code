@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -294,6 +295,27 @@ class DashboardOutboundProxyTests(unittest.TestCase):
             "author": "Friend3", "text": "yo", "ts": "2026-12-14T10:00:00+00:00",
             "is_me": False, "is_ai": False, "media": {},
         }])
+        cls.agent_db = cls.temp / "agent.db"
+        agent_conn = sqlite3.connect(cls.agent_db)
+        try:
+            agent_conn.execute(
+                "create table approvals (id text primary key, status text not null, tool text not null, args text not null)"
+            )
+            for ident, status, tool, thread_id, text in (
+                ("appr-1", "approved", "dispatch_send_dm", "discord:chan1", "hello approved"),
+                ("appr-2", "approved", "dispatch_send_dm", "fake:friend3", "second"),
+                ("appr-3", "approved", "dispatch_send_dm", "fake:friend3", "third"),
+                ("appr-pending", "pending", "dispatch_send_dm", "discord:chan1", "pending message"),
+                ("appr-wrong-tool", "approved", "coding_merge", "discord:chan1", "wrong tool"),
+            ):
+                args = json.dumps({"thread_id": thread_id, "text": text}, separators=(",", ":"))
+                agent_conn.execute(
+                    "insert into approvals (id, status, tool, args) values (?,?,?,?)",
+                    (ident, status, tool, args),
+                )
+            agent_conn.commit()
+        finally:
+            agent_conn.close()
         cls.agent = AgentMock()
         cls.port = free_port()
         cls.proc, cls.log_handle = cls.start_dashboard(cls.port, f"http://127.0.0.1:{cls.agent.port}")
@@ -312,6 +334,11 @@ class DashboardOutboundProxyTests(unittest.TestCase):
             "AGENT_TIMEOUT": "5",
             "PYTHONUNBUFFERED": "1",
         })
+        agent_db = getattr(cls, "agent_db", None)
+        if agent_db:
+            env["DISPATCH_AGENT_DB"] = str(agent_db)
+        else:
+            env.pop("DISPATCH_AGENT_DB", None)
         log_handle = (cls.temp / f"dashboard-{port}.log").open("w")
         proc = subprocess.Popen(
             [harness_python(), str(ROOT / "dashboard" / "server.py")],
@@ -420,7 +447,7 @@ class DashboardOutboundProxyTests(unittest.TestCase):
         )
         third = json_body(data)["item"]
         self.assertEqual(status, 200)
-        self.assertEqual(third["thread_name"], "Custom Name")
+        self.assertEqual(third["thread_name"], "Friend3")
         self.assertTrue(third["force"])
 
         status, _headers, data = request(self.port, "GET", "/api/outbound?limit=50")
@@ -454,6 +481,21 @@ class DashboardOutboundProxyTests(unittest.TestCase):
                 self.port, "POST", "/api/outbound", body=bad, headers=headers
             )
             self.assertEqual(status, 400, bad)
+        self.assertEqual(len(store.list_outbound(200)), before_count)
+
+        # Unknown threads and invalid/spoofed approvals are rejected before enqueue.
+        rejected = [
+            ({"thread_id": "fake:unknown", "message": "hi", "approval_id": "appr-1"}, 400),
+            ({"thread_id": "discord:chan1", "message": "hello approved", "approval_id": "appr-missing"}, 403),
+            ({"thread_id": "discord:chan1", "message": "pending message", "approval_id": "appr-pending"}, 403),
+            ({"thread_id": "discord:chan1", "message": "wrong tool", "approval_id": "appr-wrong-tool"}, 403),
+            ({"thread_id": "discord:chan1", "message": "tampered text", "approval_id": "appr-1"}, 403),
+        ]
+        for body, expected in rejected:
+            status, _headers, data = request(
+                self.port, "POST", "/api/outbound", body=body, headers=headers
+            )
+            self.assertEqual(status, expected, (body, data))
         self.assertEqual(len(store.list_outbound(200)), before_count)
 
     def test_agent_proxy_methods_headers_and_errors(self):
@@ -596,7 +638,7 @@ class OutboundConsumerTests(unittest.TestCase):
             key: os.environ.get(key)
             for key in (
                 "HARNESS_OUTBOUND_QUEUE", "HARNESS_HARD_DENY_LANES",
-                "HARNESS_LOG_DIR", "HARNESS_LOG_LEVEL",
+                "HARNESS_LOG_DIR", "HARNESS_LOG_LEVEL", "DISPATCH_AGENT_DB",
             )
         }
         self.temp = Path(tempfile.mkdtemp(prefix="outbound-run-"))
@@ -606,9 +648,29 @@ class OutboundConsumerTests(unittest.TestCase):
         os.environ["HARNESS_LOG_LEVEL"] = "ERROR"
         os.environ["HARNESS_OUTBOUND_QUEUE"] = "1"
         os.environ.pop("HARNESS_HARD_DENY_LANES", None)
+        self.agent_db = self.temp / "agent.db"
+        os.environ["DISPATCH_AGENT_DB"] = str(self.agent_db)
+        with sqlite3.connect(self.agent_db) as agent_conn:
+            agent_conn.execute(
+                "create table if not exists approvals (id text primary key, status text not null, tool text not null, args text not null)"
+            )
         use_db(self.db)
         store.init()
         store.set_state("control:paused", "0")
+        for thread_id, name in (
+            ("fake:friend5", "Friend5"),
+            ("fake:friend3", "Friend3"),
+            ("fake:friend2", "friend2"),
+            ("fake:friend4", "Friend4"),
+            ("fake:suyog", "Suyog"),
+            ("fake:kaida", "Kaida"),
+            ("fake:paused", "Friend5"),
+        ):
+            store.save_thread_messages([{
+                "id": f"seed:{thread_id}", "thread_id": thread_id, "thread_name": name,
+                "author": name, "text": "seed", "ts": "2026-12-14T09:00:00+00:00",
+                "is_me": False, "is_ai": False, "media": {},
+            }])
 
     def tearDown(self):
         for key, value in self.old_env.items():
@@ -619,7 +681,20 @@ class OutboundConsumerTests(unittest.TestCase):
         store.DB = self.old_db
         shutil.rmtree(self.temp, ignore_errors=True)
 
-    def enqueue(self, thread_id, message, name, approval="appr", force=False, key=None):
+    def enqueue(self, thread_id, message, name, approval="appr", force=False, key=None, seed_approval=True):
+        if approval == "appr":
+            approval = f"appr-{time.time_ns()}"
+        if approval and seed_approval:
+            path = Path(os.environ["DISPATCH_AGENT_DB"])
+            args = json.dumps({"thread_id": thread_id, "text": message}, separators=(",", ":"))
+            with sqlite3.connect(path) as agent_conn:
+                agent_conn.execute(
+                    "create table if not exists approvals (id text primary key, status text not null, tool text not null, args text not null)"
+                )
+                agent_conn.execute(
+                    "insert or replace into approvals (id, status, tool, args) values (?,?,?,?)",
+                    (approval, "approved", "dispatch_send_dm", args),
+                )
         return store.enqueue_outbound(
             thread_id, message, approval, force=force,
             idempotency_key=key or f"key-{message}-{time.time_ns()}",
@@ -663,6 +738,10 @@ class OutboundConsumerTests(unittest.TestCase):
             ("fake:friend2", "friend2"),
             ("fake:friend4", "Friend4"),
             ("fake:suyog", "Suyog"),
+            # A spoofed thread_name in the queue row must not bypass the
+            # canonical thread identity from the store.
+            ("fake:friend2", "Friend5"),
+            ("fake:friend4", "Friend5"),
         ):
             item = self.enqueue(thread_id, f"blocked {name}", name)
             self.assertEqual(run.send_outbound([source], True), 0)
@@ -781,6 +860,65 @@ class OutboundConsumerTests(unittest.TestCase):
         row = store.get_outbound(crashed["id"])
         self.assertEqual(row["status"], "error")
         self.assertEqual(row["error"], "kaboom")
+
+    def test_approval_verification_against_agent_db_and_spoofed_thread(self):
+        agent_db = self.temp / "agent.db"
+        conn = sqlite3.connect(agent_db)
+        try:
+            conn.execute(
+                "create table if not exists approvals (id text primary key, status text not null, tool text not null, args text not null)"
+            )
+            rows = [
+                ("good", "approved", "dispatch_send_dm", "fake:friend5", "hello verified"),
+                ("pending", "pending", "dispatch_send_dm", "fake:friend5", "hello pending"),
+                ("wrong-tool", "approved", "coding_merge", "fake:friend5", "hello wrong tool"),
+                ("other-thread", "approved", "dispatch_send_dm", "fake:friend3", "hello verified"),
+            ]
+            for ident, status, tool, thread_id, text in rows:
+                args = json.dumps({"thread_id": thread_id, "text": text}, separators=(",", ":"))
+                conn.execute(
+                    "insert into approvals (id, status, tool, args) values (?,?,?,?)",
+                    (ident, status, tool, args),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+        os.environ["DISPATCH_AGENT_DB"] = str(agent_db)
+        source = self.Source()
+        good = self.enqueue("fake:friend5", "hello verified", "Friend5", approval="good")
+        self.assertEqual(run.send_outbound([source], True), 1)
+        self.assertEqual(store.get_outbound(good["id"])["status"], "sent")
+
+        cases = [
+            ("fake:friend5", "tampered message", "good", "approval message mismatch"),
+            ("fake:friend5", "hello pending", "pending", "approval pending"),
+            ("fake:friend5", "hello wrong tool", "wrong-tool", "approval is for another tool"),
+            ("fake:friend5", "hello verified", "other-thread", "approval thread mismatch"),
+            ("fake:friend5", "hello verified", "missing", "approval not found"),
+        ]
+        for thread_id, message, approval_id, expected in cases:
+            item = self.enqueue(thread_id, message, "Friend5", approval=approval_id, seed_approval=False)
+            self.assertEqual(run.send_outbound([source], True), 0)
+            row = store.get_outbound(item["id"])
+            self.assertEqual(row["status"], "error", row)
+            self.assertIn(expected, row["error"])
+        self.assertEqual(len(source.sent), 1)
+
+        # Spoofed queue row name still fails canonical hard-deny with a valid approval.
+        conn = sqlite3.connect(agent_db)
+        try:
+            conn.execute(
+                "insert into approvals (id, status, tool, args) values (?,?,?,?)",
+                ("banned", "approved", "dispatch_send_dm",
+                 json.dumps({"thread_id": "fake:friend2", "text": "spoofed"}, separators=(",", ":"))),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        spoof = self.enqueue("fake:friend2", "spoofed", "Friend5", approval="banned")
+        self.assertEqual(run.send_outbound([source], True), 0)
+        self.assertEqual(store.get_outbound(spoof["id"])["error"], "hard-denied lane")
+        self.assertEqual(len(source.sent), 1)
 
     def test_recover_sending_startup_helper(self):
         item = self.enqueue("fake:friend5", "in flight", "Friend5")

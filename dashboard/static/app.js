@@ -3392,6 +3392,7 @@ const agentState = {
   status: null,
   messages: [],
   lastMessageId: 0,
+  lastEventId: 0,
   approvals: [],
   approvalErrors: {},
   runs: [],
@@ -3444,6 +3445,7 @@ function resetAgentData() {
   agentState.status = null;
   agentState.messages = [];
   agentState.lastMessageId = 0;
+  agentState.lastEventId = 0;
   agentState.approvals = [];
   agentState.approvalErrors = {};
   agentState.runs = [];
@@ -3766,7 +3768,18 @@ function applyAgentSection(key, data) {
   } else if (key === "jobs") {
     agentState.jobs = (data && data.items) || [];
   } else if (key === "events") {
-    agentState.events = (data && data.items) || [];
+    const byId = new Map(agentState.events.map((item) => [String(item.id), item]));
+    for (const item of (data && data.items) || []) {
+      if (!item || item.id == null) continue;
+      byId.set(String(item.id), item);
+      const numericId = Number(item.id);
+      if (Number.isFinite(numericId)) {
+        agentState.lastEventId = Math.max(agentState.lastEventId, numericId);
+      }
+    }
+    agentState.events = [...byId.values()]
+      .sort((a, b) => Number(a.id) - Number(b.id))
+      .slice(-300);
   } else if (key === "memory") {
     agentState.memory = (data && data.items) || [];
   } else if (key === "reminders") {
@@ -3789,6 +3802,10 @@ async function refreshAgent({ initial = false } = {}) {
     renderAgent();
   }
   const after = agentState.lastMessageId || 0;
+  const afterEvent = agentState.lastEventId || 0;
+  const eventsPath = afterEvent
+    ? `/api/agent/events?after=${encodeURIComponent(afterEvent)}&limit=100`
+    : "/api/agent/events?after=0&limit=100&tail=1";
   const requests = [
     ["status", "/api/agent/status"],
     [
@@ -3798,7 +3815,7 @@ async function refreshAgent({ initial = false } = {}) {
     ["approvals", "/api/agent/approvals?status=pending"],
     ["runs", "/api/agent/runs?limit=20"],
     ["jobs", "/api/agent/jobs?limit=30"],
-    ["events", "/api/agent/events?after=0&limit=100"],
+    ["events", eventsPath],
     ["memory", "/api/agent/memory?limit=50"],
     ["reminders", "/api/agent/reminders"],
     ["routines", "/api/agent/routines"],
@@ -4470,8 +4487,10 @@ function renderAgentTools() {
     : all;
   const countEl = $("#agent-tools-count");
   if (countEl) countEl.textContent = all.length ? `${filtered.length}${query ? ` of ${all.length}` : ""}` : "";
+  const busyBits = all.map((tool) => agentState.busy[`mcp-tool:${tool.server}:${tool.name}`] || "");
   const signature = JSON.stringify([
     all,
+    busyBits,
     query,
     agentState.errors.mcp || "",
     Boolean(agentState.loading.mcp),
@@ -4485,11 +4504,14 @@ function renderAgentTools() {
   if (filtered.length) {
     html += filtered.map((tool) => {
       const fullName = `mcp__${tool.server}__${tool.name}`;
+      const busy = agentState.busy[`mcp-tool:${tool.server}:${tool.name}`];
+      const toggleLabel = tool.enabled ? "disable" : "enable";
       return `<article class="agent-tool-row" data-tool-server="${esc(tool.server)}" data-tool-name="${esc(tool.name)}">
         <div class="agent-tool-head">
           <code class="agent-tool-name">${esc(fullName)}</code>
           <span class="agent-chip" data-state="${esc(agentRiskKey(tool.risk))}">${esc(tool.risk || "unknown")} risk</span>
           ${tool.enabled ? "" : '<span class="agent-chip">off</span>'}
+          <button class="quiet-link" type="button" data-mcp-tool-server="${esc(tool.server)}" data-mcp-tool-name="${esc(tool.name)}" data-mcp-tool-enabled="${tool.enabled ? "0" : "1"}" aria-label="${toggleLabel} tool ${esc(fullName)}"${busy ? " disabled" : ""}>${busy ? "saving…" : toggleLabel}</button>
         </div>
         <p class="agent-tool-desc">${esc(tool.description || "No description.")}</p>
       </article>`;
@@ -4584,6 +4606,16 @@ async function resolveAgentApproval(id, decision) {
       body: JSON.stringify({ id, decision }),
     });
     if (!agentState.authed) return;
+    const expected = decision === "approve" ? "approved" : "denied";
+    const resolvedStatus = result && result.approval && result.approval.status;
+    if (resolvedStatus && resolvedStatus !== expected) {
+      delete agentState.busy[key];
+      agentState.approvals = agentState.approvals.filter((entry) => String(entry.id) !== String(id));
+      setAgentActionStatus(`Approval is ${resolvedStatus}; nothing ran.`, "error");
+      renderAgentApprovals();
+      await refreshAgent();
+      return;
+    }
     agentState.approvals = agentState.approvals.filter((entry) => String(entry.id) !== String(id));
     delete agentState.busy[key];
     delete agentState.approvalErrors[id];
@@ -4603,6 +4635,14 @@ async function resolveAgentApproval(id, decision) {
     delete agentState.busy[key];
     if (error && error.status === 401) return;
     if (!agentState.authed) return;
+    if (error && error.status === 409) {
+      agentState.approvals = agentState.approvals.filter((entry) => String(entry.id) !== String(id));
+      delete agentState.approvalErrors[id];
+      setAgentActionStatus(agentHumanError(error), "error");
+      renderAgentApprovals();
+      await refreshAgent();
+      return;
+    }
     agentState.approvalErrors[id] = `Couldn't ${decision}: ${agentHumanError(error)}`;
     renderAgentApprovals();
   }
@@ -5115,6 +5155,45 @@ async function refreshAgentMcp(name) {
   }
 }
 
+async function setAgentMcpTool(server, name, enabled) {
+  const key = `mcp-tool:${server}:${name}`;
+  if (agentState.busy[key]) return;
+  agentState.busy[key] = true;
+  agentState.mcpError = "";
+  setAgentPlainError("#agent-mcp-error", "");
+  renderAgentTools();
+  try {
+    const result = await agentApi(
+      `/api/agent/mcp/${encodeURIComponent(server)}/tools/${encodeURIComponent(name)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: Boolean(enabled) }),
+      }
+    );
+    if (!agentState.authed) return;
+    if (result && result.item) {
+      agentState.mcp = agentState.mcp.map((item) =>
+        item.name === server ? result.item : item
+      );
+    }
+    delete agentState.busy[key];
+    setAgentFormNote(
+      "#agent-mcp-form-status",
+      `${enabled ? "Enabled" : "Disabled"} ${server}/${name}.`
+    );
+    renderAgentMcp();
+    await refreshAgent();
+  } catch (error) {
+    delete agentState.busy[key];
+    if (error && error.status === 401) return;
+    if (!agentState.authed) return;
+    agentState.mcpError = `Couldn't update ${server}/${name}: ${agentHumanError(error)}`;
+    setAgentPlainError("#agent-mcp-error", agentState.mcpError);
+    renderAgentMcp();
+  }
+}
+
 async function deleteAgentMcp(name) {
   const key = `mcp-delete:${name}`;
   if (agentState.busy[key]) return;
@@ -5239,6 +5318,15 @@ $("#agent-mcp-list").addEventListener("click", (event) => {
 $("#agent-tool-search").addEventListener("input", (event) => {
   agentState.toolQuery = event.target.value || "";
   renderAgentTools();
+});
+$("#agent-tools-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-mcp-tool-server][data-mcp-tool-name]");
+  if (!button) return;
+  setAgentMcpTool(
+    button.dataset.mcpToolServer,
+    button.dataset.mcpToolName,
+    button.dataset.mcpToolEnabled === "1"
+  );
 });
 
 let pollDelay = 5000;

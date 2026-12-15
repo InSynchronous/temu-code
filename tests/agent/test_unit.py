@@ -6,9 +6,11 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
 from datetime import timedelta
 from pathlib import Path
 
@@ -17,9 +19,11 @@ TEMP = Path(tempfile.mkdtemp(prefix="agent-unit-"))
 os.environ["DISPATCH_HOME"] = str(TEMP / "dispatch")
 os.environ["DISPATCH_AGENT_TOKEN"] = "unit-token"
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agent import config, db, policy, scheduler  # noqa: E402
+from agent import channels, coding, config, db, policy, scheduler  # noqa: E402
 from agent.util import iso, now, parse_when  # noqa: E402
+from fake_services import make_fake_worker  # noqa: E402
 
 
 class UnitTests(unittest.TestCase):
@@ -44,6 +48,18 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(policy.evaluate("coding_start", {}, {})["action"], "allow")
         self.assertEqual(policy.evaluate("mcp__none__tool", {}, {})["action"], "deny")
         self.assertIn("send Friend5", policy.summarize("dispatch_send_dm", {"thread_name": "Friend5", "text": "yo"}))
+        # Any local side effect after untrusted tool output needs approval.
+        for tool, args in (
+            ("remember", {"content": "x"}),
+            ("forget_memory", {"id": 1}),
+            ("add_reminder", {"text": "x"}),
+            ("cancel_reminder", {"id": 1}),
+            ("coding_start", {}),
+            ("coding_cancel", {"job_id": 1}),
+        ):
+            decision = policy.evaluate(tool, args, {"untrusted_tool_results": True})
+            self.assertEqual(decision["action"], "approve", tool)
+        self.assertEqual(policy.evaluate("search_memory", {}, {"untrusted_tool_results": True})["action"], "allow")
 
     def test_schedule_parser(self):
         base = now()
@@ -92,6 +108,141 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(row["status"], "error")
         self.assertIn("uncertain", row["error"])
 
+    def test_split_text_and_telegram_uncertainty(self):
+        long_text = ("word " * 900).strip()
+        parts = channels.split_text(long_text)
+        self.assertGreater(len(parts), 3)
+        self.assertTrue(all(len(part) <= 1200 for part in parts))
+        self.assertEqual(" ".join(parts).split(), long_text.split())
+
+        channel = channels.TelegramChannel.__new__(channels.TelegramChannel)
+
+        def fail(error):
+            def inner(*_args, **_kwargs):
+                raise error
+            return inner
+
+        channel._call = fail(urllib.error.URLError(TimeoutError("timed out")))
+        with self.assertRaises(channels.DeliveryUncertain):
+            channel.send("telegram:1", "hi")
+        channel._call = fail(urllib.error.URLError(ConnectionRefusedError("refused")))
+        with self.assertRaises(RuntimeError) as caught:
+            channel.send("telegram:1", "hi")
+        self.assertNotIsInstance(caught.exception, channels.DeliveryUncertain)
+        channel._call = fail(urllib.error.HTTPError("http://x", 429, "rate", {}, None))
+        with self.assertRaises(RuntimeError) as caught:
+            channel.send("telegram:1", "hi")
+        self.assertNotIsInstance(caught.exception, channels.DeliveryUncertain)
+        channel._call = fail(urllib.error.HTTPError("http://x", 502, "bad", {}, None))
+        with self.assertRaises(channels.DeliveryUncertain):
+            channel.send("telegram:1", "hi")
+
+    def test_reminder_list_keeps_pending_visible_before_old_cancelled(self):
+        with db.conn() as conn:
+            for index in range(60):
+                conn.execute(
+                    """insert into reminders (text, due_at, status, created_at, fired_at)
+                       values (?,?, 'cancelled', ?, ?)""",
+                    (f"old cancelled {index}", iso(now() - timedelta(days=10 - index % 5)),
+                     iso(now() - timedelta(days=20)), iso(now() - timedelta(days=19))),
+                )
+        pending = db.add_reminder("still pending", iso(now() + timedelta(hours=2)))
+        items = db.list_reminders()
+        self.assertEqual(len(items), 50)
+        self.assertEqual(items[0]["id"], pending["id"])
+        self.assertEqual(items[0]["status"], "pending")
+
+    def test_mcp_schema_change_can_be_reenabled(self):
+        db.save_mcp_server("unitmcp", "stdio", command="echo")
+        db.save_mcp_tools("unitmcp", [{
+            "name": "tool", "description": "v1", "schema": {"type": "object"}, "risk": "R1",
+        }])
+        self.assertTrue(db.get_mcp_tool_row("unitmcp", "tool")["enabled"])
+        db.save_mcp_tools("unitmcp", [{
+            "name": "tool", "description": "v2",
+            "schema": {"type": "object", "properties": {"x": {"type": "string"}}}, "risk": "R1",
+        }])
+        self.assertFalse(db.get_mcp_tool_row("unitmcp", "tool")["enabled"])
+        db.set_mcp_tool_enabled("unitmcp", "tool", True)
+        self.assertTrue(db.get_mcp_tool_row("unitmcp", "tool")["enabled"])
+        # Same schema refresh preserves the manual enable.
+        db.save_mcp_tools("unitmcp", [{
+            "name": "tool", "description": "v2",
+            "schema": {"type": "object", "properties": {"x": {"type": "string"}}}, "risk": "R1",
+        }])
+        self.assertTrue(db.get_mcp_tool_row("unitmcp", "tool")["enabled"])
+        # A later schema change disables it again.
+        db.save_mcp_tools("unitmcp", [{
+            "name": "tool", "description": "v3", "schema": {"type": "object", "properties": {}}, "risk": "R1",
+        }])
+        self.assertFalse(db.get_mcp_tool_row("unitmcp", "tool")["enabled"])
+        db.delete_mcp_server("unitmcp")
+
+    def _init_unit_repo(self, name, files):
+        repo = config.workspaces_dir() / name
+        shutil.rmtree(repo, ignore_errors=True)
+        repo.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+        subprocess.run(["git", "config", "user.email", "test@local"], cwd=repo, check=True)
+        for rel, text in files.items():
+            path = repo / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "initial"], cwd=repo, check=True)
+        return repo
+
+    def test_coding_blocks_self_commits_renames_and_branch_tampering(self):
+        def run_claimed(job):
+            db.update_job(job["id"], status="running")
+            coding.run_job(db.get_job(job["id"]))
+
+        old_bin = os.environ.get("DISPATCH_OPENCODE_BIN")
+        try:
+            repo = self._init_unit_repo("unit-self-commit", {"README.md": "# sample\n\nold\n"})
+            os.environ["DISPATCH_OPENCODE_BIN"] = str(make_fake_worker(TEMP / "w-self", "self_commit_bad"))
+            job = coding.start_job(None, repo, "sneaky commit", allowed_paths=["README.md"])
+            run_claimed(job)
+            failed = db.get_job(job["id"])
+            self.assertEqual(failed["status"], "failed")
+            self.assertIn("outside allowed paths", failed["error"])
+            self.assertEqual((repo / "README.md").read_text(), "# sample\n\nold\n")
+            self.assertFalse((repo / "outside.txt").exists())
+
+            same = "# sample\n\nidentical content for rename detection\n"
+            rename_repo = self._init_unit_repo("unit-rename", {"README.md": same, "secret.txt": same})
+            os.environ["DISPATCH_OPENCODE_BIN"] = str(make_fake_worker(TEMP / "w-rename", "rename_bad"))
+            job = coding.start_job(None, rename_repo, "rename secret", allowed_paths=["README.md"])
+            run_claimed(job)
+            failed = db.get_job(job["id"])
+            self.assertEqual(failed["status"], "failed")
+            self.assertIn("outside allowed paths", failed["error"])
+            self.assertTrue((rename_repo / "secret.txt").exists())
+
+            merge_repo = self._init_unit_repo("unit-merge-tamper", {"README.md": "# sample\n\nold\n"})
+            os.environ["DISPATCH_OPENCODE_BIN"] = str(make_fake_worker(TEMP / "w-good", "edit_readme"))
+            job = coding.start_job(None, merge_repo, "improve readme", allowed_paths=["README.md"])
+            run_claimed(job)
+            done = db.get_job(job["id"])
+            self.assertEqual(done["status"], "done")
+            worktree = Path(done["result"]["worktree"])
+            (worktree / "outside.txt").write_text("tampered\n")
+            subprocess.run(["git", "add", "-A"], cwd=worktree, check=True)
+            subprocess.run(
+                ["git", "-c", "user.name=Worker", "-c", "user.email=worker@local",
+                 "commit", "-q", "-m", "tamper"],
+                cwd=worktree, check=True,
+            )
+            with self.assertRaises(coding.CodingError):
+                coding.merge_job(job["id"])
+            self.assertIn("old", (merge_repo / "README.md").read_text())
+        finally:
+            if old_bin is None:
+                os.environ.pop("DISPATCH_OPENCODE_BIN", None)
+            else:
+                os.environ["DISPATCH_OPENCODE_BIN"] = old_bin
+
     def test_approval_hash_and_expiry(self):
         approval = db.create_approval(None, None, "dispatch_send_dm", {"thread_id": "t", "text": "hi"}, "R2", "send", 30)
         self.assertEqual(approval["status"], "pending")
@@ -106,6 +257,13 @@ class UnitTests(unittest.TestCase):
             conn.execute("update approvals set expires_at = ? where id = ?", (iso(now() - timedelta(seconds=5)), short["id"]))
         self.assertGreaterEqual(db.expire_approvals(), 1)
         self.assertEqual(db.get_approval(ident=short["id"])["status"], "expired")
+
+        tampered = db.create_approval(None, None, "dispatch_send_dm", {"thread_id": "t", "text": "ok"}, "R2", "send", 30)
+        with db.conn() as conn:
+            conn.execute("update approvals set args = ? where id = ?", (json.dumps({"thread_id": "t", "text": "changed"}), tampered["id"]))
+        blocked = db.resolve_approval(tampered["id"], "approve")
+        self.assertEqual(blocked["status"], "denied")
+        self.assertEqual(blocked["decision"], "payload changed")
 
 
 if __name__ == "__main__":

@@ -17,23 +17,31 @@ same outbound queue, global pause, hard-deny lanes, and per-thread checks.
   `agent/skills/`, calls the model with tool schemas, runs policy, suspends for
   approvals, and sends short text messages back to the owner's channel.
 - `agent/policy.py` enforces risk tiers in code. Read tools run directly, local
-  actions such as memory and reminders run directly, and external side effects
-  need an exact-payload approval. Unknown MCP tools default to approval.
+  actions such as memory and reminders run directly unless a tool has already
+  returned untrusted content in that run (then they need approval too), and
+  external side effects need an exact-payload approval. Unknown MCP tools
+  default to approval.
 - `agent/approvals` records live in `agent.db`: tool, canonical JSON args, a
   SHA-256 payload hash, a short code, expiry (30 minutes by default), and
   status. Approving executes that exact payload once. Editing the args or
   replaying a decided approval fails. Anything that needs approval after a tool
   returned untrusted content is flagged.
 - `agent/coding.py` creates a git worktree under `~/.dispatch/workspaces/`,
-  runs OpenCode CLI there with a scrubbed environment, checks changed paths
-  against allowed roots and `allowed_paths`, commits the branch, and wakes the
-  parent conversation when the job finishes. Merging is a separate approval.
+  runs OpenCode CLI there with a scrubbed environment, checks the complete
+  branch diff from the base commit against allowed roots and `allowed_paths`
+  (including worker self-commits and both sides of renames), commits any
+  remaining changes, and wakes the parent conversation when the job finishes.
+  Merging re-validates the diff and branch tip and is a separate approval.
+  Pausing requeues running jobs and stops their workers.
 - `agent/mcp_registry.py` connects stdio and Streamable HTTP MCP servers, stores
   discovered tools with schema hashes, disables a tool if its schema changes,
   and calls tools through the same policy. Tools are named
   `mcp__<server>__<tool>`.
 - `agent/channels.py` owns WebChat message delivery, Telegram polling/sending,
-  and the agent outbox. Telegram accepts only allowlisted numeric user IDs.
+  and the agent outbox. Telegram accepts only allowlisted numeric user IDs,
+  advances its poll offset only after the update is stored, delivers long
+  replies in full as multiple chunks, and marks ambiguous send failures
+  `uncertain` instead of retrying and risking duplicates.
 - `agent/scheduler.py` fires reminders, runs routines (`every 10m`, `hourly`,
   `daily HH:MM`, `weekdays HH:MM`, `weekly mon HH:MM`, or five-field cron like
   `0 9 * * 1`), and expires approvals.
@@ -79,12 +87,17 @@ outbox sends.
 `dispatch_send_dm` resolves the recipient to a Dispatch thread, checks hard-deny
 lanes (`HARNESS_HARD_DENY_LANES`, default `friend4,friend4,friend2`),
 creates an approval, and on approval posts to the dashboard's
-`POST /api/outbound`. The harness consumes the queue when
+`POST /api/outbound`. The endpoint resolves `thread_name` from the store and
+ignores caller-supplied names. The endpoint and the harness both verify `approval_id` against the agent DB
+(`DISPATCH_AGENT_DB`, default `~/.dispatch/agent/agent.db`; the deployed
+plists set it) as an approved `dispatch_send_dm` approval whose exact thread
+and message match the request. The harness consumes the queue when
 `HARNESS_OUTBOUND_QUEUE=1`. It leaves rows queued while global pause is on,
-refuses group threads, refuses paused threads unless the approval is present
-and force is set, sends through the normal Discord source once per row, and
-records the reply and event. Rows interrupted while `sending` become `error`
-(`uncertain`) on restart instead of being resent.
+refuses unknown threads, hard-denied lanes, and group threads, refuses paused
+threads unless the approval is verified and force is set, sends through the
+normal Discord source once per row, and records the reply and event. Rows
+interrupted while `sending` become `error` (`uncertain`) on restart instead of
+being resent.
 
 ## Telegram setup
 
@@ -108,8 +121,11 @@ curl -X POST http://127.0.0.1:8792/api/agent/mcp \
 ```
 
 HTTP transport: `{"name":"remote","transport":"http","url":"https://..."}`.
-Schema changes disable that tool until refreshed and reviewed. MCP server
-processes get a scrubbed env plus the server's configured `env`.
+Schema changes disable that tool until refreshed and reviewed; expand the
+server in the Agent tab or call
+`POST /api/agent/mcp/<server>/tools/<tool>` with `{"enabled": true}` to re-enable
+it (and to disable a tool manually). MCP server processes get a scrubbed env
+plus the server's configured `env`.
 
 ## coding projects
 
@@ -118,8 +134,11 @@ Allowed roots come from `DISPATCH_ALLOWED_ROOTS` (default
 install because macOS launchd jobs cannot read `~/Documents` without Full Disk
 Access. Point `DISPATCH_ALLOWED_ROOTS` at other directories outside protected
 folders for more projects. A job runs an instruction in a worktree and returns
-branch, changed files, diff, and a commit; `coding_merge` is the only way the
-repo's main checkout changes, and it requires approval.
+branch, base commit, changed files, diff, and a commit; `coding_merge` is the
+only way the repo's main checkout changes, and it requires approval after
+re-validating the full diff and branch tip. The worker still runs as your user
+with a scrubbed environment, so `allowed_paths` is a guardrail, not an OS
+sandbox; only point it at trusted repos and instructions.
 
 ## tests
 

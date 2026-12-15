@@ -84,11 +84,9 @@ def evaluate(tool, args, ctx=None):
         return {"action": "deny", "risk": "R3", "reason": "this action is not allowed"}
     if tool in READ_TOOLS:
         return {"action": "allow", "risk": "R0", "reason": "read-only"}
-    if tool == "remember":
-        if ctx.get("untrusted_tool_results"):
-            return {"action": "approve", "risk": "R1", "reason": "memory write after untrusted tool output"}
-        return {"action": "allow", "risk": "R1", "reason": "owner preference"}
     if tool in LOCAL_TOOLS:
+        if ctx.get("untrusted_tool_results"):
+            return {"action": "approve", "risk": "R1", "reason": "local action after untrusted tool output"}
         return {"action": "allow", "risk": "R1", "reason": "local reversible action"}
     if tool == "dispatch_send_dm":
         name = (args.get("thread_name") or args.get("recipient") or "").strip().lower()

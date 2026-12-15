@@ -749,6 +749,9 @@ def scenario_outbound(ctx, reporter):
     time.sleep(1)
     assert len(ai_outbox(ctx, "friend2")) == piv_before, "hard-denied lane sent"
 
+    fixture_thread(ctx, "pausedout", "Paused Out", [
+        ("them", "hello", 180),
+    ])
     api("POST", "/api/thread", {"thread_id": "fake:pausedout", "paused": True})
     paused_item = api("POST", "/api/outbound", {
         "thread_id": "fake:pausedout",
@@ -846,6 +849,30 @@ def test_env(ctx, dashboard_port=0):
         "PYTHONUNBUFFERED": "1",
         "PATH": f"{ctx.bin}:{env.get('PATH', '')}",
     })
+    agent_db = ctx.temp / "agent.db"
+    conn = sqlite3.connect(agent_db, timeout=10)
+    try:
+        conn.execute(
+            "create table if not exists approvals (id text primary key, status text not null, tool text not null, args text not null)"
+        )
+        for approval_id, thread_id, text in (
+            ("approval-smoke-1", "fake:friend5", "approved outbound hello"),
+            ("approval-smoke-deny", "fake:friend2", "should not send"),
+            ("approval-smoke-paused", "fake:pausedout", "paused should deny"),
+        ):
+            conn.execute(
+                "insert or replace into approvals (id, status, tool, args) values (?,?,?,?)",
+                (
+                    approval_id,
+                    "approved",
+                    "dispatch_send_dm",
+                    json.dumps({"thread_id": thread_id, "text": text}, separators=(",", ":")),
+                ),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    env["DISPATCH_AGENT_DB"] = str(agent_db)
     return env
 
 

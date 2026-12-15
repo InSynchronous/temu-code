@@ -274,12 +274,20 @@ def add_event(run_id=None, job_id=None, kind="info", text="", data=None):
         return cur.lastrowid
 
 
-def list_events(after=0, limit=100):
+def list_events(after=0, limit=100, tail=False):
+    limit = max(1, min(int(limit or 100), 500))
+    after = max(0, int(after or 0))
     with conn() as db:
-        rows = db.execute(
-            "select * from agent_events where id > ? order by id asc limit ?",
-            (max(0, int(after or 0)), max(1, min(int(limit or 100), 500))),
-        ).fetchall()
+        if tail and after == 0:
+            rows = db.execute(
+                "select * from (select * from agent_events order by id desc limit ?) order by id asc",
+                (limit,),
+            ).fetchall()
+        else:
+            rows = db.execute(
+                "select * from agent_events where id > ? order by id asc limit ?",
+                (after, limit),
+            ).fetchall()
     return [event_public(row) for row in rows]
 
 
@@ -335,9 +343,15 @@ def list_messages(conversation_id=None, after=0, limit=100, session_limit=200):
     return [message_public(row) for row in rows]
 
 
-def recent_messages(limit=20):
+def recent_messages(limit=20, conversation_id=None):
     with conn() as db:
-        rows = db.execute("select * from messages order by id desc limit ?", (limit,)).fetchall()
+        if conversation_id:
+            rows = db.execute(
+                "select * from messages where conversation_id = ? order by id desc limit ?",
+                (conversation_id, limit),
+            ).fetchall()
+        else:
+            rows = db.execute("select * from messages order by id desc limit ?", (limit,)).fetchall()
     return [message_public(row) for row in reversed(rows)]
 
 
@@ -572,6 +586,15 @@ def resolve_approval(ident, decision, resolver="owner"):
         if parse_iso(row["expires_at"]) and parse_iso(row["expires_at"]) < parse_iso(stamp):
             db.execute("update approvals set status = 'expired', resolved_at = ? where id = ?", (stamp, ident))
             return approval_row(db.execute("select * from approvals where id = ?", (ident,)).fetchone())
+        if decision == "approve":
+            actual_hash = hashlib.sha256((row["args"] or "{}").encode()).hexdigest()
+            if actual_hash != row["payload_hash"]:
+                db.execute(
+                    "update approvals set status = 'denied', decision = 'payload changed', resolved_at = ? where id = ? and status = 'pending'",
+                    (stamp, ident),
+                )
+                updated = db.execute("select * from approvals where id = ?", (ident,)).fetchone()
+                return approval_row(updated)
         status = "approved" if decision == "approve" else "denied"
         db.execute(
             "update approvals set status = ?, decision = ?, resolved_at = ? where id = ? and status = 'pending'",
@@ -673,7 +696,15 @@ def add_reminder(text, due_at):
 
 def list_reminders(limit=50):
     with conn() as db:
-        rows = db.execute("select * from reminders order by due_at asc limit ?", (max(1, min(int(limit or 50), 200)),)).fetchall()
+        rows = db.execute(
+            """select * from reminders
+               order by case when status = 'pending' then 0 else 1 end,
+                        case when status = 'pending' then due_at end asc,
+                        case when status != 'pending' then coalesce(fired_at, created_at) end desc,
+                        id desc
+               limit ?""",
+            (max(1, min(int(limit or 50), 200)),),
+        ).fetchall()
     return [reminder_public(row) for row in rows]
 
 

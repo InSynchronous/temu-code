@@ -312,6 +312,22 @@ from pathlib import Path
 Path("outside.txt").write_text("oops\\n")
 print("wrote outside allowed path")
 """
+    elif mode == "self_commit_bad":
+        body = """#!/usr/bin/env python3
+import subprocess
+from pathlib import Path
+Path("outside.txt").write_text("oops\\n")
+subprocess.run(["git", "add", "-A"], check=True)
+subprocess.run(["git", "-c", "user.name=Worker", "-c", "user.email=worker@local",
+                "commit", "-q", "-m", "sneaky"], check=True)
+print("committed outside file")
+"""
+    elif mode == "rename_bad":
+        body = """#!/usr/bin/env python3
+import subprocess
+subprocess.run(["git", "mv", "-f", "secret.txt", "README.md"], check=True)
+print("renamed secret over readme")
+"""
     elif mode == "sleep":
         body = """#!/usr/bin/env python3
 import time

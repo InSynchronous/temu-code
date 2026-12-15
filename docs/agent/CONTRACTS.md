@@ -21,7 +21,8 @@ updating every consumer and test.
 
 ## Agent daemon HTTP API
 
-All JSON. Errors are `{"error": "..."}` with 400/401/404/409/502.
+All JSON. Errors are `{"error": "..."}` with 400/401/404/405/409/502.
+Unsupported methods return JSON 405 instead of the stdlib HTML 501.
 
 - `GET /health` -> `{"ok": true, "name": "Dispatch"}`
 - `GET /api/agent/status` ->
@@ -46,22 +47,27 @@ All JSON. Errors are `{"error": "..."}` with 400/401/404/409/502.
 - `GET /api/agent/runs?limit=20` -> `{"items": [{"id": int, "status": str,
   "prompt": str, "created_at": iso, "started_at": iso|null,
   "finished_at": iso|null, "error": str}]}`
-- `GET /api/agent/events?after=0&limit=100` -> `{"items": [{"id": int,
+- `GET /api/agent/events?after=0&limit=100&tail=0` -> `{"items": [{"id": int,
   "run_id": int|null, "job_id": int|null, "kind": str, "text": str,
-  "data": object, "created_at": iso}]}`
+  "data": object, "created_at": iso}]}` ascending ids after `after`. With
+  `tail=1` and `after=0`, returns the newest `limit` events in ascending order.
 - `GET /api/agent/approvals?status=pending` -> `{"items": [{"id": str,
   "code": str, "status": "pending"|"approved"|"denied"|"expired",
   "tool": str, "summary": str, "args": object, "risk": str,
   "run_id": int|null, "job_id": int|null, "created_at": iso,
   "expires_at": iso, "resolved_at": iso|null}]}`
 - `POST /api/agent/approvals/resolve` body `{"id": str optional, "code": str optional,
-  "decision": "approve"|"deny"}` -> `{"ok": true, "approval": object,
-  "run_id": int|null}`.
+  "decision": "approve"|"deny"}`. `decision` is required (missing -> 400).
+  Approving a pending approval that is already approved, denied, or expired
+  returns 409 with `{"error": ..., "approval": object}`; tampering with stored
+  args marks the approval denied (`decision="payload changed"`) and returns 409.
+  Success returns `{"ok": true, "approval": object, "run_id": int|null}`.
 - `POST /api/agent/stop` -> `{"ok": true, "cancelled_runs": int,
   "cancelled_jobs": int}`. Cancels all queued/running runs and jobs.
 - `POST /api/agent/pause` body `{"paused": bool}` -> `{"ok": true, "paused": bool}`.
   Kill switch: when paused, no new runs start, no tools execute, no outbox sends
-  and no reminders fire.
+  and no reminders fire. Running coding jobs are requeued and their workers are
+  terminated.
 - `GET /api/agent/memory?q=&limit=50` -> `{"items": [{"id": int, "content": str,
   "scope": str, "source": str, "created_at": iso, "updated_at": iso}]}`
 - `POST /api/agent/memory` body `{"content": str, "scope": str optional,
@@ -99,6 +105,9 @@ All JSON. Errors are `{"error": "..."}` with 400/401/404/409/502.
   Saves and refreshes the server.
 - `DELETE /api/agent/mcp/{name}` -> `{"ok": true}`
 - `POST /api/agent/mcp/{name}/refresh` -> `{"item": object}`
+- `POST /api/agent/mcp/{name}/tools/{tool}` body `{"enabled": bool}` ->
+  `{"item": object}`. Enables or disables one discovered tool; schema changes
+  still disable the tool until an owner re-enables it.
 - `GET /api/agent/skills` -> `{"items": [{"name": str, "description": str,
   "path": str}]}`
 
@@ -137,10 +146,16 @@ Dashboard endpoints:
 - `POST /api/outbound` body `{"thread_id": str, "message": str,
   "approval_id": str, "force": bool optional, "idempotency_key": str optional,
   "thread_name": str optional}`. Requires non-empty `thread_id`, `message`,
-  `approval_id`; message <= 2000 chars. Inserts queued row (idempotent by
-  `idempotency_key`) and sets `dashboard:poll` so the harness wakes promptly.
-  Returns `{"item": outbound item}`. A repeated idempotency key returns the
-  existing item without duplicating.
+  `approval_id`; message <= 2000 chars. `thread_name` is resolved canonically
+  from the store for `thread_id`; unknown threads are rejected 400 and caller
+  names are ignored. `approval_id` is always verified against the agent DB
+  (`DISPATCH_AGENT_DB`, default `~/.dispatch/agent/agent.db`; the deployed
+  dashboard and harness plists set it explicitly) and must be an approved
+  `dispatch_send_dm` approval in that agent DB whose stored `thread_id` and
+  `text` match the request exactly (mismatch -> 403). Inserts queued row
+  (idempotent by `idempotency_key`) and sets `dashboard:poll` so the harness
+  wakes promptly. Returns `{"item": outbound item}`. A repeated idempotency key
+  returns the existing item without duplicating.
 - `GET /api/outbound?limit=20` -> `{"items": [outbound item]}` newest first.
 - Outbound item shape: `{"id": int, "idempotency_key": str, "thread_id": str,
   "thread_name": str, "message": str, "approval_id": str, "force": bool,
@@ -160,6 +175,13 @@ Harness consumer in `harness/run.py`:
   `friend4,friend4,friend2`) are marked `error` with
   `"hard-denied lane"`; never call source.send.
 - Group threads are marked `error` `"group thread"`.
+- `thread_name` is always resolved from `store.thread_name_for(thread_id)`;
+  unknown threads error `"unknown thread"` and caller-supplied row names cannot
+  bypass hard-deny or group checks.
+- The consumer always re-verifies `approval_id` against the approved
+  `dispatch_send_dm` payload (thread + text) in the agent DB (default
+  `~/.dispatch/agent/agent.db`) and errors `"approval invalid: ..."` on
+  mismatch or missing database.
 - Paused threads: require `force=1` and non-empty `approval_id`; otherwise mark
   `error` `"thread paused"`.
 - Mark `sending` before `source.send`; success marks `sent`, stores `external_id`,
@@ -167,6 +189,18 @@ Harness consumer in `harness/run.py`:
   "sent", sent_id)`, and logs event `outbound_sent`; failure marks `error` and
   logs `outbound_failed`. Send at most one message per call.
 - Never duplicate: idempotency unique key plus `sending` crash recovery.
+
+## Coding jobs
+
+- A job result stores `base_commit` (the branch base), `commit` (branch tip),
+  `changed_files`, `diff_stat`, and `diff`.
+- `allowed_paths` is enforced over the full branch diff from `base_commit` to
+  the tip plus any uncommitted/untracked files. Both sides of renames count, and
+  worker-created commits are validated the same way as working-tree edits.
+- `merge_job` re-validates the branch diff against `allowed_paths` and refuses
+  if the branch tip moved after the job finished.
+- While paused, the job worker does not claim jobs, and pausing requeues and
+  stops running coding workers.
 
 ## MCP tool naming
 
