@@ -12,7 +12,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import __version__, channels, coding, config, db, identity, mcp_registry, media, orchestrator, policy, scheduler, tools
+from . import __version__, channels, coding, config, db, identity, mcp_registry, media, orchestrator, policy, scheduler, secretary, tools
 from .util import iso, json_load, now, parse_when
 
 log = logging.getLogger("agent.daemon")
@@ -172,9 +172,17 @@ class Service:
             ingest_owner_message_telegram,
             self.stop_event,
             resolve_approval=resolve_approval,
+            secretary_ingest=secretary.enqueue_guest_message,
         )
         if telegram:
             self.threads.append(telegram)
+        if config.secretary_enabled():
+            worker = threading.Thread(
+                target=secretary.worker_loop, args=(self.stop_event,),
+                name="secretary", daemon=True,
+            )
+            worker.start()
+            self.threads.append(worker)
         mcp_thread = mcp_registry.start_background_refresh(self.stop_event)
         if mcp_thread:
             self.threads.append(mcp_thread)
@@ -201,6 +209,7 @@ class Service:
                 "webchat": {"enabled": True},
                 "telegram": {"enabled": telegram.enabled},
             },
+            "secretary": {"enabled": config.secretary_enabled()},
             "counts": db.count_state(),
             "identity": {"name": "Dispatch"},
             "last_message_at": (db.list_messages(conversation_id=None, session_limit=1) or [{}])[-1].get("created_at"),

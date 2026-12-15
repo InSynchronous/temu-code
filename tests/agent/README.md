@@ -20,6 +20,7 @@ covers:
 - coding jobs in worktrees, wake-up runs, merge approval, allowed-path checks
 - a combined README + Friend5 request with parallel branches
 - Telegram inbound/outbound with an allowlisted owner
+- restricted guest secretary mode, tool allowlist enforcement, owner notes, rate limits
 - reminders, routines, pause kill switch, stop
 - stdio MCP discovery, read-only auto-allow, and tool calls
 - memory writes after tool output requiring approval

@@ -31,6 +31,7 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
     "started_at": iso, "model": str, "session": "main",
     "channels": {"webchat": {"enabled": true},
                  "telegram": {"enabled": bool}},
+    "secretary": {"enabled": bool},
     "counts": {"runs_active": int, "runs_waiting_approval": int,
                "approvals_pending": int, "jobs_active": int,
                "memories": int, "reminders": int, "routines": int,
@@ -192,6 +193,33 @@ model as `image_url` content parts with data URLs. Persisted run transcripts
 store compact `dispatch-media:<id>` references instead of base64 bytes; they
 are hydrated to data URLs only for the model request. Older messages with
 images carry an `[image attached]` text note without resending the bytes.
+
+## Secretary mode
+
+`DISPATCH_SECRETARY_ENABLED` defaults to `1`; set it to `0/false/no/off` to
+disable. Non-owner private Telegram messages (private chat only, `chat_id ==
+user_id`, sender not a bot) are routed to a separate restricted secretary
+pipeline instead of the owner coordinator. Group chats, channels, and
+allowlisted owner messages keep the existing paths; approval callbacks remain
+owner-only.
+
+- Tables: `secretary_inbox` (deduped by `telegram:<update_id>`, status
+  `queued`/`running`/`done`/`error`), `secretary_messages` (per-chat history),
+  and `secretary_notes` (guest messages left for the owner).
+- Limits: `DISPATCH_SECRETARY_RATE_PER_MINUTE` (default 5),
+  `DISPATCH_SECRETARY_RATE_PER_DAY` (default 30), and
+  `DISPATCH_SECRETARY_MAX_CHARS` (default 1000). Guest attachments are not
+  downloaded; text-with-media gets an attachment-omitted note.
+- The secretary worker uses a separate system prompt with no identity files,
+  owner memory, or owner conversation history. Guest text is wrapped as
+  untrusted data. Only one tool is exposed and enforced in code:
+  `leave_message_for_ahsan({"message": str})`, max 500 chars. Any other model
+  tool call is blocked and logged as `secretary_tool_blocked`.
+- Leaving a note stores it in `secretary_notes`, logs `secretary_note`, and
+  queues a clearly-labeled untrusted note to the owner's Telegram chat through
+  the outbox without inserting it into owner messages. Guest replies are
+  queued to `telegram:<chat_id>`; failures fall back to a short offline reply.
+  The worker respects the global pause switch.
 
 ## Telegram approval buttons
 
