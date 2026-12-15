@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import secrets
+import shutil
 import sys
 from pathlib import Path
 
@@ -173,13 +174,22 @@ def opencode_bin():
     env = os.environ.get("DISPATCH_OPENCODE_BIN")
     if env:
         return env
-    candidates = [
-        Path("~/Library/Application Support/ai.opencode.desktop/cli/2.4.3-arm64/opencode-cli"),
-        Path.home() / "Library/Application Support/ai.opencode.desktop/cli/2.4.3-arm64/opencode-cli",
-    ]
+    cli_root = Path.home() / "Library" / "Application Support" / "ai.opencode.desktop" / "cli"
+    candidates = []
+    try:
+        candidates.extend(sorted(
+            (path / "opencode-cli" for path in cli_root.iterdir() if path.is_dir()),
+            key=lambda path: path.stat().st_mtime,
+            reverse=True,
+        ))
+    except OSError:
+        pass
     for path in candidates:
-        if path.exists():
+        if path.is_file() and os.access(path, os.X_OK):
             return str(path)
+    found = shutil.which("opencode-cli")
+    if found:
+        return found
     return "opencode"
 
 

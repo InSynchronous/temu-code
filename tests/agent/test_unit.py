@@ -92,6 +92,17 @@ class UnitTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             scheduler.next_run("nonsense", after=base)
 
+    def test_opencode_bin_env_override(self):
+        old = os.environ.get("DISPATCH_OPENCODE_BIN")
+        try:
+            os.environ["DISPATCH_OPENCODE_BIN"] = "/tmp/opencode-test-bin"
+            self.assertEqual(config.opencode_bin(), "/tmp/opencode-test-bin")
+        finally:
+            if old is None:
+                os.environ.pop("DISPATCH_OPENCODE_BIN", None)
+            else:
+                os.environ["DISPATCH_OPENCODE_BIN"] = old
+
     def test_parse_when(self):
         base = now()
         got = parse_when("in 10m")
