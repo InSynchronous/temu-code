@@ -33,6 +33,12 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 import tests as test_module  # noqa: E402
 from checks import Failure  # noqa: E402
 from mock import Dashboard  # noqa: E402
+from fixture import build_agent_fixture  # noqa: E402
+
+try:
+    import agent_tests  # noqa: F401,E402  (registers agent harness cases)
+except ImportError:
+    agent_tests = None
 
 
 def parse_args(argv=None):
@@ -81,7 +87,14 @@ def run_case(browser, case, base_url, viewport):
         if "browser" in parameters:
             case.fn(browser)
         else:
-            dashboard = Dashboard(browser, base_url=base_url, viewport=viewport)
+            entry = getattr(case, "entry", "/harness.html")
+            dashboard = Dashboard(
+                browser,
+                base_url=base_url,
+                viewport=viewport,
+                entry=entry,
+                fixture=build_agent_fixture() if entry == "/" else None,
+            )
             try:
                 case.fn(dashboard)
                 dashboard.finish()

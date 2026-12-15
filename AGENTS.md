@@ -18,6 +18,7 @@ Orientation:
 - `harness/persona.py` — switchable voice clones. The Voices tab builds one from a Discord export, a live thread, or pasted lines; the active row drives replies and proactive openers. The default is `ahsan`.
 
 - `agent/` — personal agent daemon on `127.0.0.1:8792` (dashboard proxies `/api/agent/*`): chat channels, identity/skills, policy approvals, memory/reminders/routines, MCP registry, coding worktrees, and the harness outbound queue consumer. See `docs/agent/README.md`.
+- `dashboard/static/` — `/` is the agent-focused harness (`index.html`, `ui.css`, `app.js`); `/harness.html` keeps the DM console (`harness.html`, `harness.css`, `harness.js`). UI smoke cases live in `tests/ui/tests.py` (DM console) and `tests/ui/agent_tests.py` (agent harness).
 - `deploy/` — LaunchAgents for dashboard, harness, and agent (`./deploy/install.sh`); runtime data under `~/.dispatch`.
 - `tests/agent/` — fake-service unit and end-to-end agent tests; never touches live state.
 

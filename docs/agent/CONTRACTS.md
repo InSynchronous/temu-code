@@ -1,7 +1,8 @@
 # Dispatch agent contracts
 
 This file freezes the interfaces between the agent runtime (`agent/`), the
-dashboard proxy/Agent tab, and the DM harness outbound queue. It is for the
+dashboard proxy/agent harness (`/` and `/harness.html`), and the DM harness
+outbound queue. It is for the
 expansion work in progress. Do not rename these endpoints or tables without
 updating every consumer and test.
 
@@ -44,9 +45,35 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   `{"items": [{"id": int, "conversation_id": str, "role": "owner"|"agent",
     "text": str, "created_at": iso, "channel": str, "run_id": int|null,
     "meta": object}]}` ascending ids after `after`.
+- `GET /api/agent/conversations?limit=100&include_archived=0` -> `{"items":
+  [{"id": str, "title": str, "channel": str, "pinned": bool,
+    "archived": bool, "created_at": iso, "updated_at": iso,
+    "last_message": str, "last_message_at": iso|null, "last_role": str,
+    "message_count": int, "pending_approvals": int,
+    "active_run": {"id": int, "status": str, "prompt": str,
+                   "created_at": iso}|null}]}` pinned first, then most
+  recent activity. `webchat:main` always exists as `Main thread`.
+- `POST /api/agent/conversations` body `{"title": str optional,
+  "channel": str optional}` creates a conversation
+  (`id` starts `webchat:`) and returns `{"item": object}`. With `{"id": str,
+  "title": str optional, "pinned": bool optional, "archived": bool optional}`
+  it updates that conversation and returns `{"item": object}`.
+- `GET /api/agent/messages?conversation_id=...` works for any conversation id.
 - `GET /api/agent/runs?limit=20` -> `{"items": [{"id": int, "status": str,
   "prompt": str, "created_at": iso, "started_at": iso|null,
-  "finished_at": iso|null, "error": str}]}`
+  "finished_at": iso|null, "error": str, "source_channel": str,
+  "source_conversation_id": str}]}`
+- `GET /api/agent/runs/{id}` -> `{"item": {...run fields..., "transcript":
+  [object], "pending": object, "attempts": int}}`.
+- `GET /api/agent/audit?run_id=&limit=100` -> `{"items": [{"id": int,
+  "run_id": int|null, "job_id": int|null, "tool": str, "args": object,
+  "risk": str, "decision": str, "approval_id": str, "result": str,
+  "error": str, "duration_ms": int, "created_at": iso}]}` newest first.
+- `GET /api/agent/tools` -> `{"items": [{"name": str, "description": str,
+  "parameters": object, "source": "builtin"|"mcp:<server>", "risk": str,
+  "enabled": bool}]}` including built-ins and discovered MCP tools.
+- `GET /api/agent/projects` -> `{"allowed_roots": [str], "projects":
+  [{"name": str, "path": str}]}` from the coding workspace scanner.
 - `GET /api/agent/events?after=0&limit=100&tail=0` -> `{"items": [{"id": int,
   "run_id": int|null, "job_id": int|null, "kind": str, "text": str,
   "data": object, "created_at": iso}]}` ascending ids after `after`. With
@@ -85,6 +112,12 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   "input": object, "result": object|null, "error": str, "run_id": int|null,
   "created_at": iso, "updated_at": iso}]}`
 - `POST /api/agent/jobs/{id}/cancel` -> `{"ok": true, "job": object}`
+- `POST /api/agent/jobs/{id}/merge` -> direct owner action for the Coding jobs
+  Merge branch button. Re-validates the allowed-path diff and branch tip, then
+  merges; returns `{"ok": true, "merged": bool, "already_merged": bool
+  optional, "repo": str, "branch": str, "job": object}` or 400 on validation
+  failure. Model-initiated merges still use the approval-gated `coding_merge`
+  tool.
 - `GET /api/agent/routines` -> `{"items": [{"id": int, "name": str,
   "prompt": str, "schedule": str, "enabled": bool, "last_run_at": iso|null,
   "next_run_at": iso|null, "created_at": iso}]}`
@@ -113,6 +146,9 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
 
 ## Dashboard proxy
 
+- `/` serves the agent-focused harness (`index.html`, `ui.css`, `app.js`).
+  `/harness.html` serves the DM console (`harness.html`, `harness.css`,
+  `harness.js`). Both load through the same dashboard server.
 - `dashboard/server.py` forwards `/api/agent/*` for GET/POST/PUT/DELETE/PATCH to
   `AGENT_URL` default `http://127.0.0.1:8792`, preserving query and
   `Authorization` header (and `Content-Type: application/json`). It must not

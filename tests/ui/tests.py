@@ -43,14 +43,15 @@ class Case:
     fn: object
     xfail: bool = False
     note: str = ""
+    entry: str = "/harness.html"
 
 
 CASES: list[Case] = []
 
 
-def ui_test(name, xfail=False, note=""):
+def ui_test(name, xfail=False, note="", entry="/harness.html"):
     def register(fn):
-        CASES.append(Case(name=name, fn=fn, xfail=xfail, note=note))
+        CASES.append(Case(name=name, fn=fn, xfail=xfail, note=note, entry=entry))
         return fn
 
     return register
