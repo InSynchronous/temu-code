@@ -202,8 +202,24 @@ class FakeDispatch:
                 elif path == "/api/presence":
                     json_reply(self, parent.presence)
                 elif path.startswith("/api/thread/"):
-                    json_reply(self, {"thread_id": path.rsplit("/", 1)[-1], "name": "Friend5", "paused": True,
-                                       "ai": False, "messages": [{"who": "them", "author": "Friend5", "text": "yo", "ts": "2026-12-14T20:00:00+00:00"}]})
+                    json_reply(self, {
+                        "thread_id": path.rsplit("/", 1)[-1], "name": "Friend5", "paused": True, "ai": False,
+                        "messages": [{
+                            "who": "them", "author": "Friend5", "text": "yo", "ts": "2026-12-14T20:00:00+00:00",
+                            "media": {"attachments": [{
+                                "kind": "image", "type": "image/png", "name": "shot.png",
+                                "local": "/media/shot.png", "url": "https://cdn.example/shot.png",
+                            }], "embeds": []},
+                            "has_media": True,
+                        }],
+                    })
+                elif path == "/media/shot.png":
+                    body = b"\x89PNG\r\n\x1a\n" + b"fake-discord-media" * 4
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/png")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
                 elif path == "/api/needs":
                     json_reply(self, {"items": []})
                 elif path == "/api/lanes":

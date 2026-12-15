@@ -643,6 +643,62 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
 
+    def test_discord_conversation_media_is_seen_by_model(self):
+        h = AgentHarness()
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                content = last.get("content")
+                if last.get("role") == "user" and isinstance(content, list):
+                    prev_tool = next((m for m in reversed(messages[:-1]) if m.get("role") == "tool"), {})
+                    if prev_tool.get("name") == "dispatch_media":
+                        return {"content": "viewed directly."}
+                    return {"content": "saw friend5's screenshot."}
+                text = content if isinstance(content, str) else ""
+                if "what did friend5 send" in text:
+                    return {"tool_calls": [{"name": "dispatch_conversation", "arguments": {"thread_id": "discord:friend5"}}]}
+                if "view attachment" in text:
+                    return {"tool_calls": [{"name": "dispatch_media", "arguments": {"url": "/media/shot.png"}}]}
+                return {"content": "ok."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "what did friend5 send"})
+            self.assertTrue(posted["ok"])
+            self.assertTrue(h.wait_message("saw friend5's screenshot.", role="agent"))
+            requests = h.model.requests
+            self.assertTrue(any(
+                isinstance(m.get("content"), list)
+                and any(
+                    isinstance(part, dict)
+                    and part.get("type") == "image_url"
+                    and str(((part.get("image_url") or {}).get("url") or "")).startswith("data:image/png;base64,")
+                    for part in m["content"]
+                )
+                for m in requests[-1]["messages"]
+            ))
+            tool_contents = [
+                m.get("content", "") for m in requests[-1]["messages"]
+                if m.get("role") == "tool" and m.get("name") == "dispatch_conversation"
+            ]
+            self.assertTrue(tool_contents)
+            self.assertIn("shot.png", tool_contents[-1])
+            audit = h.api("GET", "/api/agent/audit")["items"]
+            self.assertTrue(any(row["tool"] == "dispatch_conversation" and row["decision"] == "allow" for row in audit))
+
+            before_requests = len(h.model.requests)
+            h.api("POST", "/api/agent/message", {"text": "view attachment"})
+            self.assertTrue(h.wait_message("viewed directly.", role="agent"))
+            self.assertGreater(len(h.model.requests), before_requests)
+            audit = h.api("GET", "/api/agent/audit")["items"]
+            self.assertTrue(any(row["tool"] == "dispatch_media" and row["decision"] == "allow" for row in audit))
+            tools_by_name = {item["name"]: item for item in h.api("GET", "/api/agent/tools")["items"]}
+            self.assertEqual(tools_by_name["dispatch_media"]["risk"], "R0")
+            coding_push = h.api("GET", "/api/agent/tools")["items"]
+            self.assertEqual(next(item for item in coding_push if item["name"] == "coding_push")["risk"], "R2")
+        finally:
+            h.stop()
+
     def test_telegram_photo_is_seen_by_model(self):
         telegram = FakeTelegram()
         h = AgentHarness(telegram=telegram)

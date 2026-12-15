@@ -13,6 +13,7 @@ import tempfile
 import unittest
 import urllib.error
 from datetime import timedelta
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -22,7 +23,7 @@ os.environ["DISPATCH_AGENT_TOKEN"] = "unit-token"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agent import channels, coding, config, db, media, policy, scheduler, web  # noqa: E402
+from agent import channels, coding, config, db, media, policy, scheduler, tools, web  # noqa: E402
 from agent.util import iso, now, parse_when  # noqa: E402
 from fake_services import FakeWeb, make_fake_worker  # noqa: E402
 
@@ -53,7 +54,10 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(policy.evaluate("dispatch_send_dm", {"thread_id": "t", "text": "hi", "thread_name": "Friend5"}, {})["action"], "approve")
         self.assertEqual(policy.evaluate("dispatch_send_dm", {"text": "hi"}, {})["action"], "deny")
         self.assertEqual(policy.evaluate("coding_merge", {"job_id": 1}, {})["action"], "approve")
+        self.assertEqual(policy.evaluate("coding_push", {"repo_path": "/tmp/x"}, {})["action"], "approve")
         self.assertEqual(policy.evaluate("coding_start", {}, {})["action"], "allow")
+        self.assertEqual(policy.evaluate("dispatch_media", {"url": "/media/x.png"}, {})["action"], "allow")
+        self.assertIn("push to origin", policy.summarize("coding_merge", {"job_id": 1, "push": True}))
         self.assertEqual(policy.evaluate("mcp__none__tool", {}, {})["action"], "deny")
         self.assertIn("send Friend5", policy.summarize("dispatch_send_dm", {"thread_name": "Friend5", "text": "yo"}))
         # Any local side effect after untrusted tool output needs approval.
@@ -110,6 +114,66 @@ class UnitTests(unittest.TestCase):
                 os.environ.pop("DISPATCH_OPENCODE_BIN", None)
             else:
                 os.environ["DISPATCH_OPENCODE_BIN"] = old
+
+    def test_coding_repo_url_clone_and_push(self):
+        root = config.workspaces_dir() / "push-src"
+        remote = config.workspaces_dir() / "push-remote.git"
+        dest = config.workspaces_dir() / "cloned-site"
+        for path in (root, remote, dest):
+            shutil.rmtree(path, ignore_errors=True)
+        subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
+        root.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=root, check=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True)
+        subprocess.run(["git", "config", "user.email", "test@local"], cwd=root, check=True)
+        (root / "README.md").write_text("# sample\n\nold\n")
+        subprocess.run(["git", "add", "."], cwd=root, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=root, check=True)
+        subprocess.run(["git", "remote", "add", "origin", str(remote)], cwd=root, check=True)
+        subprocess.run(["git", "push", "-q", "-u", "origin", "main"], cwd=root, check=True)
+
+        parsed = coding.repo_path_for_url("https://github.com/ignis-robotics/IGNIS-Robotics-Website")
+        self.assertEqual(parsed.name, "IGNIS-Robotics-Website")
+        self.assertEqual(parsed.parent, config.allowed_roots()[0].resolve())
+        with self.assertRaises(coding.CodingError):
+            coding.repo_path_for_url("file:///tmp/nope")
+        normalized = tools.normalize_args("coding_start", {
+            "repo_url": "git@github.com:ignis-robotics/IGNIS-Robotics-Website.git",
+            "instruction": "fix sponsors",
+        })
+        self.assertTrue(normalized["repo_path"].endswith("IGNIS-Robotics-Website"))
+        # Ensure clone works into an allowed root (simulate GitHub URL check).
+        with mock.patch.object(coding, "_github_repo", return_value=("ignis", "cloned-site")):
+            cloned = coding.ensure_repo(dest, str(root))
+        self.assertTrue((cloned / "README.md").exists())
+
+        old_bin = os.environ.get("DISPATCH_OPENCODE_BIN")
+        try:
+            os.environ["DISPATCH_OPENCODE_BIN"] = str(make_fake_worker(TEMP / "w-push", "edit_readme"))
+            job = coding.start_job(None, root, "update readme", allowed_paths=["README.md"])
+            db.update_job(job["id"], status="running")
+            coding.run_job(db.get_job(job["id"]))
+            done = db.get_job(job["id"])
+            self.assertEqual(done["status"], "done", done)
+            merged = coding.merge_job(job["id"], push=True)
+            self.assertTrue(merged["merged"])
+            self.assertTrue(merged["push"]["ok"])
+            remote_head = subprocess.run(
+                ["git", "-C", str(remote), "rev-parse", "main"], capture_output=True, text=True, check=True
+            ).stdout.strip()
+            local_head = subprocess.run(
+                ["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+            ).stdout.strip()
+            self.assertEqual(remote_head, local_head)
+            remote_readme = subprocess.run(
+                ["git", "-C", str(remote), "show", "main:README.md"], capture_output=True, text=True, check=True
+            ).stdout
+            self.assertIn("new readme from dispatch", remote_readme)
+        finally:
+            if old_bin is None:
+                os.environ.pop("DISPATCH_OPENCODE_BIN", None)
+            else:
+                os.environ["DISPATCH_OPENCODE_BIN"] = old_bin
 
     def test_media_validation_and_storage(self):
         png = b"\x89PNG\r\n\x1a\n" + b"pocket-lab-image" * 4
