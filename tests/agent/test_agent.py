@@ -47,7 +47,7 @@ class AgentHarness:
         self.fixture_root.mkdir(parents=True, exist_ok=True)
         self.log_path = self.temp / "daemon.log"
         env = os.environ.copy()
-        for key in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_USER_IDS", "TELEGRAM_API_BASE"):
+        for key in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_USER_IDS", "TELEGRAM_ALLOWED_USERNAMES", "TELEGRAM_API_BASE"):
             env.pop(key, None)
         env.update({
             "DISPATCH_HOME": str(self.home),
@@ -650,6 +650,32 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
             shutil.rmtree(root, ignore_errors=True)
+
+    def test_telegram_username_allowlist_blocks_other_senders(self):
+        telegram = FakeTelegram()
+        h = AgentHarness(
+            telegram=telegram,
+            extra_env={
+                "TELEGRAM_ALLOWED_USER_IDS": "",
+                "TELEGRAM_ALLOWED_USERNAMES": "joemamanonymous",
+            },
+        )
+        try:
+            h.model.set_responder(lambda body: {"content": "admin reply"})
+            h.wait(lambda: h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"])
+            telegram.push_message("hello from the admin", chat_id=900, user_id=9001, username="JoeMamanonymous")
+            self.assertTrue(telegram.wait_sent(1, timeout=10))
+            self.assertEqual(telegram.sent[0]["text"], "admin reply")
+
+            telegram.push_message("let me in", chat_id=901, user_id=9002, username="not_the_admin")
+            time.sleep(1.2)
+            self.assertEqual(len(telegram.sent), 1)
+            messages = h.api("GET", "/api/agent/messages?conversation_id=telegram:901")["items"]
+            self.assertEqual(messages, [])
+            events = h.api("GET", "/api/agent/events")["items"]
+            self.assertTrue(any(event["kind"] == "channel_blocked" for event in events))
+        finally:
+            h.stop()
 
     def test_reminders_routines_pause_and_stop(self):
         h = AgentHarness()

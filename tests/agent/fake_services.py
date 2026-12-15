@@ -255,16 +255,19 @@ class FakeTelegram:
         self.server = BackgroundServer(Handler)
         self.base = self.server.base
 
-    def push_message(self, text, chat_id=555, user_id=42):
+    def push_message(self, text, chat_id=555, user_id=42, username=None):
         update_id = self.next_update
         self.next_update += 1
+        sender = {"id": user_id}
+        if username:
+            sender["username"] = username
         with self.lock:
             self.updates.append({
                 "update_id": update_id,
                 "message": {
                     "message_id": update_id,
                     "chat": {"id": chat_id},
-                    "from": {"id": user_id},
+                    "from": sender,
                     "text": text,
                 },
             })
