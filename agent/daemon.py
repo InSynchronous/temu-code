@@ -44,7 +44,7 @@ def _command_name(text):
     if not raw.startswith("/"):
         return ""
     token = raw.split(None, 1)[0].lower().split("@", 1)[0]
-    if token in ("/clear", "/context"):
+    if token in ("/clear", "/context", "/yolo"):
         return token[1:]
     return ""
 
@@ -63,6 +63,43 @@ def _context_summary(report):
         f"{_fmt_token_count(report.get('limit'))} tokens "
         f"({report.get('percent', 0)}%)"
     )
+
+
+def _yolo_request(text):
+    parts = (text or "").strip().split()
+    arg = parts[1].lower() if len(parts) > 1 else ""
+    if arg in ("on", "enable", "true", "1"):
+        return True
+    if arg in ("off", "disable", "false", "0"):
+        return False
+    if arg in ("status", "?"):
+        return None
+    if arg in ("", "toggle"):
+        return db.get_state("yolo") != "1"
+    return "invalid"
+
+
+def _set_yolo(enabled):
+    enabled = bool(enabled)
+    previous = db.get_state("yolo") == "1"
+    db.set_state("yolo", "1" if enabled else "0")
+    auto_approved = 0
+    if enabled:
+        for item in db.pending_approvals():
+            updated = resolve_approval(ident=item["id"], decision="approve", refresh=False)
+            if updated and updated.get("status") == "approved":
+                auto_approved += 1
+        if auto_approved:
+            try:
+                channels.refresh_approval_batch()
+            except Exception:  # noqa: BLE001
+                pass
+    db.add_event(
+        kind="yolo_toggled",
+        text=f"yolo mode {'on' if enabled else 'off'}",
+        data={"yolo": enabled, "changed": previous != enabled, "auto_approved": auto_approved},
+    )
+    return {"yolo": enabled, "changed": previous != enabled, "auto_approved": auto_approved}
 
 
 def resolve_approval(ident=None, code=None, decision="approve", refresh=True):
@@ -161,6 +198,49 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
             "ignored": True,
             "command": "context",
             "context": report,
+        }
+    if command == "yolo":
+        action = _yolo_request(text)
+        if action == "invalid":
+            reply = "usage: /yolo [on|off|status]"
+            enabled = db.get_state("yolo") == "1"
+            changed = False
+            auto_approved = 0
+        elif action is None:
+            enabled = db.get_state("yolo") == "1"
+            changed = False
+            auto_approved = 0
+            reply = "yolo is on. approvals auto-approve." if enabled else "yolo is off."
+        else:
+            result = _set_yolo(action)
+            enabled = result["yolo"]
+            changed = result["changed"]
+            auto_approved = result["auto_approved"]
+            if enabled:
+                reply = (
+                    f"yolo on. auto-approved {auto_approved} waiting."
+                    if auto_approved
+                    else "yolo on. approvals auto-approve."
+                )
+            else:
+                reply = "yolo off. approvals gated again."
+        channels.send_to_owner(
+            reply,
+            run_id=None,
+            channel=channel,
+            conversation_id=conversation_id,
+            idempotency_key=f"command:{message_id}:yolo",
+            meta={"kind": "command_reply", "command": "yolo"},
+        )
+        return {
+            "message_id": message_id,
+            "run_id": None,
+            "approval_resolved": False,
+            "ignored": True,
+            "command": "yolo",
+            "yolo": enabled,
+            "changed": changed,
+            "auto_approved": auto_approved,
         }
     if db.get_state("paused") == "1":
         db.add_event(kind="message_ignored", text="message received while agent is paused")
@@ -268,6 +348,7 @@ class Service:
             "name": "Dispatch",
             "version": __version__,
             "paused": db.get_state("paused") == "1",
+            "yolo": db.get_state("yolo") == "1",
             "pid": os.getpid(),
             "started_at": self.started_at,
             "model": config.model_name(),
@@ -576,6 +657,12 @@ class Handler(BaseHTTPRequestHandler):
                 coding.pause_running_jobs()
             db.add_event(kind="paused" if body["paused"] else "resumed", text="agent paused" if body["paused"] else "agent resumed")
             self.send_json({"ok": True, "paused": body["paused"]})
+            return
+        if path == "/api/agent/yolo":
+            if not isinstance(body.get("yolo"), bool):
+                raise ValueError("yolo must be true or false")
+            result = _set_yolo(body["yolo"])
+            self.send_json({"ok": True, **result})
             return
         if path == "/api/agent/memory":
             content = str(body.get("content") or "").strip()

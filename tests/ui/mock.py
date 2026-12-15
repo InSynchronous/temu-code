@@ -453,6 +453,7 @@ class Dashboard:
                 "name": agent["name"],
                 "version": agent["version"],
                 "paused": bool(agent["paused"]),
+                "yolo": bool(agent.get("yolo", False)),
                 "pid": agent["pid"],
                 "started_at": agent["started_at"],
                 "model": agent["model"],
@@ -762,6 +763,15 @@ class Dashboard:
                 return
             agent["paused"] = paused
             self._json(route, {"ok": True, "paused": paused})
+            return
+
+        if method == "POST" and path == "/api/agent/yolo":
+            yolo = body.get("yolo")
+            if not isinstance(yolo, bool):
+                self._json(route, {"error": "yolo must be true or false"}, 400)
+                return
+            agent["yolo"] = yolo
+            self._json(route, {"ok": True, "yolo": yolo, "changed": True, "auto_approved": 0})
             return
 
         if method == "POST" and path == "/api/agent/memory":

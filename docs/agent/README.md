@@ -209,8 +209,21 @@ instead of being resent.
 3. Rerun `./deploy/install.sh` or restart `python -m agent`.
 4. Text the bot from an allowed account. Replies go back to the same chat
    through the agent outbox. Owner commands `/clear` (reset the conversation
-   context buffer) and `/context` (show estimated context tokens vs the 100k
-   limit, message count, and percent) reply without calling the model.
+   context buffer), `/context` (show estimated context tokens vs the 100k
+   limit, message count, and percent), and `/yolo` (toggle YOLO mode; also
+   `/yolo on`, `/yolo off`, `/yolo status`) reply without calling the model.
+
+## YOLO mode
+
+`/yolo` toggles auto-approval for the owner. It is off by default and persists
+in `state["yolo"]` until toggled off with `/yolo` or `/yolo off` (or the
+dashboard banner's Turn off button / `POST /api/agent/yolo`). While on, every
+approval-gated tool still gets its exact approval row with payload hash, but
+the row is resolved immediately and the tool runs; the audit log records
+`decision="yolo"` and the timeline shows an `approval_auto_approved` event.
+External sends still pass the approved `approval_id` to the harness outbox. Turning
+YOLO on also resolves pending approvals so their runs resume. The pause kill
+switch still stops all runs, tools, jobs, and outbox sends while on.
 
 No token means WebChat only. Allowlisted owner senders get the full owner agent,
 which keeps up to 500 recent non-command messages after the last `/clear` and

@@ -575,6 +575,99 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
 
+    def test_yolo_command_auto_approves_and_toggles(self):
+        h = AgentHarness()
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    return {"content": "sent."}
+                user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if "tell friend5 hi" in user:
+                    return {"tool_calls": [{"name": "dispatch_send_dm", "arguments": {
+                        "recipient": "Friend5", "text": "yo can u call me?"}}]}
+                if "tell friend5 bye" in user:
+                    return {"tool_calls": [{"name": "dispatch_send_dm", "arguments": {
+                        "recipient": "Friend5", "text": "bye"}}]}
+                return {"content": "ok."}
+
+            h.model.set_responder(responder)
+            self.assertFalse(h.api("GET", "/api/agent/status")["yolo"])
+            before_requests = len(h.model.requests)
+            toggled = h.api("POST", "/api/agent/message", {"text": "/yolo"})
+            self.assertTrue(toggled["ignored"])
+            self.assertEqual(toggled["command"], "yolo")
+            self.assertTrue(toggled["yolo"])
+            self.assertTrue(toggled["changed"])
+            self.assertTrue(h.wait_message("yolo on. approvals auto-approve.", role="agent"))
+            self.assertEqual(len(h.model.requests), before_requests)
+            self.assertTrue(h.api("GET", "/api/agent/status")["yolo"])
+
+            status_cmd = h.api("POST", "/api/agent/message", {"text": "/yolo status"})
+            self.assertTrue(status_cmd["yolo"])
+            self.assertFalse(status_cmd["changed"])
+            self.assertTrue(h.wait_message("yolo is on. approvals auto-approve.", role="agent"))
+            self.assertEqual(len(h.model.requests), before_requests)
+
+            h.api("POST", "/api/agent/message", {"text": "tell friend5 hi"})
+            self.assertTrue(h.wait_message("sent.", role="agent"))
+            self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
+            approvals = h.api("GET", "/api/agent/approvals")["items"]
+            sent_approval = next(
+                item for item in approvals
+                if item["tool"] == "dispatch_send_dm" and '"yo can u call me?"' in item["summary"]
+            )
+            self.assertEqual(sent_approval["status"], "approved")
+            self.assertEqual(len(h.dispatch.outbound), 1)
+            outbound = next(iter(h.dispatch.outbound.values()))
+            self.assertEqual(outbound["message"], "yo can u call me?")
+            self.assertEqual(outbound["approval_id"], sent_approval["id"])
+            run = next(r for r in h.api("GET", "/api/agent/runs")["items"] if r["prompt"] == "tell friend5 hi")
+            audit = h.api("GET", f"/api/agent/audit?run_id={run['id']}")["items"]
+            self.assertTrue(any(
+                row["tool"] == "dispatch_send_dm" and row["decision"] == "yolo" and row["risk"] == "R2"
+                for row in audit
+            ))
+            events = h.api("GET", "/api/agent/events?limit=200")["items"]
+            self.assertTrue(any(
+                event.get("run_id") == run["id"] and event["kind"] == "approval_auto_approved"
+                for event in events
+            ))
+            latest = h.model.requests[-1]
+            history_text = [
+                msg.get("content") for msg in latest.get("messages", [])
+                if isinstance(msg.get("content"), str)
+            ]
+            self.assertFalse(any("/yolo" in text or "yolo on." in text for text in history_text))
+
+            off = h.api("POST", "/api/agent/message", {"text": "/yolo off"})
+            self.assertFalse(off["yolo"])
+            self.assertTrue(off["changed"])
+            self.assertTrue(h.wait_message("yolo off. approvals gated again.", role="agent"))
+            self.assertFalse(h.api("GET", "/api/agent/status")["yolo"])
+
+            h.api("POST", "/api/agent/message", {"text": "tell friend5 bye"})
+            pending = h.wait_approval()
+            self.assertIsNotNone(pending)
+            self.assertEqual(pending["tool"], "dispatch_send_dm")
+            self.assertEqual(len(h.dispatch.outbound), 1)
+
+            bad = h.api("POST", "/api/agent/yolo", {"yolo": "yes"})
+            self.assertEqual(bad.get("http_error"), 400)
+            enabled = h.api("POST", "/api/agent/yolo", {"yolo": True})
+            self.assertTrue(enabled["ok"])
+            self.assertTrue(enabled["yolo"])
+            self.assertGreaterEqual(enabled["auto_approved"], 1)
+            self.assertTrue(h.wait(lambda: len(h.dispatch.outbound) == 2, timeout=12))
+            self.assertTrue(h.wait(lambda: next((
+                item for item in h.api("GET", "/api/agent/runs")["items"]
+                if item["prompt"] == "tell friend5 bye"
+            ), {}).get("status") == "done", timeout=12))
+            self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
+        finally:
+            h.stop()
+
     def test_coding_job_can_be_cancelled(self):
         root = Path(tempfile.mkdtemp(prefix="agent-cancel-"))
         repo = make_fixture_repo(root)
@@ -814,6 +907,21 @@ class AgentTests(unittest.TestCase):
             )
             self.assertIn("msgs", reply)
             self.assertIn("/ 100k tokens", reply)
+            self.assertEqual(len(h.model.requests), before_requests)
+
+            before_requests = len(h.model.requests)
+            telegram.push_message("/yolo", chat_id=555, user_id=42)
+            self.assertTrue(h.wait(lambda: any(
+                item.get("chat_id") == "555" and item.get("text") == "yolo on. approvals auto-approve."
+                for item in list(telegram.sent)
+            ), timeout=12))
+            self.assertTrue(h.api("GET", "/api/agent/status")["yolo"])
+            telegram.push_message("/yolo off", chat_id=555, user_id=42)
+            self.assertTrue(h.wait(lambda: any(
+                item.get("chat_id") == "555" and item.get("text") == "yolo off. approvals gated again."
+                for item in list(telegram.sent)
+            ), timeout=12))
+            self.assertFalse(h.api("GET", "/api/agent/status")["yolo"])
             self.assertEqual(len(h.model.requests), before_requests)
         finally:
             h.stop()
