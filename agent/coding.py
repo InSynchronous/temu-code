@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -161,18 +162,21 @@ def ensure_repo(repo_path, repo_url=""):
     return validate_repo(path)
 
 
-def start_job(run_id, repo_path, instruction, allowed_paths=None, idempotency_key=None, repo_url=""):
+def start_job(run_id, repo_path, instruction, allowed_paths=None, idempotency_key=None, repo_url="", fresh_session=False):
     repo = ensure_repo(repo_path, repo_url) if repo_url else validate_repo(repo_path)
     instruction = (instruction or "").strip()
     if not instruction:
         raise CodingError("instruction is required")
     paths = [str(p).strip().strip("/") for p in (allowed_paths or []) if str(p).strip()]
+    input_data = {
+        "repo": str(repo), "instruction": instruction[:4000],
+        "allowed_paths": paths, **({"repo_url": str(repo_url)} if repo_url else {}),
+    }
+    if fresh_session:
+        input_data["fresh_session"] = True
     job = db.create_job(
         "coding",
-        {
-            "repo": str(repo), "instruction": instruction[:4000],
-            "allowed_paths": paths, **({"repo_url": str(repo_url)} if repo_url else {}),
-        },
+        input_data,
         run_id=run_id,
         idempotency_key=idempotency_key,
     )
@@ -180,20 +184,134 @@ def start_job(run_id, repo_path, instruction, allowed_paths=None, idempotency_ke
     return job
 
 
-def _worktree_setup(repo, job_id):
+def _session_key(repo):
+    digest = hashlib.sha1(str(repo).encode("utf-8")).hexdigest()[:16]
+    return f"coding:session:{digest}"
+
+
+def _load_session_state(repo):
+    raw = db.get_state(_session_key(repo))
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _save_session_state(repo, session_id, worktree, job_id):
+    db.set_state(_session_key(repo), json.dumps({
+        "session_id": str(session_id),
+        "worktree": str(worktree),
+        "last_job_id": int(job_id),
+        "updated_at": iso(),
+    }, separators=(",", ":")))
+
+
+def _clear_session_state(repo):
+    db.set_state(_session_key(repo), "{}")
+
+
+def _discover_recent_session(repo):
+    """Find the OpenCode session from the latest finished job for this repo."""
+    worktree = ""
+    try:
+        jobs = db.list_jobs(limit=100)
+    except Exception:  # noqa: BLE001
+        jobs = []
+    for job in jobs:
+        if job.get("kind") != "coding" or job.get("status") != "done":
+            continue
+        input_data = job.get("input") if isinstance(job.get("input"), dict) else {}
+        result = job.get("result") if isinstance(job.get("result"), dict) else {}
+        if str(input_data.get("repo") or "") != str(repo):
+            continue
+        candidate = str(result.get("worktree") or "")
+        if candidate:
+            worktree = candidate
+            break
+    if not worktree:
+        return "", ""
+    binary = config.opencode_bin()
+    try:
+        proc = subprocess.run(
+            [binary, "session", "list", "--format", "json", "--max-count", "100"],
+            cwd=str(repo), env=_scrubbed_env(), capture_output=True, text=True, timeout=15,
+        )
+        if proc.returncode != 0:
+            return "", ""
+        sessions = json.loads(proc.stdout or "[]")
+    except Exception:  # noqa: BLE001
+        return "", ""
+    if not isinstance(sessions, list):
+        return "", ""
+    try:
+        target = Path(worktree).expanduser().resolve()
+    except OSError:
+        return "", ""
+    for item in sessions:
+        if not isinstance(item, dict) or not item.get("id"):
+            continue
+        directory = str(item.get("directory") or "").strip()
+        if not directory:
+            continue
+        try:
+            if Path(directory).expanduser().resolve() == target:
+                return str(item["id"]), worktree
+        except OSError:
+            continue
+    return "", ""
+
+
+def _worktree_reusable(repo, path):
+    if not path:
+        return None
+    try:
+        resolved = Path(path).expanduser().resolve()
+    except OSError:
+        return None
+    workspaces = config.workspaces_dir().resolve()
+    if resolved == workspaces or workspaces not in resolved.parents:
+        return None
+    if not resolved.is_dir():
+        return None
+    listing = _git(repo, ["worktree", "list", "--porcelain"], check=False)
+    if listing.returncode != 0:
+        return None
+    for line in listing.stdout.splitlines():
+        if not line.startswith("worktree "):
+            continue
+        try:
+            candidate = Path(line[len("worktree "):].strip()).resolve()
+        except OSError:
+            continue
+        if candidate == resolved:
+            return resolved
+    return None
+
+
+def _worktree_setup(repo, job_id, reuse_dir=None):
     workspaces = config.workspaces_dir()
     workspaces.mkdir(parents=True, exist_ok=True)
+    branch = f"dispatch/job-{job_id}-{repo.name}".replace(" ", "-")[:120]
+    base = _git(repo, ["rev-parse", "HEAD"]).stdout.strip()
+    reusable = _worktree_reusable(repo, reuse_dir)
+    if reusable:
+        _git(reusable, ["reset", "--hard"], check=False)
+        _git(reusable, ["clean", "-fd"], check=False)
+        _git(reusable, ["checkout", "-f", "-B", branch, base])
+        return reusable, branch, True
     short = f"{repo.name}-{job_id}"
     path = workspaces / short
-    branch = f"dispatch/job-{job_id}-{repo.name}".replace(" ", "-")[:120]
     if path.exists():
         _git(repo, ["worktree", "remove", "--force", str(path)], check=False)
         if path.exists():
             shutil.rmtree(path, ignore_errors=True)
     _git(repo, ["worktree", "prune"], check=False)
     _git(repo, ["branch", "-D", branch], check=False)
-    _git(repo, ["worktree", "add", "-b", branch, str(path), "HEAD"])
-    return path, branch
+    _git(repo, ["worktree", "add", "-b", branch, str(path), base])
+    return path.resolve(), branch, False
 
 
 def _unique_paths(paths):
@@ -279,10 +397,18 @@ def _scrubbed_env():
     return env
 
 
-def _run_worker(job, worktree, repo, input_data):
+def _extract_session_id(output):
+    match = re.search(r'"sessionID"\s*:\s*"(ses_[A-Za-z0-9_-]+)"', output or "")
+    return match.group(1) if match else ""
+
+
+def _run_worker(job, worktree, repo, input_data, session_id=""):
     binary = config.opencode_bin()
     instruction = input_data.get("instruction") or ""
-    cmd = [binary, "run", "--format", "json", "--auto", "--archived", instruction]
+    cmd = [binary, "run", "--format", "json", "--auto", "--archived"]
+    if session_id:
+        cmd += ["--session", session_id]
+    cmd.append(instruction)
     env = _scrubbed_env()
     env["DISPATCH_JOB_ID"] = str(job["id"])
     env["DISPATCH_INSTRUCTION"] = instruction
@@ -340,16 +466,33 @@ def run_job(job):
     branch = None
     try:
         repo = validate_repo(input_data.get("repo"))
-        worktree, branch = _worktree_setup(repo, job_id)
+        fresh_requested = bool(input_data.get("fresh_session"))
+        previous = {} if fresh_requested else _load_session_state(repo)
+        if fresh_requested:
+            _clear_session_state(repo)
+        session_id = str(previous.get("session_id") or "")
+        reuse_dir = previous.get("worktree") if session_id else ""
+        if not session_id and not fresh_requested:
+            session_id, reuse_dir = _discover_recent_session(repo)
+        worktree, branch, reused_worktree = _worktree_setup(repo, job_id, reuse_dir=reuse_dir)
+        session_reused = bool(session_id and reused_worktree)
+        if not session_reused:
+            session_id = ""
+            if previous:
+                _clear_session_state(repo)
         base = _git(worktree, ["rev-parse", "HEAD"]).stdout.strip()
         db.add_event(job.get("run_id"), job_id, "job_started",
                      f"coding job {job_id} started in {worktree.name}",
-                     {"branch": branch, "worktree": str(worktree), "base_commit": base})
+                     {"branch": branch, "worktree": str(worktree), "base_commit": base,
+                      "session_id": session_id, "session_reused": session_reused})
         if db.get_state("paused") == "1":
             db.update_job(job_id, status="queued", error="")
             db.add_event(job.get("run_id"), job_id, "job_paused", f"coding job {job_id} paused before starting")
             return
-        code, stdout, stderr = _run_worker(job, worktree, repo, input_data)
+        code, stdout, stderr = _run_worker(job, worktree, repo, input_data, session_id=session_id)
+        observed_session = _extract_session_id((stdout or "") + "\n" + (stderr or "")) or session_id
+        if observed_session:
+            _save_session_state(repo, observed_session, worktree, job_id)
         fresh = db.get_job(job_id)
         if fresh and fresh["status"] == "cancelled":
             db.add_event(job.get("run_id"), job_id, "job_cancelled", f"coding job {job_id} cancelled")
@@ -391,6 +534,8 @@ def run_job(job):
             "job_id": job_id,
             "repo": str(repo),
             "engine": "opencode-cli",
+            "session_id": observed_session,
+            "session_reused": session_reused,
             "branch": branch,
             "worktree": str(worktree),
             "base_commit": base,

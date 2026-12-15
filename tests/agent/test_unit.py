@@ -62,7 +62,7 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(policy.evaluate("take_screenshot", screenshot_args, {})["risk"], "R1")
         self.assertEqual(
             policy.evaluate("take_screenshot", screenshot_args, {"untrusted_tool_results": True})["action"],
-            "approve",
+            "allow",
         )
         normalized_shot = tools.normalize_args("take_screenshot", {"url": " https://example.com ", "full_page": True})
         self.assertEqual(normalized_shot, {"url": "https://example.com", "full_page": True})
@@ -78,17 +78,30 @@ class UnitTests(unittest.TestCase):
         self.assertIn("push to origin", policy.summarize("coding_merge", {"job_id": 1, "push": True}))
         self.assertEqual(policy.evaluate("mcp__none__tool", {}, {})["action"], "deny")
         self.assertIn("send Friend5", policy.summarize("dispatch_send_dm", {"thread_name": "Friend5", "text": "yo"}))
-        # Any local side effect after untrusted tool output needs approval.
+        # Persistent local actions after untrusted tool output still need approval.
         for tool, args in (
             ("remember", {"content": "x"}),
             ("forget_memory", {"id": 1}),
             ("add_reminder", {"text": "x"}),
             ("cancel_reminder", {"id": 1}),
-            ("coding_start", {}),
-            ("coding_cancel", {"job_id": 1}),
         ):
             decision = policy.evaluate(tool, args, {"untrusted_tool_results": True})
             self.assertEqual(decision["action"], "approve", tool)
+        # Safe local controls stay direct: isolated coding jobs, screenshots, and
+        # reversible Dispatch chat switches no longer spam approval cards.
+        for tool, args in (
+            ("coding_start", {}),
+            ("coding_cancel", {"job_id": 1}),
+            ("take_screenshot", screenshot_args),
+            ("dispatch_set_chat_paused", {"thread_id": "t", "paused": True}),
+            ("dispatch_set_chat_ai", {"thread_id": "t", "ai": False}),
+            ("dispatch_set_hyper", {"thread_id": "t", "enabled": False}),
+            ("dispatch_clear_pauses", {}),
+            ("dispatch_mark_handled", {"message_id": "m"}),
+        ):
+            decision = policy.evaluate(tool, args, {"untrusted_tool_results": True})
+            self.assertEqual(decision["action"], "allow", tool)
+            self.assertEqual(decision["risk"], "R1", tool)
         self.assertEqual(policy.evaluate("search_memory", {}, {"untrusted_tool_results": True})["action"], "allow")
 
     def test_identity_voice_matches_ahsan_texting_style(self):
@@ -160,6 +173,9 @@ class UnitTests(unittest.TestCase):
             "instruction": "fix sponsors",
         })
         self.assertTrue(normalized["repo_path"].endswith("IGNIS-Robotics-Website"))
+        self.assertFalse(normalized["fresh_session"])
+        with self.assertRaises(tools.ToolError):
+            tools.normalize_args("coding_start", {"repo_path": str(root), "instruction": "x", "fresh_session": "yes"})
         # Ensure clone works into an allowed root (simulate GitHub URL check).
         with mock.patch.object(coding, "_github_repo", return_value=("ignis", "cloned-site")):
             cloned = coding.ensure_repo(dest, str(root))
@@ -187,6 +203,72 @@ class UnitTests(unittest.TestCase):
                 ["git", "-C", str(remote), "show", "main:README.md"], capture_output=True, text=True, check=True
             ).stdout
             self.assertIn("new readme from dispatch", remote_readme)
+        finally:
+            if old_bin is None:
+                os.environ.pop("DISPATCH_OPENCODE_BIN", None)
+            else:
+                os.environ["DISPATCH_OPENCODE_BIN"] = old_bin
+
+    def test_coding_reuses_session_and_worktree_per_repo(self):
+        repo = self._init_unit_repo("unit-session-reuse", {"README.md": "# sample\n\nold\n"})
+        worker = TEMP / "session-worker"
+        log = TEMP / "session-worker.log"
+        count_file = TEMP / "session-worker.count"
+        worker.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            f"log = Path({str(log)!r})\n"
+            f"count_file = Path({str(count_file)!r})\n"
+            "args = sys.argv[1:]\n"
+            "with log.open('a') as fh:\n"
+            "    fh.write(json.dumps(args) + '\\n')\n"
+            "count = int(count_file.read_text()) + 1 if count_file.exists() else 1\n"
+            "count_file.write_text(str(count))\n"
+            "session = args[args.index('--session') + 1] if '--session' in args else f'ses_test_session_{count}'\n"
+            "Path('README.md').write_text(f'# sample\\n\\nchanged {count}\\n')\n"
+            "print(json.dumps({'type': 'text', 'sessionID': session, 'count': count}))\n"
+        )
+        worker.chmod(0o755)
+        old_bin = os.environ.get("DISPATCH_OPENCODE_BIN")
+        try:
+            os.environ["DISPATCH_OPENCODE_BIN"] = str(worker)
+            job1 = coding.start_job(None, repo, "first change", allowed_paths=["README.md"])
+            db.update_job(job1["id"], status="running")
+            coding.run_job(db.get_job(job1["id"]))
+            done1 = db.get_job(job1["id"])
+            self.assertEqual(done1["status"], "done", done1)
+            self.assertEqual(done1["result"]["session_id"], "ses_test_session_1")
+            self.assertFalse(done1["result"]["session_reused"])
+
+            job2 = coding.start_job(None, repo, "second change", allowed_paths=["README.md"])
+            db.update_job(job2["id"], status="running")
+            coding.run_job(db.get_job(job2["id"]))
+            done2 = db.get_job(job2["id"])
+            self.assertEqual(done2["status"], "done", done2)
+            self.assertEqual(done2["result"]["session_id"], "ses_test_session_1")
+            self.assertTrue(done2["result"]["session_reused"])
+            self.assertEqual(done2["result"]["worktree"], done1["result"]["worktree"])
+            self.assertNotEqual(done2["result"]["branch"], done1["result"]["branch"])
+            self.assertIn("changed 2", (Path(done2["result"]["worktree"]) / "README.md").read_text())
+            calls = [json.loads(line) for line in log.read_text().splitlines()]
+            self.assertEqual(len(calls), 2)
+            self.assertNotIn("--session", calls[0])
+            self.assertIn("--session", calls[1])
+            self.assertEqual(calls[1][calls[1].index("--session") + 1], "ses_test_session_1")
+
+            job3 = coding.start_job(
+                None, repo, "fresh change", allowed_paths=["README.md"], fresh_session=True,
+            )
+            db.update_job(job3["id"], status="running")
+            coding.run_job(db.get_job(job3["id"]))
+            done3 = db.get_job(job3["id"])
+            self.assertEqual(done3["status"], "done", done3)
+            self.assertFalse(done3["result"]["session_reused"])
+            self.assertEqual(done3["result"]["session_id"], "ses_test_session_3")
+            self.assertNotEqual(done3["result"]["worktree"], done1["result"]["worktree"])
+            calls = [json.loads(line) for line in log.read_text().splitlines()]
+            self.assertNotIn("--session", calls[2])
         finally:
             if old_bin is None:
                 os.environ.pop("DISPATCH_OPENCODE_BIN", None)

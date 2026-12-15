@@ -25,23 +25,31 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
   needs no macOS Screen Recording permission.
 - `agent/web.py` implements read-only `web_search` and `web_fetch` tools
   (public http/https only, private networks blocked, 600 KB page cap).
-- `agent/policy.py` enforces risk tiers in code. Read tools run directly, local
-  actions such as memory and reminders run directly unless a tool has already
-  returned untrusted content in that run (then they need approval too), and
-  external side effects need an exact-payload approval. Unknown MCP tools
-  default to approval.
+- `agent/policy.py` enforces risk tiers in code. Read tools run directly.
+  Persistent local actions such as memory and reminders run directly unless a
+  tool has already returned untrusted content in that run (then they need
+  approval too). Safe local controls run directly even after untrusted output:
+  isolated `coding_start`/`coding_cancel` worktrees, Chrome `take_screenshot`,
+  and reversible Dispatch chat switches (`dispatch_set_chat_paused`,
+  `dispatch_set_chat_ai`, `dispatch_set_hyper`, `dispatch_clear_pauses`,
+  `dispatch_mark_handled`). External sends, message-queueing changes, and
+  `coding_merge`/`coding_push` still need an exact-payload approval. Unknown
+  MCP tools default to approval.
 - `agent/approvals` records live in `agent.db`: tool, canonical JSON args, a
   SHA-256 payload hash, a short code, expiry (30 minutes by default), and
   status. Approving executes that exact payload once. Editing the args or
   replaying a decided approval fails. Anything that needs approval after a tool
   returned untrusted content is flagged.
-- `agent/coding.py` creates a git worktree under `~/.dispatch/workspaces/`,
-  runs OpenCode CLI there with a scrubbed environment, checks the complete
-  branch diff from the base commit against allowed roots and `allowed_paths`
-  (including worker self-commits and both sides of renames), commits any
-  remaining changes, and wakes the parent conversation when the job finishes.
-  Merging re-validates the diff and branch tip and is a separate approval.
-  Pausing requeues running jobs and stops their workers.
+- `agent/coding.py` keeps one active worktree and OpenCode session per repo
+  under `~/.dispatch/workspaces/` and continues the session on follow-up jobs
+  by passing `--session <id>` (each job gets a fresh branch from the repo's
+  current HEAD). `fresh_session=true` starts a new session and worktree. It runs
+  OpenCode CLI with a scrubbed environment, checks the complete branch diff from
+  the base commit against allowed roots and `allowed_paths` (including worker
+  self-commits and both sides of renames), commits any remaining changes, and
+  wakes the parent conversation when the job finishes. Merging re-validates the
+  diff and branch tip and is a separate approval. Pausing requeues running jobs
+  and stops their workers.
 - `agent/mcp_registry.py` connects stdio and Streamable HTTP MCP servers, stores
   discovered tools with schema hashes, disables a tool if its schema changes,
   and calls tools through the same policy. Tools are named
@@ -119,8 +127,12 @@ WebChat); it requires exact approval and delivers through the outbox. Memory:
 remember, search, forget.
 Reminders: add, list, cancel. Coding: list projects, start/status/diff/cancel/
 merge/merge+push/push. `coding_start` accepts an existing `repo_path` or a
-GitHub `repo_url` to clone into the allowed root first. MCP: every enabled tool
-from configured servers. `tool_search` searches the catalog.
+GitHub `repo_url` to clone into the allowed root first, and continues the repo's
+active OpenCode session/worktree by default (`fresh_session=true` starts new).
+Coding starts, screenshots, and reversible Dispatch chat controls skip approval
+cards; sends, memory/reminder mutations after untrusted output, and
+merge/push still need exact approval. MCP: every enabled tool from configured
+servers. `tool_search` searches the catalog.
 
 Approval cards show the exact action, for example:
 
@@ -144,10 +156,10 @@ as fallback) at a 1440x900 viewport and stores a PNG under
 `$DISPATCH_HOME/agent/uploads/` (JPEG fallback if the PNG exceeds 10 MB).
 Pass `full_page=true` for the whole page. Private/local URLs are blocked by the
 same rule as `web_fetch` unless `DISPATCH_WEB_ALLOW_PRIVATE=1`. It is an R1
-local action, so it runs directly for the owner but needs approval after
-untrusted tool output. The returned attachment is injected into the next model
-turn so Dispatch can inspect it. No macOS Screen Recording permission is
-required because capture happens inside Chrome.
+safe local action and runs directly, including after untrusted tool output. The
+returned attachment is injected into the next model turn so Dispatch can
+inspect it. No macOS Screen Recording permission is required because capture
+happens inside Chrome.
 
 `telegram_send_photo` takes `media_id` (from `take_screenshot`, `dispatch_media`,
 or `dispatch_conversation`), an optional `caption` (1024 chars max), and an
@@ -217,15 +229,22 @@ plus the server's configured `env`.
 
 ## coding engine
 
-Coding jobs are OpenCode CLI runs. `agent/coding.py` creates a temporary git
-worktree, invokes the configured `opencode-cli run --format json --auto
---archived` command there, validates the branch diff against `allowed_paths`,
+Coding jobs are OpenCode CLI runs. `agent/coding.py` keeps one active OpenCode
+session and worktree per repo (stored in the agent `state` table under
+`coding:session:<hash>`) so follow-up jobs continue the same conversation: the
+first job runs `opencode-cli run --format json --auto --archived <instruction>`
+in a worktree and captures its `sessionID`, and later jobs pass
+`--session <sessionID>` in that same worktree directory after resetting it to a
+fresh branch from the repo's current HEAD. This is required because OpenCode
+pins a session to its creation directory; reusing the worktree directory keeps
+the session valid while each job still gets its own isolated branch. A repo
+with no saved state tries to inherit the session from its latest finished job's
+worktree. `fresh_session=true` clears the saved session and starts a new
+session/worktree. It validates the branch diff against `allowed_paths`,
 commits the branch, and leaves the main checkout untouched until an owner merge.
-A same-instruction comparison on a fixture repo produced identical diffs from a
-direct CLI run and a Dispatch job. Dispatch took slightly less wall time in that
-run and added the worktree, path validation, commit, and approval boundary. Job
-results expose `engine: "opencode-cli"`. The wrapper is not a second coding
-engine; it is the safe harness around the CLI.
+Job results expose `engine: "opencode-cli"`, `session_id`, and
+`session_reused`. The wrapper is not a second coding engine; it is the safe
+harness around the CLI.
 
 Allowed roots come from `DISPATCH_ALLOWED_ROOTS` (default
 `~/.dispatch/projects`; the deployed plist sets

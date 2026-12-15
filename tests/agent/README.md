@@ -17,7 +17,8 @@ covers:
 
 - bearer auth, status, WebChat messages, memory, skills, events
 - approval deny, approve, expiry, sensitive-lane sends with exact payload approval
-- coding jobs in worktrees, wake-up runs, merge approval, allowed-path checks
+- coding jobs in reusable per-repo worktrees/sessions, wake-up runs, merge approval, allowed-path checks
+- safe local tools skip approval cards while external and irreversible actions stay gated
 - a combined README + Friend5 request with parallel branches
 - Telegram inbound/outbound with an allowlisted owner
 - restricted guest secretary mode, tool allowlist enforcement, owner notes, rate limits

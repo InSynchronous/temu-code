@@ -124,10 +124,11 @@ BUILTIN_SPECS = [
     tool_spec("list_jobs", "List background jobs and statuses.", {"limit": {"type": "integer"}}, []),
     tool_spec("list_mcp", "List configured MCP servers and their tools.", {}, []),
     tool_spec("list_projects", "List allowed project roots and git repositories.", {}, []),
-    tool_spec("coding_start", "Start a background coding job in an isolated git worktree for an allowed repo. Use repo_path for an existing clone (list_projects shows name, path, and remote), or repo_url to clone a missing GitHub repo under the allowed root first. Returns a job id immediately.",
+    tool_spec("coding_start", "Start a background coding job in an isolated git worktree for an allowed repo. By default it reuses the repo's active OpenCode session and worktree so follow-up tasks keep context; pass fresh_session=true to start a new session. Use repo_path for an existing clone (list_projects shows name, path, and remote), or repo_url to clone a missing GitHub repo under the allowed root first. Returns a job id immediately.",
               {"repo_path": {"type": "string"}, "repo_url": {"type": "string"},
                "instruction": {"type": "string"},
-               "allowed_paths": {"type": "array", "items": {"type": "string"}}},
+               "allowed_paths": {"type": "array", "items": {"type": "string"}},
+               "fresh_session": {"type": "boolean"}},
               ["instruction"]),
     tool_spec("coding_status", "Read a coding job status and result.", {"job_id": {"type": "integer"}}, ["job_id"]),
     tool_spec("coding_diff", "Read the diff and changed files for a finished coding job.", {"job_id": {"type": "integer"}}, ["job_id"]),
@@ -279,6 +280,10 @@ def normalize_args(name, args, ctx=None):
         args["repo_path"] = str(args.get("repo_path") or "").strip()
         args["repo_url"] = str(args.get("repo_url") or "").strip()
         args["instruction"] = str(args.get("instruction") or "").strip()
+        fresh = args.get("fresh_session", False)
+        if not isinstance(fresh, bool):
+            raise ToolError("fresh_session must be true or false")
+        args["fresh_session"] = fresh
         if not args["instruction"]:
             raise ToolError("instruction is required")
         if not args["repo_path"] and not args["repo_url"]:
@@ -596,6 +601,7 @@ def execute_tool(name, args, ctx=None):
                 args.get("instruction"),
                 args.get("allowed_paths") or [],
                 repo_url=args.get("repo_url") or "",
+                fresh_session=bool(args.get("fresh_session")),
             )
         except coding.CodingError as exc:
             raise ToolError(str(exc)) from exc
