@@ -102,8 +102,8 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   "full_page": bool, "attachments": [image metadata]}`. `full_page=true` captures
   the whole page. The URL is checked with the same public-URL rule as
   `web_fetch` (private/local blocked unless `DISPATCH_WEB_ALLOW_PRIVATE=1`). It
-  is R1 local; after untrusted tool output it needs approval. No macOS Screen
-  Recording permission is used.
+  is an R1 safe local tool and always runs directly, including after untrusted
+  tool output. No macOS Screen Recording permission is used.
 - `telegram_send_photo` (`{"media_id": "<24-hex>", "caption": str optional,
   "chat_id": str optional}`) is R2 and requires exact owner approval. It accepts
   only stored PNG/JPEG images and known owner Telegram chats (configured allowed
@@ -118,10 +118,20 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
 - `coding_start` accepts `repo_path` for an existing repo under
   `DISPATCH_ALLOWED_ROOTS` or `repo_url` for a GitHub URL (https or SSH); a
   missing destination is cloned under the first allowed root before the job is
-  queued. `list_projects` includes each repo's `remote` URL. `coding_merge`
-  accepts optional `push: true` to merge and push the repo's current branch to
-  `origin`; `coding_push` (`repo_path`, optional `branch`) pushes a clean branch
-  directly. Both are R2 approval tools.
+  queued. Optional `fresh_session: true` starts a new OpenCode session instead
+  of continuing the repo's active one. `coding_start` and `coding_cancel` are
+  R1 safe local tools and do not create approval cards. `list_projects` includes
+  each repo's `remote` URL. `coding_merge` accepts optional `push: true` to merge
+  and push the repo's current branch to `origin`; `coding_push` (`repo_path`,
+  optional `branch`) pushes a clean branch directly. Both are R2 approval tools.
+- R1 safe local controls that always run directly (even after untrusted output):
+  `coding_start`, `coding_cancel`, `take_screenshot`, `dispatch_set_chat_paused`,
+  `dispatch_set_chat_ai`, `dispatch_set_hyper`, `dispatch_clear_pauses`,
+  `dispatch_mark_handled`. R1 contextual local tools that require approval after
+  untrusted output: `remember`, `forget_memory`, `add_reminder`,
+  `cancel_reminder`. External sends (`dispatch_send_dm`, `telegram_send_photo`),
+  goal/queue/advice/lane changes, `coding_merge`, `coding_push`, and non-read
+  MCP tools still require exact-payload approval.
 - `GET /api/agent/projects` -> `{"allowed_roots": [str], "projects":
   [{"name": str, "path": str}]}` from the coding workspace scanner.
 - `GET /api/agent/events?after=0&limit=100&tail=0` -> `{"items": [{"id": int,
@@ -410,7 +420,20 @@ Harness consumer in `harness/run.py`:
 ## Coding jobs
 
 - A job result stores `base_commit` (the branch base), `commit` (branch tip),
-  `changed_files`, `diff_stat`, and `diff`.
+  `changed_files`, `diff_stat`, `diff`, `session_id`, and `session_reused`.
+- One active OpenCode session and worktree per repo is stored in the `state`
+  table under `coding:session:<sha1(repo)[:16]>` as JSON
+  `{"session_id": str, "worktree": str, "last_job_id": int, "updated_at": iso}`.
+  The first job creates a worktree and parses `sessionID` from the CLI JSON
+  event stream; later jobs reuse that same worktree directory (required because
+  OpenCode binds a session to its directory) after resetting/cleaning it and
+  checking out a fresh `dispatch/job-<job_id>-<repo>` branch from the repo's
+  current HEAD. The CLI command is `opencode-cli run --format json --auto
+  --archived --session <session_id> <instruction>` when reusing and omits
+  `--session` for a fresh session. `fresh_session=true` clears saved state. If
+  state is missing, the worker tries to match the latest finished coding job's
+  worktree to an OpenCode session in `opencode-cli session list --format json`.
+  Branches from previous jobs remain valid for `merge_job`.
 - `allowed_paths` is enforced over the full branch diff from `base_commit` to
   the tip plus any uncommitted/untracked files. Both sides of renames count, and
   worker-created commits are validated the same way as working-tree edits.

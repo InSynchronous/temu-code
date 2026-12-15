@@ -32,9 +32,19 @@ LOCAL_TOOLS = {
     "forget_memory",
     "add_reminder",
     "cancel_reminder",
+}
+# Local actions that stay available after untrusted tool output and do not need
+# an approval card: isolated coding worktrees, Chrome screenshots, and
+# reversible Dispatch chat controls.
+SAFE_LOCAL_TOOLS = {
     "coding_start",
     "coding_cancel",
     "take_screenshot",
+    "dispatch_set_chat_paused",
+    "dispatch_set_chat_ai",
+    "dispatch_set_hyper",
+    "dispatch_clear_pauses",
+    "dispatch_mark_handled",
 }
 APPROVE_TOOLS = {
     "dispatch_send_dm",
@@ -43,17 +53,12 @@ APPROVE_TOOLS = {
     "dispatch_queue_opener",
     "dispatch_complete_goal",
     "dispatch_cancel_opener",
-    "dispatch_set_chat_paused",
-    "dispatch_set_chat_ai",
-    "dispatch_set_hyper",
     "dispatch_add_advice",
     "dispatch_delete_advice",
     "dispatch_add_lane",
     "dispatch_update_lane",
     "dispatch_activate_persona",
     "dispatch_regenerate_opener",
-    "dispatch_clear_pauses",
-    "dispatch_mark_handled",
     "coding_merge",
     "coding_push",
 }
@@ -104,6 +109,8 @@ def evaluate(tool, args, ctx=None):
         return {"action": "deny", "risk": "R3", "reason": "this action is not allowed"}
     if tool in READ_TOOLS:
         return {"action": "allow", "risk": "R0", "reason": "read-only"}
+    if tool in SAFE_LOCAL_TOOLS:
+        return {"action": "allow", "risk": "R1", "reason": "local reversible action"}
     if tool in LOCAL_TOOLS:
         if ctx.get("untrusted_tool_results"):
             return {"action": "approve", "risk": "R1", "reason": "local action after untrusted tool output"}

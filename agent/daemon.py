@@ -352,7 +352,7 @@ class Handler(BaseHTTPRequestHandler):
                 name = spec["name"]
                 if name in policy.READ_TOOLS:
                     risk = "R0"
-                elif name in policy.LOCAL_TOOLS or name == "remember":
+                elif name in policy.SAFE_LOCAL_TOOLS or name in policy.LOCAL_TOOLS or name == "remember":
                     risk = "R1"
                 else:
                     risk = "R2"
