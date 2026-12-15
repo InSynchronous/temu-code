@@ -8,7 +8,7 @@ import logging
 import threading
 import time
 
-from . import channels, config, db, identity, llm, media, policy, tools
+from . import channels, config, context, db, identity, llm, media, policy, tools
 from .util import iso, json_dump, json_load, now
 
 log = logging.getLogger("agent.orchestrator")
@@ -36,7 +36,9 @@ def _system_prompt(run_row):
         "By default coding_start continues the repo's active OpenCode session and worktree for follow-up work; pass "
         "fresh_session=true only when starting a genuinely new task that should not inherit context.\n"
         "- Use coding_merge with push=true when the owner asks to merge and push a finished job, or coding_push for a clean "
-        "branch. Both require approval.\n"
+        "branch. Both require approval. To improve Dispatch itself when asked (fix yourself), use the list_projects entry "
+        "with self=true as repo_path, then call coding_merge with deploy=true (or deploy_self after merging) so the live "
+        "app updates and restarts. Merge+deploy is one approval card.\n"
         "- dispatch_threads, dispatch_conversation, and dispatch_needs force a fresh DM poll before reading, so message "
         "checks always see current messages. dispatch_conversation returns attachment metadata and attaches recent cached "
         "images; inspect attached images before answering. Use dispatch_media for any other message attachment local URL.\n"
@@ -85,28 +87,84 @@ def _message_content(item, include_images=False):
     return parts
 
 
-def _conversation_transcript(run_row):
-    conversation_id = run_row.get("source_conversation_id")
-    prompt = (run_row.get("prompt") or "").strip()
-    trigger_id = run_row.get("trigger_message_id")
-    items = db.recent_messages(limit=24, conversation_id=conversation_id)
+def _history_messages(conversation_id):
+    after = context.context_clear_after(conversation_id)
+    items = db.recent_messages(limit=500, conversation_id=conversation_id, after=after)
+    return [item for item in items if not context.is_command_message(item)]
+
+
+def _transcript_from_items(items, trigger_id=None, prompt="", include_trigger_images=True):
     transcript = []
     last_user_text = ""
     for item in items:
         role = "assistant" if item["role"] == "agent" else "user"
         include_images = False
-        if role == "user":
+        if role == "user" and include_trigger_images:
             if trigger_id is not None:
                 include_images = item["id"] == trigger_id
-            elif (item.get("text") or "").strip() == prompt:
+            elif prompt and (item.get("text") or "").strip() == prompt:
                 include_images = True
         content = _message_content(item, include_images)
         transcript.append({"role": role, "content": content})
         if role == "user":
             last_user_text = _content_text(content).strip()
+    return transcript, last_user_text
+
+
+def _conversation_transcript(run_row):
+    conversation_id = run_row.get("source_conversation_id")
+    prompt = (run_row.get("prompt") or "").strip()
+    trigger_id = run_row.get("trigger_message_id")
+    items = _history_messages(conversation_id)
+    transcript, last_user_text = _transcript_from_items(items, trigger_id, prompt, True)
     if last_user_text != prompt:
         transcript.append({"role": "user", "content": prompt})
     return transcript
+
+
+def clear_context(conversation_id):
+    return context.clear_context(conversation_id)
+
+
+def _context_reserve(system_prompt):
+    return context.estimate_tokens(system_prompt) + context.estimate_tokens(tools.openai_tools())
+
+
+def _trim_transcript(transcript, system_prompt):
+    limit = config.context_limit_tokens()
+    reserve = _context_reserve(system_prompt)
+    return context.fit_messages(transcript, limit, reserve_tokens=reserve)
+
+
+def context_report(conversation_id):
+    limit = config.context_limit_tokens()
+    items = _history_messages(conversation_id)
+    latest_owner = next(
+        (item.get("text") or "" for item in reversed(items) if item.get("role") == "owner"),
+        "",
+    )
+    proxy_run = {
+        "prompt": latest_owner,
+        "trigger_message_id": None,
+        "source_conversation_id": conversation_id,
+    }
+    transcript, _last_user = _transcript_from_items(items, None, "", False)
+    system_prompt = _system_prompt(proxy_run)
+    reserve = _context_reserve(system_prompt)
+    transcript, trimmed = context.fit_messages(transcript, limit, reserve_tokens=reserve)
+    message_tokens = sum(context.message_tokens(item) for item in transcript)
+    tokens = reserve + message_tokens
+    chars = sum(len(_content_text(item.get("content"))) for item in transcript)
+    return {
+        "conversation_id": conversation_id,
+        "messages": len(transcript),
+        "chars": chars,
+        "tokens": tokens,
+        "limit": limit,
+        "percent": round(tokens * 100 / limit, 1) if limit else 0.0,
+        "trimmed_messages": trimmed,
+        "cleared_after_id": context.context_clear_after(conversation_id),
+    }
 
 
 def _hydrate_content(content):
@@ -471,10 +529,19 @@ def execute_run(run_id):
                 return
             # The pending handler may have changed transcript/status.
             current = db.get_run_row(run_id) or current
+            system_prompt = _system_prompt(current)
+            transcript, trimmed_messages = _trim_transcript(transcript, system_prompt)
+            if trimmed_messages:
+                db.update_run(run_id, transcript=transcript)
+                db.add_event(
+                    run_id, kind="context_trimmed",
+                    text=f"context trimmed to {len(transcript)} messages",
+                    data={"trimmed_messages": trimmed_messages, "limit": config.context_limit_tokens()},
+                )
             try:
                 response = llm.complete(
                     [
-                        {"role": "system", "content": _system_prompt(current)},
+                        {"role": "system", "content": system_prompt},
                         *_hydrate_messages(transcript),
                     ],
                     tools=tools.openai_tools(),

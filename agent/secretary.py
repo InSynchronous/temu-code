@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import timedelta, timezone
 
-from . import channels, config, db, llm
+from . import channels, config, context, db, llm
 from .util import iso, now
 
 log = logging.getLogger("agent.secretary")
@@ -94,6 +94,25 @@ def enqueue_guest_message(update_id, chat_id, user_id, username="", display_name
             data={"user_id": str(user_id)},
         )
         return None
+    local_now = now().astimezone()
+    day_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    allowed, is_new = db.register_secretary_peer(
+        user_id, username, display_name, iso(day_start),
+        config.secretary_new_peers_per_day(),
+    )
+    if not allowed:
+        db.add_event(
+            kind="secretary_peer_limit",
+            text="guest blocked by daily new-peer limit",
+            data={"user_id": str(user_id)},
+        )
+        return None
+    if is_new:
+        db.add_event(
+            kind="secretary_new_peer",
+            text=f"new secretary peer {display_name or username or user_id}",
+            data={"user_id": str(user_id)},
+        )
     row, duplicate = db.add_secretary_inbox(
         update_id, chat_id, user_id, username, display_name, raw
     )
@@ -147,18 +166,28 @@ def handle_inbox_item(row):
     user_id = str(row["user_id"])
     username = row.get("username") or ""
     display_name = row.get("display_name") or ""
-    history = db.secretary_history(chat_id, limit=8)
-    messages = [{"role": "system", "content": _system_prompt()}]
+    history = db.secretary_history(chat_id, limit=500)
+    system_prompt = _system_prompt()
+    guest_message = {"role": "user", "content": _wrap_guest(row.get("text") or "")}
+    history_messages = []
     for item in history:
         if item.get("role") == "guest":
-            messages.append({"role": "user", "content": _wrap_guest(item.get("text") or "")})
+            history_messages.append({"role": "user", "content": _wrap_guest(item.get("text") or "")})
         else:
-            messages.append({"role": "assistant", "content": item.get("text") or ""})
+            history_messages.append({"role": "assistant", "content": item.get("text") or ""})
+    reserve = (
+        context.estimate_tokens(system_prompt)
+        + context.estimate_tokens(TOOL_SPEC)
+        + context.message_tokens(guest_message)
+    )
+    history_messages, _trimmed = context.fit_messages(
+        history_messages, config.context_limit_tokens(), reserve_tokens=reserve
+    )
+    messages = [{"role": "system", "content": system_prompt}, *history_messages, guest_message]
     db.add_secretary_message(
         chat_id, "guest", row.get("text") or "", user_id=user_id,
         username=username, display_name=display_name,
     )
-    messages.append({"role": "user", "content": _wrap_guest(row.get("text") or "")})
     note_id = None
     final = ""
     for _ in range(3):
@@ -168,6 +197,7 @@ def handle_inbox_item(row):
             temperature=0.15,
             max_tokens=400,
             timeout=45,
+            model=config.secretary_model(),
         )
         content = (response.get("content") or "").strip()
         calls = response.get("tool_calls") or []

@@ -31,7 +31,8 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
     "started_at": iso, "model": str, "session": "main",
     "channels": {"webchat": {"enabled": true},
                  "telegram": {"enabled": bool}},
-    "secretary": {"enabled": bool},
+    "secretary": {"enabled": bool, "model": str,
+                  "new_peers_per_day": int, "context_limit": int},
     "counts": {"runs_active": int, "runs_waiting_approval": int,
                "approvals_pending": int, "jobs_active": int,
                "memories": int, "reminders": int, "routines": int,
@@ -46,8 +47,14 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   `images` also accepts `{"data": base64, "mime": str}` objects and max 4
   raster images (PNG, JPEG, GIF, WebP; max 10 MB each). SVG and other types are
   rejected with 400. A message with images and empty text stores
-  `[image attached]`. Owner messages enqueue a run asynchronously; the call
-  returns immediately. Message `meta.attachments` stores safe metadata:
+  `[image attached]`. Owner messages starting with `/clear` or `/context` are
+  handled synchronously as commands and do not create runs: `/clear` replies
+  `context cleared.` and stores `state["context:clear:<conv>"]` as the latest
+  message id so older messages leave model context; `/context` replies with
+  `context: N msgs, ~T / 100k tokens (P%)`. Commands and replies carry
+  `meta.command` / `meta.kind="command_reply"` and are excluded from model
+  context. Other owner messages enqueue a run asynchronously; the call returns
+  immediately. Message `meta.attachments` stores safe metadata:
   `{"id": 24-hex, "kind": "image", "mime": str, "ext": str, "size": int,
   "name": str, "file": "<id>.<ext>"}`.
 - `GET /api/agent/media/{id}` requires the bearer token and streams the stored
@@ -121,17 +128,30 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   queued. Optional `fresh_session: true` starts a new OpenCode session instead
   of continuing the repo's active one. `coding_start` and `coding_cancel` are
   R1 safe local tools and do not create approval cards. `list_projects` includes
-  each repo's `remote` URL. `coding_merge` accepts optional `push: true` to merge
-  and push the repo's current branch to `origin`; `coding_push` (`repo_path`,
-  optional `branch`) pushes a clean branch directly. Both are R2 approval tools.
+  each repo's `remote` URL and `self: true` for `DISPATCH_SELF_REPO` (default
+  `~/.dispatch/projects/ahsan-clone`). `coding_merge` accepts optional
+  `push: true` to merge and push the repo's current branch to `origin`, and
+  optional `deploy: true` (self repo only) to schedule `deploy/install.sh`
+  after merge. `coding_push` (`repo_path`, optional `branch`) pushes a clean
+  branch directly. `deploy_self` (`repo_path` optional, defaults to the self
+  repo) validates a clean self repo and starts the clone's `deploy/install.sh`
+  in a detached session with a 2 second delay (`DISPATCH_DEPLOY_DELAY`),
+  logging to `$DISPATCH_HOME/agent/deploy.log`. `coding_merge` with `deploy`
+  and `deploy_self` are R2 approval tools.
+- Context management: `DISPATCH_CONTEXT_LIMIT_TOKENS` defaults to `100000`;
+  the owner transcript includes up to 500 messages after
+  `state["context:clear:<conversation>"]`, and messages/system prompt/tool
+  schemas are trimmed from the oldest side to stay within the budget.
+  `orchestrator.context_report()` returns `{"messages", "chars", "tokens",
+  "limit", "percent", "trimmed_messages", "cleared_after_id"}`.
 - R1 safe local controls that always run directly (even after untrusted output):
   `coding_start`, `coding_cancel`, `take_screenshot`, `dispatch_set_chat_paused`,
   `dispatch_set_chat_ai`, `dispatch_set_hyper`, `dispatch_clear_pauses`,
   `dispatch_mark_handled`. R1 contextual local tools that require approval after
   untrusted output: `remember`, `forget_memory`, `add_reminder`,
   `cancel_reminder`. External sends (`dispatch_send_dm`, `telegram_send_photo`),
-  goal/queue/advice/lane changes, `coding_merge`, `coding_push`, and non-read
-  MCP tools still require exact-payload approval.
+  goal/queue/advice/lane changes, `coding_merge`, `coding_push`, `deploy_self`,
+  and non-read MCP tools still require exact-payload approval.
 - `GET /api/agent/projects` -> `{"allowed_roots": [str], "projects":
   [{"name": str, "path": str}]}` from the coding workspace scanner.
 - Message-read tools `dispatch_threads`, `dispatch_conversation`, and
@@ -259,11 +279,18 @@ owner-only.
 
 - Tables: `secretary_inbox` (deduped by `telegram:<update_id>`, status
   `queued`/`running`/`done`/`error`), `secretary_messages` (per-chat history),
-  and `secretary_notes` (guest messages left for the owner).
+  `secretary_peers` (`user_id` primary key, `first_seen`, `last_seen`), and
+  `secretary_notes` (guest messages left for the owner).
 - Limits: `DISPATCH_SECRETARY_RATE_PER_MINUTE` (default 5),
-  `DISPATCH_SECRETARY_RATE_PER_DAY` (default 30), and
-  `DISPATCH_SECRETARY_MAX_CHARS` (default 1000). Guest attachments are not
-  downloaded; text-with-media gets an attachment-omitted note.
+  `DISPATCH_SECRETARY_RATE_PER_DAY` (default 30),
+  `DISPATCH_SECRETARY_MAX_CHARS` (default 1000), and
+  `DISPATCH_SECRETARY_NEW_PEERS_PER_DAY` (default 5; unique guest `user_id`s
+  whose first message falls in the current local day; blocked new peers are
+  dropped and logged as `secretary_peer_limit`, existing peers stay allowed).
+  Guest attachments are not downloaded; text-with-media gets an
+  attachment-omitted note. Secretary model calls use
+  `DISPATCH_SECRETARY_MODEL` (default `hy4`) and trim history to the
+  `DISPATCH_CONTEXT_LIMIT_TOKENS` (default 100000) token cap.
 - The secretary worker uses a separate system prompt with no identity files,
   owner memory, or owner conversation history. Guest text is wrapped as
   untrusted data. Only one tool is exposed and enforced in code:

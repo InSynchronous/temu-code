@@ -75,10 +75,10 @@ def _parse_content_tool(content):
     return out or None
 
 
-def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=90):
+def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=90, model=None):
     """Call the configured model and normalize content/tool calls."""
     body = {
-        "model": config.model_name(),
+        "model": model or config.model_name(),
         "messages": messages,
         "temperature": temperature,
         "max_tokens": max_tokens,

@@ -202,13 +202,20 @@ instead of being resent.
    case-insensitively and the leading `@` is optional.
 3. Rerun `./deploy/install.sh` or restart `python -m agent`.
 4. Text the bot from an allowed account. Replies go back to the same chat
-   through the agent outbox.
+   through the agent outbox. Owner commands `/clear` (reset the conversation
+   context buffer) and `/context` (show estimated context tokens vs the 100k
+   limit, message count, and percent) reply without calling the model.
 
-No token means WebChat only. Allowlisted owner senders get the full owner agent.
-Other people who DM the bot privately get restricted secretary mode
-(`DISPATCH_SECRETARY_ENABLED=1` by default): separate history and prompt, no
-owner memory/files/conversation context, rate limits (5/min, 30/day, 1000 chars
-by default), no attachment downloads, and exactly one code-enforced tool,
+No token means WebChat only. Allowlisted owner senders get the full owner agent,
+which keeps up to 500 recent non-command messages after the last `/clear` and
+trims oldest context to the `DISPATCH_CONTEXT_LIMIT_TOKENS` cap (default
+100000, including system prompt and tool schemas). Other people who DM the bot
+privately get restricted secretary mode (`DISPATCH_SECRETARY_ENABLED=1` by
+default): separate history and prompt, no owner memory/files/conversation
+context, rate limits (5/min, 30/day, 1000 chars by default), at most 5 new
+guest peers per local day (`DISPATCH_SECRETARY_NEW_PEERS_PER_DAY`), no
+attachment downloads, a 100k-token context cap, and the cheaper `hy4` model
+(`DISPATCH_SECRETARY_MODEL`). Only one code-enforced tool is exposed,
 `leave_message_for_ahsan`. New messages from that tool go to Ahsan's Telegram
 as clearly labeled untrusted notes without entering the owner conversation.
 Non-private chats, bots, and blocked paths are logged as `channel_blocked`;
@@ -263,7 +270,13 @@ allowed root when the repo is missing. The repo's main checkout changes only
 through a `coding_merge` approval or the authenticated owner Merge branch
 button in Coding jobs. `coding_merge` with `push: true` or the separate
 `coding_push` tool pushes a clean branch to `origin` after approval; both
-re-validate the full diff and branch tip first. The worker still runs as your
+re-validate the full diff and branch tip first. The project marked `self: true`
+by `list_projects` is `DISPATCH_SELF_REPO` (default
+`~/.dispatch/projects/ahsan-clone`); merging its jobs with `deploy: true`, or
+calling `deploy_self` after merging, schedules the clone's `deploy/install.sh`
+to sync the live app and restart the services, so Ayanokoji can update itself
+when prompted from Telegram. `deploy_self` and `coding_merge(deploy=true)` still
+use one R2 approval card. The worker still runs as your
 user with a scrubbed environment, so `allowed_paths` is a guardrail, not an OS
 sandbox; only point it at trusted repos and instructions.
 

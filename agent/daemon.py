@@ -39,6 +39,32 @@ def _decision(text):
     return None
 
 
+def _command_name(text):
+    raw = (text or "").strip()
+    if not raw.startswith("/"):
+        return ""
+    token = raw.split(None, 1)[0].lower().split("@", 1)[0]
+    if token in ("/clear", "/context"):
+        return token[1:]
+    return ""
+
+
+def _fmt_token_count(value):
+    value = int(value or 0)
+    if value >= 1000:
+        return f"{value / 1000:.1f}k".replace(".0k", "k")
+    return str(value)
+
+
+def _context_summary(report):
+    return (
+        f"context: {report.get('messages', 0)} msgs, "
+        f"~{_fmt_token_count(report.get('tokens'))} / "
+        f"{_fmt_token_count(report.get('limit'))} tokens "
+        f"({report.get('percent', 0)}%)"
+    )
+
+
 def resolve_approval(ident=None, code=None, decision="approve", refresh=True):
     if decision not in ("approve", "deny"):
         raise ValueError("decision must be approve or deny")
@@ -84,9 +110,12 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
     attachments = attachments if isinstance(attachments, list) else []
     if not text and attachments:
         text = "[image attached]"
-    meta = {"attachments": attachments} if attachments else None
+    command = _command_name(text)
+    meta = {"attachments": attachments} if attachments else {}
+    if command:
+        meta["command"] = command
     message_id, duplicate = db.record_inbound(
-        channel, external_id, conversation_id, str(sender), text, meta=meta
+        channel, external_id, conversation_id, str(sender), text, meta=meta or None
     )
     if duplicate:
         return {"message_id": message_id, "run_id": None, "approval_resolved": False, "ignored": True}
@@ -95,6 +124,44 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
     lower = text.lower().strip()
     if not text:
         return {"message_id": message_id, "run_id": None, "approval_resolved": False, "ignored": True}
+    if command == "clear":
+        channels.send_to_owner(
+            "context cleared.",
+            run_id=None,
+            channel=channel,
+            conversation_id=conversation_id,
+            idempotency_key=f"command:{message_id}:clear",
+            meta={"kind": "command_reply", "command": "clear"},
+        )
+        marker = orchestrator.clear_context(conversation_id)
+        return {
+            "message_id": message_id,
+            "run_id": None,
+            "approval_resolved": False,
+            "ignored": True,
+            "command": "clear",
+            "cleared_after_id": marker,
+        }
+    if command == "context":
+        report = orchestrator.context_report(conversation_id)
+        summary = _context_summary(report)
+        channels.send_to_owner(
+            summary,
+            run_id=None,
+            channel=channel,
+            conversation_id=conversation_id,
+            idempotency_key=f"command:{message_id}:context",
+            meta={"kind": "command_reply", "command": "context"},
+        )
+        db.add_event(kind="context_report", text=summary, data=report)
+        return {
+            "message_id": message_id,
+            "run_id": None,
+            "approval_resolved": False,
+            "ignored": True,
+            "command": "context",
+            "context": report,
+        }
     if db.get_state("paused") == "1":
         db.add_event(kind="message_ignored", text="message received while agent is paused")
         return {"message_id": message_id, "run_id": None, "approval_resolved": False, "ignored": True}
@@ -209,7 +276,12 @@ class Service:
                 "webchat": {"enabled": True},
                 "telegram": {"enabled": telegram.enabled},
             },
-            "secretary": {"enabled": config.secretary_enabled()},
+            "secretary": {
+                "enabled": config.secretary_enabled(),
+                "model": config.secretary_model(),
+                "new_peers_per_day": config.secretary_new_peers_per_day(),
+                "context_limit": config.context_limit_tokens(),
+            },
             "counts": db.count_state(),
             "identity": {"name": "Dispatch"},
             "last_message_at": (db.list_messages(conversation_id=None, session_limit=1) or [{}])[-1].get("created_at"),

@@ -260,6 +260,14 @@ create table if not exists secretary_notes (
   text text not null,
   created_at text not null
 );
+create table if not exists secretary_peers (
+  user_id text primary key,
+  username text not null default '',
+  display_name text not null default '',
+  first_seen text not null,
+  last_seen text not null
+);
+create index if not exists idx_secretary_peers_first_seen on secretary_peers(first_seen);
 """
 
 
@@ -560,16 +568,25 @@ def list_messages(conversation_id=None, after=0, limit=100, session_limit=200):
     return [message_public(row) for row in rows]
 
 
-def recent_messages(limit=20, conversation_id=None):
+def recent_messages(limit=20, conversation_id=None, after=0):
     with conn() as db:
         if conversation_id:
             rows = db.execute(
-                "select * from messages where conversation_id = ? order by id desc limit ?",
-                (conversation_id, limit),
+                "select * from messages where conversation_id = ? and id > ? order by id desc limit ?",
+                (conversation_id, int(after or 0), int(limit)),
             ).fetchall()
         else:
-            rows = db.execute("select * from messages order by id desc limit ?", (limit,)).fetchall()
+            rows = db.execute("select * from messages order by id desc limit ?", (int(limit),)).fetchall()
     return [message_public(row) for row in reversed(rows)]
+
+
+def latest_message_id(conversation_id):
+    with conn() as db:
+        row = db.execute(
+            "select max(id) from messages where conversation_id = ?",
+            (str(conversation_id),),
+        ).fetchone()
+    return int(row[0] or 0)
 
 
 def record_inbound(channel, external_id, conversation_id, sender, text, meta=None):
@@ -1427,6 +1444,33 @@ def secretary_history(chat_id, limit=8):
             (str(chat_id), limit),
         ).fetchall()
     return [dict(row) for row in reversed(rows)]
+
+
+def register_secretary_peer(user_id, username, display_name, day_start_iso, limit):
+    """Track first-seen secretary peers and enforce the daily new-peer cap."""
+    stamp = iso()
+    with conn() as db:
+        existing = db.execute(
+            "select user_id from secretary_peers where user_id = ?", (str(user_id),)
+        ).fetchone()
+        if existing:
+            db.execute(
+                "update secretary_peers set username = ?, display_name = ?, last_seen = ? where user_id = ?",
+                (username or "", display_name or "", stamp, str(user_id)),
+            )
+            return True, False
+        count = db.execute(
+            "select count(*) from secretary_peers where first_seen >= ?",
+            (str(day_start_iso),),
+        ).fetchone()[0]
+        if int(count or 0) >= int(limit):
+            return False, True
+        db.execute(
+            """insert into secretary_peers (user_id, username, display_name, first_seen, last_seen)
+               values (?,?,?,?,?)""",
+            (str(user_id), username or "", display_name or "", stamp, stamp),
+        )
+        return True, True
 
 
 def add_secretary_note(user_id, username, display_name, text):

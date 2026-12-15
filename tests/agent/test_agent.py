@@ -703,6 +703,61 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
 
+    def test_telegram_clear_and_context_commands(self):
+        telegram = FakeTelegram()
+        h = AgentHarness(telegram=telegram)
+        try:
+            h.model.set_responder(lambda body: {"content": "noted."})
+            self.assertTrue(h.wait(lambda: h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"]))
+
+            telegram.push_message("alpha remember this", chat_id=555, user_id=42)
+            self.assertTrue(h.wait(lambda: any(
+                item.get("chat_id") == "555" and item.get("text") == "noted."
+                for item in list(telegram.sent)
+            ), timeout=12))
+            telegram.push_message("second message", chat_id=555, user_id=42)
+            self.assertTrue(h.wait(lambda: any(
+                item.get("text") == "noted." for item in list(telegram.sent)[1:]
+            ), timeout=12))
+            before_requests = len(h.model.requests)
+            self.assertGreater(before_requests, 0)
+
+            telegram.push_message("/clear", chat_id=555, user_id=42)
+            self.assertTrue(h.wait(lambda: any(
+                item.get("chat_id") == "555" and item.get("text") == "context cleared."
+                for item in list(telegram.sent)
+            ), timeout=12))
+            self.assertEqual(len(h.model.requests), before_requests)
+
+            telegram.push_message("third message", chat_id=555, user_id=42)
+            self.assertTrue(h.wait(lambda: len([
+                item for item in list(telegram.sent) if item.get("text") == "noted."
+            ]) >= 3, timeout=12))
+            latest = h.model.requests[-1]
+            user_texts = [
+                msg.get("content") for msg in latest.get("messages", [])
+                if msg.get("role") == "user" and isinstance(msg.get("content"), str)
+            ]
+            self.assertIn("third message", user_texts)
+            self.assertFalse(any("alpha remember this" in text or "second message" in text for text in user_texts))
+            self.assertFalse(any("/clear" in text or "context cleared." in text for text in user_texts))
+
+            before_requests = len(h.model.requests)
+            telegram.push_message("/context", chat_id=555, user_id=42)
+            self.assertTrue(h.wait(lambda: any(
+                item.get("chat_id") == "555" and str(item.get("text") or "").startswith("context:")
+                for item in list(telegram.sent)
+            ), timeout=12))
+            reply = next(
+                item["text"] for item in reversed(list(telegram.sent))
+                if item.get("chat_id") == "555" and str(item.get("text") or "").startswith("context:")
+            )
+            self.assertIn("msgs", reply)
+            self.assertIn("/ 100k tokens", reply)
+            self.assertEqual(len(h.model.requests), before_requests)
+        finally:
+            h.stop()
+
     def test_telegram_photo_is_seen_by_model(self):
         telegram = FakeTelegram()
         h = AgentHarness(telegram=telegram)
@@ -1220,6 +1275,7 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"], [])
             self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
             first_request = h.model.requests[-1]
+            self.assertEqual(first_request["model"], "hy4")
             system = first_request["messages"][0]["content"]
             self.assertIn("Dispatch's secretary", system)
             self.assertIn("untrusted data", system)
@@ -1285,6 +1341,42 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0][0], "first")
             self.assertEqual(len([item for item in telegram.sent if item.get("chat_id") == "888"]), 1)
+        finally:
+            h.stop()
+
+    def test_secretary_new_peer_limit_drops_new_guests(self):
+        telegram = FakeTelegram()
+        h = AgentHarness(
+            telegram=telegram,
+            extra_env={
+                "DISPATCH_SECRETARY_NEW_PEERS_PER_DAY": "2",
+                "DISPATCH_SECRETARY_RATE_PER_MINUTE": "10",
+            },
+        )
+        try:
+            h.model.set_responder(lambda body: {"content": "ok."})
+            self.assertTrue(h.wait(lambda: h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"]))
+            for uid in (701, 702, 703):
+                telegram.push_message(f"guest {uid}", chat_id=uid, user_id=uid, username=f"g{uid}")
+            self.assertTrue(h.wait(lambda: (
+                len([item for item in list(telegram.sent) if item.get("chat_id") == "701"]) >= 1
+                and len([item for item in list(telegram.sent) if item.get("chat_id") == "702"]) >= 1
+            ), timeout=12))
+            self.assertTrue(h.wait(lambda: any(
+                event["kind"] == "secretary_peer_limit"
+                for event in h.api("GET", "/api/agent/events")["items"]
+            ), timeout=6))
+            self.assertFalse(any(item.get("chat_id") == "703" for item in list(telegram.sent)))
+            # Existing peers still work after the new-peer cap is reached.
+            telegram.push_message("again", chat_id=701, user_id=701, username="g701")
+            self.assertTrue(h.wait(lambda: len([
+                item for item in list(telegram.sent) if item.get("chat_id") == "701"
+            ]) >= 2, timeout=12))
+            with sqlite3.connect(h.home / "agent" / "agent.db") as conn:
+                peers = conn.execute("select user_id from secretary_peers order by user_id").fetchall()
+                inbox = conn.execute("select distinct user_id from secretary_inbox order by user_id").fetchall()
+            self.assertEqual([row[0] for row in peers], ["701", "702"])
+            self.assertEqual([row[0] for row in inbox], ["701", "702"])
         finally:
             h.stop()
 

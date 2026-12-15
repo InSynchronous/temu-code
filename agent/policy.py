@@ -61,6 +61,7 @@ APPROVE_TOOLS = {
     "dispatch_regenerate_opener",
     "coding_merge",
     "coding_push",
+    "deploy_self",
 }
 R3_TOOLS = set()
 
@@ -86,9 +87,13 @@ def summarize(tool, args):
         return label
     if tool == "coding_merge":
         suffix = " and push to origin" if args.get("push") else ""
+        if args.get("deploy"):
+            suffix += " and deploy the live Dispatch app"
         return f"merge coding job {args.get('job_id')} branch into its project{suffix}"
     if tool == "coding_push":
         return f"push {args.get('repo_path')} {args.get('branch') or 'current branch'} to origin"
+    if tool == "deploy_self":
+        return f"deploy Dispatch self repo {args.get('repo_path') or ''} to the live app and restart services"
     if tool.startswith("dispatch_"):
         short = ", ".join(f"{k}={v}" for k, v in args.items() if k not in ("text", "message"))
         if "text" in args or "message" in args:

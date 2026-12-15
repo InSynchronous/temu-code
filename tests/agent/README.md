@@ -24,6 +24,8 @@ covers:
 - restricted guest secretary mode, tool allowlist enforcement, owner notes, rate limits
 - screenshot capture and approved Telegram photo delivery through the outbox
 - message checks force a fresh harness poll before reading threads/conversations
+- Telegram /clear and /context, 100k context trimming, secretary peer cap/cheap model
+- self-deploy scheduling for the Dispatch project clone
 - reminders, routines, pause kill switch, stop
 - stdio MCP discovery, read-only auto-allow, and tool calls
 - memory writes after tool output requiring approval

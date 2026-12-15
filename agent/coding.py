@@ -55,6 +55,10 @@ def list_projects():
     roots = []
     repos = []
     seen = set()
+    try:
+        self_repo = config.self_repo_path().expanduser().resolve()
+    except OSError:
+        self_repo = None
     for root in config.allowed_roots():
         roots.append(str(root))
         if not root.exists():
@@ -78,6 +82,7 @@ def list_projects():
                     "name": resolved.name,
                     "path": str(resolved),
                     "remote": remote.stdout.strip() if remote.returncode == 0 else "",
+                    "self": bool(self_repo and resolved == self_repo),
                 })
     return {"allowed_roots": roots, "projects": repos}
 
@@ -660,7 +665,61 @@ def push_repo(repo_path, branch=""):
     }
 
 
-def merge_job(job_id, push=False):
+def deploy_self(repo_path="", delay_seconds=None):
+    """Schedule a detached deploy of the Dispatch self repo to the live app."""
+    self_repo = config.self_repo_path().expanduser()
+    try:
+        self_repo = self_repo.resolve()
+    except OSError:
+        pass
+    repo = validate_repo(repo_path or self_repo)
+    if repo != self_repo:
+        raise CodingError("deploy_self only deploys the Dispatch self repo")
+    script = repo / "deploy" / "install.sh"
+    if not script.is_file():
+        raise CodingError("deploy/install.sh not found in self repo")
+    dirty = _git(repo, ["status", "--porcelain"], check=False).stdout.strip()
+    if dirty:
+        raise CodingError("self repo has uncommitted changes; merge and commit them first")
+    if delay_seconds is None:
+        try:
+            delay = float(os.environ.get("DISPATCH_DEPLOY_DELAY", "2"))
+        except ValueError:
+            delay = 2.0
+    else:
+        delay = float(delay_seconds)
+    delay = max(0.0, min(delay, 30.0))
+    config.ensure_dirs()
+    log_path = config.agent_home() / "deploy.log"
+    log = log_path.open("ab", buffering=0)
+    try:
+        log.write(f"\n[{iso()}] scheduling self deploy for {repo}\n".encode())
+        proc = subprocess.Popen(
+            ["/bin/sh", "-c", 'sleep "$1"; shift; exec /bin/sh "$1"', "dispatch-deploy", f"{delay:g}", str(script)],
+            cwd=str(repo),
+            env=_scrubbed_env(),
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+            close_fds=True,
+        )
+    finally:
+        log.close()
+    result = {
+        "ok": True,
+        "scheduled": True,
+        "repo": str(repo),
+        "script": str(script),
+        "pid": proc.pid,
+        "delay_seconds": delay,
+        "log": str(log_path),
+    }
+    db.add_event(kind="self_deploy_scheduled", text=f"self deploy scheduled for {repo.name}", data=result)
+    return result
+
+
+def merge_job(job_id, push=False, deploy=False):
     job = db.get_job(job_id)
     if not job:
         raise CodingError("job not found")
@@ -673,6 +732,14 @@ def merge_job(job_id, push=False):
     if not repo or not branch:
         raise CodingError("job has no branch to merge")
     repo_path = validate_repo(repo)
+    if deploy:
+        self_repo = config.self_repo_path().expanduser()
+        try:
+            self_repo = self_repo.resolve()
+        except OSError:
+            pass
+        if repo_path != self_repo:
+            raise CodingError("deploy is only supported for the Dispatch self repo")
     branch_head = _git(repo_path, ["rev-parse", branch]).stdout.strip()
     expected_commit = str(result.get("commit") or "")
     base = str(result.get("base_commit") or "")
@@ -696,6 +763,8 @@ def merge_job(job_id, push=False):
         response = {"ok": True, "already_merged": True, "repo": str(repo_path), "branch": branch}
         if push:
             response["push"] = push_repo(repo_path)
+        if deploy:
+            response["deploy"] = deploy_self(repo_path)
         return response
     try:
         _git(repo_path, ["merge", "--no-ff", "--no-edit", branch], timeout=120)
@@ -708,6 +777,8 @@ def merge_job(job_id, push=False):
     response = {"ok": True, "merged": True, "repo": str(repo_path), "branch": branch, "head": head}
     if push:
         response["push"] = push_repo(repo_path)
+    if deploy:
+        response["deploy"] = deploy_self(repo_path)
     return response
 
 

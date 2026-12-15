@@ -62,6 +62,11 @@ tail -f ~/.dispatch/app/harness/logs/agent.error.log
 The dashboard API publishes state at `/api/status` and the held queue at
 `/api/needs`. To redeploy after code changes, run `./deploy/install.sh` again;
 the script keeps the deployed database, logs, media, profiles, and virtualenv.
+The clone at `~/.dispatch/projects/ahsan-clone` is marked `self: true` for the
+agent; merging a self-repo coding job with `deploy: true` or calling
+`deploy_self` runs that clone's `deploy/install.sh` (using the deployed venv
+when the clone has no venv), syncing the live app and restarting the
+LaunchAgents. The detached deploy logs to `~/.dispatch/agent/deploy.log`.
 
 ## Backup
 
