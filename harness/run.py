@@ -169,6 +169,139 @@ def commit_poll(result):
         store.add_message(message)
     for key, value in (result.get("cursors") or {}).items():
         store.set_state(key, value)
+    recipients = result.get("channel_recipients")
+    if isinstance(recipients, dict) and recipients:
+        store.save_channel_recipients(recipients)
+
+
+PRESENCE_SOURCES = []
+_PRESENCE_LAST = 0.0
+_PRESENCE_LAST_ERROR = ""
+PRESENCE_STATUSES = {"online", "idle", "dnd", "offline"}
+
+
+def presence_interval():
+    try:
+        value = float(setting("HARNESS_PRESENCE_INTERVAL", "20"))
+    except ValueError:
+        value = 20.0
+    return max(0.05, value)
+
+
+def presence_source(sources):
+    sources = [source for source in (sources or []) if source]
+    for source in sources:
+        if getattr(source, "name", "") == "discord" and callable(getattr(source, "presence", None)):
+            return source
+    for source in sources:
+        if callable(getattr(source, "presence", None)):
+            return source
+    return None
+
+
+def _safe_presences(raw):
+    items = []
+    if not isinstance(raw, list):
+        return items
+    for entry in raw[:500]:
+        if not isinstance(entry, dict):
+            continue
+        pid = str(entry.get("id") or entry.get("user_id") or "").strip()[:80]
+        status = str(entry.get("status") or "offline").strip().lower()
+        if status not in PRESENCE_STATUSES:
+            status = "offline"
+        name = str(
+            entry.get("name") or entry.get("global_name") or entry.get("username") or pid or "unknown"
+        ).strip()[:120]
+        activities = entry.get("activities") if isinstance(entry.get("activities"), list) else []
+        client_status = entry.get("client_status") if isinstance(entry.get("client_status"), dict) else {}
+        item = {
+            "id": pid,
+            "username": str(entry.get("username") or "")[:80],
+            "global_name": str(entry.get("global_name") or "")[:120],
+            "name": name,
+            "nickname": str(entry.get("nickname") or "")[:120],
+            "status": status,
+            "activities": [str(activity)[:100] for activity in activities[:4] if activity],
+            "client_status": {
+                str(key)[:16]: str(value)[:16] for key, value in client_status.items()
+            },
+            "updated_at": str(entry.get("updated_at") or utc_now()),
+        }
+        thread_id = str(entry.get("thread_id") or "").strip()[:120]
+        if thread_id:
+            item["thread_id"] = thread_id
+        items.append(item)
+    return items
+
+
+def refresh_presence(sources=None, force=False):
+    """Snapshot presence from the active source and persist it for the UI and agent."""
+    global _PRESENCE_LAST, _PRESENCE_LAST_ERROR
+    selected = sources if sources is not None else PRESENCE_SOURCES
+    source = presence_source(selected)
+    if not source:
+        return None
+    now = time.time()
+    if not force and now - _PRESENCE_LAST < presence_interval():
+        return None
+    _PRESENCE_LAST = now
+    try:
+        previous = store.presence_snapshot() or {}
+    except Exception:  # noqa: BLE001
+        previous = {}
+    previous_items = previous.get("presences") if isinstance(previous.get("presences"), list) else []
+    try:
+        snapshot = source.presence()
+    except Exception as exc:  # noqa: BLE001
+        message = str(exc)
+        if message != _PRESENCE_LAST_ERROR:
+            log.warning("presence refresh failed: %s", message[:160])
+            _PRESENCE_LAST_ERROR = message
+        snapshot = {
+            "ok": False,
+            "status": "error",
+            "source": getattr(source, "name", ""),
+            "error": message[:200],
+            "presences": [],
+        }
+    else:
+        _PRESENCE_LAST_ERROR = ""
+    if not isinstance(snapshot, dict):
+        snapshot = {
+            "ok": False,
+            "status": "error",
+            "source": getattr(source, "name", ""),
+            "error": "bad presence result",
+            "presences": [],
+        }
+    ok = bool(snapshot.get("ok"))
+    items = _safe_presences(snapshot.get("presences"))
+    if not ok and previous_items:
+        items = previous_items
+    now_iso = utc_now()
+    record = {
+        "ok": ok,
+        "status": "ok" if ok else "error",
+        "source": str(snapshot.get("source") or getattr(source, "name", "") or ""),
+        "error": "" if ok else str(snapshot.get("error") or "presence error")[:200],
+        "updated_at": now_iso,
+        "collected_at": now_iso,
+        "presences": items,
+    }
+    try:
+        store.save_presence(record)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("presence save failed: %s", str(exc)[:120])
+    return record
+
+
+def presence_tick(sources=None):
+    try:
+        return refresh_presence(sources)
+    except Exception as exc:  # noqa: BLE001
+        log.debug("presence tick failed: %s", str(exc)[:120])
+        return None
 
 
 def parse_time(value):
@@ -206,6 +339,7 @@ def nap(seconds, interrupt=True):
         if interrupt and seconds <= 1200 and poll_requested():
             store.set_state("dashboard:poll", "")
             return False
+        presence_tick()
         time.sleep(min(5, max(0.0, end - time.time())))
     return False
 
@@ -948,9 +1082,11 @@ def quiet_now():
 
 
 def run_sources(sources, args):
+    global PRESENCE_SOURCES
     if not sources:
         log.error("no sources selected")
         return
+    PRESENCE_SOURCES = list(sources)
     names = ", ".join(source.name for source in sources)
     if args.login:
         log.info("log into %s in the open window(s); waiting up to 10 minutes", names)
@@ -963,6 +1099,8 @@ def run_sources(sources, args):
         log.warning("login still needed; leave the window(s) open and run again")
         publish_heartbeat(state="login_needed", last_error="login needed", last_error_at=utc_now())
         return
+
+    refresh_presence(sources, force=True)
 
     if args.once:
         for source in sources:
@@ -986,6 +1124,7 @@ def run_sources(sources, args):
     was_fast = False
     login_failures = {}
     while True:
+        presence_tick()
         if paused():
             if not was_paused:
                 log.info("paused via dashboard")

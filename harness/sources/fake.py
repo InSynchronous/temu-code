@@ -63,6 +63,37 @@ class FakeSource:
         # The fake service does not model typing indicators.
         return None
 
+    def presence(self, timeout=None):
+        if not self.start():
+            return {
+                "ok": False,
+                "status": "error",
+                "source": "fake",
+                "error": "fake DM unreachable",
+                "presences": [],
+            }
+        try:
+            data = self._request("GET", "/control/presence")
+        except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+            log.warning("fake presence failed: %s", str(exc)[:160])
+            return {
+                "ok": False,
+                "status": "error",
+                "source": "fake",
+                "error": str(exc)[:200],
+                "presences": [],
+            }
+        presences = data.get("presences")
+        ok = bool(data.get("ok", True))
+        return {
+            "ok": ok,
+            "status": "ok" if ok else "error",
+            "source": "fake",
+            "error": "" if ok else str(data.get("error") or "presence error"),
+            "updated_at": data.get("updated_at"),
+            "presences": presences if isinstance(presences, list) else [],
+        }
+
     def _slug(self, thread_id):
         text = str(thread_id or "")
         return text.split(":", 1)[1] if text.startswith("fake:") else text

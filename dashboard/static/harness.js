@@ -489,6 +489,29 @@ function renderFeed() {
   }
 }
 
+const PRESENCE_LABELS = { online: "online", idle: "idle", dnd: "dnd", offline: "offline" };
+
+function presenceInfo(presence) {
+  if (!presence || !presence.status) return null;
+  const status = Object.prototype.hasOwnProperty.call(PRESENCE_LABELS, presence.status)
+    ? presence.status
+    : "offline";
+  const label = PRESENCE_LABELS[status];
+  const details = [];
+  const activities = (presence.activities || []).filter(Boolean);
+  if (activities.length) details.push(activities.join(", "));
+  if (presence.stale) details.push("last update may be stale");
+  if (presence.updated_at) details.push(`updated ${ago(presence.updated_at)}`);
+  const title = `Discord ${label}${details.length ? ` · ${details.join(" · ")}` : ""}`;
+  return { status, label, title };
+}
+
+function presenceMarkup(presence) {
+  const info = presenceInfo(presence);
+  if (!info) return "";
+  return `<span class="presence" data-status="${info.status}" title="${esc(info.title)}"><span class="presence-dot" aria-hidden="true"></span>${esc(info.label)}</span>`;
+}
+
 function threadRow(thread) {
   const laneOn = ((state.status && state.status.reply_lanes) || []).includes(thread.lane);
   const globalPaused = Boolean(state.status && state.status.paused);
@@ -515,11 +538,13 @@ function threadRow(thread) {
   const laneLabel = thread.lane && laneName(thread.lane) && laneName(thread.lane) !== thread.name
     ? laneName(thread.lane)
     : "";
-  return `<button class="thread" type="button" data-thread="${esc(thread.thread_id)}" data-start="${esc(thread.start || "")}" data-state="${stateName}">
+  const presence = presenceInfo(thread.presence);
+  return `<button class="thread" type="button" data-thread="${esc(thread.thread_id)}" data-start="${esc(thread.start || "")}" data-state="${stateName}" data-presence="${presence ? presence.status : ""}">
     <span class="avatar-wrap">${avatarMarkup(thread.name)}<span class="thread-mark" data-state="${stateName}" aria-hidden="true"></span></span>
     <span class="thread-main">
       <span class="thread-top">
         <span class="thread-name">${esc(thread.name)}</span>
+        ${presenceMarkup(thread.presence)}
         ${laneLabel ? `<span class="thread-lane">${esc(laneLabel)}</span>` : ""}
         ${stateLabel ? `<span class="thread-state" data-state="${stateName}">${stateLabel}</span>` : ""}
         ${goalLabel ? `<span class="thread-goal" data-done="${goal.status === "done"}">${goalLabel}</span>` : ""}
@@ -580,7 +605,9 @@ function renderThreads() {
     rows.length,
     rows.map((thread) => {
       const goal = (state.standingItems || []).find((g) => g.thread_id === thread.thread_id);
-      return `${thread.thread_id}|${thread.start || ""}|${thread.last_ts || ""}|${thread.last_text || ""}|${thread.count || 0}|${thread.paused ? 1 : 0}|${thread.ai ? 1 : 0}|${thread.active ? 1 : 0}|${thread.lane || ""}|${thread.name || ""}|${goal ? `${goal.status}:${goal.stage || ""}` : ""}`;
+      const presence = thread.presence || {};
+      const presenceKey = `${presence.status || ""}:${(presence.activities || []).join(",")}:${presence.stale ? 1 : 0}:${presence.updated_at || ""}`;
+      return `${thread.thread_id}|${thread.start || ""}|${thread.last_ts || ""}|${thread.last_text || ""}|${thread.count || 0}|${thread.paused ? 1 : 0}|${thread.ai ? 1 : 0}|${thread.active ? 1 : 0}|${thread.lane || ""}|${thread.name || ""}|${goal ? `${goal.status}:${goal.stage || ""}` : ""}|${presenceKey}`;
     }).join("\n"),
   ].join("\n");
   if (signature === state.threadsKey) {
@@ -696,8 +723,13 @@ function renderConversation(options = {}) {
   const current = Boolean(conv.current);
   const voice = clonedVoice();
   const voiceKey = voice ? `${voice.key || ""}:${voice.name}` : "self";
+  const threadRowData = (state.threads || []).find((item) => item.thread_id === conv.thread_id);
+  const presence = presenceInfo(threadRowData && threadRowData.presence);
+  const presenceKey = presence
+    ? `${presence.status}:${(threadRowData.presence.activities || []).join(",")}:${threadRowData.presence.stale ? 1 : 0}:${threadRowData.presence.updated_at || ""}`
+    : "";
   renderHyperBar(conv, { isGroup, current });
-  const key = `${conv.messages.length}|${last}|${messageHash}|${conv.paused}|${conv.active}|${conv.ai}|${proactiveKey}|${state.confirmSend}|${voiceKey}`;
+  const key = `${conv.messages.length}|${last}|${messageHash}|${conv.paused}|${conv.active}|${conv.ai}|${proactiveKey}|${state.confirmSend}|${voiceKey}|${presenceKey}`;
   if (key === state.convKey) return;
   state.convKey = key;
 
@@ -713,6 +745,7 @@ function renderConversation(options = {}) {
   const bits = [];
   const lane = laneName(conv.lane);
   if (lane && lane !== conv.name) bits.push(lane);
+  if (presence) bits.push(`discord ${presence.label}`);
   if (voice) bits.push(`voice: ${voice.name}`);
   bits.push(`${conv.count} message${conv.count === 1 ? "" : "s"}`);
   const range = rangeLabel(conv.start, conv.end);

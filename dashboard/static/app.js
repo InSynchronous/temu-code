@@ -372,6 +372,7 @@
     skills: [],
     projects: { allowed_roots: [], projects: [] },
     status: null,
+    presence: null,
     errors: {},
     loading: {
       core: true,
@@ -587,6 +588,7 @@
     state.refreshing = false;
     state.refreshQueued = false;
     state.status = null;
+    state.presence = null;
     state.conversations = [];
     state.messages = [];
     state.lastMessageId = 0;
@@ -1147,7 +1149,7 @@
 
   function renderBanners() {
     const errors = state.errors;
-    const firstError = errors.status || errors.conversations || errors.approvals || errors.runs || errors.jobs || errors.events;
+    const firstError = errors.status || errors.conversations || errors.approvals || errors.runs || errors.jobs || errors.events || errors.presence;
     if (firstError) {
       els.globalBanner.hidden = false;
       els.globalBannerText.textContent = `Couldn't refresh agent state: ${firstError}`;
@@ -1183,7 +1185,7 @@
     const runs = conversationRuns(state.activeConversationId);
     const activeRun = activeRunForConversation(state.activeConversationId);
     const sig = JSON.stringify([
-      status, conv, runs, activeRun, state.skills, state.projects, Math.floor(Date.now() / 30000),
+      status, conv, runs, activeRun, state.skills, state.projects, state.presence, Math.floor(Date.now() / 30000),
     ]);
     if (state.signatures.inspectorContext === sig) return;
     state.signatures.inspectorContext = sig;
@@ -1211,6 +1213,33 @@
     const runRows = runs.slice(0, 5).map((run) => `<div class="inspector-kv"><div><span>${statusChip(run.status)} <span class="mono">#${esc(run.id)}</span></span><span class="mono" title="${esc(dateTime(run.created_at))}">${esc(ago(run.created_at))}</span></div><div><span class="skill-desc">${esc(truncate(run.prompt, 84))}</span></div></div>`).join("");
     const projects = state.projects.projects || [];
     const roots = state.projects.allowed_roots || [];
+    const presence = state.presence;
+    const presenceItems = (presence && Array.isArray(presence.items)) ? presence.items : [];
+    const presenceCounts = (presence && presence.counts) || {};
+    const presenceOk = Boolean(presence && presence.ok);
+    const presenceSummary = !presence
+      ? "Presence unavailable."
+      : presenceOk
+        ? `${presenceCounts.online || 0} online · ${presenceCounts.idle || 0} idle · ${presenceCounts.dnd || 0} dnd${presence.stale ? " · stale" : ""}`
+        : presence.error
+          ? `Presence error: ${presence.error}`
+          : "Presence not collected yet.";
+    const presenceRows = presenceItems.slice(0, 12).map((item) => {
+      const status = ["online", "idle", "dnd", "offline"].includes(item.status) ? item.status : "offline";
+      const activity = (item.activities || []).filter(Boolean).join(", ");
+      return `<div class="presence-row" data-status="${esc(status)}">
+        <span class="presence-dot" data-status="${esc(status)}" aria-hidden="true"></span>
+        <span class="presence-name">${esc(item.name || item.username || item.id || "unknown")}</span>
+        <span class="presence-status">${esc(status)}</span>
+        ${activity ? `<span class="presence-activity">${esc(truncate(activity, 60))}</span>` : ""}
+      </div>`;
+    }).join("");
+    const presenceCard = `
+      <section class="inspector-card">
+        <h3>Discord presence</h3>
+        <p class="presence-summary">${esc(presenceSummary)}${presence && presence.stale ? ' <span class="chip">stale</span>' : ""}</p>
+        <div class="presence-list">${presenceRows || '<div class="empty-copy">No friend status collected yet.</div>'}</div>
+      </section>`;
     const projectRows = projects.length
       ? projects.map((project) => `<div class="skill-item"><div class="skill-name">${esc(project.name)}</div><div class="skill-desc mono">${esc(shortPath(project.path))}</div></div>`).join("")
       : `<div class="empty-copy">No git projects under ${esc(roots.map(shortPath).join(", ") || "~/.dispatch/projects")}.</div>`;
@@ -1225,6 +1254,7 @@
           <div><dt>channels</dt><dd>${channelBits || "—"}</dd></div>
         </dl>
       </section>
+      ${presenceCard}
       <section class="inspector-card">
         <h3>Queue</h3>
         <div class="count-grid">${countCells}</div>
@@ -2116,6 +2146,7 @@
       ["events", () => api(eventsPath)],
       ["messages", () => api(msgPath)],
       ["projects", () => api("/api/agent/projects")],
+      ["presence", () => api("/api/presence")],
     ];
     if (state.view === "tools") {
       requests.push(["mcp", () => api("/api/agent/mcp")]);
@@ -2162,6 +2193,7 @@
       state.errors[key] = "";
       const data = result.value || {};
       if (key === "status") state.status = data;
+      else if (key === "presence") state.presence = data;
       else if (key === "conversations") state.conversations = data.items || [];
       else if (key === "approvals") state.approvalsAll = data.items || [];
       else if (key === "runs") state.runs = data.items || [];

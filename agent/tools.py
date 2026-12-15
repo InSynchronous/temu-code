@@ -52,6 +52,7 @@ def _trim_thread(item):
         "last_text": (item.get("last_text") or "")[:200],
         "last_ts": item.get("last_ts"),
         "last_author": item.get("last_author"),
+        "presence": item.get("presence"),
     }
 
 
@@ -60,8 +61,10 @@ def _trim_thread(item):
 BUILTIN_SPECS = [
     tool_spec("dispatch_status", "Read the DM harness live state: running, paused, lanes, last poll.",
               {}, []),
-    tool_spec("dispatch_threads", "List current DM conversations with thread_id, lane, pause state, and last text.",
+    tool_spec("dispatch_threads", "List current DM conversations with thread_id, lane, pause state, last text, and Discord presence.",
               {}, []),
+    tool_spec("dispatch_presence", "Read Discord friend presence: online, idle, dnd, or offline, plus activities and last update. Optional recipient filters by name, username, lane, or thread_id.",
+              {"recipient": {"type": "string"}}, []),
     tool_spec("dispatch_conversation", "Read recent messages in one DM thread.",
               {"thread_id": {"type": "string"}, "limit": {"type": "integer"}},
               ["thread_id"]),
@@ -199,6 +202,10 @@ def normalize_args(name, args):
             "text": text,
             "_thread_paused": bool(thread.get("paused")),
         }
+    if name == "dispatch_presence":
+        recipient = str(args.get("recipient") or "").strip()
+        if recipient:
+            args["recipient"] = recipient
     if name == "coding_start":
         args["repo_path"] = str(args.get("repo_path") or "").strip()
         args["instruction"] = str(args.get("instruction") or "").strip()
@@ -224,6 +231,42 @@ def execute_tool(name, args, ctx=None):
     if name == "dispatch_threads":
         items = dispatch_request("GET", "/api/threads").get("items") or []
         return {"items": [_trim_thread(item) for item in items[:20]]}
+    if name == "dispatch_presence":
+        data = dispatch_request("GET", "/api/presence")
+        items = data.get("items") or []
+        recipient = str(args.get("recipient") or "").strip().lower().lstrip("@")
+        if recipient:
+            def matches(item):
+                haystack = " ".join(str(item.get(key) or "") for key in (
+                    "name", "global_name", "username", "nickname", "thread_id", "id",
+                )).lower()
+                return recipient in haystack
+            filtered = [item for item in items if matches(item)]
+            if not filtered:
+                try:
+                    threads = dispatch_request("GET", "/api/threads").get("items") or []
+                except ToolError:
+                    threads = []
+                wanted = {
+                    thread.get("thread_id")
+                    for thread in threads
+                    if any(
+                        recipient in str(thread.get(key) or "").lower()
+                        for key in ("name", "lane", "thread_id")
+                    )
+                }
+                filtered = [item for item in items if item.get("thread_id") in wanted]
+            items = filtered
+        return {
+            "ok": bool(data.get("ok")),
+            "status": data.get("status") or "unavailable",
+            "source": data.get("source") or "",
+            "error": data.get("error") or "",
+            "updated_at": data.get("updated_at"),
+            "stale": bool(data.get("stale")),
+            "counts": data.get("counts") or {},
+            "items": items[:100],
+        }
     if name == "dispatch_conversation":
         thread_id = str(args.get("thread_id") or "").strip()
         data = dispatch_request("GET", f"/api/thread/{urllib.parse.quote(thread_id, safe='')}")

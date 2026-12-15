@@ -172,6 +172,13 @@ class Dashboard:
                 payload["last_poll"] = iso(_dt.datetime.now(_dt.timezone.utc))
             self._json(route, payload)
             return
+        if path == "/api/presence":
+            self._json(route, copy.deepcopy(fixture.get("presence") or {
+                "ok": False, "status": "unavailable", "error": "", "source": "",
+                "updated_at": None, "collected_at": None, "stale": True,
+                "counts": {"online": 0, "idle": 0, "dnd": 0, "offline": 0}, "items": [],
+            }))
+            return
         if path == "/api/lanes":
             self._json(route, {"items": fixture["lanes"]})
             return

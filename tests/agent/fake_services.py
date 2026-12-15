@@ -148,6 +148,44 @@ class FakeDispatch:
         self.outbound = {}
         self.outbound_order = []
         self.posts = []
+        self.presence = {
+            "ok": True,
+            "status": "ok",
+            "source": "fake",
+            "error": "",
+            "updated_at": "2026-12-14T20:05:00+00:00",
+            "collected_at": "2026-12-14T20:05:00+00:00",
+            "stale": False,
+            "counts": {"online": 1, "idle": 0, "dnd": 0, "offline": 1},
+            "items": [
+                {
+                    "id": "1001",
+                    "name": "Roger",
+                    "username": "roger",
+                    "global_name": "Roger",
+                    "nickname": "",
+                    "status": "online",
+                    "activities": ["VS Code"],
+                    "client_status": {"desktop": "online"},
+                    "updated_at": "2026-12-14T20:04:00+00:00",
+                    "thread_id": "discord:roger",
+                    "stale": False,
+                },
+                {
+                    "id": "1002",
+                    "name": "pivonka",
+                    "username": "pivonka",
+                    "global_name": "pivonka",
+                    "nickname": "",
+                    "status": "offline",
+                    "activities": [],
+                    "client_status": {},
+                    "updated_at": "2026-12-14T20:04:00+00:00",
+                    "thread_id": "discord:pivonka",
+                    "stale": False,
+                },
+            ],
+        }
         self.lock = threading.Lock()
         parent = self
 
@@ -161,6 +199,8 @@ class FakeDispatch:
                     json_reply(self, {"running": True, "paused": False, "reply_lanes": ["roger"]})
                 elif path == "/api/threads":
                     json_reply(self, {"items": parent.threads})
+                elif path == "/api/presence":
+                    json_reply(self, parent.presence)
                 elif path.startswith("/api/thread/"):
                     json_reply(self, {"thread_id": path.rsplit("/", 1)[-1], "name": "Roger", "paused": True,
                                        "ai": False, "messages": [{"who": "them", "author": "Roger", "text": "yo", "ts": "2026-12-14T20:00:00+00:00"}]})

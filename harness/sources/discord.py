@@ -4,6 +4,7 @@
 import hashlib
 import json
 import logging
+import os
 import re
 import time
 import urllib.request
@@ -151,11 +152,15 @@ async (args) => {
         .filter(u => u.id !== me.id)
         .map(u => u.global_name || u.username)
         .filter(Boolean);
+      const recipientIds = (c.recipients || [])
+        .filter(u => u.id && u.id !== me.id)
+        .map(u => String(u.id));
       out.push({
         id: c.id,
         type: c.type,
         name: c.name || recipients.join(", "),
         recipients,
+        recipient_ids: recipientIds,
         messages: messages.map(mapMsg),
         ...(channelError ? { error: channelError } : {})
       });
@@ -238,6 +243,261 @@ async (args) => {
   } catch (e) {
     return { ok: false, error: String(e) };
   }
+}
+"""
+
+
+
+PRESENCE_JS = r"""
+(args) => {
+  const token = args.token || "";
+  if (!token) return { ready: false, status: "error", error: "no token", updated_at: null, presences: [] };
+  const key = "__dispatchPresence";
+  let ctl = window[key];
+  if (!ctl) {
+    ctl = (() => {
+      const state = {
+        token: "", ws: null, seq: null, sessionId: null, resumeUrl: null,
+        heartbeatTimer: null, reconnectTimer: null, reconnectDelay: 3000,
+        ready: false, error: "", updatedAt: 0,
+        failedToken: "", failedAt: 0,
+        presences: new Map(), users: new Map(), relationships: new Map(),
+      };
+      const nowIso = () => (state.updatedAt ? new Date(state.updatedAt).toISOString() : null);
+      const rememberUser = (u) => {
+        if (!u) return;
+        const id = String(u.id || u.user_id || "");
+        if (!id) return;
+        const prev = state.users.get(id) || {};
+        state.users.set(id, Object.assign({}, prev, u, { id }));
+      };
+      const applyPresence = (p) => {
+        if (!p) return;
+        const user = p.user || {};
+        const id = String(user.id || p.user_id || "");
+        if (!id) return;
+        if (p.user) rememberUser(user);
+        const prev = state.presences.get(id) || {};
+        const rawStatus = String(p.status || prev.status || "offline").toLowerCase();
+        const status = ["online", "idle", "dnd", "offline"].includes(rawStatus) ? rawStatus : "offline";
+        const activities = status === "offline"
+          ? []
+          : (Array.isArray(p.activities)
+              ? p.activities.map((a) => a && (a.name || a.type || "")).filter(Boolean).slice(0, 4)
+              : (prev.activities || []));
+        state.presences.set(id, {
+          id,
+          status,
+          activities,
+          client_status: p.client_status || (status === "offline" ? {} : (prev.client_status || {})),
+          updated_at: Date.now(),
+        });
+        state.updatedAt = Date.now();
+      };
+      const snapshot = () => {
+        const out = new Map();
+        const userInfo = (id) => state.users.get(id) || state.relationships.get(id) || {};
+        for (const [id, p] of state.presences.entries()) {
+          const u = userInfo(id);
+          const rel = state.relationships.get(id) || {};
+          out.set(id, {
+            id,
+            username: u.username || "",
+            global_name: u.global_name || u.display_name || "",
+            name: u.global_name || u.display_name || u.username || rel.nickname || id,
+            nickname: rel.nickname || "",
+            status: p.status || "offline",
+            activities: p.activities || [],
+            client_status: p.client_status || {},
+            updated_at: new Date(p.updated_at || Date.now()).toISOString(),
+          });
+        }
+        for (const [id, rel] of state.relationships.entries()) {
+          if (out.has(id)) continue;
+          const type = Number(rel && rel.type);
+          if (type !== 1 && type !== 5) continue;
+          const u = state.users.get(id) || (rel && rel.user) || {};
+          out.set(id, {
+            id,
+            username: u.username || "",
+            global_name: u.global_name || u.display_name || "",
+            name: u.global_name || u.display_name || u.username || rel.nickname || id,
+            nickname: rel.nickname || "",
+            status: "offline",
+            activities: [],
+            client_status: {},
+            updated_at: nowIso(),
+          });
+        }
+        const rank = { online: 0, idle: 1, dnd: 2, offline: 3 };
+        const presences = [...out.values()].sort((a, b) => {
+          const d = (rank[a.status] ?? 9) - (rank[b.status] ?? 9);
+          return d || String(a.name).localeCompare(String(b.name));
+        });
+        return {
+          ready: Boolean(state.ready),
+          status: state.error ? "error" : state.ready ? "ok" : "connecting",
+          error: state.error || "",
+          updated_at: nowIso(),
+          presences,
+        };
+      };
+      const send = (payload) => {
+        if (state.ws && state.ws.readyState === 1) {
+          try { state.ws.send(JSON.stringify(payload)); } catch (e) {}
+        }
+      };
+      const heartbeat = () => send({ op: 1, d: state.seq });
+      const startHeartbeat = (ms) => {
+        if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
+        const interval = Math.max(10000, Number(ms) || 41250);
+        state.heartbeatTimer = setInterval(heartbeat, interval);
+        setTimeout(heartbeat, 1000 + Math.random() * 2000);
+      };
+      const stopHeartbeat = () => {
+        if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
+        state.heartbeatTimer = null;
+      };
+      const scheduleReconnect = (delay) => {
+        if (state.reconnectTimer) return;
+        const wait = Math.max(1000, Number(delay) || state.reconnectDelay);
+        state.reconnectDelay = Math.min(60000, Math.max(3000, state.reconnectDelay * 2));
+        state.reconnectTimer = setTimeout(() => {
+          state.reconnectTimer = null;
+          state.ws = null;
+          connect();
+        }, wait);
+      };
+      const identify = () => {
+        send({
+          op: 2,
+          d: {
+            token: state.token,
+            intents: 0,
+            properties: { os: "Mac OS X", browser: "Chrome", device: "desktop" },
+            compress: false,
+            presence: { activities: [], status: "unknown", since: 0, afk: false },
+            client_state: { guild_versions: {}, api_code_version: 0 },
+          },
+        });
+      };
+      const handleReady = (data) => {
+        state.ready = true;
+        state.error = "";
+        state.reconnectDelay = 3000;
+        state.updatedAt = Date.now();
+        state.sessionId = data.session_id || "";
+        const resume = String(data.resume_gateway_url || "").replace(/^wss:\/\//, "");
+        state.resumeUrl = resume ? `wss://${resume}/?v=10&encoding=json` : null;
+        for (const u of (Array.isArray(data.users) ? data.users : [])) rememberUser(u);
+        for (const rel of (Array.isArray(data.relationships) ? data.relationships : [])) {
+          if (!rel) continue;
+          const u = rel.user || {};
+          const id = String(rel.id || rel.user_id || u.id || "");
+          if (!id) continue;
+          rememberUser(Object.assign({ id }, u));
+          state.relationships.set(id, rel);
+        }
+        const readyPresences = [];
+        if (Array.isArray(data.presences)) readyPresences.push(...data.presences);
+        if (data.merged_presences && Array.isArray(data.merged_presences.friends)) {
+          readyPresences.push(...data.merged_presences.friends);
+        }
+        for (const p of readyPresences) applyPresence(p);
+      };
+      const handleDispatch = (type, data) => {
+        if (type === "READY") {
+          handleReady(data || {});
+        } else if (type === "PRESENCE_UPDATE") {
+          if (data && (data.user || data.user_id)) {
+            if (data.user) rememberUser(data.user);
+            applyPresence(data);
+          }
+        } else if (type === "RELATIONSHIP_ADD" || type === "RELATIONSHIP_UPDATE") {
+          if (data) {
+            const u = data.user || {};
+            const id = String(data.id || data.user_id || u.id || "");
+            if (id) {
+              rememberUser(Object.assign({ id }, u));
+              state.relationships.set(id, data);
+            }
+          }
+        } else if (type === "RELATIONSHIP_REMOVE") {
+          const id = String((data && (data.id || data.user_id)) || "");
+          if (id) state.relationships.delete(id);
+        }
+      };
+      const connect = () => {
+        if (!state.token) return;
+        if (state.ws && (state.ws.readyState === 0 || state.ws.readyState === 1)) return;
+        let url = "wss://gateway.discord.gg/?v=10&encoding=json";
+        if (state.sessionId && state.seq != null && state.resumeUrl) url = state.resumeUrl;
+        let ws;
+        try { ws = new WebSocket(url); } catch (e) { state.error = String(e); scheduleReconnect(5000); return; }
+        state.ws = ws;
+        ws.onopen = () => { state.error = ""; state.reconnectDelay = 3000; };
+        ws.onmessage = (event) => {
+          let payload;
+          try { payload = JSON.parse(event.data); } catch (e) { return; }
+          if (payload.s != null) state.seq = payload.s;
+          if (payload.op === 10) {
+            startHeartbeat(payload.d && payload.d.heartbeat_interval);
+            if (state.sessionId && state.seq != null) {
+              send({ op: 6, d: { token: state.token, session_id: state.sessionId, seq: state.seq } });
+            } else {
+              identify();
+            }
+          } else if (payload.op === 1) {
+            heartbeat();
+          } else if (payload.op === 7) {
+            state.ready = false;
+            try { ws.close(4000, "reconnect"); } catch (e) {}
+          } else if (payload.op === 9) {
+            if (!payload.d) { state.sessionId = null; state.seq = null; state.resumeUrl = null; }
+            state.ready = false;
+            try { ws.close(4000, "invalid session"); } catch (e) {}
+          } else if (payload.op === 0) {
+            handleDispatch(payload.t, payload.d);
+          }
+        };
+        ws.onerror = () => { state.error = "gateway socket error"; };
+        ws.onclose = (ev) => {
+          stopHeartbeat();
+          if (state.ws === ws) state.ws = null;
+          state.ready = false;
+          const code = ev && ev.code ? ev.code : 0;
+          if (code === 4004) {
+            state.error = "gateway auth failed";
+            state.failedToken = state.token;
+            state.failedAt = Date.now();
+            state.token = "";
+            return;
+          }
+          if (code === 4014) state.error = "gateway intent error";
+          else if (!state.error || state.error === "gateway socket error") {
+            state.error = code ? `gateway closed ${code}` : "gateway closed";
+          }
+          scheduleReconnect(0);
+        };
+      };
+      return {
+        ensure(token) {
+          if (token) {
+            const blocked = state.failedToken === token && Date.now() - state.failedAt < 300000;
+            if (!blocked) {
+              if (state.failedToken === token) state.failedToken = "";
+              state.token = token;
+            }
+          }
+          if (state.token && !state.ws && !state.reconnectTimer) connect();
+          return snapshot();
+        },
+        snapshot,
+      };
+    })();
+    window[key] = ctl;
+  }
+  return ctl.ensure(token);
 }
 """
 
@@ -392,6 +652,49 @@ class DiscordSource:
                  result.get("status"), result.get("id"))
         return result
 
+    def presence(self, timeout=None):
+        """Read friend/DM presence from the user Gateway session in the page."""
+        require_open_page(self)
+        if not self._token or "discord.com" not in self.page.url:
+            if not self.start():
+                return {"ok": False, "status": "error", "error": "login", "presences": []}
+        token = self.auth()
+        if not token:
+            return {"ok": False, "status": "error", "error": "no token", "presences": []}
+        if timeout is None:
+            try:
+                timeout = float(os.environ.get("HARNESS_PRESENCE_TIMEOUT", "15"))
+            except ValueError:
+                timeout = 15.0
+        deadline = time.time() + max(1.0, timeout)
+        snapshot = {}
+        while time.time() < deadline:
+            require_open_page(self)
+            try:
+                snapshot = self.page.evaluate(PRESENCE_JS, {"token": token}) or {}
+            except Exception as exc:  # noqa: BLE001
+                if is_closed_error(exc):
+                    raise BrowserSessionLost(str(exc)) from exc
+                log.warning("presence evaluate failed: %s", str(exc)[:160])
+                time.sleep(0.5)
+                continue
+            if snapshot.get("ready") or snapshot.get("error"):
+                break
+            time.sleep(0.5)
+        ready = bool(snapshot.get("ready"))
+        presences = snapshot.get("presences")
+        if not isinstance(presences, list):
+            presences = []
+        now_iso = datetime.now(timezone.utc).isoformat()
+        return {
+            "ok": ready,
+            "status": "ok" if ready else "error",
+            "error": "" if ready else (snapshot.get("error") or "presence timeout"),
+            "updated_at": snapshot.get("updated_at") or now_iso,
+            "presences": presences,
+            "source": "discord",
+        }
+
     def poll(self):
         if not self.start():
             log.warning("poll skipped: no session")
@@ -436,6 +739,7 @@ class DiscordSource:
         now = datetime.now(timezone.utc).timestamp()
         messages = []
         cursors = {}
+        channel_recipients = {}
         for channel in data.get("channels", []):
             chan = channel.get("id")
             if not chan:
@@ -443,6 +747,9 @@ class DiscordSource:
             if channel.get("error"):
                 log.warning("channel %s poll error: %s", chan, str(channel.get("error"))[:140])
             key = f"discord:{chan}"
+            recipient_ids = channel.get("recipient_ids") or []
+            if isinstance(recipient_ids, list) and recipient_ids:
+                channel_recipients[key] = [str(uid) for uid in recipient_ids if uid]
             if channel.get("name"):
                 self._channels[chan] = channel.get("name")
             since = get_state(key)
@@ -540,4 +847,9 @@ class DiscordSource:
             if newest > since_ts:
                 cursors[key] = datetime.fromtimestamp(newest, tz=timezone.utc).isoformat()
         log.info("poll channels=%s messages=%s", len(data.get("channels", [])), len(messages))
-        return {"login": True, "messages": messages, "cursors": cursors}
+        return {
+            "login": True,
+            "messages": messages,
+            "cursors": cursors,
+            "channel_recipients": channel_recipients,
+        }

@@ -91,6 +91,147 @@ def friend_for(name):
     return store.lane_for_name(name)
 
 
+PRESENCE_STATUSES = ("online", "idle", "dnd", "offline")
+PRESENCE_ORDER = {status: index for index, status in enumerate(PRESENCE_STATUSES)}
+
+
+def _presence_ts(value):
+    if not value:
+        return 0.0
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def presence_stale_seconds():
+    try:
+        return max(10.0, float(os.environ.get("HARNESS_PRESENCE_STALE_SECONDS", "120")))
+    except ValueError:
+        return 120.0
+
+
+def presence_data():
+    try:
+        snapshot = store.presence_snapshot()
+    except sqlite3.Error:
+        snapshot = {}
+    if not isinstance(snapshot, dict):
+        snapshot = {}
+    try:
+        channels = store.channel_recipients()
+    except sqlite3.Error:
+        channels = {}
+    raw_items = snapshot.get("presences") if isinstance(snapshot.get("presences"), list) else []
+    items = []
+    by_id = {}
+    for raw in raw_items:
+        if not isinstance(raw, dict):
+            continue
+        pid = str(raw.get("id") or raw.get("user_id") or "").strip()
+        status = str(raw.get("status") or "offline").strip().lower()
+        if status not in PRESENCE_STATUSES:
+            status = "offline"
+        activities = raw.get("activities") if isinstance(raw.get("activities"), list) else []
+        client_status = raw.get("client_status") if isinstance(raw.get("client_status"), dict) else {}
+        name = str(
+            raw.get("name") or raw.get("global_name") or raw.get("username") or pid or "unknown"
+        ).strip()[:120]
+        item = {
+            "id": pid,
+            "name": name,
+            "username": str(raw.get("username") or "")[:80],
+            "global_name": str(raw.get("global_name") or "")[:120],
+            "nickname": str(raw.get("nickname") or "")[:120],
+            "status": status,
+            "activities": [str(activity)[:100] for activity in activities[:4] if activity],
+            "client_status": {
+                str(key)[:16]: str(value)[:16] for key, value in client_status.items()
+            },
+            "updated_at": iso(raw.get("updated_at")),
+            "thread_id": str(raw.get("thread_id") or "").strip()[:120],
+        }
+        items.append(item)
+        if pid and pid not in by_id:
+            by_id[pid] = item
+    for channel_key, ids in channels.items():
+        if not isinstance(channel_key, str) or not isinstance(ids, list):
+            continue
+        for uid in ids:
+            target = by_id.get(str(uid))
+            if target:
+                if not target.get("thread_id"):
+                    target["thread_id"] = channel_key
+                break
+    collected_at = iso(snapshot.get("collected_at") or snapshot.get("updated_at"))
+    age = None
+    if collected_at:
+        stamp = _presence_ts(collected_at)
+        if stamp:
+            age = max(0.0, time.time() - stamp)
+    ok = bool(snapshot.get("ok"))
+    status = "ok" if ok else ("error" if snapshot.get("error") else "unavailable")
+    stale = (not ok) or age is None or age > presence_stale_seconds()
+    counts = {status_key: 0 for status_key in PRESENCE_STATUSES}
+    for item in items:
+        counts[item["status"]] = counts.get(item["status"], 0) + 1
+    for item in items:
+        item["stale"] = bool(stale)
+    items.sort(key=lambda item: (PRESENCE_ORDER.get(item["status"], 9), item["name"].lower()))
+    return {
+        "ok": ok,
+        "status": status,
+        "source": str(snapshot.get("source") or "")[:40],
+        "error": str(snapshot.get("error") or "")[:200],
+        "updated_at": iso(snapshot.get("updated_at") or snapshot.get("collected_at")),
+        "collected_at": collected_at,
+        "stale": bool(stale),
+        "counts": counts,
+        "items": items,
+    }
+
+
+def presence_summary(data=None):
+    data = data if isinstance(data, dict) else presence_data()
+    return {
+        key: data.get(key)
+        for key in ("ok", "status", "source", "error", "updated_at", "collected_at", "stale", "counts")
+    }
+
+
+def _presence_index(data):
+    by_thread = {}
+    by_name = {}
+    for item in data.get("items") or []:
+        thread_id = item.get("thread_id")
+        if thread_id:
+            by_thread[thread_id] = item
+        for value in (
+            item.get("name"),
+            item.get("global_name"),
+            item.get("username"),
+            item.get("nickname"),
+        ):
+            key = str(value or "").strip().lower()
+            if key and key not in by_name:
+                by_name[key] = item
+    return by_thread, by_name
+
+
+def thread_presence(item):
+    if not item:
+        return None
+    return {
+        "status": item.get("status") or "offline",
+        "activities": item.get("activities") or [],
+        "updated_at": item.get("updated_at"),
+        "stale": bool(item.get("stale")),
+    }
+
+
 def lane_public(row):
     if not row:
         return None
@@ -266,6 +407,7 @@ def status():
             "missing": True,
             "running": False,
             "paused": False,
+            "presence": presence_summary(presence_data()),
             "counts": {},
         }
     conn = db()
@@ -330,6 +472,7 @@ def status():
         last_poll_ok_at = (last_poll or {}).get("time")
 
     lanes_enabled = sorted(reply_lanes())
+    presence = presence_data()
     return {
         "database": str(DB),
         "missing": False,
@@ -352,6 +495,7 @@ def status():
         "source_state": source_state,
         "last_message": iso(last_message),
         "persona": persona_public(store.active_persona(), include_samples=False),
+        "presence": presence_summary(presence),
         "hyper": (
             store.thread_hyper(store.hyper_thread())
             if store.hyper_thread() else None
@@ -553,6 +697,8 @@ def build_episodes(conn, thread_id=None):
 def thread_summaries(limit=30):
     if not DB.exists():
         return []
+    presence = presence_data()
+    presence_by_thread, presence_by_name = _presence_index(presence)
     conn = db()
     try:
         episodes = build_episodes(conn)
@@ -598,6 +744,9 @@ def thread_summaries(limit=30):
         is_group = groups.get(ep["thread_id"], False) or "," in (name or "")
         lane = None if is_group else friend_for(name)
         bucket = "group" if is_group else (lane or "other")
+        presence_item = presence_by_thread.get(ep["thread_id"])
+        if not presence_item and not is_group and name:
+            presence_item = presence_by_name.get(name.strip().lower())
         control = controls.get(ep["thread_id"]) or controls.get(ep["episode_id"], {})
         paused = control.get("paused", False)
         ai_on = control.get("ai", False)
@@ -630,6 +779,7 @@ def thread_summaries(limit=30):
             "hyper_max_turns": control.get("hyper_max_turns", 24),
             "current": ep["current"],
             "stale": (now - (epoch(ep["end"]) or now)) > stale_hours * 3600,
+            "presence": thread_presence(presence_item),
         })
     items.sort(key=lambda item: item["last_ts"] or "", reverse=True)
     if limit is None:
@@ -1321,6 +1471,8 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 if parsed.path == "/api/status":
                     self.send_json(status())
+                elif parsed.path == "/api/presence":
+                    self.send_json(presence_data())
                 elif parsed.path == "/api/activity":
                     limit = int((query.get("limit") or ["400"])[0])
                     self.send_json({"items": filtered(activity(), query)[:max(1, min(limit, 1000))]})

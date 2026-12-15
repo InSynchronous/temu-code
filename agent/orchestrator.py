@@ -26,6 +26,7 @@ def _system_prompt(run_row):
         "Before approval, you may tell the owner what you're about to do, but do not claim it happened yet.\n"
         "- Use dispatch_send_dm for messages to friends. The exact text and recipient are shown to the owner for approval; "
         "don't change them after approval.\n"
+        "- Use dispatch_presence to check whether a friend is online before assuming they'll see a message soon.\n"
         "- Use coding_start for repo work. It returns a job id immediately and runs in the background; a new run wakes "
         "when it finishes. Do not wait in a loop for it.\n"
         "- For multiple independent tasks in one message, start them and report progress briefly.\n"

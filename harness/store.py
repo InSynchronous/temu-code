@@ -1086,6 +1086,83 @@ def set_state(key, value):
         )
 
 
+PRESENCE_KEY = "presence:snapshot"
+PRESENCE_CHANNELS_KEY = "presence:channels"
+
+
+def _presence_default():
+    return {
+        "ok": False,
+        "status": "unavailable",
+        "source": "",
+        "error": "",
+        "updated_at": None,
+        "collected_at": None,
+        "presences": [],
+    }
+
+
+def save_presence(snapshot):
+    set_state(
+        PRESENCE_KEY,
+        json.dumps(snapshot or {}, ensure_ascii=False, separators=(",", ":")),
+    )
+
+
+def presence_snapshot():
+    raw = get_state(PRESENCE_KEY)
+    if not raw:
+        return _presence_default()
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return _presence_default()
+    if not isinstance(data, dict):
+        return _presence_default()
+    out = _presence_default()
+    out.update(data)
+    if not isinstance(out.get("presences"), list):
+        out["presences"] = []
+    return out
+
+
+def save_channel_recipients(mapping):
+    if not mapping:
+        return
+    current = channel_recipients()
+    changed = False
+    for key, ids in mapping.items():
+        if not key:
+            continue
+        values = [str(value) for value in (ids or []) if value]
+        if current.get(str(key)) != values:
+            current[str(key)] = values
+            changed = True
+    if changed:
+        set_state(
+            PRESENCE_CHANNELS_KEY,
+            json.dumps(current, ensure_ascii=False, separators=(",", ":")),
+        )
+
+
+def channel_recipients():
+    raw = get_state(PRESENCE_CHANNELS_KEY)
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out = {}
+    for key, values in data.items():
+        if not isinstance(values, list):
+            continue
+        out[str(key)] = [str(value) for value in values if value]
+    return out
+
+
 def stats():
     with conn() as db:
         messages = db.execute("select count(*) from messages").fetchone()[0]

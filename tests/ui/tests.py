@@ -139,6 +139,7 @@ INBOX_CONTRAST = [
     ("thread AI state", '#thread-list .thread[data-thread="t-roger"] .thread-state[data-state="ai"]'),
     ("thread paused state", '#thread-list .thread[data-thread="t-kaida"] .thread-state[data-state="paused"]'),
     ("thread active state", '#thread-list .thread[data-thread="t-nimish"] .thread-state[data-state="active"]'),
+    ("thread presence online", '#thread-list .thread[data-thread="t-roger"] .presence'),
     ("held chip", '.chip[data-kind="held"]'),
     ("replied chip", '.chip[data-kind="replied"]'),
     ("failed chip", '.chip[data-kind="error"]'),
@@ -233,7 +234,21 @@ def test_inbox(d: Dashboard):
         "ai",
         "Tomatofu row is marked AI",
     )
-
+    eq(
+        attr(page, '#thread-list .thread[data-thread="t-roger"]', "data-presence"),
+        "online",
+        "Roger row carries Discord presence",
+    )
+    contains(
+        text(page, '#thread-list .thread[data-thread="t-roger"] .presence'),
+        "online",
+        "Roger presence label",
+    )
+    eq(
+        attr(page, '#thread-list .thread[data-thread="t-tomato"]', "data-presence"),
+        "dnd",
+        "Tomatofu presence is dnd",
+    )
     page.locator('.lane[data-lane="roger"]').click()
     wait_count(page, "#thread-list .thread", 1)
     wait_url(d, "lane=roger")
