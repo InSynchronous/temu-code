@@ -108,23 +108,55 @@ def send_to_owner(text, run_id=None, channel=None, conversation_id=None, idempot
 
 # ---- approvals -------------------------------------------------------------
 
+def _approval_line(item, multi=False):
+    code = item.get("code") or item.get("id") or ""
+    summary = item.get("summary") or item.get("tool") or "approval"
+    status = str(item.get("status") or "pending").lower()
+    if multi:
+        if status == "approved":
+            return f"✓ Approved {code} · {summary}"
+        if status == "denied":
+            return f"✕ Denied {code} · {summary}"
+        if status == "expired":
+            return f"⌛ Expired {code} · {summary}"
+        return f"• {code} · {summary}"
+    if status == "approved":
+        return f"✓ Approved [{code}]: {summary}"
+    if status == "denied":
+        return f"✕ Denied [{code}]: {summary}"
+    if status == "expired":
+        return f"⌛ Expired [{code}]: {summary}"
+    return f"approval needed [{code}]: {summary}"
+
+
 def approval_batch_text(approvals, telegram=False):
     items = list(approvals or [])
     if not items:
-        return "No approvals waiting."
+        return "Approvals resolved."
+    pending = [
+        item for item in items
+        if str(item.get("status") or "pending").lower() == "pending"
+    ]
     lines = []
     if len(items) == 1:
-        item = items[0]
-        lines.append(f"approval needed [{item.get('code') or item.get('id')}]: {item.get('summary') or item.get('tool') or 'approval'}")
+        lines.append(_approval_line(items[0]))
     else:
-        lines.append(f"{len(items)} approvals waiting")
+        resolved = len(items) - len(pending)
+        if pending:
+            header = f"{len(pending)} approval{'s' if len(pending) != 1 else ''} waiting"
+            if resolved:
+                header += f" · {resolved} resolved"
+        else:
+            header = "Approvals resolved"
+        lines.append(header)
         lines.append("")
         for item in items:
-            lines.append(f"{item.get('code') or item.get('id')} · {item.get('summary') or item.get('tool') or 'approval'}")
-    if not telegram:
+            lines.append(_approval_line(item, multi=True))
+    if not telegram and pending:
         lines.append("")
-        if len(items) == 1:
-            lines.append(f"reply yes {items[0].get('code') or items[0].get('id')} to approve or no {items[0].get('code') or items[0].get('id')} to deny.")
+        if len(pending) == 1:
+            code = pending[0].get("code") or pending[0].get("id")
+            lines.append(f"reply yes {code} to approve or no {code} to deny.")
         else:
             lines.append("reply yes CODE or no CODE.")
     return "\n".join(lines)
@@ -133,6 +165,8 @@ def approval_batch_text(approvals, telegram=False):
 def approval_batch_keyboard(approvals):
     rows = []
     for item in approvals or []:
+        if str(item.get("status") or "pending").lower() != "pending":
+            continue
         code = str(item.get("code") or item.get("id") or "")
         ident = str(item.get("id") or "")
         if not ident:
@@ -215,84 +249,144 @@ def _register_approval_target(channel, conversation_id):
         _save_approval_targets(targets)
 
 
+def _displayed_ids(prefix):
+    raw = db.get_state(f"{prefix}:displayed")
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(parsed, list):
+        return []
+    return [str(item) for item in parsed if item]
+
+
+def _approval_display_items(prefix, pending):
+    ids = _displayed_ids(prefix)
+    for item in pending:
+        ident = str(item.get("id") or "")
+        if ident and ident not in ids:
+            ids.append(ident)
+    items = []
+    for ident in ids:
+        row = db.get_approval(ident=ident)
+        if row:
+            items.append(row)
+    return items, ids
+
+
+def _telegram_send_batch(telegram, target_conv, prefix, message_id, text, markup, displayed_ids, signature, run_id):
+    if message_id:
+        try:
+            telegram.edit_message(target_conv, message_id, text, markup)
+        except Exception as exc:  # noqa: BLE001
+            if "not modified" not in str(exc).lower():
+                log.warning("approval batch edit failed: %s", str(exc)[:200])
+                if markup.get("inline_keyboard"):
+                    try:
+                        sent_id = telegram.send(target_conv, text, reply_markup=markup)
+                        db.set_state(f"{prefix}:message_id", sent_id)
+                    except Exception as send_exc:  # noqa: BLE001
+                        db.add_event(
+                            kind="approval_batch_failed",
+                            text=f"approval batch failed: {str(send_exc)[:150]}",
+                            data={"channel": "telegram", "conversation": target_conv},
+                        )
+                        return False
+        db.set_state(f"{prefix}:message_at", iso())
+        db.set_state(
+            f"{prefix}:displayed",
+            json.dumps(displayed_ids, separators=(",", ":")),
+        )
+        db.set_state(f"{prefix}:signature", signature)
+        return True
+    try:
+        sent_id = telegram.send(target_conv, text, reply_markup=markup)
+    except Exception as exc:  # noqa: BLE001
+        db.add_event(
+            kind="approval_batch_failed",
+            text=f"approval batch failed: {str(exc)[:150]}",
+            data={"channel": "telegram", "conversation": target_conv},
+        )
+        return False
+    db.set_state(f"{prefix}:message_id", sent_id)
+    db.set_state(f"{prefix}:message_at", iso())
+    db.set_state(f"{prefix}:displayed", json.dumps(displayed_ids, separators=(",", ":")))
+    db.set_state(f"{prefix}:signature", signature)
+    db.add_message(
+        target_conv, "agent", text, channel="telegram", run_id=run_id,
+        meta={"kind": "approval_batch", "delivery": "sent"},
+    )
+    return True
+
+
 def send_approval_batch(approvals=None, run_id=None, channel=None, conversation_id=None):
-    """Send one approval prompt per target surface, editing Telegram in place."""
-    items = sorted(
+    """Send one approval prompt per surface; Telegram cards keep resolved status."""
+    pending = sorted(
         list(approvals if approvals is not None else db.pending_approvals()),
         key=lambda item: str(item.get("created_at") or ""),
     )
     target_channel, target_conv = owner_target(channel, conversation_id)
     prefix = _batch_prefix(target_channel, target_conv)
-    signature = _approval_signature(items)
-    last_signature = db.get_state(f"{prefix}:signature")
-    if signature == last_signature:
-        if target_channel != "telegram":
+    if target_channel != "telegram":
+        signature = _approval_signature(pending)
+        if signature == db.get_state(f"{prefix}:signature"):
             return
-        legacy_message = db.get_state(f"{prefix}:message_id")
-        legacy_at = db.get_state(f"{prefix}:message_at")
-        if not legacy_message or legacy_at:
-            return
-    _register_approval_target(target_channel, target_conv)
-
-    telegram = TelegramChannel()
-    if target_channel == "telegram" and telegram.enabled:
-        text = approval_batch_text(items, telegram=True)
-        markup = approval_batch_keyboard(items)
-        message_id = db.get_state(f"{prefix}:message_id")
-        message_at = db.get_state(f"{prefix}:message_at")
-        if items and message_id and not message_at:
-            # Legacy batch binding from before freshness tracking: the stored
-            # message may be old and invisible after an edit, so send fresh.
-            message_id = ""
-        if not items:
-            # Close the current batch message, then drop the binding. Editing
-            # an old Telegram message does not move it or notify the owner, so
-            # the next approval has to start with a fresh message.
-            if message_id:
-                try:
-                    telegram.edit_message(target_conv, message_id, text, markup)
-                except Exception as exc:  # noqa: BLE001
-                    if "not modified" not in str(exc).lower():
-                        log.warning("approval batch clear failed: %s", str(exc)[:200])
-                db.set_state(f"{prefix}:message_id", "")
-            db.set_state(f"{prefix}:message_at", "")
-            db.set_state(f"{prefix}:signature", signature)
-            return
-        if message_id:
-            try:
-                telegram.edit_message(target_conv, message_id, text, markup)
-                db.set_state(f"{prefix}:message_at", iso())
-                db.set_state(f"{prefix}:signature", signature)
-                return
-            except Exception as exc:  # noqa: BLE001
-                if "not modified" in str(exc).lower():
-                    db.set_state(f"{prefix}:message_at", iso())
-                    db.set_state(f"{prefix}:signature", signature)
-                    return
-                log.warning("approval batch edit failed: %s", str(exc)[:200])
-        try:
-            sent_id = telegram.send(target_conv, text, reply_markup=markup)
-            db.set_state(f"{prefix}:message_id", sent_id)
-            db.set_state(f"{prefix}:message_at", iso())
-            db.set_state(f"{prefix}:signature", signature)
-            db.add_message(
-                target_conv, "agent", text, channel="telegram", run_id=run_id,
-                meta={"kind": "approval_batch", "delivery": "sent"},
+        _register_approval_target(target_channel, target_conv)
+        if pending:
+            send_agent_message(
+                target_conv, target_channel, approval_batch_text(pending, telegram=False),
+                run_id=run_id, meta={"kind": "approval_batch"},
             )
-        except Exception as exc:  # noqa: BLE001
-            db.add_event(
-                kind="approval_batch_failed",
-                text=f"approval batch failed: {str(exc)[:150]}",
-                data={"channel": target_channel, "conversation": target_conv},
-            )
+        db.set_state(f"{prefix}:signature", signature)
         return
 
-    if items:
-        send_agent_message(
-            target_conv, target_channel, approval_batch_text(items, telegram=False),
-            run_id=run_id, meta={"kind": "approval_batch"},
-        )
-    db.set_state(f"{prefix}:signature", signature)
+    _register_approval_target(target_channel, target_conv)
+    telegram = TelegramChannel()
+    message_id = db.get_state(f"{prefix}:message_id")
+    message_at = db.get_state(f"{prefix}:message_at")
+    if message_id and not message_at:
+        # Legacy binding from before freshness tracking: old messages are not
+        # safe to edit again, so drop it and send a fresh card for pending work.
+        message_id = ""
+        db.set_state(f"{prefix}:message_id", "")
+        db.set_state(f"{prefix}:displayed", "[]")
+    display_items, displayed_ids = _approval_display_items(prefix, pending)
+    if not display_items:
+        db.set_state(f"{prefix}:signature", _approval_signature([]))
+        return
+    displayed_state = json.dumps(displayed_ids, separators=(",", ":"))
+    if db.get_state(f"{prefix}:displayed") != displayed_state:
+        # Backfill batches sent before displayed-id tracking existed so their
+        # resolved card can still be edited with the final approval status.
+        db.set_state(f"{prefix}:displayed", displayed_state)
+    signature = _approval_signature(display_items)
+    if signature == db.get_state(f"{prefix}:signature") and message_id:
+        return
+    pending_display = [
+        item for item in display_items
+        if str(item.get("status") or "pending").lower() == "pending"
+    ]
+    if not message_id and not pending_display:
+        db.set_state(f"{prefix}:displayed", "[]")
+        db.set_state(f"{prefix}:signature", _approval_signature([]))
+        return
+    if not telegram.enabled:
+        return
+    text = approval_batch_text(display_items, telegram=True)
+    markup = approval_batch_keyboard(pending_display)
+    if not _telegram_send_batch(
+        telegram, target_conv, prefix, message_id, text, markup,
+        displayed_ids, signature, run_id,
+    ):
+        return
+    if not pending_display:
+        # Keep the resolved card visible in Telegram, but drop the binding so
+        # the next new approval gets its own fresh message.
+        db.set_state(f"{prefix}:message_id", "")
+        db.set_state(f"{prefix}:message_at", "")
+        db.set_state(f"{prefix}:displayed", "[]")
 
 
 def refresh_approval_batch():

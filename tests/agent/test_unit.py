@@ -250,6 +250,36 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(row["status"], "error")
         self.assertIn("uncertain", row["error"])
 
+    def test_approval_batch_text_keeps_resolved_statuses(self):
+        pending = {
+            "id": "ap_1", "code": "aaaa", "status": "pending",
+            "summary": "send Friend5 hi", "tool": "dispatch_send_dm",
+        }
+        approved = {
+            "id": "ap_2", "code": "bbbb", "status": "approved",
+            "summary": "send Friend5 bye", "tool": "dispatch_send_dm",
+        }
+        denied = {
+            "id": "ap_3", "code": "cccc", "status": "denied",
+            "summary": "send Friend5 nope", "tool": "dispatch_send_dm",
+        }
+        mixed = channels.approval_batch_text([approved, pending], telegram=True)
+        self.assertIn("1 approval waiting · 1 resolved", mixed)
+        self.assertIn("✓ Approved bbbb · send Friend5 bye", mixed)
+        self.assertIn("• aaaa · send Friend5 hi", mixed)
+        rows = channels.approval_batch_keyboard([approved, pending])["inline_keyboard"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][0]["callback_data"], "a:ap_1:1")
+
+        done = channels.approval_batch_text([approved, denied], telegram=True)
+        self.assertIn("Approvals resolved", done)
+        self.assertIn("✓ Approved bbbb · send Friend5 bye", done)
+        self.assertIn("✕ Denied cccc · send Friend5 nope", done)
+        self.assertNotIn("approvals waiting", done)
+        self.assertEqual(channels.approval_batch_keyboard([approved, denied]), {"inline_keyboard": []})
+        single = channels.approval_batch_text([approved], telegram=True)
+        self.assertEqual(single, "✓ Approved [bbbb]: send Friend5 bye")
+
     def test_split_text_and_telegram_uncertainty(self):
         long_text = ("word " * 900).strip()
         parts = channels.split_text(long_text)
