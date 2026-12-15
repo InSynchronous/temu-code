@@ -34,9 +34,11 @@ LOCAL_TOOLS = {
     "cancel_reminder",
     "coding_start",
     "coding_cancel",
+    "take_screenshot",
 }
 APPROVE_TOOLS = {
     "dispatch_send_dm",
+    "telegram_send_photo",
     "dispatch_set_goal",
     "dispatch_queue_opener",
     "dispatch_complete_goal",
@@ -67,6 +69,16 @@ def summarize(tool, args):
         return f"send {who}: \"{text}\"{paused}"
     if tool in ("dispatch_set_goal", "dispatch_queue_opener"):
         return f"{tool.replace('dispatch_', '').replace('_', ' ')} on {args.get('thread_id') or args.get('lane') or 'lane'}: {args.get('goal') or args.get('message') or ''}"
+    if tool == "take_screenshot":
+        suffix = " (full page)" if args.get("full_page") else ""
+        return f"take Chrome screenshot of {args.get('url') or ''}{suffix}"
+    if tool == "telegram_send_photo":
+        chat = args.get("chat_id") or args.get("conversation_id") or "telegram"
+        caption = args.get("caption") or ""
+        label = f"send Telegram photo to chat {chat} (image {args.get('media_id') or ''})"
+        if caption:
+            label += f" caption \"{caption[:200]}\""
+        return label
     if tool == "coding_merge":
         suffix = " and push to origin" if args.get("push") else ""
         return f"merge coding job {args.get('job_id')} branch into its project{suffix}"
@@ -100,6 +112,10 @@ def evaluate(tool, args, ctx=None):
         if not args.get("thread_id") or not (args.get("text") or "").strip():
             return {"action": "deny", "risk": "R2", "reason": "thread_id and text are required"}
         return {"action": "approve", "risk": "R2", "reason": "external message; exact owner approval required"}
+    if tool == "telegram_send_photo":
+        if not args.get("media_id") or not (args.get("chat_id") or args.get("conversation_id")):
+            return {"action": "deny", "risk": "R2", "reason": "media_id and chat_id are required"}
+        return {"action": "approve", "risk": "R2", "reason": "external Telegram photo; exact owner approval required"}
     if tool in APPROVE_TOOLS:
         return {"action": "approve", "risk": "R2", "reason": "changes Dispatch state or external world"}
     if tool.startswith("mcp__"):

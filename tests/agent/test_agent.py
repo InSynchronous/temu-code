@@ -741,6 +741,123 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
 
+    def test_chrome_screenshot_can_be_sent_to_telegram_after_approval(self):
+        telegram = FakeTelegram()
+        fake = FakeWeb()
+        h = AgentHarness(
+            telegram=telegram,
+            extra_env={"DISPATCH_WEB_ALLOW_PRIVATE": "1"},
+        )
+        try:
+            state = {
+                "shot_requested": False,
+                "photo_requested": False,
+                "media_id": "",
+                "screenshot_url": fake.base + "/page",
+            }
+
+            def responder(body):
+                messages = body.get("messages") or []
+                tool_msgs = [m for m in messages if m.get("role") == "tool"]
+                last_tool = tool_msgs[-1] if tool_msgs else None
+                if last_tool and last_tool.get("name") == "take_screenshot" and not state["photo_requested"]:
+                    state["photo_requested"] = True
+                    parsed = json.loads(last_tool.get("content") or "{}")
+                    media_id = parsed["attachments"][0]["id"]
+                    state["media_id"] = media_id
+                    state["screenshot_title"] = parsed.get("title")
+                    return {"tool_calls": [{"name": "telegram_send_photo", "arguments": {
+                        "media_id": media_id,
+                        "caption": "here's the page",
+                    }}]}
+                if last_tool and last_tool.get("name") == "telegram_send_photo":
+                    if '"ok": true' in (last_tool.get("content") or ""):
+                        return {"content": "sent it."}
+                    return {"content": "photo failed."}
+                if not state["shot_requested"]:
+                    state["shot_requested"] = True
+                    return {"tool_calls": [{"name": "take_screenshot", "arguments": {
+                        "url": state["screenshot_url"],
+                    }}]}
+                return {"content": "ok."}
+
+            h.model.set_responder(responder)
+            self.assertTrue(h.wait(lambda: h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"]))
+            tools_by_name = {item["name"]: item for item in h.api("GET", "/api/agent/tools")["items"]}
+            self.assertEqual(tools_by_name["take_screenshot"]["risk"], "R1")
+            self.assertEqual(tools_by_name["telegram_send_photo"]["risk"], "R2")
+
+            telegram.push_message("take a screenshot and send it to me", chat_id=555, user_id=42)
+            approval = h.wait_approval(timeout=25)
+            self.assertIsNotNone(approval)
+            self.assertEqual(approval["tool"], "telegram_send_photo")
+            self.assertEqual(approval["args"]["chat_id"], "555")
+            self.assertEqual(approval["args"]["conversation_id"], "telegram:555")
+            self.assertEqual(approval["args"]["caption"], "here's the page")
+            self.assertEqual(approval["args"]["media_id"], state["media_id"])
+            self.assertEqual(state.get("screenshot_title"), "Pocket Lab Page")
+            self.assertIn("send Telegram photo to chat 555", approval["summary"])
+            self.assertIn("here's the page", approval["summary"])
+            self.assertEqual(telegram.photos, [])
+            self.assertTrue(any(
+                isinstance(m.get("content"), list)
+                and any(
+                    isinstance(part, dict)
+                    and part.get("type") == "image_url"
+                    and str(((part.get("image_url") or {}).get("url") or "")).startswith("data:image/png;base64,")
+                    for part in m["content"]
+                )
+                for request in h.model.requests
+                for m in request.get("messages", [])
+            ))
+            media_id = state["media_id"]
+            request = urllib.request.Request(
+                h.base + f"/api/agent/media/{media_id}",
+                headers={"Authorization": "Bearer " + VERSION_TOKEN},
+            )
+            with urllib.request.urlopen(request, timeout=10) as response:
+                self.assertEqual(response.headers.get("Content-Type"), "image/png")
+                screenshot_bytes = response.read()
+            self.assertTrue(screenshot_bytes.startswith(b"\x89PNG\r\n\x1a\n"))
+            self.assertGreater(len(screenshot_bytes), len(TINY_PNG))
+
+            resolved = h.api("POST", "/api/agent/approvals/resolve", {
+                "id": approval["id"], "decision": "approve",
+            })
+            self.assertEqual(resolved["approval"]["status"], "approved")
+            photo = h.wait(lambda: telegram.photos[0] if telegram.photos else None, timeout=15)
+            self.assertIsNotNone(photo)
+            self.assertEqual(photo["chat_id"], "555")
+            self.assertEqual(photo["caption"], "here's the page")
+            self.assertEqual(photo["content_type"], "image/png")
+            self.assertTrue(photo["filename"].endswith(".png"))
+            self.assertEqual(photo["bytes"], screenshot_bytes)
+            self.assertTrue(h.wait(lambda: any(
+                item.get("chat_id") == "555" and item.get("text") == "sent it."
+                for item in list(telegram.sent)
+            ), timeout=12))
+            with sqlite3.connect(h.home / "agent" / "agent.db") as conn:
+                rows = conn.execute("select conversation_id, text, media, status from outbox where media != '{}'").fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0][0], "telegram:555")
+            self.assertEqual(rows[0][1], "here's the page")
+            self.assertEqual(json.loads(rows[0][2])["id"], media_id)
+            self.assertEqual(rows[0][3], "sent")
+            audit = h.api("GET", "/api/agent/audit")["items"]
+            self.assertTrue(any(
+                row["tool"] == "take_screenshot" and row["decision"] == "allow"
+                for row in audit
+            ))
+            self.assertTrue(any(
+                row["tool"] == "telegram_send_photo"
+                and row["decision"] == "approved"
+                and row["approval_id"] == approval["id"]
+                for row in audit
+            ))
+        finally:
+            h.stop()
+            fake.stop()
+
     def test_web_search_tool(self):
         fake = FakeWeb()
         h = AgentHarness(extra_env={

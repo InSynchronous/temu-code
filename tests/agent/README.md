@@ -21,6 +21,7 @@ covers:
 - a combined README + Friend5 request with parallel branches
 - Telegram inbound/outbound with an allowlisted owner
 - restricted guest secretary mode, tool allowlist enforcement, owner notes, rate limits
+- screenshot capture and approved Telegram photo delivery through the outbox
 - reminders, routines, pause kill switch, stop
 - stdio MCP discovery, read-only auto-allow, and tool calls
 - memory writes after tool output requiring approval

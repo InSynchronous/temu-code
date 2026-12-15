@@ -23,7 +23,7 @@ os.environ["DISPATCH_AGENT_TOKEN"] = "unit-token"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agent import channels, coding, config, db, media, policy, scheduler, tools, web  # noqa: E402
+from agent import channels, coding, config, db, media, policy, scheduler, screenshots, tools, web  # noqa: E402
 from agent.util import iso, now, parse_when  # noqa: E402
 from fake_services import FakeWeb, make_fake_worker  # noqa: E402
 
@@ -57,6 +57,24 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(policy.evaluate("coding_push", {"repo_path": "/tmp/x"}, {})["action"], "approve")
         self.assertEqual(policy.evaluate("coding_start", {}, {})["action"], "allow")
         self.assertEqual(policy.evaluate("dispatch_media", {"url": "/media/x.png"}, {})["action"], "allow")
+        screenshot_args = {"url": "https://example.com", "full_page": False}
+        self.assertEqual(policy.evaluate("take_screenshot", screenshot_args, {})["action"], "allow")
+        self.assertEqual(policy.evaluate("take_screenshot", screenshot_args, {})["risk"], "R1")
+        self.assertEqual(
+            policy.evaluate("take_screenshot", screenshot_args, {"untrusted_tool_results": True})["action"],
+            "approve",
+        )
+        normalized_shot = tools.normalize_args("take_screenshot", {"url": " https://example.com ", "full_page": True})
+        self.assertEqual(normalized_shot, {"url": "https://example.com", "full_page": True})
+        with self.assertRaises(tools.ToolError):
+            tools.normalize_args("take_screenshot", {})
+        photo_args = {
+            "media_id": "a" * 24, "chat_id": "42",
+            "conversation_id": "telegram:42", "caption": "hi",
+        }
+        self.assertEqual(policy.evaluate("telegram_send_photo", photo_args, {})["action"], "approve")
+        self.assertEqual(policy.evaluate("telegram_send_photo", photo_args, {})["risk"], "R2")
+        self.assertIn("send Telegram photo to chat 42", policy.summarize("telegram_send_photo", photo_args))
         self.assertIn("push to origin", policy.summarize("coding_merge", {"job_id": 1, "push": True}))
         self.assertEqual(policy.evaluate("mcp__none__tool", {}, {})["action"], "deny")
         self.assertIn("send Friend5", policy.summarize("dispatch_send_dm", {"thread_name": "Friend5", "text": "yo"}))
@@ -186,6 +204,10 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(media.data_url(meta), data_url)
         self.assertEqual(media.image_for_id(meta["id"]), ("image/png", png))
         self.assertEqual(media.data_url_by_id(meta["id"]), data_url)
+        stored = media.meta_for_id(meta["id"])
+        self.assertEqual(stored["mime"], "image/png")
+        self.assertEqual(stored["file"], meta["file"])
+        self.assertIsNone(media.meta_for_id("not-an-id"))
         again = media.save_bytes(png, name="again.png")
         self.assertEqual(again["id"], meta["id"])
         with self.assertRaises(ValueError):
@@ -194,6 +216,16 @@ class UnitTests(unittest.TestCase):
             media.save_data_url("data:image/svg+xml;base64," + base64.b64encode(b"<svg/>").decode())
         with self.assertRaises(ValueError):
             media.save_input_images([data_url] * (media.MAX_ATTACHMENTS + 1))
+
+    def test_screenshot_capture_rejects_non_public_urls(self):
+        with self.assertRaises(screenshots.ScreenshotError) as caught:
+            screenshots.capture("file:///etc/passwd")
+        self.assertIn("only http and https URLs", str(caught.exception))
+        with self.assertRaises(screenshots.ScreenshotError) as caught:
+            screenshots.capture("http://127.0.0.1:9/")
+        self.assertIn("private or local URLs", str(caught.exception))
+        with self.assertRaises(screenshots.ScreenshotError):
+            screenshots.capture("")
 
     def test_web_search_and_fetch(self):
         fake = FakeWeb()

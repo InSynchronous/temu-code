@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import coding, config, db, mcp_registry, media, web
+from . import channels, coding, config, db, mcp_registry, media, screenshots, web
 from .tools_schema import tool_spec
 from .util import parse_when
 
@@ -76,6 +76,11 @@ BUILTIN_SPECS = [
               ["thread_id"]),
     tool_spec("dispatch_media", "Download a cached Discord attachment from a conversation message so you can view it. Pass the media local URL returned by dispatch_conversation.",
               {"url": {"type": "string"}}, ["url"]),
+    tool_spec("take_screenshot", "Open a public web page in headless Chrome and capture a screenshot as a stored image attachment you can inspect and send. Requires a url; set full_page=true for the whole page. No system screen recording permission is needed.",
+              {"url": {"type": "string"}, "full_page": {"type": "boolean"}}, ["url"]),
+    tool_spec("telegram_send_photo", "Send a stored PNG or JPEG image (for example a media_id from take_screenshot, dispatch_media, or dispatch_conversation) to an owner Telegram chat with an optional caption. Requires owner approval. Defaults to the current Telegram chat, or the owner's Telegram chat when the request came from WebChat.",
+              {"media_id": {"type": "string"}, "caption": {"type": "string"}, "chat_id": {"type": "string"}},
+              ["media_id"]),
     tool_spec("dispatch_needs", "List held messages that need Ahsan's attention.", {}, []),
     tool_spec("dispatch_lanes", "List lanes and which ones are armed for auto-replies.", {}, []),
     tool_spec("dispatch_goals", "List standing lane goals.", {}, []),
@@ -192,8 +197,54 @@ def _resolve_thread(args):
     return match
 
 
-def normalize_args(name, args):
+def normalize_args(name, args, ctx=None):
     args = dict(args or {})
+    if name == "take_screenshot":
+        url = str(args.get("url") or "").strip()
+        if not url:
+            raise ToolError("url is required")
+        if len(url) > 2000:
+            raise ToolError("url is too long")
+        full_page = args.get("full_page", False)
+        if not isinstance(full_page, bool):
+            raise ToolError("full_page must be true or false")
+        return {"url": url, "full_page": full_page}
+    if name == "telegram_send_photo":
+        media_id = str(args.get("media_id") or "").strip()
+        if not media.IDENT_RE.match(media_id):
+            raise ToolError("media_id must be a stored 24-character image id")
+        mime, data = media.image_for_id(media_id)
+        if not data:
+            raise ToolError("image not found in uploads")
+        if mime not in ("image/png", "image/jpeg"):
+            raise ToolError("telegram_send_photo supports PNG and JPEG images only")
+        caption = str(args.get("caption") or "").strip()
+        if len(caption) > 1024:
+            raise ToolError("caption is too long (1024 chars max)")
+        ctx = ctx or {}
+        current_channel = str(ctx.get("channel") or "").strip().lower()
+        current_conv = str(ctx.get("conversation_id") or "").strip()
+        raw_chat = str(args.get("chat_id") or "").strip()
+        if raw_chat:
+            chat = channels.telegram_chat_allowed(raw_chat, current_conv)
+            if not chat:
+                raise ToolError("chat_id is not a known owner Telegram chat")
+        elif current_channel == "telegram" and current_conv.startswith("telegram:"):
+            chat = channels.telegram_chat_allowed(current_conv.split(":", 1)[1], current_conv)
+            if not chat:
+                chat = current_conv.split(":", 1)[1]
+        else:
+            target = channels.owner_telegram_target()
+            chat = target.split(":", 1)[1] if target.startswith("telegram:") else ""
+            if not chat:
+                raise ToolError("no owner Telegram chat is configured; message the bot on Telegram first")
+            chat = channels.telegram_chat_allowed(chat) or chat
+        return {
+            "media_id": media_id,
+            "caption": caption,
+            "chat_id": chat,
+            "conversation_id": f"telegram:{chat}",
+        }
     if name == "dispatch_send_dm":
         text = str(args.get("text") or "").strip()
         if not text:
@@ -403,6 +454,51 @@ def execute_tool(name, args, ctx=None):
     if name == "dispatch_media":
         url = str(args.get("url") or "").strip()
         return {"attachments": [_dashboard_media(url)]}
+    if name == "take_screenshot":
+        try:
+            captured = screenshots.capture(args.get("url"), full_page=bool(args.get("full_page")))
+        except screenshots.ScreenshotError as exc:
+            raise ToolError(str(exc)) from exc
+        saved = captured["media"]
+        return {
+            "ok": True,
+            "media_id": saved["id"],
+            "url": captured["url"],
+            "title": captured["title"],
+            "full_page": captured["full_page"],
+            "attachments": [saved],
+        }
+    if name == "telegram_send_photo":
+        approval_id = str(ctx.get("approval_id") or "").strip()
+        if not approval_id:
+            raise ToolError("approved telegram photo send requires an approval id")
+        approval = db.get_approval(ident=approval_id)
+        if not approval or approval.get("tool") != name or approval.get("status") != "approved":
+            raise ToolError("telegram photo send requires an approved approval id")
+        if approval.get("args") != args:
+            raise ToolError("approval payload changed")
+        media_id = str(args.get("media_id") or "")
+        chat_id = channels.telegram_chat_allowed(
+            args.get("chat_id") or args.get("conversation_id") or "",
+            ctx.get("conversation_id") or "",
+        )
+        if not chat_id:
+            raise ToolError("chat_id is not a known owner Telegram chat")
+        media_meta = media.meta_for_id(media_id)
+        if not media_meta:
+            raise ToolError("image not found in uploads")
+        conversation_id = f"telegram:{chat_id}"
+        caption = str(args.get("caption") or "")
+        item = db.enqueue_outbox(
+            "telegram", conversation_id, caption,
+            f"approval:{approval_id}:photo", media_meta=media_meta,
+        )
+        db.add_message(
+            conversation_id, "agent", caption or "[photo]", channel="telegram",
+            run_id=ctx.get("run_id"),
+            meta={"kind": "telegram_photo", "attachments": [media_meta], "delivery": "queued"},
+        )
+        return {"ok": True, "queued": item, "chat_id": chat_id, "media_id": media_id}
     if name == "dispatch_needs":
         return dispatch_request("GET", "/api/needs")
     if name == "dispatch_lanes":

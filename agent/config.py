@@ -221,3 +221,17 @@ def approval_ttl_seconds():
 
 def outbound_flag():
     return os.environ.get("HARNESS_OUTBOUND_QUEUE", "0").strip().lower() not in ("0", "false", "no", "")
+
+
+def chrome_bin():
+    raw = os.environ.get("DISPATCH_CHROME_BIN", "").strip()
+    if raw:
+        return raw
+    mac = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+    if mac.is_file():
+        return str(mac)
+    for name in ("google-chrome", "chromium", "chromium-browser"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return ""

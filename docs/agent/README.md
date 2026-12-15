@@ -20,6 +20,9 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
 - `agent/media.py` validates raster image attachments (PNG/JPEG/GIF/WebP by
   magic bytes, 10 MB max, 4 per message), stores them under
   `$DISPATCH_HOME/agent/uploads/`, and serves authenticated media.
+- `agent/screenshots.py` opens a public web page in headless Chrome with
+  Playwright and stores a viewport or full-page screenshot in agent media. It
+  needs no macOS Screen Recording permission.
 - `agent/web.py` implements read-only `web_search` and `web_fetch` tools
   (public http/https only, private networks blocked, 600 KB page cap).
 - `agent/policy.py` enforces risk tiers in code. Read tools run directly, local
@@ -46,9 +49,10 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
 - `agent/channels.py` owns WebChat message delivery, Telegram polling/sending,
   and the agent outbox. Telegram accepts only allowlisted numeric user IDs or
   usernames, downloads `photo` and image `document` attachments from allowlisted
-  senders, advances its poll offset only after the update is stored, delivers
-  long replies in full as multiple chunks, and marks ambiguous send failures
-  `uncertain` instead of retrying and risking duplicates.
+  senders, sends text via `sendMessage` and approved images via multipart
+  `sendPhoto`, advances its poll offset only after the update is stored,
+  delivers long replies in full as multiple chunks, and marks ambiguous send
+  failures `uncertain` instead of retrying and risking duplicates.
 - `agent/scheduler.py` fires reminders, runs routines (`every 10m`, `hourly`,
   `daily HH:MM`, `weekdays HH:MM`, `weekly mon HH:MM`, or five-field cron like
   `0 9 * * 1`), and expires approvals.
@@ -106,7 +110,13 @@ WebChat (`images` data URLs on `POST /api/agent/message` or the composer attach
 button/paste) and Telegram photos/image documents from allowlisted senders.
 `dispatch_conversation` includes attachment metadata and attaches recent
 cached Discord images directly to the model turn; `dispatch_media` reads any
-other cached attachment URL on demand. Memory: remember, search, forget.
+other cached attachment URL on demand. `take_screenshot` opens a public URL in headless
+Chrome and stores a PNG (JPEG fallback if too large) in the same media store.
+`telegram_send_photo` sends a stored PNG or JPEG image by media_id with an
+optional caption to a known owner Telegram chat
+(defaults to the current Telegram chat, or the owner's Telegram chat from
+WebChat); it requires exact approval and delivers through the outbox. Memory:
+remember, search, forget.
 Reminders: add, list, cancel. Coding: list projects, start/status/diff/cancel/
 merge/merge+push/push. `coding_start` accepts an existing `repo_path` or a
 GitHub `repo_url` to clone into the allowed root first. MCP: every enabled tool
@@ -125,6 +135,29 @@ payloads inline. WebChat still accepts `yes CODE` or `no CODE`, and multiple
 pending approvals require the 4-character code there. `stop` cancels active runs
 and coding jobs. The pause switch stops new runs, tools, reminders, and outbox
 sends.
+
+## screenshots and Telegram photos
+
+`take_screenshot` opens a public `http`/`https` URL in headless Chrome (the
+installed Google Chrome, or `DISPATCH_CHROME_BIN`, with Playwright's Chromium
+as fallback) at a 1440x900 viewport and stores a PNG under
+`$DISPATCH_HOME/agent/uploads/` (JPEG fallback if the PNG exceeds 10 MB).
+Pass `full_page=true` for the whole page. Private/local URLs are blocked by the
+same rule as `web_fetch` unless `DISPATCH_WEB_ALLOW_PRIVATE=1`. It is an R1
+local action, so it runs directly for the owner but needs approval after
+untrusted tool output. The returned attachment is injected into the next model
+turn so Dispatch can inspect it. No macOS Screen Recording permission is
+required because capture happens inside Chrome.
+
+`telegram_send_photo` takes `media_id` (from `take_screenshot`, `dispatch_media`,
+or `dispatch_conversation`), an optional `caption` (1024 chars max), and an
+optional `chat_id` for a known owner Telegram chat. It only accepts PNG/JPEG
+images and known owner chats; it defaults to the current Telegram chat, or the
+owner's Telegram chat when the run came from WebChat. It is an R2 approval tool:
+the approval card shows the exact chat, media id, and caption. On approval it
+queues an outbox row with attachment metadata and the outbox worker uploads the
+image with Telegram `sendPhoto`; delivery failures follow the normal outbox
+retry/uncertain handling. Secretary mode never exposes these tools.
 
 ## approved outbound messages
 
