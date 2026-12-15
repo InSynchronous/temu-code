@@ -266,6 +266,10 @@ class AgentTests(unittest.TestCase):
             self.assertIn("already approved", replay.get("error", ""))
 
             # Tampering with stored approval args blocks execution even if approved.
+            before_tampered = max(
+                (item["id"] for item in h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]),
+                default=0,
+            )
             h.api("POST", "/api/agent/message", {"text": "tell friend5 again to call me"})
             tampered = h.wait_approval()
             self.assertIsNotNone(tampered)
@@ -277,10 +281,14 @@ class AgentTests(unittest.TestCase):
             blocked = h.api("POST", "/api/agent/approvals/resolve", {"id": tampered["id"], "decision": "approve"})
             self.assertEqual(blocked.get("http_error"), 409)
             self.assertIn("payload changed", blocked.get("error", ""))
-            self.assertTrue(h.wait_message("didn't send it."))
+            self.assertTrue(h.wait(lambda: any(
+                item["id"] > before_tampered and "didn't send it." in item["text"]
+                for item in h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            )))
             self.assertEqual(len(h.dispatch.outbound), 1)
 
             # Hard-denied lane never gets an approval or outbound row.
+            before_events = max((event["id"] for event in h.api("GET", "/api/agent/events")["items"]), default=0)
             before = len(h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"])
             h.api("POST", "/api/agent/message", {"text": "message friend2 saying hi"})
             self.assertTrue(h.wait(lambda: len(h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]) > before
@@ -288,8 +296,12 @@ class AgentTests(unittest.TestCase):
             self.assertIn("didn't send it.", h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"][-1]["text"])
             self.assertEqual(len(h.dispatch.outbound), 1)
             self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
-            events = h.api("GET", "/api/agent/events")["items"]
-            self.assertTrue(any(e["kind"] == "tool_blocked" and "hard-denied" in e["text"] for e in events))
+            self.assertTrue(h.wait(lambda: any(
+                event["id"] > before_events
+                and event["kind"] == "tool_blocked"
+                and "hard-denied" in event["text"]
+                for event in h.api("GET", "/api/agent/events")["items"]
+            )))
         finally:
             h.stop()
 
