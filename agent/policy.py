@@ -8,6 +8,7 @@ READ_TOOLS = {
     "dispatch_status",
     "dispatch_threads",
     "dispatch_conversation",
+    "dispatch_media",
     "dispatch_presence",
     "dispatch_needs",
     "dispatch_lanes",
@@ -52,6 +53,7 @@ APPROVE_TOOLS = {
     "dispatch_clear_pauses",
     "dispatch_mark_handled",
     "coding_merge",
+    "coding_push",
 }
 R3_TOOLS = set()
 
@@ -66,7 +68,10 @@ def summarize(tool, args):
     if tool in ("dispatch_set_goal", "dispatch_queue_opener"):
         return f"{tool.replace('dispatch_', '').replace('_', ' ')} on {args.get('thread_id') or args.get('lane') or 'lane'}: {args.get('goal') or args.get('message') or ''}"
     if tool == "coding_merge":
-        return f"merge coding job {args.get('job_id')} branch into its project"
+        suffix = " and push to origin" if args.get("push") else ""
+        return f"merge coding job {args.get('job_id')} branch into its project{suffix}"
+    if tool == "coding_push":
+        return f"push {args.get('repo_path')} {args.get('branch') or 'current branch'} to origin"
     if tool.startswith("dispatch_"):
         short = ", ".join(f"{k}={v}" for k, v in args.items() if k not in ("text", "message"))
         if "text" in args or "message" in args:

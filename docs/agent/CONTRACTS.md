@@ -88,6 +88,18 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   `web_fetch` (`{"url": str}` -> title and readable text; only public
   http/https URLs, private/loopback/link-local hosts blocked unless
   `DISPATCH_WEB_ALLOW_PRIVATE=1`, max 600 KB read).
+- `dispatch_conversation` returns message `media` metadata and automatically
+  downloads up to the latest four cached image attachments into agent media;
+  the orchestrator injects them as image content in the next model turn.
+  `dispatch_media` (`{"url": "/media/..."}`) reads one cached dashboard
+  attachment on demand and returns `{"attachments": [image metadata]}` (R0).
+- `coding_start` accepts `repo_path` for an existing repo under
+  `DISPATCH_ALLOWED_ROOTS` or `repo_url` for a GitHub URL (https or SSH); a
+  missing destination is cloned under the first allowed root before the job is
+  queued. `list_projects` includes each repo's `remote` URL. `coding_merge`
+  accepts optional `push: true` to merge and push the repo's current branch to
+  `origin`; `coding_push` (`repo_path`, optional `branch`) pushes a clean branch
+  directly. Both are R2 approval tools.
 - `GET /api/agent/projects` -> `{"allowed_roots": [str], "projects":
   [{"name": str, "path": str}]}` from the coding workspace scanner.
 - `GET /api/agent/events?after=0&limit=100&tail=0` -> `{"items": [{"id": int,

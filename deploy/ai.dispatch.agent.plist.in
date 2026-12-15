@@ -26,7 +26,7 @@
         <key>DISPATCH_HOME</key>
         <string>__HOME__/.dispatch</string>
         <key>DISPATCH_ALLOWED_ROOTS</key>
-        <string>__HOME__/.dispatch/projects</string>
+        <string>__HOME__/.dispatch/projects,__HOME__/repos</string>
     </dict>
 
     <key>LimitLoadToSessionType</key>

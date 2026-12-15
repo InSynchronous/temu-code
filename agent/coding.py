@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -71,19 +72,107 @@ def list_projects():
                 continue
             if (resolved / ".git").exists():
                 seen.add(resolved)
-                repos.append({"name": resolved.name, "path": str(resolved)})
+                remote = _git(resolved, ["remote", "get-url", "origin"], check=False)
+                repos.append({
+                    "name": resolved.name,
+                    "path": str(resolved),
+                    "remote": remote.stdout.strip() if remote.returncode == 0 else "",
+                })
     return {"allowed_roots": roots, "projects": repos}
 
 
-def start_job(run_id, repo_path, instruction, allowed_paths=None, idempotency_key=None):
-    repo = validate_repo(repo_path)
+def _github_repo(repo_url):
+    raw = str(repo_url or "").strip()
+    if raw.startswith("git@github.com:"):
+        rest = raw[len("git@github.com:"):]
+    elif raw.startswith("https://github.com/"):
+        rest = raw[len("https://github.com/"):]
+    elif raw.startswith("http://github.com/"):
+        rest = raw[len("http://github.com/"):]
+    elif raw.startswith("ssh://git@github.com/"):
+        rest = raw[len("ssh://git@github.com/"):]
+    else:
+        raise CodingError("repo_url must be a GitHub repository URL")
+    rest = rest.split("?", 1)[0].strip("/")
+    if rest.endswith(".git"):
+        rest = rest[:-4]
+    parts = [part for part in rest.split("/") if part]
+    if len(parts) != 2:
+        raise CodingError("repo_url must look like https://github.com/owner/repo")
+    owner, name = parts
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", owner) or not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+        raise CodingError("repo_url has an invalid owner or repository name")
+    return owner, name
+
+
+def repo_path_for_url(repo_url):
+    _, name = _github_repo(repo_url)
+    roots = config.allowed_roots()
+    if not roots:
+        raise CodingError("no allowed roots configured")
+    root = roots[0].resolve()
+    path = (root / name).resolve()
+    if path == root or root not in path.parents:
+        raise CodingError("clone destination escapes allowed roots")
+    return path
+
+
+def _clone_repo(repo_url, dest):
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    env = _scrubbed_env()
+    env.setdefault("GIT_TERMINAL_PROMPT", "0")
+    try:
+        timeout = float(os.environ.get("DISPATCH_CLONE_TIMEOUT", "180"))
+    except ValueError:
+        timeout = 180.0
+    try:
+        result = subprocess.run(
+            ["git", "clone", "--", str(repo_url), str(dest)],
+            capture_output=True, text=True, timeout=timeout, env=env,
+        )
+    except subprocess.TimeoutExpired as exc:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise CodingError(f"git clone timed out after {int(timeout)}s") from exc
+    if result.returncode != 0:
+        shutil.rmtree(dest, ignore_errors=True)
+        detail = (result.stderr or result.stdout or "git clone failed").strip()[-400:]
+        raise CodingError(f"git clone failed: {detail}")
+    return dest
+
+
+def validate_clone_dest(repo_path):
+    path = Path(str(repo_path or "")).expanduser().resolve()
+    roots = config.allowed_roots()
+    if not any(path != root and root in path.parents for root in roots):
+        raise CodingError("clone destination is outside allowed roots")
+    return path
+
+
+def ensure_repo(repo_path, repo_url=""):
+    path = Path(str(repo_path or "")).expanduser().resolve()
+    if path.exists():
+        return validate_repo(path)
+    if not repo_url:
+        return validate_repo(path)
+    _github_repo(repo_url)
+    validate_clone_dest(path)
+    _clone_repo(repo_url, path)
+    return validate_repo(path)
+
+
+def start_job(run_id, repo_path, instruction, allowed_paths=None, idempotency_key=None, repo_url=""):
+    repo = ensure_repo(repo_path, repo_url) if repo_url else validate_repo(repo_path)
     instruction = (instruction or "").strip()
     if not instruction:
         raise CodingError("instruction is required")
     paths = [str(p).strip().strip("/") for p in (allowed_paths or []) if str(p).strip()]
     job = db.create_job(
         "coding",
-        {"repo": str(repo), "instruction": instruction[:4000], "allowed_paths": paths},
+        {
+            "repo": str(repo), "instruction": instruction[:4000],
+            "allowed_paths": paths, **({"repo_url": str(repo_url)} if repo_url else {}),
+        },
         run_id=run_id,
         idempotency_key=idempotency_key,
     )
@@ -392,7 +481,41 @@ def pause_running_jobs():
     return requeued
 
 
-def merge_job(job_id):
+def push_repo(repo_path, branch=""):
+    repo = validate_repo(repo_path)
+    remote = _git(repo, ["remote", "get-url", "origin"], check=False)
+    if remote.returncode != 0 or not remote.stdout.strip():
+        raise CodingError("repo has no origin remote")
+    branch = str(branch or "").strip()
+    if not branch:
+        current = _git(repo, ["symbolic-ref", "--short", "HEAD"], check=False)
+        branch = current.stdout.strip()
+        if current.returncode != 0 or not branch:
+            raise CodingError("repo is not on a branch")
+    if not re.fullmatch(r"[A-Za-z0-9._/-]+", branch) or branch.startswith("-"):
+        raise CodingError("invalid branch name")
+    dirty = _git(repo, ["status", "--porcelain"], check=False).stdout.strip()
+    if dirty:
+        raise CodingError("repo has uncommitted changes; commit or stash them first")
+    result = _git(
+        repo,
+        ["push", "origin", f"refs/heads/{branch}:refs/heads/{branch}"],
+        timeout=180, check=False,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "git push failed").strip()[-500:]
+        raise CodingError(f"push failed: {detail}")
+    output = (result.stderr or result.stdout or "").strip()[-500:]
+    return {
+        "ok": True,
+        "repo": str(repo),
+        "branch": branch,
+        "remote": remote.stdout.strip(),
+        "output": output,
+    }
+
+
+def merge_job(job_id, push=False):
     job = db.get_job(job_id)
     if not job:
         raise CodingError("job not found")
@@ -425,7 +548,10 @@ def merge_job(job_id):
         raise CodingError("repo has uncommitted changes; commit or stash them first")
     merged = _git(repo_path, ["merge-base", "--is-ancestor", branch, "HEAD"], check=False)
     if merged.returncode == 0:
-        return {"ok": True, "already_merged": True, "repo": str(repo_path), "branch": branch}
+        response = {"ok": True, "already_merged": True, "repo": str(repo_path), "branch": branch}
+        if push:
+            response["push"] = push_repo(repo_path)
+        return response
     try:
         _git(repo_path, ["merge", "--no-ff", "--no-edit", branch], timeout=120)
     except CodingError as exc:
@@ -434,7 +560,10 @@ def merge_job(job_id):
     head = _git(repo_path, ["rev-parse", "HEAD"]).stdout.strip()
     db.update_job(job_id, result={**result, "merged": True, "merged_head": head})
     db.add_event(job.get("run_id"), job_id, "job_merged", f"coding job {job_id} merged into {Path(repo_path).name}", {"head": head})
-    return {"ok": True, "merged": True, "repo": str(repo_path), "branch": branch, "head": head}
+    response = {"ok": True, "merged": True, "repo": str(repo_path), "branch": branch, "head": head}
+    if push:
+        response["push"] = push_repo(repo_path)
+    return response
 
 
 def job_worker_loop(stop_event):

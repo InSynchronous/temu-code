@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
-from . import coding, config, db, mcp_registry, web
+from . import coding, config, db, mcp_registry, media, web
 from .tools_schema import tool_spec
 from .util import parse_when
 
@@ -69,9 +71,11 @@ BUILTIN_SPECS = [
               {"query": {"type": "string"}, "limit": {"type": "integer"}}, ["query"]),
     tool_spec("web_fetch", "Fetch a public web page and return its title and readable text.",
               {"url": {"type": "string"}}, ["url"]),
-    tool_spec("dispatch_conversation", "Read recent messages in one DM thread.",
+    tool_spec("dispatch_conversation", "Read recent messages in one DM thread, including attachment metadata and recent cached images so you can see them.",
               {"thread_id": {"type": "string"}, "limit": {"type": "integer"}},
               ["thread_id"]),
+    tool_spec("dispatch_media", "Download a cached Discord attachment from a conversation message so you can view it. Pass the media local URL returned by dispatch_conversation.",
+              {"url": {"type": "string"}}, ["url"]),
     tool_spec("dispatch_needs", "List held messages that need Ahsan's attention.", {}, []),
     tool_spec("dispatch_lanes", "List lanes and which ones are armed for auto-replies.", {}, []),
     tool_spec("dispatch_goals", "List standing lane goals.", {}, []),
@@ -115,15 +119,18 @@ BUILTIN_SPECS = [
     tool_spec("list_jobs", "List background jobs and statuses.", {"limit": {"type": "integer"}}, []),
     tool_spec("list_mcp", "List configured MCP servers and their tools.", {}, []),
     tool_spec("list_projects", "List allowed project roots and git repositories.", {}, []),
-    tool_spec("coding_start", "Start a background coding job in an isolated git worktree for an allowed repo. Returns a job id immediately.",
-              {"repo_path": {"type": "string"}, "instruction": {"type": "string"},
+    tool_spec("coding_start", "Start a background coding job in an isolated git worktree for an allowed repo. Use repo_path for an existing clone (list_projects shows name, path, and remote), or repo_url to clone a missing GitHub repo under the allowed root first. Returns a job id immediately.",
+              {"repo_path": {"type": "string"}, "repo_url": {"type": "string"},
+               "instruction": {"type": "string"},
                "allowed_paths": {"type": "array", "items": {"type": "string"}}},
-              ["repo_path", "instruction"]),
+              ["instruction"]),
     tool_spec("coding_status", "Read a coding job status and result.", {"job_id": {"type": "integer"}}, ["job_id"]),
     tool_spec("coding_diff", "Read the diff and changed files for a finished coding job.", {"job_id": {"type": "integer"}}, ["job_id"]),
     tool_spec("coding_cancel", "Cancel a queued or running coding job.", {"job_id": {"type": "integer"}}, ["job_id"]),
-    tool_spec("coding_merge", "Merge a finished coding job branch into its repo. Requires approval.",
-              {"job_id": {"type": "integer"}}, ["job_id"]),
+    tool_spec("coding_merge", "Merge a finished coding job branch into its repo. Set push=true to also push the repo's current branch to origin. Requires approval.",
+              {"job_id": {"type": "integer"}, "push": {"type": "boolean"}}, ["job_id"]),
+    tool_spec("coding_push", "Push a repo's current branch (or a specific branch) to origin. Requires approval.",
+              {"repo_path": {"type": "string"}, "branch": {"type": "string"}}, ["repo_path"]),
     tool_spec("tool_search", "Search available tools (built-in and MCP) by name or description.",
               {"query": {"type": "string"}, "limit": {"type": "integer"}}, ["query"]),
 ]
@@ -219,9 +226,28 @@ def normalize_args(name, args):
             args["recipient"] = recipient
     if name == "coding_start":
         args["repo_path"] = str(args.get("repo_path") or "").strip()
+        args["repo_url"] = str(args.get("repo_url") or "").strip()
         args["instruction"] = str(args.get("instruction") or "").strip()
-        if not args["repo_path"] or not args["instruction"]:
-            raise ToolError("repo_path and instruction are required")
+        if not args["instruction"]:
+            raise ToolError("instruction is required")
+        if not args["repo_path"] and not args["repo_url"]:
+            raise ToolError("repo_path or repo_url is required")
+        if args["repo_url"]:
+            try:
+                coding._github_repo(args["repo_url"])
+                if not args["repo_path"]:
+                    args["repo_path"] = str(coding.repo_path_for_url(args["repo_url"]))
+                else:
+                    coding.validate_clone_dest(args["repo_path"])
+            except coding.CodingError as exc:
+                raise ToolError(str(exc)) from exc
+    if name == "coding_push":
+        args["repo_path"] = str(args.get("repo_path") or "").strip()
+        args["branch"] = str(args.get("branch") or "").strip()
+        if not args["repo_path"]:
+            raise ToolError("repo_path is required")
+        if args["branch"] and not re.fullmatch(r"[A-Za-z0-9._/-]+", args["branch"]):
+            raise ToolError("invalid branch name")
     if name == "add_reminder":
         due = parse_when(args.get("due_at"), args.get("delay_seconds"))
         if not due:
@@ -231,6 +257,60 @@ def normalize_args(name, args):
 
 
 # ---- execution -------------------------------------------------------------
+
+def _dashboard_media(local_url):
+    raw = str(local_url or "").strip()
+    if not raw:
+        raise ToolError("media url is required")
+    parsed = urllib.parse.urlparse(raw)
+    if parsed.scheme in ("http", "https"):
+        if f"{parsed.scheme}://{parsed.netloc}" != config.dispatch_url():
+            raise ToolError("media url must be from the Dispatch dashboard")
+        path = parsed.path
+    elif parsed.scheme == "":
+        path = parsed.path
+    else:
+        raise ToolError("media url must be /media/...")
+    if not path.startswith("/media/"):
+        raise ToolError("media url must be /media/...")
+    name = Path(urllib.parse.unquote(path[len("/media/"):])).name
+    if not name:
+        raise ToolError("media filename missing")
+    url = config.dispatch_url() + "/media/" + urllib.parse.quote(name)
+    request = urllib.request.Request(url, headers={"User-Agent": "dispatch-agent/1.0"})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            data = response.read(media.MAX_IMAGE_BYTES + 1)
+    except urllib.error.HTTPError as exc:
+        raise ToolError(f"media fetch failed: http {exc.code}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise ToolError(f"media fetch failed: {str(exc)[:160]}") from exc
+    if len(data) > media.MAX_IMAGE_BYTES:
+        raise ToolError("image is too large")
+    try:
+        return media.save_bytes(data, name=name)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+
+
+def _media_summary(raw):
+    if not isinstance(raw, dict):
+        return {"attachments": [], "count": 0}
+    items = []
+    for att in raw.get("attachments") or []:
+        if not isinstance(att, dict):
+            continue
+        local = str(att.get("local") or "")
+        mime = str(att.get("type") or "")
+        kind = "image" if mime.startswith("image/") or local.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")) else "file"
+        items.append({
+            "kind": kind,
+            "type": mime[:80],
+            "name": str(att.get("name") or "")[:120],
+            "local": local[:200],
+        })
+    return {"attachments": items, "count": len(items)}
+
 
 def execute_tool(name, args, ctx=None):
     ctx = ctx or {}
@@ -294,7 +374,12 @@ def execute_tool(name, args, ctx=None):
         messages = data.get("messages") or []
         limit = max(1, min(int(args.get("limit") or 30), 80))
         trimmed = []
+        media_urls = []
         for item in messages[-limit:]:
+            summary = _media_summary(item.get("media"))
+            for att in summary["attachments"]:
+                if att.get("kind") == "image" and att.get("local"):
+                    media_urls.append(att["local"])
             trimmed.append({
                 "who": item.get("who"),
                 "author": item.get("author"),
@@ -302,9 +387,22 @@ def execute_tool(name, args, ctx=None):
                 "ts": item.get("ts"),
                 "reply": item.get("reply"),
                 "skip": item.get("skip"),
+                "media": summary,
             })
+        attachments = []
+        for local in reversed(media_urls):
+            if len(attachments) >= media.MAX_ATTACHMENTS:
+                break
+            try:
+                attachments.append(_dashboard_media(local))
+            except ToolError:
+                continue
+        attachments.reverse()
         return {"thread_id": thread_id, "name": data.get("name"), "paused": data.get("paused"),
-                "ai": data.get("ai"), "messages": trimmed}
+                "ai": data.get("ai"), "messages": trimmed, "attachments": attachments}
+    if name == "dispatch_media":
+        url = str(args.get("url") or "").strip()
+        return {"attachments": [_dashboard_media(url)]}
     if name == "dispatch_needs":
         return dispatch_request("GET", "/api/needs")
     if name == "dispatch_lanes":
@@ -395,12 +493,16 @@ def execute_tool(name, args, ctx=None):
     if name == "list_projects":
         return coding.list_projects()
     if name == "coding_start":
-        job = coding.start_job(
-            ctx.get("run_id"),
-            args.get("repo_path"),
-            args.get("instruction"),
-            args.get("allowed_paths") or [],
-        )
+        try:
+            job = coding.start_job(
+                ctx.get("run_id"),
+                args.get("repo_path"),
+                args.get("instruction"),
+                args.get("allowed_paths") or [],
+                repo_url=args.get("repo_url") or "",
+            )
+        except coding.CodingError as exc:
+            raise ToolError(str(exc)) from exc
         return {"job": job}
     if name == "coding_status":
         job = db.get_job(int(args.get("job_id")))
@@ -425,7 +527,15 @@ def execute_tool(name, args, ctx=None):
             raise ToolError("job not found")
         return {"job": job}
     if name == "coding_merge":
-        return coding.merge_job(int(args.get("job_id")))
+        try:
+            return coding.merge_job(int(args.get("job_id")), push=bool(args.get("push")))
+        except coding.CodingError as exc:
+            raise ToolError(str(exc)) from exc
+    if name == "coding_push":
+        try:
+            return coding.push_repo(args.get("repo_path"), args.get("branch") or "")
+        except coding.CodingError as exc:
+            raise ToolError(str(exc)) from exc
     if name == "tool_search":
         return {"tools": tool_search_specs(str(args.get("query") or ""), args.get("limit") or 8)}
     raise ToolError(f"unknown tool: {name}")

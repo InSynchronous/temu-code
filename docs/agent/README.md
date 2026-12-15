@@ -104,9 +104,13 @@ reads a public http/https page as text (private/local hosts blocked unless
 `DISPATCH_WEB_ALLOW_PRIVATE=1`). Images: the agent sees attached images from
 WebChat (`images` data URLs on `POST /api/agent/message` or the composer attach
 button/paste) and Telegram photos/image documents from allowlisted senders.
-Memory: remember, search, forget. Reminders: add, list, cancel. Coding: list
-projects, start/status/diff/cancel/merge. MCP: every enabled tool from
-configured servers. `tool_search` searches the catalog.
+`dispatch_conversation` includes attachment metadata and attaches recent
+cached Discord images directly to the model turn; `dispatch_media` reads any
+other cached attachment URL on demand. Memory: remember, search, forget.
+Reminders: add, list, cancel. Coding: list projects, start/status/diff/cancel/
+merge/merge+push/push. `coding_start` accepts an existing `repo_path` or a
+GitHub `repo_url` to clone into the allowed root first. MCP: every enabled tool
+from configured servers. `tool_search` searches the catalog.
 
 Approval cards show the exact action, for example:
 
@@ -184,15 +188,19 @@ results expose `engine: "opencode-cli"`. The wrapper is not a second coding
 engine; it is the safe harness around the CLI.
 
 Allowed roots come from `DISPATCH_ALLOWED_ROOTS` (default
-`~/.dispatch/projects`). The deploy script clones this repo there once on first
-install because macOS launchd jobs cannot read `~/Documents` without Full Disk
-Access. Point `DISPATCH_ALLOWED_ROOTS` at other directories outside protected
-folders for more projects. A job runs an instruction in a worktree and returns
-branch, base commit, changed files, diff, and a commit; the repo's main
-checkout changes only through a `coding_merge` approval or the authenticated
-owner Merge branch button in Coding jobs. Both re-validate the full diff and
-branch tip first. The worker still runs as your user
-with a scrubbed environment, so `allowed_paths` is a guardrail, not an OS
+`~/.dispatch/projects`; the deployed plist sets
+`~/.dispatch/projects,~/repos`). The deploy script clones this repo into
+`~/.dispatch/projects` once on first install because macOS launchd jobs cannot
+read `~/Documents` without Full Disk Access. Point `DISPATCH_ALLOWED_ROOTS` at
+other directories outside protected folders for more projects. A job runs an
+instruction in a worktree and returns branch, base commit, changed files, diff,
+and a commit; `coding_start` can also clone a GitHub `repo_url` into the first
+allowed root when the repo is missing. The repo's main checkout changes only
+through a `coding_merge` approval or the authenticated owner Merge branch
+button in Coding jobs. `coding_merge` with `push: true` or the separate
+`coding_push` tool pushes a clean branch to `origin` after approval; both
+re-validate the full diff and branch tip first. The worker still runs as your
+user with a scrubbed environment, so `allowed_paths` is a guardrail, not an OS
 sandbox; only point it at trusted repos and instructions.
 
 ## discord presence
