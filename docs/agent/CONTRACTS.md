@@ -94,6 +94,27 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   the orchestrator injects them as image content in the next model turn.
   `dispatch_media` (`{"url": "/media/..."}`) reads one cached dashboard
   attachment on demand and returns `{"attachments": [image metadata]}` (R0).
+- `take_screenshot` (`{"url": str, "full_page": bool optional}`) opens a public
+  `http`/`https` URL in headless Chrome (`DISPATCH_CHROME_BIN` or installed
+  Google Chrome, Playwright Chromium fallback) at a 1440x900 viewport, captures
+  a PNG (JPEG fallback if over 10 MB), stores it in agent media, and returns
+  `{"ok": true, "media_id": "<24-hex>", "url": str, "title": str,
+  "full_page": bool, "attachments": [image metadata]}`. `full_page=true` captures
+  the whole page. The URL is checked with the same public-URL rule as
+  `web_fetch` (private/local blocked unless `DISPATCH_WEB_ALLOW_PRIVATE=1`). It
+  is R1 local; after untrusted tool output it needs approval. No macOS Screen
+  Recording permission is used.
+- `telegram_send_photo` (`{"media_id": "<24-hex>", "caption": str optional,
+  "chat_id": str optional}`) is R2 and requires exact owner approval. It accepts
+  only stored PNG/JPEG images and known owner Telegram chats (configured allowed
+  user IDs, saved owner Telegram chat, or an existing Telegram conversation).
+  It normalizes to `{"media_id": str, "caption": str, "chat_id": "<digits>",
+  "conversation_id": "telegram:<digits>"}` before approval; defaults to the
+  current Telegram chat or the owner's Telegram chat from WebChat. On approval it
+  queues a Telegram outbox row with `media` metadata and the outbox worker sends
+  Telegram `sendPhoto` multipart (`chat_id`, optional `caption` max 1024, file
+  field `photo`). The tool result is `{"ok": true, "queued": outbox item,
+  "chat_id": str, "media_id": str}`.
 - `coding_start` accepts `repo_path` for an existing repo under
   `DISPATCH_ALLOWED_ROOTS` or `repo_url` for a GitHub URL (https or SSH); a
   missing destination is cloned under the first allowed root before the job is
@@ -193,6 +214,20 @@ model as `image_url` content parts with data URLs. Persisted run transcripts
 store compact `dispatch-media:<id>` references instead of base64 bytes; they
 are hydrated to data URLs only for the model request. Older messages with
 images carry an `[image attached]` text note without resending the bytes.
+
+## Telegram outbox media
+
+`outbox` has a `media` text column (JSON object, default `{}`; `db.init()`
+adds it to older databases). Non-empty metadata is `{"id": 24-hex,
+"kind": "image", "mime": "image/png"|"image/jpeg", "ext": str, "size": int,
+"name": str, "file": str}`. Rows with media are delivered with Telegram
+`sendPhoto` multipart (fields `chat_id` and optional `caption` <= 1024 chars,
+file field `photo`), while text-only rows keep using `sendMessage`. Success
+marks the row `sent` and logs `outbox_sent` with `media_id`; failures use the
+same retry/error and `DeliveryUncertain` rules as text sends. The global pause
+switch stops photo sends too. `enqueue_outbox(channel, conversation_id, text,
+idempotency_key, media_meta=None)` and `outbox_public()` include the media
+object.
 
 ## Secretary mode
 

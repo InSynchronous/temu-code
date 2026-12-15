@@ -207,6 +207,7 @@ create table if not exists outbox (
   channel text not null,
   conversation_id text not null,
   text text not null,
+  media text not null default '{}',
   idempotency_key text not null unique,
   status text not null default 'queued',
   attempts integer not null default 0,
@@ -266,6 +267,9 @@ def init():
     config.ensure_dirs()
     with conn() as db:
         db.executescript(SCHEMA)
+        outbox_cols = {row["name"] for row in db.execute("pragma table_info(outbox)").fetchall()}
+        if "media" not in outbox_cols:
+            db.execute("alter table outbox add column media text not null default '{}'")
         stamp = iso()
         db.execute(
             """insert or ignore into conversations (id, title, channel, pinned, archived, created_at, updated_at)
@@ -1144,11 +1148,13 @@ def list_audit(run_id=None, limit=100):
 # ---- outbox ----------------------------------------------------------------
 
 def outbox_public(row):
+    media_meta = json_load(row["media"], {}) if "media" in row.keys() else {}
     return {
         "id": row["id"],
         "channel": row["channel"],
         "conversation_id": row["conversation_id"],
         "text": row["text"],
+        "media": media_meta if isinstance(media_meta, dict) else {},
         "status": row["status"],
         "error": row["error"] or "",
         "external_id": row["external_id"] or "",
@@ -1157,16 +1163,17 @@ def outbox_public(row):
     }
 
 
-def enqueue_outbox(channel, conversation_id, text, idempotency_key):
+def enqueue_outbox(channel, conversation_id, text, idempotency_key, media_meta=None):
     stamp = iso()
+    media_json = json_dump(media_meta) if isinstance(media_meta, dict) and media_meta else "{}"
     with conn() as db:
         existing = db.execute("select * from outbox where idempotency_key = ?", (idempotency_key,)).fetchone()
         if existing:
             return outbox_public(existing)
         cur = db.execute(
-            """insert into outbox (channel, conversation_id, text, idempotency_key, status, created_at, updated_at)
-               values (?,?,?,?,'queued',?,?)""",
-            (channel, conversation_id, text[:8000], idempotency_key, stamp, stamp),
+            """insert into outbox (channel, conversation_id, text, media, idempotency_key, status, created_at, updated_at)
+               values (?,?,?,?,?,'queued',?,?)""",
+            (channel, conversation_id, (text or "")[:8000], media_json, idempotency_key, stamp, stamp),
         )
         row = db.execute("select * from outbox where id = ?", (cur.lastrowid,)).fetchone()
     return outbox_public(row)

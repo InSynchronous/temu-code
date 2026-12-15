@@ -10,6 +10,8 @@ import subprocess
 import tempfile
 import threading
 import time
+from email import policy as email_policy
+from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -56,6 +58,30 @@ def read_json(handler):
         return json.loads(handler.rfile.read(length) or b"{}")
     except ValueError:
         return {}
+
+
+def parse_multipart(raw, content_type):
+    header = f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode()
+    message = BytesParser(policy=email_policy.default).parsebytes(header + raw)
+    fields = {}
+    files = {}
+    if not message.is_multipart():
+        return fields, files
+    for part in message.iter_parts():
+        name = part.get_param("name", header="content-disposition")
+        if not name:
+            continue
+        payload = part.get_payload(decode=True) or b""
+        filename = part.get_filename()
+        if filename is not None:
+            files[name] = {
+                "filename": filename,
+                "content_type": part.get_content_type(),
+                "bytes": payload,
+            }
+        else:
+            fields[name] = payload.decode("utf-8", errors="replace")
+    return fields, files
 
 
 class FakeModel:
@@ -278,6 +304,7 @@ class FakeTelegram:
         self.token = token
         self.updates = []
         self.sent = []
+        self.photos = []
         self.edits = []
         self.callbacks = []
         self.files = {}
@@ -315,6 +342,22 @@ class FakeTelegram:
 
             def do_POST(self):
                 parsed = urlparse(self.path)
+                if parsed.path == f"/bot{parent.token}/sendPhoto":
+                    length = int(self.headers.get("Content-Length") or 0)
+                    raw = self.rfile.read(length) if length else b""
+                    fields, files = parse_multipart(raw, self.headers.get("Content-Type") or "")
+                    photo = files.get("photo") or {}
+                    with parent.lock:
+                        parent.photos.append({
+                            "chat_id": fields.get("chat_id", ""),
+                            "caption": fields.get("caption", ""),
+                            "filename": photo.get("filename", ""),
+                            "content_type": photo.get("content_type", ""),
+                            "bytes": photo.get("bytes", b""),
+                        })
+                        mid = len(parent.sent) + len(parent.photos) + 100
+                    json_reply(self, {"ok": True, "result": {"message_id": mid}})
+                    return
                 body = read_json(self)
                 if parsed.path == f"/bot{parent.token}/sendMessage":
                     with parent.lock:
@@ -434,6 +477,16 @@ class FakeTelegram:
             time.sleep(0.1)
         with self.lock:
             return list(self.edits)
+
+    def wait_photo(self, count=1, timeout=10):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            with self.lock:
+                if len(self.photos) >= count:
+                    return list(self.photos)
+            time.sleep(0.1)
+        with self.lock:
+            return list(self.photos)
 
     def stop(self):
         self.server.stop()

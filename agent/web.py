@@ -37,7 +37,7 @@ def _allow_private():
     return os.environ.get("DISPATCH_WEB_ALLOW_PRIVATE", "").strip().lower() in ("1", "true", "yes")
 
 
-def _assert_public_url(url):
+def assert_public_url(url):
     parsed = urllib.parse.urlparse(str(url or ""))
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise WebError("only http and https URLs are allowed")
@@ -142,7 +142,7 @@ def search(query, limit=5):
 class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         target = urllib.parse.urljoin(req.full_url, newurl)
-        _assert_public_url(target)
+        assert_public_url(target)
         return super().redirect_request(req, fp, code, msg, headers, target)
 
 
@@ -187,7 +187,7 @@ class _TextExtractor(HTMLParser):
 
 def fetch(url):
     url = str(url or "").strip()
-    _assert_public_url(url)
+    assert_public_url(url)
     opener = urllib.request.build_opener(_SafeRedirectHandler())
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/html, text/plain;q=0.9, application/xhtml+xml;q=0.8"})
     try:

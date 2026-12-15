@@ -214,3 +214,32 @@ def image_for_id(ident):
         if kind:
             return kind[0], raw
     return "", b""
+
+
+def meta_for_id(ident):
+    ident = str(ident or "")
+    if not IDENT_RE.match(ident):
+        return None
+    directory = ensure_dir()
+    for ext in IMAGE_EXTS:
+        path = directory / f"{ident}{ext}"
+        if not path.is_file():
+            continue
+        try:
+            raw = path.read_bytes()
+        except OSError:
+            continue
+        kind = sniff_image(raw)
+        if not kind:
+            continue
+        mime, actual_ext = kind
+        return {
+            "id": ident,
+            "kind": "image",
+            "mime": mime,
+            "ext": actual_ext.lstrip("."),
+            "size": len(raw),
+            "name": path.name,
+            "file": path.name,
+        }
+    return None

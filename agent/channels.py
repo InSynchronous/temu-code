@@ -5,9 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import socket
 import threading
 import time
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -68,6 +70,33 @@ def owner_telegram_target():
     if str(conversation).startswith("telegram:"):
         return str(conversation)
     return ""
+
+
+def telegram_chat_allowed(chat_id, current_conversation_id=""):
+    """Return a canonical numeric chat id when it belongs to an owner Telegram chat."""
+    raw = str(chat_id or "").strip()
+    if raw.startswith("telegram:"):
+        raw = raw.split(":", 1)[1]
+    if not re.fullmatch(r"-?\d+", raw or ""):
+        return ""
+    current = str(current_conversation_id or "")
+    if current == f"telegram:{raw}":
+        return raw
+    if raw in config.telegram_allowed_users():
+        return raw
+    if owner_telegram_target() == f"telegram:{raw}":
+        return raw
+    with db.conn() as conn:
+        row = conn.execute(
+            "select 1 from conversations where id = ? and channel = 'telegram' limit 1",
+            (f"telegram:{raw}",),
+        ).fetchone()
+        if not row:
+            row = conn.execute(
+                "select 1 from messages where conversation_id = ? and channel = 'telegram' limit 1",
+                (f"telegram:{raw}",),
+            ).fetchone()
+    return raw if row else ""
 
 
 def send_agent_message(conversation_id, channel, text, run_id=None, meta=None, idempotency_key=None):
@@ -458,6 +487,70 @@ class TelegramChannel:
             raise RuntimeError(str(result.get("description") or "telegram send failed"))
         return str((result.get("result") or {}).get("message_id") or "")
 
+    def send_photo(self, conversation_id, data, caption="", filename="image.png", mime="image/png"):
+        raw = bytes(data or b"")
+        kind = media.sniff_image(raw)
+        if not kind:
+            raise RuntimeError("unsupported photo format")
+        mime_type = mime if mime in ("image/png", "image/jpeg") else kind[0]
+        if mime_type not in ("image/png", "image/jpeg"):
+            raise RuntimeError("telegram photos must be PNG or JPEG")
+        ext = "jpg" if mime_type == "image/jpeg" else "png"
+        safe_name = media.clean_name(filename)
+        if not safe_name.lower().endswith((".png", ".jpg", ".jpeg")):
+            safe_name = f"{safe_name}.{ext}"
+        chat_id = str(conversation_id).split(":", 1)[-1]
+        boundary = "----dispatch" + uuid.uuid4().hex
+        parts = []
+
+        def field(name, value):
+            parts.append(
+                f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
+            )
+
+        field("chat_id", chat_id)
+        caption_text = str(caption or "").strip()
+        if caption_text:
+            field("caption", caption_text[:1024])
+        parts.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="{safe_name}"\r\n'
+            f'Content-Type: {mime_type}\r\n\r\n'.encode() + raw + b"\r\n"
+        )
+        parts.append(f"--{boundary}--\r\n".encode())
+        body = b"".join(parts)
+        request = urllib.request.Request(
+            f"{self.base}/bot{self.token}/sendPhoto",
+            data=body,
+            headers={
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+                "User-Agent": "dispatch-agent/1.0",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                result = json.loads(response.read() or b"{}")
+        except urllib.error.HTTPError as exc:
+            detail = ""
+            try:
+                parsed = json.loads(exc.read() or b"{}")
+                detail = str(parsed.get("description") or "")
+            except Exception:  # noqa: BLE001
+                detail = ""
+            if exc.code in (400, 401, 403, 404, 429):
+                raise RuntimeError(f"telegram rejected photo: {detail or f'http {exc.code}'}") from exc
+            raise DeliveryUncertain(f"telegram photo http {exc.code}") from exc
+        except urllib.error.URLError as exc:
+            reason = getattr(exc, "reason", None)
+            if isinstance(reason, (ConnectionRefusedError, socket.gaierror)):
+                raise RuntimeError(f"telegram unreachable: {reason}") from exc
+            raise DeliveryUncertain(f"telegram photo delivery uncertain: {reason or exc}") from exc
+        except (TimeoutError, OSError, ValueError) as exc:
+            raise DeliveryUncertain(f"telegram photo delivery uncertain: {exc}") from exc
+        if not result.get("ok"):
+            raise RuntimeError(str(result.get("description") or "telegram photo send failed"))
+        return str((result.get("result") or {}).get("message_id") or "")
+
     def edit_message(self, conversation_id, message_id, text, reply_markup=None):
         chat_id = str(conversation_id).split(":", 1)[-1]
         payload = {
@@ -764,10 +857,37 @@ def outbox_worker_loop(stop_event):
                 try:
                     if not channel.token:
                         raise RuntimeError("telegram is not configured")
-                    ext = channel.send(row["conversation_id"], row["text"])
-                    db.update_outbox(row["id"], status="sent", external_id=ext, error="")
-                    db.add_event(kind="outbox_sent", text=f"telegram message sent to {row['conversation_id']}",
-                                 data={"id": row["id"], "external_id": ext})
+                    media_meta = {}
+                    raw_media = row.get("media")
+                    if raw_media:
+                        try:
+                            parsed = json.loads(raw_media) if isinstance(raw_media, str) else raw_media
+                            if isinstance(parsed, dict):
+                                media_meta = parsed
+                        except (TypeError, ValueError):
+                            media_meta = {}
+                    if media_meta.get("id"):
+                        mime, data = media.image_for_id(media_meta.get("id"))
+                        if not data:
+                            raise RuntimeError("outbox photo is missing from uploads")
+                        ext = channel.send_photo(
+                            row["conversation_id"],
+                            data,
+                            caption=row["text"] or "",
+                            filename=media_meta.get("name") or f"{media_meta['id']}.{media_meta.get('ext') or 'png'}",
+                            mime=mime,
+                        )
+                        db.update_outbox(row["id"], status="sent", external_id=ext, error="")
+                        db.add_event(
+                            kind="outbox_sent",
+                            text=f"telegram photo sent to {row['conversation_id']}",
+                            data={"id": row["id"], "external_id": ext, "media_id": media_meta.get("id")},
+                        )
+                    else:
+                        ext = channel.send(row["conversation_id"], row["text"])
+                        db.update_outbox(row["id"], status="sent", external_id=ext, error="")
+                        db.add_event(kind="outbox_sent", text=f"telegram message sent to {row['conversation_id']}",
+                                     data={"id": row["id"], "external_id": ext})
                 except DeliveryUncertain as exc:
                     attempts = int(row.get("attempts") or 0) + 1
                     message = f"uncertain: {str(exc)[:280]}"
