@@ -289,6 +289,15 @@ class TelegramChannel:
                 "text": str(text or "")[:200],
             }, timeout=10)
             return True
+        except urllib.error.HTTPError as exc:
+            detail = ""
+            try:
+                body = json.loads(exc.read() or b"{}")
+                detail = str(body.get("description") or "")
+            except Exception:  # noqa: BLE001
+                detail = ""
+            log.warning("telegram callback answer failed: http %s %s", exc.code, detail[:160])
+            return False
         except Exception as exc:  # noqa: BLE001
             log.warning("telegram callback answer failed: %s", str(exc)[:160])
             return False
@@ -320,7 +329,10 @@ class TelegramChannel:
         try:
             if resolve_approval is None:
                 raise RuntimeError("approval resolver unavailable")
-            updated = resolve_approval(ident=parts[1], decision=decision)
+            # Answer Telegram before editing the batch message. Editing can hit
+            # the network and callback IDs expire; the owner should get a quick
+            # toast either way.
+            updated = resolve_approval(ident=parts[1], decision=decision, refresh=False)
             status = (updated or {}).get("status") or "unknown"
             code = (updated or {}).get("code") or parts[1]
             if status == "approved":
