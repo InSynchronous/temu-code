@@ -67,8 +67,10 @@ class Dashboard:
         fixture=None,
         viewport=None,
         reduced_motion="reduce",
+        entry="/harness.html",
     ):
         self.browser = browser
+        self.entry = entry
         if base_url is None:
             base_url = os.environ.get("DISPATCH_UI_BASE_URL", "http://127.0.0.1:8789")
         self.base_url = base_url.rstrip("/")
@@ -269,6 +271,163 @@ class Dashboard:
             values = query.get(name)
             return values[0] if values else default
 
+        def conversations_list():
+            if "conversations" not in agent:
+                agent["conversations"] = [
+                    {
+                        "id": "webchat:main",
+                        "title": "Main thread",
+                        "channel": "webchat",
+                        "pinned": True,
+                        "archived": False,
+                        "created_at": now(),
+                        "updated_at": now(),
+                        "last_message": (agent.get("messages") or [{}])[-1].get("text", ""),
+                        "last_message_at": (agent.get("messages") or [{}])[-1].get("created_at"),
+                        "last_role": (agent.get("messages") or [{}])[-1].get("role", ""),
+                        "message_count": len(agent.get("messages") or []),
+                        "pending_approvals": sum(
+                            1 for item in agent.get("approvals", []) if item.get("status") == "pending"
+                        ),
+                        "active_run": None,
+                    }
+                ]
+            return agent["conversations"]
+
+        if method == "GET" and path == "/api/agent/conversations":
+            include_archived = first_query("include_archived", "0").lower() in ("1", "true", "yes")
+            items = [
+                copy.deepcopy(item)
+                for item in conversations_list()
+                if include_archived or not item.get("archived")
+            ]
+            self._json(route, {"items": items})
+            return
+
+        if method == "POST" and path == "/api/agent/conversations":
+            convs = conversations_list()
+            if body.get("id"):
+                conv = next((item for item in convs if item.get("id") == body.get("id")), None)
+                if conv is None:
+                    self._json(route, {"error": "conversation not found"}, 404)
+                    return
+                if "title" in body:
+                    conv["title"] = str(body.get("title") or "").strip()[:120] or conv.get("title")
+                if "pinned" in body:
+                    if not isinstance(body.get("pinned"), bool):
+                        self._json(route, {"error": "pinned must be true or false"}, 400)
+                        return
+                    conv["pinned"] = body["pinned"]
+                if "archived" in body:
+                    if not isinstance(body.get("archived"), bool):
+                        self._json(route, {"error": "archived must be true or false"}, 400)
+                        return
+                    conv["archived"] = body["archived"]
+                self._json(route, {"item": copy.deepcopy(conv)})
+                return
+            stamp = now()
+            seq = next_id("conversation")
+            item = {
+                "id": f"webchat:s{seq}",
+                "title": str(body.get("title") or "").strip()[:120] or "New session",
+                "channel": str(body.get("channel") or "webchat"),
+                "pinned": False,
+                "archived": False,
+                "created_at": stamp,
+                "updated_at": stamp,
+                "last_message": "",
+                "last_message_at": None,
+                "last_role": "",
+                "message_count": 0,
+                "pending_approvals": 0,
+                "active_run": None,
+            }
+            convs.insert(0, item)
+            self._json(route, {"item": copy.deepcopy(item)})
+            return
+
+        if method == "GET" and path == "/api/agent/projects":
+            payload = agent.get("projects") or {
+                "allowed_roots": ["~/.dispatch/projects"],
+                "projects": [],
+            }
+            self._json(route, copy.deepcopy(payload))
+            return
+
+        if method == "GET" and path == "/api/agent/tools":
+            if "tools" in agent:
+                items = agent["tools"]
+            else:
+                items = []
+                for server in agent.get("mcp", []):
+                    for tool in server.get("tools") or []:
+                        items.append({
+                            "name": f"mcp__{server['name']}__{tool['name']}",
+                            "description": tool.get("description", ""),
+                            "source": f"mcp:{server['name']}",
+                            "server": server["name"],
+                            "tool": tool["name"],
+                            "risk": {"low": "R0", "medium": "R1", "high": "R2"}.get(tool.get("risk"), "R2"),
+                            "enabled": bool(server.get("enabled", True) and tool.get("enabled", True)),
+                        })
+            self._json(route, {"items": copy.deepcopy(items)})
+            return
+
+        if method == "GET" and path == "/api/agent/audit":
+            run_id = first_query("run_id", "")
+            items = agent.get("audit", [])
+            if run_id:
+                items = [item for item in items if str(item.get("run_id")) == str(run_id)]
+            self._json(route, {"items": copy.deepcopy(items[:50])})
+            return
+
+        match = re.match(r"^/api/agent/runs/(\d+)$", path)
+        if method == "GET" and match:
+            run_id = int(match.group(1))
+            run = next((item for item in agent.get("runs", []) if int(item.get("id", 0)) == run_id), None)
+            if run is None:
+                self._json(route, {"error": "run not found"}, 404)
+                return
+            item = copy.deepcopy(run)
+            item.setdefault("source_conversation_id", "webchat:main")
+            item.setdefault("source_channel", "webchat")
+            transcripts = agent.get("run_transcripts", {})
+            if str(run_id) in transcripts:
+                item["transcript"] = copy.deepcopy(transcripts[str(run_id)])
+                item.setdefault("attempts", 1)
+                item.setdefault("pending", {})
+            else:
+                item.setdefault("transcript", [
+                    {"role": "user", "content": item.get("prompt", "")},
+                ])
+                item.setdefault("attempts", 1)
+                item.setdefault("pending", {})
+            self._json(route, {"item": item})
+            return
+
+        match = re.match(r"^/api/agent/jobs/(\d+)/merge$", path)
+        if method == "POST" and match:
+            job_id = int(match.group(1))
+            job = next((item for item in agent.get("jobs", []) if int(item.get("id", 0)) == job_id), None)
+            if job is None:
+                self._json(route, {"error": "job not found"}, 404)
+                return
+            if job.get("status") != "done":
+                self._json(route, {"error": f"job is {job.get('status')}, not done"}, 400)
+                return
+            result = job.setdefault("result", {})
+            already = bool(result.get("merged"))
+            result["merged"] = True
+            result["merged_head"] = "merged-" + str(job_id)
+            job["updated_at"] = now()
+            self._json(route, {
+                "ok": True,
+                "merged": not already,
+                "already_merged": already,
+                "job": copy.deepcopy(job),
+            })
+            return
+
         if method == "GET" and path == "/api/agent/status":
             runs = agent["runs"]
             jobs = agent["jobs"]
@@ -423,8 +582,22 @@ class Dashboard:
                     "started_at": None,
                     "finished_at": None,
                     "error": "",
+                    "source_conversation_id": conversation,
+                    "source_channel": channel,
                 },
             )
+            conv = next((item for item in conversations_list() if item.get("id") == conversation), None)
+            if conv is not None:
+                conv["updated_at"] = stamp
+                conv["last_message"] = text
+                conv["last_message_at"] = stamp
+                conv["last_role"] = "owner"
+                conv["message_count"] = int(conv.get("message_count") or 0) + 1
+                conv["active_run"] = {
+                    "id": run_id, "status": "queued", "prompt": text, "created_at": stamp,
+                }
+                if conversation != "webchat:main" and conv.get("title") in ("", "New session"):
+                    conv["title"] = text[:72]
             event_id = next_id("event")
             agent["events"].append(
                 {
@@ -475,6 +648,22 @@ class Dashboard:
             stamp = now()
             approval["status"] = "approved" if decision == "approve" else "denied"
             approval["resolved_at"] = stamp
+            run_id = approval.get("run_id")
+            if run_id is not None:
+                run = next((item for item in agent.get("runs", []) if int(item.get("id", 0)) == int(run_id)), None)
+                if run and run.get("status") in ("waiting_approval", "queued", "running"):
+                    run["status"] = "done"
+                    run["finished_at"] = stamp
+                    run["error"] = ""
+                if "conversations" in agent:
+                    conv_id = (run or {}).get("source_conversation_id") or "webchat:main"
+                    conv = next((item for item in agent["conversations"] if item.get("id") == conv_id), None)
+                    if conv is not None:
+                        conv["pending_approvals"] = sum(
+                            1 for item in agent.get("approvals", []) if item.get("status") == "pending"
+                        )
+                        if conv.get("active_run") and int(conv["active_run"].get("id", 0)) == int(run_id):
+                            conv["active_run"] = None
             event_id = next_id("event")
             agent["events"].append(
                 {
@@ -742,6 +931,19 @@ class Dashboard:
                 existing["env"] = copy.deepcopy(body.get("env") or {})
             else:
                 existing["url"] = str(body.get("url") or "").strip()
+            if "tools" in agent:
+                for tool in existing.get("tools") or []:
+                    full = f"mcp__{name}__{tool['name']}"
+                    if not any(entry.get("name") == full for entry in agent["tools"]):
+                        agent["tools"].append({
+                            "name": full,
+                            "description": tool.get("description", ""),
+                            "source": f"mcp:{name}",
+                            "server": name,
+                            "tool": tool["name"],
+                            "risk": {"low": "R0", "medium": "R1", "high": "R2"}.get(tool.get("risk"), "R2"),
+                            "enabled": bool(tool.get("enabled", True)),
+                        })
             self._json(route, {"item": copy.deepcopy(existing)})
             return
 
@@ -773,6 +975,9 @@ class Dashboard:
                 self._json(route, {"error": "mcp tool not found"}, 404)
                 return
             tool["enabled"] = body["enabled"]
+            for entry in agent.get("tools", []):
+                if entry.get("server") == name and entry.get("tool") == tool_name:
+                    entry["enabled"] = body["enabled"]
             self._json(route, {"item": copy.deepcopy(server)})
             return
 
@@ -784,6 +989,8 @@ class Dashboard:
             if len(agent["mcp"]) == before:
                 self._json(route, {"error": "mcp server not found"}, 404)
                 return
+            if "tools" in agent:
+                agent["tools"] = [row for row in agent["tools"] if row.get("server") != name]
             self._json(route, {"ok": True})
             return
 
@@ -795,6 +1002,11 @@ class Dashboard:
         if path.startswith("http"):
             url = path
         else:
+            if self.entry and self.entry != "/":
+                if path == "/":
+                    path = self.entry
+                elif path.startswith("/?"):
+                    path = self.entry + "?" + path[2:]
             url = self.base_url + path
         try:
             self.page.goto(url, wait_until="domcontentloaded")
@@ -809,6 +1021,23 @@ class Dashboard:
             self.wait_ready()
 
     def wait_ready(self, timeout=7000):
+        if self.entry == "/":
+            try:
+                self.page.wait_for_function(
+                    """() => {
+                      const boot = document.querySelector('#boot-screen');
+                      if (boot && !boot.hidden) return false;
+                      const auth = document.querySelector('#auth-screen');
+                      if (auth && !auth.hidden) return true;
+                      const shell = document.querySelector('#app-shell');
+                      const state = document.querySelector('#agent-state-text');
+                      return Boolean(shell && !shell.hidden && state && state.textContent !== 'connecting');
+                    }""",
+                    timeout=timeout,
+                )
+            except PlaywrightTimeoutError as exc:
+                raise AssertionError("agent harness never finished booting") from exc
+            return
         try:
             self.page.wait_for_function(
                 """() => {

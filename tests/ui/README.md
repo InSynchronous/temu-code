@@ -1,9 +1,11 @@
 # Dispatch UI smoke suite
 
-Playwright tests for the Dispatch dashboard in `dashboard/static`. Every
-`/api/*` response is mocked in the browser, so the suite can exercise filters,
-views, the thread pane, themes, and empty states without reading or writing the
-live harness database.
+Playwright tests for `dashboard/static`. There are two suites that share one
+runner and one mocked API layer: the 60 DM console cases load `/harness.html`,
+and the 14 agent harness cases in `agent_tests.py` load `/` with a richer fixture.
+Every `/api/*` response is mocked in the browser, so the suite can exercise
+filters, views, threads, approvals, diffs, runs, tools, themes, shortcuts, and
+empty/error states without reading or writing live data.
 
 ## Run
 
@@ -77,8 +79,9 @@ deterministic enough to use as a pre-merge check.
 | `/api/log` | one fake run-log line |
 | `/api/agent/*` | token-gated agent fixture: 2 messages, 1 pending approval, 1 running run + 1 done run, 1 queued job + 1 done job, 3 events, 2 memories, 2 reminders, 1 routine, 2 MCP servers with 3 tools; missing or wrong Bearer token returns 401 |
 
-`index.html`, `ui.css`, and `app.js` are served by the real dashboard, not
-intercepted, so the suite always tests the current UI files.
+`index.html`, `ui.css`, `app.js`, `harness.html`, `harness.css`, and
+`harness.js` are served by the real dashboard, not intercepted, so the suite
+always tests the current UI files.
 
 Reads are deterministic. Non-agent writes are refused: every non-GET
 dashboard `/api/*` request gets a 500 and is recorded as a hard failure. Agent

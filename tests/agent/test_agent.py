@@ -706,6 +706,112 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
 
+    def test_conversation_sessions_tools_run_detail_and_direct_merge(self):
+        root = Path(tempfile.mkdtemp(prefix="agent-sessions-"))
+        repo = make_fixture_repo(root)
+        worker = make_fake_worker(root / "fake-opencode", "edit_readme")
+        h = AgentHarness(fixture_root=root, worker=worker)
+        try:
+            conversations = h.api("GET", "/api/agent/conversations")["items"]
+            main = next(item for item in conversations if item["id"] == "webchat:main")
+            self.assertEqual(main["title"], "Main thread")
+            named = h.api("POST", "/api/agent/conversations", {"title": "Code review"})["item"]
+            self.assertEqual(named["title"], "Code review")
+            created = h.api("POST", "/api/agent/conversations", {})["item"]
+            conv_id = created["id"]
+            self.assertTrue(conv_id.startswith("webchat:"))
+
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                text = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if last.get("role") == "tool":
+                    if "status check" in text:
+                        return {"content": "checked."}
+                    return {"content": "started."}
+                if "status check" in text:
+                    return {"tool_calls": [{"name": "dispatch_status", "arguments": {}}]}
+                if "improve my readme" in text:
+                    return {"tool_calls": [{"name": "coding_start", "arguments": {
+                        "repo_path": str(repo), "instruction": "improve readme", "allowed_paths": ["README.md"]}}]}
+                if "Background coding job" in text:
+                    return {"content": "job finished."}
+                return {"content": "noted."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {
+                "text": "Fix the flickering sidebar",
+                "conversation_id": conv_id,
+                "channel": "webchat",
+            })
+            self.assertTrue(posted["ok"])
+            self.assertTrue(h.wait(lambda: any(
+                m["text"] == "noted."
+                for m in h.api("GET", f"/api/agent/messages?conversation_id={conv_id}")["items"]
+            )))
+            item = next(entry for entry in h.api("GET", "/api/agent/conversations")["items"] if entry["id"] == conv_id)
+            self.assertEqual(item["title"], "Fix the flickering sidebar")
+            self.assertEqual(item["last_message"], "noted.")
+            self.assertIsNone(item["active_run"])
+
+            renamed = h.api("POST", "/api/agent/conversations", {
+                "id": conv_id, "title": "Sidebar fix", "pinned": True,
+            })["item"]
+            self.assertEqual(renamed["title"], "Sidebar fix")
+            self.assertTrue(renamed["pinned"])
+            archived = h.api("POST", "/api/agent/conversations", {"id": conv_id, "archived": True})["item"]
+            self.assertTrue(archived["archived"])
+            active_ids = [entry["id"] for entry in h.api("GET", "/api/agent/conversations")["items"]]
+            self.assertNotIn(conv_id, active_ids)
+            all_ids = [entry["id"] for entry in h.api("GET", "/api/agent/conversations?include_archived=1")["items"]]
+            self.assertIn(conv_id, all_ids)
+            h.api("POST", "/api/agent/conversations", {"id": conv_id, "archived": False})
+
+            tools = h.api("GET", "/api/agent/tools")["items"]
+            by_name = {tool["name"]: tool for tool in tools}
+            self.assertEqual(by_name["dispatch_status"]["risk"], "R0")
+            self.assertEqual(by_name["dispatch_status"]["source"], "builtin")
+            self.assertEqual(by_name["coding_merge"]["risk"], "R2")
+            self.assertTrue(any(name.startswith("mcp__") for name in by_name) is False)
+
+            projects = h.api("GET", "/api/agent/projects")
+            self.assertIn(str(root.resolve()), projects["allowed_roots"])
+            self.assertTrue(any(project["name"] == "sample-project" for project in projects["projects"]))
+
+            # Run detail, transcript, and audit endpoints.
+            h.api("POST", "/api/agent/message", {
+                "text": "status check please", "conversation_id": "webchat:main", "channel": "webchat",
+            })
+            self.assertTrue(h.wait_message("checked."))
+            runs = h.api("GET", "/api/agent/runs?limit=5")["items"]
+            status_run = next(run for run in runs if "status check" in run["prompt"])
+            detail = h.api("GET", f"/api/agent/runs/{status_run['id']}")["item"]
+            self.assertIn("transcript", detail)
+            self.assertTrue(any(entry.get("role") == "tool" for entry in detail["transcript"]))
+            audit = h.api("GET", f"/api/agent/audit?run_id={status_run['id']}")["items"]
+            self.assertTrue(any(row["tool"] == "dispatch_status" and row["decision"] == "allow" for row in audit))
+            missing_run = h.api("GET", "/api/agent/runs/99999")
+            self.assertEqual(missing_run.get("http_error"), 404)
+
+            # Direct owner merge endpoint.
+            h.api("POST", "/api/agent/message", {
+                "text": "improve my readme", "conversation_id": "webchat:main", "channel": "webchat",
+            })
+            job = h.wait(lambda: next((
+                entry for entry in h.api("GET", "/api/agent/jobs")["items"]
+                if entry["kind"] == "coding" and entry["status"] == "done"
+            ), None), timeout=15)
+            self.assertIsNotNone(job)
+            merged = h.api("POST", f"/api/agent/jobs/{job['id']}/merge")
+            self.assertTrue(merged["ok"])
+            self.assertTrue(merged["merged"])
+            self.assertIn("new readme from dispatch", (repo / "README.md").read_text())
+            again = h.api("POST", f"/api/agent/jobs/{job['id']}/merge")
+            self.assertTrue(again.get("ok") or again.get("already_merged"))
+        finally:
+            h.stop()
+            shutil.rmtree(root, ignore_errors=True)
+
     def test_mcp_server_discovery_policy_and_call(self):
         h = AgentHarness()
         try:

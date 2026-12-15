@@ -1,718 +1,554 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
+  <!--
+  direction: dark tool
+  who:     Ahsan, daily on Mac desktop plus phone over LAN
+  job:     run and supervise Dispatch: chat, approvals, runs, coding jobs, tools, memory, automations
+  surface: three-pane app shell: sessions and view nav, conversation timeline, context inspector
+  limits:  vanilla HTML/CSS/JS, no build step, LAN, 390 to 1440, live polling
+  -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0f1013">
-  <title>Dispatch · DM harness</title>
+  <meta name="theme-color" content="#0b0c0e">
+  <title>Dispatch · Agent harness</title>
   <script>
     (() => {
       try {
         const saved = localStorage.getItem("dispatch-theme");
-        document.documentElement.dataset.theme = saved || "dark";
+        document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
       } catch (error) {
         document.documentElement.dataset.theme = "dark";
       }
     })();
   </script>
-  <link rel="stylesheet" href="/ui.css?v=6">
+  <link rel="stylesheet" href="/ui.css?v=7">
 </head>
 <body>
-  <h1 class="visually-hidden">Dispatch</h1>
-  <a class="skip" href="#thread-list-start">Skip to threads</a>
+  <a class="skip" href="#main-content">Skip to main content</a>
 
-  <header class="statusbar">
-    <div class="bar-inner">
-      <button class="brand" id="home" type="button" aria-label="Dispatch, all lanes">
-        <span class="brand-mark" aria-hidden="true">D</span>
-        <span class="wordmark">Dispatch</span>
-        <span class="brand-sub">DM harness</span>
-      </button>
-      <div class="statusline">
-        <span class="state" id="state" aria-live="polite">
-          <span class="mark" aria-hidden="true"></span>
-          <span id="state-text">connecting</span>
-        </span>
-        <span class="meta" id="last-poll">last poll &mdash;</span>
-        <span class="meta" id="platforms">&mdash;</span>
-        <span class="meta" id="mode">&mdash;</span>
-        <button id="voice-pill" class="button voice-pill" type="button" aria-label="Change active voice">voice: Ahsan</button>
-        <button id="theme" class="button" type="button" aria-label="Switch to dark theme">dark</button>
-        <button id="pause" class="button" type="button" disabled>pause</button>
-      </div>
-    </div>
-  </header>
-
-  <div class="flash" id="flash">
-    <p class="error" id="error" hidden role="alert"></p>
+  <div id="boot-screen" class="boot-screen" role="status" aria-live="polite">
+    <span class="brand-mark" aria-hidden="true">D</span>
+    <span>Connecting to Dispatch…</span>
   </div>
 
-  <main class="shell">
-    <aside class="lanes" aria-label="Lanes">
-      <h2 class="label">Lanes</h2>
-      <nav id="lane-list" class="lane-list"></nav>
-      <p class="lane-note" id="lane-note"></p>
-      <button id="lane-add-shortcut" class="quiet-link lane-add-shortcut" type="button">add a lane</button>
-    </aside>
+  <section id="auth-screen" class="auth-screen" hidden aria-labelledby="auth-title">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <span class="wordmark">Dispatch</span>
+        <span class="tag">agent harness</span>
+      </div>
+      <h1 id="auth-title">Connect to your agent</h1>
+      <p class="auth-copy">Paste the local token to open sessions, runs, approvals, coding jobs, tools, and memory.</p>
+      <form id="auth-form" class="auth-form">
+        <label for="auth-token">Agent token</label>
+        <div class="auth-input-row">
+          <input id="auth-token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="paste token" required>
+          <button class="btn btn-primary" id="auth-submit" type="submit">Connect</button>
+        </div>
+      </form>
+      <div class="auth-path-row">
+        <code>~/.dispatch/agent/agent.token</code>
+        <button class="btn btn-quiet" id="auth-copy-path" type="button">copy path</button>
+      </div>
+      <p class="form-error" id="auth-error" role="alert" hidden></p>
+      <p class="auth-status" id="auth-status" role="status"></p>
+      <p class="auth-note">The token stays in this browser's localStorage and goes only in the Authorization header. It is never logged.</p>
+    </div>
+  </section>
 
-    <section class="workarea">
-      <nav class="viewbar" id="viewbar" aria-label="View">
-        <button class="viewtab" data-view="board" aria-pressed="true" type="button">Inbox</button>
-        <button class="viewtab" data-view="lanes" aria-pressed="false" type="button">Lanes</button>
-        <button class="viewtab" data-view="personas" aria-pressed="false" type="button">Voices</button>
-        <button class="viewtab" data-view="agent" aria-pressed="false" type="button">Agent</button>
+  <div id="app-shell" class="shell" hidden>
+    <div id="shell-backdrop" class="shell-backdrop" hidden></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Workspace">
+      <header class="sidebar-head">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">D</span>
+          <span class="brand-text">
+            <span class="wordmark">Dispatch</span>
+            <span class="tag">agent harness</span>
+          </span>
+        </div>
+        <button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Close navigation">
+          <span data-icon="close"></span>
+        </button>
+      </header>
+
+      <div class="sidebar-new">
+        <button class="btn btn-primary btn-wide" id="new-session" type="button">
+          <span data-icon="plus"></span>
+          <span>New session</span>
+          <kbd>N</kbd>
+        </button>
+      </div>
+
+      <label class="sidebar-search" for="session-search">
+        <span data-icon="search"></span>
+        <span class="visually-hidden">Search sessions</span>
+        <input id="session-search" type="search" placeholder="Search sessions" autocomplete="off" spellcheck="false">
+        <kbd>/</kbd>
+      </label>
+
+      <nav class="sidebar-section sessions-section" aria-label="Sessions">
+        <div class="section-label">
+          <span>Sessions</span>
+          <span class="count" id="session-count"></span>
+        </div>
+        <div id="session-list" class="session-list" role="list"></div>
+        <button class="text-btn" id="toggle-archived" type="button" aria-pressed="false">Show archived</button>
       </nav>
 
-      <section class="board" id="board">
-        <button class="voice-banner" id="voice-banner" type="button" hidden></button>
+      <nav class="sidebar-section primary-nav" id="primary-nav" aria-label="Workspace views">
+        <div class="section-label"><span>Workspace</span></div>
+        <button class="nav-row" type="button" data-view="chat">
+          <span data-icon="chat"></span>
+          <span class="nav-label">Chat</span>
+        </button>
+        <button class="nav-row" type="button" data-view="approvals">
+          <span data-icon="shield"></span>
+          <span class="nav-label">Approvals</span>
+          <span class="nav-badge" id="nav-approvals-count" hidden></span>
+        </button>
+        <button class="nav-row" type="button" data-view="runs">
+          <span data-icon="pulse"></span>
+          <span class="nav-label">Runs</span>
+          <span class="nav-badge" id="nav-runs-count" hidden></span>
+        </button>
+        <button class="nav-row" type="button" data-view="jobs">
+          <span data-icon="branch"></span>
+          <span class="nav-label">Coding jobs</span>
+          <span class="nav-badge" id="nav-jobs-count" hidden></span>
+        </button>
+        <button class="nav-row" type="button" data-view="tools">
+          <span data-icon="wrench"></span>
+          <span class="nav-label">Tools &amp; MCP</span>
+          <span class="nav-badge" id="nav-tools-count" hidden></span>
+        </button>
+        <button class="nav-row" type="button" data-view="memory">
+          <span data-icon="book"></span>
+          <span class="nav-label">Memory</span>
+          <span class="nav-badge" id="nav-memory-count" hidden></span>
+        </button>
+        <button class="nav-row" type="button" data-view="automations">
+          <span data-icon="calendar"></span>
+          <span class="nav-label">Automations</span>
+          <span class="nav-badge" id="nav-automations-count" hidden></span>
+        </button>
+        <a class="nav-row nav-link" href="/harness.html" target="_blank" rel="noopener">
+          <span data-icon="inbox"></span>
+          <span class="nav-label">DM harness</span>
+          <span data-icon="external"></span>
+        </a>
+      </nav>
 
-        <section class="panel needs" id="needs" hidden>
-          <div class="panel-head">
-            <h2>Needs you</h2>
-            <span class="count" id="needs-count"></span>
+      <footer class="sidebar-foot">
+        <div class="agent-mini" id="agent-mini">
+          <span class="status-dot" id="agent-status-dot" data-state="loading" aria-hidden="true"></span>
+          <div class="agent-mini-text">
+            <span class="agent-mini-name" id="agent-mini-name">Dispatch</span>
+            <span class="agent-mini-sub" id="agent-mini-sub">connecting</span>
           </div>
-          <div id="needs-list" class="needs-list"></div>
-          <button id="needs-more" class="quiet-link needs-more" type="button" hidden></button>
-        </section>
-
-        <section class="panel" id="goals">
-          <div class="panel-head">
-            <h2>Goals</h2>
-            <div class="panel-tools">
-              <span class="count" id="goals-count"></span>
-            </div>
-          </div>
-          <p id="goal-done" class="goal-done" hidden></p>
-          <div id="goal-list" class="goal-list"></div>
-        </section>
-
-        <section class="panel" id="threads">
-          <div class="panel-head">
-            <h2>Threads</h2>
-            <div class="panel-tools">
-              <span class="count" id="threads-count"></span>
-              <button id="thread-clear" class="quiet-link" type="button" hidden>clear all pauses</button>
-            </div>
-          </div>
-          <div id="thread-list-start" class="skip-target" tabindex="-1"></div>
-          <div id="thread-list" class="thread-list"></div>
-          <button id="show-old" class="quiet-link thread-old" type="button" hidden></button>
-        </section>
-
-        <details class="panel log-panel" id="decisions">
-          <summary>
-            <span>Message log</span>
-            <span class="count" id="log-count"></span>
-            <span class="count" id="log-failed" hidden></span>
-          </summary>
-          <div class="log-body">
-            <div class="feed-head">
-              <div class="filters" role="group" aria-label="Filter by outcome">
-                <button class="filter" data-kind="" aria-pressed="true">All</button>
-                <button class="filter" data-kind="held" aria-pressed="false">Important</button>
-                <button class="filter" data-kind="replied" aria-pressed="false">Replied</button>
-                <button class="filter" data-kind="error" aria-pressed="false">Failed</button>
-                <button class="filter" data-kind="skipped" aria-pressed="false">Skipped</button>
-              </div>
-              <label class="search">
-                <span class="visually-hidden">Search messages</span>
-                <input id="search" type="search" placeholder="search messages" autocomplete="off" spellcheck="false">
-              </label>
-            </div>
-            <div class="newbar" id="newbar" hidden>
-              <button id="newbutton" class="button" type="button">new messages</button>
-            </div>
-            <div id="feed" class="feed" aria-busy="true"></div>
-            <p class="empty" id="empty" hidden></p>
-            <button id="feed-more" class="quiet-link feed-more" type="button" hidden>more</button>
-          </div>
-        </details>
-      </section>
-
-      <section class="lane-settings" id="lane-settings" hidden>
-        <div class="settings-head">
-          <div>
-            <h2>Lanes</h2>
-            <p>Tone, topics, and the facts a lane should not invent.</p>
-          </div>
-          <div class="settings-controls">
-            <label class="lane-picker">Lane
-              <select id="settings-lane"></select>
-            </label>
-            <button id="onboard-toggle" class="button" type="button">Add a lane</button>
-          </div>
+          <span class="sync-time" id="sync-time" title="Last sync"></span>
         </div>
-
-        <form id="onboard-form" class="onboard-form" hidden>
-          <div class="onboard-head">
-            <h3>Add a lane</h3>
-            <p>Pick a thread. The scan fills the rest.</p>
-          </div>
-          <div class="onboard-grid">
-            <label>Thread
-              <select id="onboard-thread"></select>
-            </label>
-            <label>Name
-              <input name="name" placeholder="Kaida" required autocomplete="off">
-            </label>
-            <label>Key
-              <input name="key" placeholder="optional slug" autocomplete="off">
-            </label>
-            <label>Aliases
-              <input name="aliases" placeholder="comma separated" autocomplete="off">
-            </label>
-          </div>
-          <div class="onboard-actions">
-            <button class="button" type="submit">add lane</button>
-            <button id="onboard-cancel" class="quiet-link" type="button">cancel</button>
-            <span id="onboard-status" role="status"></span>
-          </div>
-        </form>
-
-        <div class="profile-card" id="profile-card">
-          <div class="profile-head">
-            <div>
-              <h3 id="profile-name">—</h3>
-              <div class="profile-status-row">
-                <p id="profile-status">Pick a lane.</p>
-                <button id="profile-switch" class="lane-switch" type="button" role="switch" aria-checked="false">off</button>
-              </div>
-            </div>
-          </div>
-          <div id="profile-scanline" class="profile-scanline" hidden></div>
-
-          <form id="profile-form">
-            <div class="profile-grid">
-              <label>Name
-                <input name="name" autocomplete="off">
-              </label>
-              <label>Aliases
-                <input name="aliases" autocomplete="off">
-              </label>
-            </div>
-            <div class="profile-grid">
-              <label>Tone
-                <textarea name="tone" rows="2" placeholder="dry, fast, lowercase"></textarea>
-              </label>
-              <label>Avoid
-                <textarea name="avoid" rows="2" placeholder="essay voice, long explanations"></textarea>
-              </label>
-            </div>
-
-            <div class="tag-block">
-              <label class="tag-field">Traits
-                <input name="traits" placeholder="blunt, funny, competitive">
-                <span class="tag-preview" data-preview="traits"></span>
-              </label>
-              <label class="tag-field">Interests
-                <input name="interests" placeholder="FRC, LeetCode, lab hardware">
-                <span class="tag-preview" data-preview="interests"></span>
-              </label>
-              <label class="tag-field">Keywords
-                <input name="keywords" placeholder="bro, yea, rn, idk">
-                <span class="tag-preview" data-preview="keywords"></span>
-              </label>
-            </div>
-
-            <div class="profile-grid">
-              <label>Style card
-                <textarea name="card" rows="4" placeholder="How they text and what to avoid."></textarea>
-              </label>
-              <label>Notes
-                <textarea name="notes" rows="3" placeholder="Facts the scan should not invent."></textarea>
-              </label>
-            </div>
-
-            <div class="profile-actions">
-              <button class="button" type="submit">save lane</button>
-              <button id="profile-scan" class="button" type="button">scan thread</button>
-              <span id="profile-message" class="proactive-note" role="status"></span>
-            </div>
-          </form>
-
-          <div id="scan-questions" class="scan-questions" hidden>
-            <h4>What the scan couldn't tell</h4>
-            <div id="scan-question-list"></div>
-          </div>
+        <div class="sidebar-foot-actions">
+          <button class="btn btn-quiet" id="pause-toggle" type="button" aria-pressed="false">pause</button>
+          <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
+            <span data-icon="sun"></span>
+          </button>
+          <button class="icon-btn" id="shortcuts-btn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
+            <span data-icon="command"></span>
+          </button>
+          <button class="btn btn-quiet" id="logout-btn" type="button" title="Remove token from this browser">forget token</button>
         </div>
-      </section>
+      </footer>
+    </aside>
 
-      <section class="persona-settings" id="persona-settings" hidden>
-        <div class="settings-head">
-          <div>
-            <h2>Voices</h2>
-            <p>Build a voice from a thread or an export, then test one line before switching.</p>
-          </div>
-          <button id="persona-new" class="button" type="button">Clone a voice</button>
+    <div class="main-col">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open navigation">
+          <span data-icon="menu"></span>
+        </button>
+        <div class="topbar-title">
+          <span class="crumb-root">Dispatch</span>
+          <span class="crumb-sep" aria-hidden="true">/</span>
+          <button class="crumb-current" id="topbar-title" type="button" title="Rename session">Agent</button>
+          <span class="topbar-sub" id="topbar-sub"></span>
         </div>
-
-        <div class="voice-card" id="voice-card">
-          <div>
-            <p class="label">Active voice</p>
-            <h3 id="voice-name">Ahsan</h3>
-            <p id="voice-meta">default voice</p>
-          </div>
-          <button id="voice-default" class="button" type="button">back to Ahsan</button>
+        <div class="topbar-spacer"></div>
+        <div class="topbar-status">
+          <span class="state-pill" id="agent-state-pill" data-state="loading">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="agent-state-text">connecting</span>
+          </span>
+          <span class="meta-chip" id="model-chip">model</span>
+          <button class="btn btn-warn" id="approval-jump" type="button" hidden>
+            <span data-icon="shield"></span>
+            <span id="approval-jump-text">approvals</span>
+          </button>
         </div>
-        <p class="persona-hint">Pick a voice to inspect it. <strong>use this voice</strong> switches.</p>
-
-        <form id="clone-form" class="clone-form" hidden>
-          <div class="onboard-head clone-head">
-            <div>
-              <h3>Clone a voice</h3>
-              <p>Pick a source, scan the messages, then fix the card and test one reply.</p>
-            </div>
-            <button id="clone-cancel" class="quiet-link" type="button">cancel</button>
-          </div>
-
-          <ol class="clone-steps" id="clone-steps">
-            <li data-step="1" aria-current="step">1 · source</li>
-            <li data-step="2">2 · voice</li>
-            <li data-step="3">3 · test</li>
-          </ol>
-
-          <div class="clone-step" data-step="1">
-            <div class="onboard-grid">
-              <label>Source
-                <select id="clone-source"></select>
-              </label>
-              <label>Name
-                <input name="name" placeholder="Friend5" required autocomplete="off">
-              </label>
-            </div>
-            <label class="clone-paste" id="clone-paste" hidden>Paste their messages, one per line
-              <textarea name="text" rows="6" autocomplete="off" spellcheck="false"></textarea>
-            </label>
-            <div class="onboard-actions">
-              <button id="clone-scan" class="button" type="button">scan + draft</button>
-              <span id="clone-status" class="proactive-note" role="status"></span>
-            </div>
-            <div id="clone-scanline" class="profile-scanline" hidden></div>
-            <div id="clone-stats" class="clone-stats" hidden></div>
-          </div>
-
-          <div class="clone-step" data-step="2" hidden>
-            <div class="profile-grid wide">
-              <label>Voice card
-                <textarea name="card" rows="7" placeholder="How they text and what to avoid."></textarea>
-              </label>
-            </div>
-            <div class="profile-grid">
-              <label>Tone
-                <input name="tone" autocomplete="off" placeholder="dry, fast, lowercase">
-              </label>
-              <label>Avoid
-                <input name="avoid" autocomplete="off" placeholder="essay voice, long explanations">
-              </label>
-            </div>
-            <div class="tag-block">
-              <label class="tag-field">Traits
-                <input name="traits" autocomplete="off" placeholder="blunt, funny, competitive">
-                <span class="tag-preview" data-preview="clone-traits"></span>
-              </label>
-              <label class="tag-field">Interests
-                <input name="interests" autocomplete="off" placeholder="LeetCode, FRC, lab hardware">
-                <span class="tag-preview" data-preview="clone-interests"></span>
-              </label>
-              <label class="tag-field">Keywords
-                <input name="keywords" autocomplete="off" placeholder="bro, yea, rn, idk">
-                <span class="tag-preview" data-preview="clone-keywords"></span>
-              </label>
-            </div>
-            <div id="clone-questions" class="scan-questions" hidden>
-              <h4>What the scan couldn't tell</h4>
-              <div id="clone-question-list"></div>
-            </div>
-
-            <div class="clone-samples">
-              <p class="label">Their messages</p>
-              <div id="clone-samples" class="sample-lines"></div>
-            </div>
-            <div class="onboard-actions">
-              <button id="clone-back" class="quiet-link" type="button">back to source</button>
-              <button id="clone-to-test" class="button" type="button">test it</button>
-              <span id="clone-voice-message" class="proactive-note" role="status"></span>
-            </div>
-          </div>
-
-          <div class="clone-step" data-step="3" hidden>
-            <div class="clone-test">
-              <label>Their message
-                <input id="clone-test-text" aria-label="Their message" placeholder="did you finish the problem set" autocomplete="off">
-              </label>
-              <button id="clone-preview" class="button" type="button">test reply</button>
-            </div>
-            <div id="clone-preview-lines" class="clone-preview" hidden></div>
-            <div class="onboard-actions clone-save">
-              <label class="clone-check"><input type="checkbox" id="clone-activate" checked> use this voice for replies</label>
-              <button class="button" type="submit">save voice</button>
-              <span id="clone-save-status" class="proactive-note" role="status"></span>
-            </div>
-          </div>
-        </form>
-
-        <div class="persona-layout">
-          <div class="persona-list" id="persona-list" aria-label="Voices"></div>
-
-          <div class="persona-detail" id="persona-detail">
-            <div class="persona-detail-head">
-              <div>
-                <p class="label">Voice</p>
-                <h3 id="persona-name">—</h3>
-                <p id="persona-meta">Pick a voice.</p>
-              </div>
-              <div class="persona-actions">
-                <button id="persona-active" class="button" type="button">use this voice</button>
-                <button id="persona-delete" class="quiet-link danger" type="button">delete voice</button>
-              </div>
-            </div>
-            <div id="persona-stats" class="clone-stats"></div>
-            <p id="persona-self-note" class="proactive-note" hidden>Ahsan's voice comes from <code>eval/style/chat.md</code> and the lane cards. Clone someone to edit a separate card.</p>
-            <form id="persona-form">
-              <div class="profile-grid">
-                <label>Name
-                  <input name="name" autocomplete="off">
-                </label>
-                <label>Source
-                  <input name="source" disabled>
-                </label>
-              </div>
-              <div class="profile-grid wide">
-                <label>Voice card
-                  <textarea name="card" rows="6" placeholder="How they text and what to avoid."></textarea>
-                </label>
-              </div>
-              <div class="profile-grid">
-                <label>Tone
-                  <input name="tone" autocomplete="off">
-                </label>
-                <label>Avoid
-                  <input name="avoid" autocomplete="off">
-                </label>
-              </div>
-              <div class="tag-block">
-                <label class="tag-field">Traits
-                  <input name="traits" autocomplete="off">
-                  <span class="tag-preview" data-preview="persona-traits"></span>
-                </label>
-                <label class="tag-field">Interests
-                  <input name="interests" autocomplete="off">
-                  <span class="tag-preview" data-preview="persona-interests"></span>
-                </label>
-                <label class="tag-field">Keywords
-                  <input name="keywords" autocomplete="off">
-                  <span class="tag-preview" data-preview="persona-keywords"></span>
-                </label>
-              </div>
-              <div class="profile-grid wide">
-                <label>Notes
-                  <textarea name="notes" rows="3" autocomplete="off" placeholder="Facts the scan should not invent."></textarea>
-                </label>
-              </div>
-              <div class="profile-actions">
-                <button class="button" type="submit">save voice</button>
-                <span id="persona-message" class="proactive-note" role="status"></span>
-              </div>
-            </form>
-            <div class="persona-test" id="persona-test-block" hidden>
-              <p class="label">Test the saved voice</p>
-              <div class="clone-test">
-                <input id="persona-test-text" aria-label="Their message" placeholder="did you finish the problem set" autocomplete="off">
-                <button id="persona-test" class="button" type="button">test reply</button>
-              </div>
-              <div id="persona-test-lines" class="clone-preview" hidden></div>
-            </div>
-
-            <div class="clone-samples" id="persona-samples-block">
-              <p class="label">Their messages</p>
-              <div id="persona-samples" class="sample-lines"></div>
-            </div>
-          </div>
+        <div class="topbar-actions">
+          <button class="btn btn-danger-quiet" id="stop-all" type="button" title="Cancel all active runs and jobs">
+            <span data-icon="stop"></span>
+            <span>Stop all</span>
+          </button>
+          <button class="icon-btn" id="inspector-toggle" type="button" aria-label="Toggle inspector" aria-pressed="false" title="Context inspector">
+            <span data-icon="panel"></span>
+          </button>
         </div>
-      </section>
+      </header>
 
-      <section class="agent-view" id="agent-view" hidden aria-label="Dispatch agent">
-        <div class="agent-auth" id="agent-auth" hidden>
-          <div class="agent-auth-card">
-            <p class="label">Agent access</p>
-            <h2>Connect to Dispatch</h2>
-            <p class="agent-auth-copy">The agent API checks a local token. Read it from <code>~/.dispatch/agent/agent.token</code> on this Mac, then paste it here.</p>
-            <form class="agent-auth-form" id="agent-auth-form">
-              <label for="agent-token">Agent token
-                <input id="agent-token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="paste token" required>
-              </label>
-              <button class="button" id="agent-auth-save" type="submit">Save token</button>
-            </form>
-            <p class="agent-inline-error" id="agent-auth-error" role="alert" hidden></p>
-            <p class="agent-auth-status" id="agent-auth-status" role="status"></p>
-            <p class="agent-auth-hint">The token stays in this browser's localStorage and goes only in the Authorization header. It is never logged.</p>
+      <div class="global-banner" id="global-banner" hidden role="alert">
+        <span data-icon="alert"></span>
+        <span id="global-banner-text"></span>
+        <button class="text-btn" id="global-banner-retry" type="button">retry</button>
+      </div>
+      <div class="offline-banner" id="offline-banner" hidden role="status">Connection lost. Showing the last data. Retrying…</div>
+
+      <main id="main-content" class="main-content" tabindex="-1">
+        <section id="view-chat" class="view view-chat" aria-label="Agent conversation" hidden>
+          <div class="chat-banner" id="chat-banner" hidden></div>
+          <div class="timeline-wrap">
+            <div id="timeline" class="timeline" tabindex="0" role="log" aria-label="Conversation with Dispatch" aria-live="polite"></div>
+            <button class="btn jump-latest" id="jump-latest" type="button" hidden>
+              <span data-icon="down"></span>
+              <span>Jump to latest</span>
+            </button>
           </div>
-        </div>
-
-        <div id="agent-app" hidden>
-          <header class="agent-head" id="agent-head">
-            <div class="agent-identity">
-              <span class="agent-avatar" aria-hidden="true">D</span>
-              <div class="agent-title-block">
-                <div class="agent-name-row">
-                  <h2 id="agent-name">Dispatch</h2>
-                  <span class="agent-state" id="agent-state" data-state="loading">
-                    <span class="mark" aria-hidden="true"></span>
-                    <span id="agent-state-text">connecting</span>
-                  </span>
+          <div class="composer-shell">
+            <p class="form-error composer-error" id="composer-error" role="alert" hidden></p>
+            <form id="composer" class="composer">
+              <label class="visually-hidden" for="prompt">Message Dispatch</label>
+              <textarea id="prompt" name="text" rows="1" placeholder="Ask Dispatch to check DMs, write code, run a job…" autocomplete="off" spellcheck="false"></textarea>
+              <div class="composer-bar">
+                <div class="composer-meta">
+                  <span class="meta-chip" id="composer-model">model</span>
+                  <span class="composer-hint">Enter sends · Shift+Enter newline · <kbd>⌘K</kbd> commands</span>
                 </div>
-                <p class="agent-sub" id="agent-sub">Agent console</p>
-                <p class="agent-meta" id="agent-meta"></p>
+                <div class="composer-actions">
+                  <button class="btn btn-quiet" id="composer-stop" type="button" hidden>
+                    <span data-icon="stop"></span>
+                    <span>Stop all</span>
+                  </button>
+                  <button class="btn btn-primary" id="send-btn" type="submit">
+                    <span data-icon="send"></span>
+                    <span>Send</span>
+                  </button>
+                </div>
               </div>
+            </form>
+          </div>
+        </section>
+
+        <section id="view-approvals" class="view view-panel" aria-labelledby="approvals-title" hidden>
+          <header class="view-head">
+            <div>
+              <p class="eyebrow">Gatekeeper</p>
+              <h2 id="approvals-title">Approvals</h2>
+              <p class="view-sub">Exact payloads wait here until you approve or deny them. Nothing runs first.</p>
             </div>
-            <div class="agent-head-actions">
-              <button class="button" id="agent-pause" type="button" aria-pressed="false">pause agent</button>
-              <button class="button agent-stop" id="agent-stop" type="button">Stop work</button>
-              <button class="quiet-link" id="agent-logout" type="button">forget token</button>
+            <div class="view-head-actions">
+              <div class="segmented" id="approval-filters" role="group" aria-label="Filter approvals">
+                <button class="seg-btn" type="button" data-approval-filter="pending" aria-pressed="true">Pending</button>
+                <button class="seg-btn" type="button" data-approval-filter="all" aria-pressed="false">All</button>
+                <button class="seg-btn" type="button" data-approval-filter="resolved" aria-pressed="false">Resolved</button>
+              </div>
+              <span class="count" id="approvals-count"></span>
             </div>
           </header>
-          <p class="agent-inline-error" id="agent-head-error" role="alert" hidden></p>
-          <p class="agent-action-status" id="agent-action-status" role="status"></p>
-
-          <section class="agent-panel agent-approvals" id="agent-approvals-panel" aria-labelledby="agent-approvals-title">
-            <div class="agent-panel-head">
-              <div>
-                <h3 id="agent-approvals-title" tabindex="-1">Approvals</h3>
-                <p class="agent-panel-sub">Actions that wait for your yes before Dispatch runs them.</p>
-              </div>
-              <span class="count" id="agent-approvals-count"></span>
-            </div>
-            <div class="agent-approvals-list" id="agent-approvals"></div>
-          </section>
-
-          <div class="agent-layout">
-            <section class="agent-panel agent-chat" aria-labelledby="agent-chat-title">
-              <div class="agent-panel-head">
-                <div>
-                  <h3 id="agent-chat-title">Messages</h3>
-                  <p class="agent-panel-sub" id="agent-chat-sub">webchat:main</p>
-                </div>
-                <span class="agent-sync" id="agent-chat-sync"></span>
-              </div>
-              <div class="agent-messages" id="agent-messages" tabindex="0" role="log" aria-label="Conversation with Dispatch"></div>
-              <p class="agent-typing" id="agent-typing" role="status" hidden></p>
-              <p class="agent-inline-error" id="agent-chat-error" role="alert" hidden></p>
-              <form class="agent-composer" id="agent-composer">
-                <label class="visually-hidden" for="agent-input">Message Dispatch</label>
-                <textarea id="agent-input" name="text" rows="2" placeholder="Message Dispatch" autocomplete="off"></textarea>
-                <button class="button" id="agent-send" type="submit">Send</button>
-              </form>
-              <p class="agent-hint">Enter sends. Shift+Enter adds a line.</p>
-            </section>
-
-            <div class="agent-rail">
-              <section class="agent-panel" aria-labelledby="agent-work-title">
-                <div class="agent-panel-head">
-                  <div>
-                    <h3 id="agent-work-title">Work</h3>
-                    <p class="agent-panel-sub" id="agent-work-summary">Runs and jobs</p>
-                  </div>
-                </div>
-                <p class="agent-inline-error" id="agent-work-error" role="alert" hidden></p>
-                <div class="agent-subblock">
-                  <div class="agent-subhead"><h4>Runs</h4><span class="count" id="agent-runs-count"></span></div>
-                  <div class="agent-list" id="agent-runs"></div>
-                </div>
-                <div class="agent-subblock">
-                  <div class="agent-subhead"><h4>Jobs</h4><span class="count" id="agent-jobs-count"></span></div>
-                  <div class="agent-list" id="agent-jobs"></div>
-                </div>
-                <details class="agent-events" id="agent-events-details">
-                  <summary>Recent events <span class="count" id="agent-events-count"></span></summary>
-                  <div class="agent-events-list" id="agent-events"></div>
-                </details>
-              </section>
-
-              <section class="agent-panel" aria-labelledby="agent-memory-title">
-                <div class="agent-panel-head">
-                  <div>
-                    <h3 id="agent-memory-title">Memory</h3>
-                    <p class="agent-panel-sub">Facts Dispatch keeps between runs.</p>
-                  </div>
-                  <span class="count" id="agent-memory-count"></span>
-                </div>
-                <div class="agent-list" id="agent-memory-list"></div>
-                <form class="agent-form" id="agent-memory-form">
-                  <label class="agent-field">Memory
-                    <input name="content" placeholder="likes the lake, not the exam" autocomplete="off" required>
-                  </label>
-                  <label class="agent-field agent-field-narrow">Scope
-                    <input name="scope" placeholder="optional" autocomplete="off">
-                  </label>
-                  <div class="agent-form-actions">
-                    <button class="button" type="submit">Add memory</button>
-                    <span class="agent-form-note" id="agent-memory-status" role="status"></span>
-                  </div>
-                  <p class="agent-inline-error" id="agent-memory-error" role="alert" hidden></p>
-                </form>
-              </section>
-
-              <section class="agent-panel" aria-labelledby="agent-reminders-title">
-                <div class="agent-panel-head">
-                  <div>
-                    <h3 id="agent-reminders-title">Reminders</h3>
-                    <p class="agent-panel-sub">One-shot pings Dispatch will send.</p>
-                  </div>
-                  <span class="count" id="agent-reminders-count"></span>
-                </div>
-                <div class="agent-list" id="agent-reminders-list"></div>
-                <form class="agent-form" id="agent-reminder-form">
-                  <label class="agent-field">Reminder
-                    <input name="text" placeholder="ask Friend3 about the build" autocomplete="off" required>
-                  </label>
-                  <label class="agent-field agent-field-narrow">In minutes
-                    <input name="minutes" type="number" min="1" step="1" value="30" required>
-                  </label>
-                  <div class="agent-form-actions">
-                    <button class="button" type="submit">Add reminder</button>
-                    <span class="agent-form-note" id="agent-reminder-status" role="status"></span>
-                  </div>
-                  <p class="agent-inline-error" id="agent-reminder-error" role="alert" hidden></p>
-                </form>
-              </section>
-
-              <section class="agent-panel" aria-labelledby="agent-routines-title">
-                <div class="agent-panel-head">
-                  <div>
-                    <h3 id="agent-routines-title">Routines</h3>
-                    <p class="agent-panel-sub">Scheduled runs with their own prompt.</p>
-                  </div>
-                  <span class="count" id="agent-routines-count"></span>
-                </div>
-                <div class="agent-list" id="agent-routines-list"></div>
-                <form class="agent-form" id="agent-routine-form">
-                  <label class="agent-field">Name
-                    <input name="name" placeholder="Monday inbox check" autocomplete="off" required>
-                  </label>
-                  <label class="agent-field">Schedule
-                    <input name="schedule" placeholder="0 9 * * 1" autocomplete="off" required>
-                  </label>
-                  <label class="agent-field">Prompt
-                    <textarea name="prompt" rows="2" placeholder="Summarize unread DMs and list what needs a reply." required></textarea>
-                  </label>
-                  <div class="agent-form-actions">
-                    <button class="button" type="submit">Add routine</button>
-                    <span class="agent-form-note" id="agent-routine-status" role="status"></span>
-                  </div>
-                  <p class="agent-inline-error" id="agent-routine-error" role="alert" hidden></p>
-                </form>
-              </section>
-
-              <section class="agent-panel" aria-labelledby="agent-mcp-title">
-                <div class="agent-panel-head">
-                  <div>
-                    <h3 id="agent-mcp-title">MCP servers</h3>
-                    <p class="agent-panel-sub">Extra tools Dispatch can call.</p>
-                  </div>
-                  <span class="count" id="agent-mcp-count"></span>
-                </div>
-                <div class="agent-list" id="agent-mcp-list"></div>
-                <p class="agent-inline-error" id="agent-mcp-error" role="alert" hidden></p>
-                <div class="agent-subblock">
-                  <div class="agent-subhead"><h4>Tools</h4><span class="count" id="agent-tools-count"></span></div>
-                  <label class="agent-field agent-search-field" for="agent-tool-search">Search tools
-                    <input id="agent-tool-search" type="search" placeholder="search tools" autocomplete="off" spellcheck="false">
-                  </label>
-                  <div class="agent-tools-list" id="agent-tools-list"></div>
-                </div>
-                <details class="agent-mcp-add" id="agent-mcp-add">
-                  <summary>Add MCP server</summary>
-                  <form class="agent-form" id="agent-mcp-form">
-                    <label class="agent-field">Name
-                      <input name="name" placeholder="filesystem" autocomplete="off" required>
-                    </label>
-                    <label class="agent-field">Transport
-                      <select name="transport" id="agent-mcp-transport">
-                        <option value="stdio">stdio</option>
-                        <option value="http">http</option>
-                      </select>
-                    </label>
-                    <label class="agent-field" data-mcp-field="stdio">Command
-                      <input name="command" placeholder="npx" autocomplete="off">
-                    </label>
-                    <label class="agent-field" data-mcp-field="stdio">Arguments
-                      <textarea name="args" rows="2" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;/tmp" autocomplete="off"></textarea>
-                    </label>
-                    <label class="agent-field" data-mcp-field="stdio">Env
-                      <textarea name="env" rows="2" placeholder="KEY=value" autocomplete="off"></textarea>
-                    </label>
-                    <label class="agent-field" data-mcp-field="http" hidden>URL
-                      <input name="url" placeholder="http://127.0.0.1:9000/mcp" autocomplete="off">
-                    </label>
-                    <div class="agent-form-actions">
-                      <button class="button" type="submit">Add server</button>
-                      <span class="agent-form-note" id="agent-mcp-form-status" role="status"></span>
-                    </div>
-                  </form>
-                </details>
-              </section>
-            </div>
+          <div class="panel-scroll">
+            <div id="approvals-list" class="card-list"></div>
           </div>
-        </div>
-      </section>
-
-      <section class="conversation" id="conversation" hidden>
-        <header class="conv-head">
-          <button id="conv-back" class="button" type="button">back</button>
-          <span id="conv-avatar" class="avatar avatar-lg" aria-hidden="true">?</span>
-          <div class="conv-title">
-            <h2 id="conv-title">Thread</h2>
-            <p class="conv-meta" id="conv-meta"></p>
-            <button id="conv-goal" class="conv-goal" type="button" hidden></button>
-          </div>
-          <div class="conv-actions">
-            <button id="conv-ai" class="button" type="button">AI take over</button>
-            <button id="conv-takeover" class="quiet-link" type="button" hidden>reply once</button>
-            <button id="conv-stop" class="button" type="button">pause AI</button>
-          </div>
-        </header>
-
-        <section class="hyper-bar" id="hyper-bar" hidden>
-          <button id="conv-hyper" class="button" type="button">start hyper</button>
-          <span id="hyper-meta" class="hyper-meta"></span>
-          <form id="hyper-setup" class="hyper-setup" hidden>
-            <label>Turns <input name="turns" type="number" min="2" max="200" value="24"></label>
-            <label>Minutes <input name="minutes" type="number" min="1" max="600" value="30"></label>
-            <label>Nudge after <input name="followup_seconds" type="number" min="20" max="900" value="60"></label>
-            <label>Nudges <input name="max_followups" type="number" min="0" max="10" value="6"></label>
-            <button class="button" type="submit">start</button>
-            <button id="hyper-cancel" class="quiet-link" type="button">cancel</button>
-          </form>
         </section>
 
-        <div id="proactive-card" class="proactive-card" hidden>
-          <p class="proactive-plan" id="proactive-plan"></p>
-          <p class="proactive-step" id="proactive-step" hidden></p>
-          <p class="proactive-message" id="proactive-message"></p>
-          <div class="proactive-actions" id="proactive-actions"></div>
-          <p class="proactive-hyper-hint" id="proactive-hyper-hint" hidden></p>
-          <div class="proactive-regen" id="proactive-regen" hidden>
-            <input id="proactive-advice" aria-label="One-off advice" placeholder="one-off advice" autocomplete="off">
-            <label class="remember"><input type="checkbox" id="proactive-remember"> remember</label>
-            <button id="proactive-regen-button" class="quiet-link" type="button">regenerate</button>
+        <section id="view-runs" class="view view-panel" aria-labelledby="runs-title" hidden>
+          <header class="view-head">
+            <div>
+              <p class="eyebrow">Execution log</p>
+              <h2 id="runs-title">Runs</h2>
+              <p class="view-sub">Every prompt, tool call, approval, and result in order.</p>
+            </div>
+            <div class="view-head-actions">
+              <div class="segmented" id="run-filters" role="group" aria-label="Filter runs">
+                <button class="seg-btn" type="button" data-run-filter="all" aria-pressed="true">All</button>
+                <button class="seg-btn" type="button" data-run-filter="active" aria-pressed="false">Active</button>
+                <button class="seg-btn" type="button" data-run-filter="failed" aria-pressed="false">Failed</button>
+                <button class="seg-btn" type="button" data-run-filter="done" aria-pressed="false">Done</button>
+              </div>
+              <span class="count" id="runs-count"></span>
+            </div>
+          </header>
+          <div class="split-view">
+            <div class="split-list" id="runs-list" role="list"></div>
+            <div class="split-detail" id="run-detail"></div>
           </div>
+        </section>
+
+        <section id="view-jobs" class="view view-panel" aria-labelledby="jobs-title" hidden>
+          <header class="view-head">
+            <div>
+              <p class="eyebrow">Worktrees</p>
+              <h2 id="jobs-title">Coding jobs</h2>
+              <p class="view-sub">Isolated branches with full diffs. Merge is a separate owner action.</p>
+            </div>
+            <div class="view-head-actions">
+              <div class="segmented" id="job-filters" role="group" aria-label="Filter jobs">
+                <button class="seg-btn" type="button" data-job-filter="all" aria-pressed="true">All</button>
+                <button class="seg-btn" type="button" data-job-filter="active" aria-pressed="false">Active</button>
+                <button class="seg-btn" type="button" data-job-filter="done" aria-pressed="false">Done</button>
+                <button class="seg-btn" type="button" data-job-filter="failed" aria-pressed="false">Failed</button>
+              </div>
+              <span class="count" id="jobs-count"></span>
+            </div>
+          </header>
+          <div class="split-view">
+            <div class="split-list" id="jobs-list" role="list"></div>
+            <div class="split-detail" id="job-detail"></div>
+          </div>
+        </section>
+
+        <section id="view-tools" class="view view-panel" aria-labelledby="tools-title" hidden>
+          <header class="view-head">
+            <div>
+              <p class="eyebrow">Capabilities</p>
+              <h2 id="tools-title">Tools &amp; MCP</h2>
+              <p class="view-sub">Built-in tools, MCP servers, and what Dispatch is allowed to call.</p>
+            </div>
+            <div class="view-head-actions">
+              <button class="btn btn-primary" id="open-mcp-dialog" type="button">
+                <span data-icon="plus"></span>
+                <span>Add MCP server</span>
+              </button>
+            </div>
+          </header>
+          <div class="panel-scroll tools-scroll">
+            <div class="tools-toolbar">
+              <label class="search-field" for="tool-search">
+                <span data-icon="search"></span>
+                <span class="visually-hidden">Search tools</span>
+                <input id="tool-search" type="search" placeholder="Search tools and servers" autocomplete="off" spellcheck="false">
+              </label>
+              <span class="count" id="tools-count"></span>
+            </div>
+            <section class="content-section" aria-labelledby="mcp-servers-title">
+              <div class="section-head">
+                <h3 id="mcp-servers-title">MCP servers</h3>
+                <span class="count" id="mcp-count"></span>
+              </div>
+              <div id="mcp-error" class="form-error" role="alert" hidden></div>
+              <div id="mcp-list" class="mcp-list"></div>
+            </section>
+            <section class="content-section" aria-labelledby="all-tools-title">
+              <div class="section-head">
+                <h3 id="all-tools-title">All tools</h3>
+                <span class="count" id="tool-list-count"></span>
+              </div>
+              <div id="tools-error" class="form-error" role="alert" hidden></div>
+              <div id="tools-list" class="tool-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="view-memory" class="view view-panel" aria-labelledby="memory-title" hidden>
+          <header class="view-head">
+            <div>
+              <p class="eyebrow">Long-term context</p>
+              <h2 id="memory-title">Memory</h2>
+              <p class="view-sub">Facts Dispatch keeps between runs.</p>
+            </div>
+            <div class="view-head-actions">
+              <label class="search-field" for="memory-search">
+                <span data-icon="search"></span>
+                <span class="visually-hidden">Search memory</span>
+                <input id="memory-search" type="search" placeholder="Search memory" autocomplete="off" spellcheck="false">
+              </label>
+              <span class="count" id="memory-count"></span>
+            </div>
+          </header>
+          <div class="panel-scroll">
+            <form id="memory-form" class="inline-form">
+              <label class="field field-grow">New memory
+                <input name="content" placeholder="Prefers short answers after 1am" autocomplete="off" required>
+              </label>
+              <label class="field field-narrow">Scope
+                <input name="scope" placeholder="owner" autocomplete="off">
+              </label>
+              <button class="btn btn-primary" type="submit">Add memory</button>
+            </form>
+            <p class="form-note" id="memory-status" role="status"></p>
+            <p class="form-error" id="memory-error" role="alert" hidden></p>
+            <div id="memory-list" class="card-list"></div>
+          </div>
+        </section>
+
+        <section id="view-automations" class="view view-panel" aria-labelledby="automations-title" hidden>
+          <header class="view-head">
+            <div>
+              <p class="eyebrow">Background loops</p>
+              <h2 id="automations-title">Automations</h2>
+              <p class="view-sub">One-shot reminders and scheduled routine runs.</p>
+            </div>
+          </header>
+          <div class="panel-scroll automations-grid">
+            <section class="automation-column" aria-labelledby="reminders-title">
+              <div class="section-head">
+                <h3 id="reminders-title">Reminders</h3>
+                <span class="count" id="reminders-count"></span>
+              </div>
+              <form id="reminder-form" class="stack-form">
+                <label class="field">Reminder
+                  <input name="text" placeholder="Ask Friend3 about the build" autocomplete="off" required>
+                </label>
+                <div class="field-row">
+                  <label class="field field-grow">In minutes
+                    <input name="minutes" type="number" min="1" step="1" value="30" required>
+                  </label>
+                  <button class="btn btn-primary" type="submit">Add reminder</button>
+                </div>
+              </form>
+              <p class="form-note" id="reminder-status" role="status"></p>
+              <p class="form-error" id="reminder-error" role="alert" hidden></p>
+              <div id="reminders-list" class="card-list"></div>
+            </section>
+            <section class="automation-column" aria-labelledby="routines-title">
+              <div class="section-head">
+                <h3 id="routines-title">Routines</h3>
+                <span class="count" id="routines-count"></span>
+              </div>
+              <form id="routine-form" class="stack-form">
+                <div class="field-row">
+                  <label class="field field-grow">Name
+                    <input name="name" placeholder="Monday inbox check" autocomplete="off" required>
+                  </label>
+                  <label class="field field-grow">Schedule
+                    <input name="schedule" placeholder="0 9 * * 1" autocomplete="off" required>
+                  </label>
+                </div>
+                <label class="field">Prompt
+                  <textarea name="prompt" rows="2" placeholder="Summarize unread DMs and list what needs a reply." required></textarea>
+                </label>
+                <div class="form-actions">
+                  <button class="btn btn-primary" type="submit">Add routine</button>
+                  <span class="form-hint">every 10m · hourly · daily 09:00 · weekdays 08:30 · weekly mon 09:00 · cron</span>
+                </div>
+              </form>
+              <p class="form-note" id="routine-status" role="status"></p>
+              <p class="form-error" id="routine-error" role="alert" hidden></p>
+              <div id="routines-list" class="card-list"></div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <aside id="inspector" class="inspector" aria-label="Agent context">
+      <header class="inspector-head">
+        <div class="tabs" role="tablist" aria-label="Inspector sections">
+          <button class="tab" id="inspector-tab-context" type="button" role="tab" aria-selected="true" data-inspector-tab="context">Context</button>
+          <button class="tab" id="inspector-tab-approvals" type="button" role="tab" aria-selected="false" data-inspector-tab="approvals">Approvals <span class="tab-count" id="inspector-pending-count"></span></button>
+          <button class="tab" id="inspector-tab-events" type="button" role="tab" aria-selected="false" data-inspector-tab="events">Events</button>
         </div>
-        <p class="proactive-note" id="proactive-note" role="status" hidden></p>
+        <button class="icon-btn" id="inspector-close" type="button" aria-label="Close inspector">
+          <span data-icon="close"></span>
+        </button>
+      </header>
+      <div class="inspector-body" id="inspector-body">
+        <section id="inspector-context" class="inspector-pane" role="tabpanel" aria-labelledby="inspector-tab-context"></section>
+        <section id="inspector-approvals" class="inspector-pane" role="tabpanel" aria-labelledby="inspector-tab-approvals" hidden></section>
+        <section id="inspector-events" class="inspector-pane" role="tabpanel" aria-labelledby="inspector-tab-events" hidden></section>
+      </div>
+    </aside>
+  </div>
 
-        <div id="conv-body" class="conv-body" tabindex="0" aria-label="Messages"></div>
-      </section>
-    </section>
-  </main>
+  <dialog id="palette-dialog" class="palette-dialog" aria-labelledby="palette-title">
+    <div class="palette-head">
+      <span data-icon="command"></span>
+      <label class="visually-hidden" id="palette-title" for="palette-input">Command palette</label>
+      <input id="palette-input" type="text" placeholder="Type a command or session…" autocomplete="off" spellcheck="false">
+      <kbd>Esc</kbd>
+    </div>
+    <div id="palette-results" class="palette-results" role="listbox" aria-label="Commands and sessions"></div>
+    <p class="palette-foot">↑↓ move · Enter run · Esc close</p>
+  </dialog>
 
-  <footer class="foot">
-    <details id="logbox">
-      <summary>Run log</summary>
-      <pre id="logtail" tabindex="0"></pre>
-    </details>
-    <p class="foot-note">The dashboard queues DMs and the harness sends them. Pause stops polling; the LAN has no login.</p>
-  </footer>
+  <dialog id="rename-dialog" class="modal-dialog" aria-labelledby="rename-title">
+    <form id="rename-form" class="modal-form">
+      <h2 id="rename-title">Rename session</h2>
+      <label class="field" for="rename-input">Session title
+        <input id="rename-input" name="title" maxlength="120" autocomplete="off" required>
+      </label>
+      <div class="modal-actions">
+        <button class="btn btn-quiet" id="rename-cancel" type="button">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save title</button>
+      </div>
+    </form>
+  </dialog>
 
-  <script src="/app.js?v=6"></script>
+  <dialog id="mcp-dialog" class="modal-dialog" aria-labelledby="mcp-dialog-title">
+    <form id="mcp-form" class="modal-form">
+      <h2 id="mcp-dialog-title">Add MCP server</h2>
+      <label class="field">Name
+        <input name="name" placeholder="filesystem" autocomplete="off" required>
+      </label>
+      <label class="field">Transport
+        <select name="transport" id="mcp-transport">
+          <option value="stdio">stdio</option>
+          <option value="http">http</option>
+        </select>
+      </label>
+      <div data-mcp-field="stdio">
+        <label class="field">Command
+          <input name="command" placeholder="npx" autocomplete="off">
+        </label>
+        <label class="field">Arguments, one per line
+          <textarea name="args" rows="2" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;/tmp" autocomplete="off"></textarea>
+        </label>
+        <label class="field">Environment, KEY=value per line
+          <textarea name="env" rows="2" placeholder="NOTES_DIR=/tmp" autocomplete="off"></textarea>
+        </label>
+      </div>
+      <label class="field" data-mcp-field="http" hidden>URL
+        <input name="url" placeholder="http://127.0.0.1:9000/mcp" autocomplete="off">
+      </label>
+      <p class="form-error" id="mcp-form-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button class="btn btn-quiet" id="mcp-cancel" type="button">Cancel</button>
+        <button class="btn btn-primary" id="mcp-save" type="submit">Save and refresh</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="modal-dialog" aria-labelledby="confirm-title">
+    <div class="modal-form">
+      <h2 id="confirm-title">Are you sure?</h2>
+      <p class="confirm-copy" id="confirm-copy"></p>
+      <div class="modal-actions">
+        <button class="btn btn-quiet" id="confirm-cancel" type="button">Cancel</button>
+        <button class="btn btn-danger" id="confirm-ok" type="button">Confirm</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="shortcuts-dialog" class="modal-dialog" aria-labelledby="shortcuts-title">
+    <div class="modal-form">
+      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+      <dl class="shortcut-list">
+        <div><dt><kbd>N</kbd></dt><dd>New session</dd></div>
+        <div><dt><kbd>/</kbd></dt><dd>Search sessions</dd></div>
+        <div><dt><kbd>⌘K</kbd> / <kbd>Ctrl K</kbd></dt><dd>Command palette</dd></div>
+        <div><dt><kbd>Enter</kbd></dt><dd>Send message</dd></div>
+        <div><dt><kbd>Shift Enter</kbd></dt><dd>New line</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Close dialog, drawer, or palette</dd></div>
+      </dl>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="shortcuts-close" type="button">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+
+  <script src="/app.js?v=7"></script>
 </body>
 </html>

@@ -1,5340 +1,3625 @@
-if ("scrollRestoration" in history) {
-  history.scrollRestoration = "manual";
-}
+(() => {
+  "use strict";
 
-const state = {
-  status: null,
-  lanes: [],
-  lanesKey: "",
-  items: [],
-  needs: [],
-  lane: "",
-  kind: "",
-  q: "",
-  firstId: null,
-  nearTop: true,
-  busy: false,
-  openThread: null,
-  threads: [],
-  threadsKey: "",
-  conversation: null,
-  convKey: null,
-  proactive: null,
-  standingItems: [],
-  feedKey: "",
-  followOpen: false,
-  deepLinkDone: false,
-  reloadPending: false,
-  feedLimit: 40,
-  confirmSend: false,
-  at: null,
-  navToken: 0,
-  threadFromApp: false,
-  returnScroll: null,
-  returnFocus: null,
-  pendingFocus: null,
-  goalDrafts: {},
-  goalEdit: null,
-  booted: false,
-  view: "board",
-  settingsLane: null,
-  profileKey: null,
-  scanQuestions: [],
-  personas: [],
-  personaActive: null,
-  personaSources: [],
-  personaLoaded: false,
-  personaKey: null,
-  clone: null,
-  cloneStep: 1,
-  advice: [],
-  needsForce: null,
-  needsAll: false,
-  needsKey: "",
-  loadError: "",
-  loadFailedAt: 0,
-};
+  const TOKEN_KEY = "dispatch-agent-token";
+  const THEME_KEY = "dispatch-theme";
+  const LAST_CONV_KEY = "dispatch-last-conversation";
+  const DRAFT_PREFIX = "dispatch-draft:";
+  const POLL_MS = 2500;
+  const VIEWS = ["chat", "approvals", "runs", "jobs", "tools", "memory", "automations"];
+  const VIEW_LABELS = {
+    chat: "Chat",
+    approvals: "Approvals",
+    runs: "Runs",
+    jobs: "Coding jobs",
+    tools: "Tools & MCP",
+    memory: "Memory",
+    automations: "Automations",
+  };
+  const ACTIVE_RUN = new Set(["queued", "running", "waiting_approval"]);
+  const ACTIVE_JOB = new Set(["queued", "running"]);
+  const SKIP_EVENTS = new Set([
+    "agent_message",
+    "message_received",
+    "run_started",
+    "run_done",
+    "approval_requested",
+  ]);
 
-const LANE_NAMES = {
-  friend5: "Friend5",
-  friend1: "Friend1",
-  friend2: "friend2",
-  friend3: "Friend3",
-  friend4: "Friend4",
-  kaida: "Kaida",
-};
+  const SVG = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4.3-4.3"/>',
+    chat: '<path d="M4 5h16v12H8l-4 3V5Z"/><path d="M8 9h8M8 13h5"/>',
+    shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z"/><path d="M9 12l2 2 4-4"/>',
+    pulse: '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+    branch: '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 8v8M18 10c0 4-4 4-12 6"/>',
+    wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.2-2.2Z"/>',
+    book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M6 17h13"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+    inbox: '<path d="M4 13l2-7h12l2 7v5H4v-5Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+    external: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
+    send: '<path d="M4 12l16-8-6 16-3-6-7-2Z"/>',
+    down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/>',
+    command: '<path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6Z"/>',
+    alert: '<path d="M12 3l9 16H3L12 3Z"/><path d="M12 9v4M12 17h.01"/>',
+    pin: '<path d="M9 4h6l-1 6 3 3H7l3-3-1-6Z"/><path d="M12 13v7"/>',
+    archive: '<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11h14V8M10 12h4"/>',
+    restore: '<path d="M4 12a8 8 0 1 1 2.3 5.7"/><path d="M4 20v-6h6"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="M14 6l4 4"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    refresh: '<path d="M20 11a8 8 0 1 0 2 5.3"/><path d="M20 4v7h-7"/>',
+    play: '<path d="M8 5l11 7-11 7V5Z"/>',
+    pause: '<rect x="7" y="5" width="3" height="14"/><rect x="14" y="5" width="3" height="14"/>',
+    terminal: '<path d="M4 17l6-5-6-5M12 19h8"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    check: '<path d="M5 12l4 4L19 6"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    sparkles: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/>',
+    tool: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.2-2.2Z"/>',
+    bot: '<rect x="4" y="7" width="16" height="12" rx="2"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  };
 
-function laneName(key) {
-  const lane = (state.lanes || []).find((item) => item.key === key);
-  return lane ? lane.name : LANE_NAMES[key] || key || "";
-}
-
-const SKIP_TEXT = {
-  "user replied": "you answered first",
-  superseded: "a newer message replaced it",
-  stale: "too old",
-  "thread gap": "answered too recently",
-  "hourly cap": "hourly limit",
-  "links disabled": "links are off",
-  paused: "harness paused",
-  "reply to you": "a reply to you",
-  "human active": "you sent something here",
-  "you're in the thread": "you were in the thread",
-  "question for you": "a question for you",
-  "thread stopped": "thread paused",
-  "lane off": "lane off",
-  "group thread": "group thread",
-  closer: "it was a closer",
-  "already replied": "already answered",
-  "not discord": "not Discord",
-  handled: "you marked it handled",
-};
-
-const $ = (selector) => document.querySelector(selector);
-
-function esc(value) {
-  return String(value == null ? "" : value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-
-function avatarFor(name) {
-  const text = String(name || "?").trim();
-  const clean = text.replace(/[^\p{L}\p{N}]/gu, "");
-  const initials = (clean.slice(0, 2) || "?").toUpperCase();
-  let hue = 7;
-  for (const ch of text) hue = (hue * 31 + ch.codePointAt(0)) % 360;
-  return { initials, hue };
-}
-
-function avatarMarkup(name, extra = "") {
-  const parts = avatarFor(name);
-  return `<span class="avatar${extra ? ` ${extra}` : ""}" style="--hue:${parts.hue}" aria-hidden="true">${esc(parts.initials)}</span>`;
-}
-
-async function api(path, options) {
-  const response = await fetch(path, options);
-  let body = null;
-  try {
-    body = await response.json();
-  } catch (error) {
-    body = null;
-  }
-  if (!response.ok) {
-    const error = new Error((body && body.error) || `request failed (${response.status})`);
-    error.status = response.status;
-    error.body = body;
-    throw error;
-  }
-  return body;
-}
-
-function kindOf(item) {
-  if (item.priority === "important") return "held";
-  if (item.reply_status === "error") return "error";
-  if (item.reply_status === "sent") return "replied";
-  if (item.skip) return "skipped";
-  if (!item.priority) return "pending";
-  return "logged";
-}
-
-function ago(iso) {
-  if (!iso) return "—";
-  const then = new Date(iso).getTime();
-  if (!Number.isFinite(then)) return "—";
-  const seconds = Math.max(0, Math.round((Date.now() - then) / 1000));
-  if (seconds < 10) return "just now";
-  if (seconds < 60) return `${seconds}s ago`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  return `${Math.floor(seconds / 86400)}d ago`;
-}
-
-function clock(iso) {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-}
-
-function dayKey(iso) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "unknown";
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-}
-
-function dayLabel(iso) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Undated";
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (dayKey(iso) === dayKey(today.toISOString())) return "Today";
-  if (dayKey(iso) === dayKey(yesterday.toISOString())) return "Yesterday";
-  return date.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
-}
-
-function rangeLabel(start, end) {
-  const s = new Date(start);
-  const e = new Date(end);
-  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return "";
-  const time = (date) =>
-    date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-  const short = (date) => date.toLocaleDateString([], { month: "short", day: "numeric" });
-  if (dayKey(start) === dayKey(end)) {
-    const today = dayKey(new Date().toISOString());
-    return `${dayKey(start) === today ? "" : short(s) + " "}${time(s)}–${time(e)}`;
-  }
-  return `${short(s)}–${short(e)}`;
-}
-
-function displayThread(item) {
-  return laneName(item.lane) || item.thread || "DM";
-}
-
-function showError(message) {
-  const box = $("#error");
-  if (!message) {
-    box.hidden = true;
-    box.textContent = "";
-    return;
-  }
-  box.textContent = message;
-  box.hidden = false;
-}
-
-function prefersReducedMotion() {
-  try {
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch (error) {
-    return false;
-  }
-}
-
-function preferredScrollBehavior() {
-  return prefersReducedMotion() ? "auto" : "smooth";
-}
-
-function clonedVoice() {
-  const voice = state.status && state.status.persona;
-  return voice && voice.kind !== "self" && voice.name ? voice : null;
-}
-
-function aiVoiceName() {
-  const voice = clonedVoice();
-  return voice ? voice.name : "Ahsan";
-}
-
-function renderStatus() {
-  const status = state.status;
-  const loadFailed = Boolean(state.loadFailedAt);
-  if (!status && !loadFailed) return;
-
-  const marker = $("#state");
-  const label = $("#state-text");
-  const titleBits = [];
-  let key = "live";
-  let text = "live";
-
-  if (loadFailed) {
-    key = "error";
-    text = "error";
-    titleBits.push(
-      `load failed ${ago(new Date(state.loadFailedAt).toISOString())}: ${state.loadError || "request failed"}`
-    );
-  } else if (status) {
-    const pollAge = status.last_poll ? (Date.now() - new Date(status.last_poll).getTime()) / 60000 : Infinity;
-    if (status.missing) {
-      key = "offline";
-      text = "no database";
-    } else if (!status.running) {
-      key = "offline";
-      text = "offline";
-    } else if (status.paused) {
-      key = "paused";
-      text = "paused";
-    } else if (pollAge > 10) {
-      key = "stale";
-      text = "stale";
-    }
+  function icon(name, size = 16) {
+    const body = SVG[name] || SVG.chat;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   }
 
-  marker.dataset.state = key;
-  label.textContent = text;
-
-  if (!status) {
-    const title = titleBits.join(" · ");
-    marker.title = title;
-    marker.setAttribute("aria-label", `status ${text}${title ? `: ${title}` : ""}`);
-    return;
-  }
-
-  const pollText = status.last_poll ? `last poll ${ago(status.last_poll)}` : "last poll —";
-  const modeText = status.missing ? "—" : status.send ? "send ready" : "dry run";
-  $("#last-poll").textContent = pollText;
-  $("#platforms").textContent = (status.platforms || []).join(", ") || "—";
-  $("#mode").textContent = modeText;
-  const enabled = (status.reply_lanes || []).map((key) => laneName(key)).filter(Boolean);
-  $("#lane-note").textContent = enabled.length
-    ? `Armed for ${enabled.join(", ")}${status.paused ? " · harness paused" : ""}.`
-    : "All lanes disarmed.";
-
-  const activeVoice = status.persona || null;
-  const pill = $("#voice-pill");
-  if (pill) pill.textContent = `voice: ${activeVoice ? activeVoice.name : "Ahsan"}`;
-  if (pill) pill.dataset.kind = activeVoice ? activeVoice.kind : "self";
-  const banner = $("#voice-banner");
-  const cloned = Boolean(activeVoice && activeVoice.kind !== "self");
-  banner.hidden = !cloned;
-  if (cloned) {
-    banner.innerHTML = `Replying as <strong>${esc(activeVoice.name)}</strong> <span>·</span> change voice`;
-  }
-
-  const pause = $("#pause");
-  pause.disabled = !status.running;
-  pause.textContent = status.paused ? "resume" : "pause";
-  pause.setAttribute("aria-pressed", String(Boolean(status.paused)));
-
-  const failedCount = Number(status.counts && status.counts.errors) || 0;
-  const failedEl = $("#log-failed");
-  if (failedEl) {
-    failedEl.hidden = !failedCount;
-    failedEl.textContent = failedCount ? `${failedCount} failed` : "";
-    failedEl.dataset.state = failedCount ? "error" : "";
-    failedEl.title = failedCount
-      ? `${failedCount} failed send${failedCount === 1 ? "" : "s"}`
-      : "";
-  }
-
-  titleBits.push(pollText, modeText);
-  if (activeVoice) titleBits.push(`voice ${activeVoice.name}${cloned ? " (cloned)" : ""}`);
-  if (status.last_error) {
-    const errorBits = [`last error: ${status.last_error}`];
-    if (status.last_error_at) errorBits.push(ago(status.last_error_at));
-    if (Number(status.error_streak) > 0) errorBits.push(`${status.error_streak} in a row`);
-    titleBits.push(errorBits.join(", "));
-  }
-  if (status.source_state) {
-    titleBits.push(
-      `source: ${typeof status.source_state === "string" ? status.source_state : "reported"}`
-    );
-  }
-  if (Number(status.browser_restarts) > 0) {
-    titleBits.push(`browser restarts: ${status.browser_restarts}`);
-  }
-  if (status.heartbeat) {
-    const heartbeat = status.heartbeat;
-    if (typeof heartbeat === "string") {
-      const age = ago(heartbeat);
-      titleBits.push(`heartbeat ${age === "—" ? heartbeat : age}`);
-    } else if (typeof heartbeat === "object") {
-      const heartbeatAt = heartbeat.last_seen || heartbeat.time || heartbeat.ts || heartbeat.at || null;
-      if (heartbeatAt) {
-        const age = ago(heartbeatAt);
-        titleBits.push(`heartbeat ${age === "—" ? heartbeatAt : age}`);
-      } else if (heartbeat.ok === false) {
-        titleBits.push("heartbeat failing");
-      }
-    }
-  }
-  const title = titleBits.join(" · ");
-  marker.title = title;
-  marker.setAttribute("aria-label", `status ${text}: ${title}`);
-  $("#last-poll").title = title;
-}
-
-function renderLanes() {
-  const list = $("#lane-list");
-  const total = state.lanes.reduce((sum, lane) => sum + lane.count, 0);
-  const visible = state.lanes.filter(
-    (lane) => (lane.key !== "group" && lane.key !== "other") || lane.count > 0
-  );
-  const rows = [{ key: "", name: "All lanes", count: total }, ...visible];
-  const signature = `${state.lane}\n${rows.map((lane) => {
-    const off = lane.key && lane.replies === false;
-    const thread = lane.key ? currentLaneThread(lane.key) : null;
-    const goals = thread
-      ? (state.standingItems || []).filter((g) => g.thread_id === thread.thread_id)
-      : [];
-    const goal = goals.some((g) => g.status !== "done") ? "goal" : goals.length ? "done" : "";
-    return `${lane.key}|${lane.name}|${lane.count}|${off ? 1 : 0}|${goal}`;
-  }).join("\n")}`;
-  if (signature === state.lanesKey) return;
-  state.lanesKey = signature;
-
-  list.innerHTML = rows
-    .map((lane) => {
-      const pressed = state.lane === lane.key;
-      const off = lane.key && lane.replies === false;
-      const thread = lane.key ? currentLaneThread(lane.key) : null;
-      const goals = thread
-        ? (state.standingItems || []).filter((g) => g.thread_id === thread.thread_id)
-        : [];
-      const goal = goals.some((g) => g.status !== "done") ? "goal" : goals.length ? "done" : "";
-      const button = `<button class="lane" type="button" data-lane="${esc(lane.key)}" data-replies="${off ? "off" : "on"}" aria-pressed="${pressed}">
-        <span class="lane-name">${esc(lane.name)}</span>
-        ${goal ? `<span class="lane-goal" data-state="${goal}">${goal}</span>` : ""}
-        ${off ? '<span class="lane-off">off</span>' : ""}
-        <span class="lane-count">${lane.count}</span>
-      </button>`;
-      if (!lane.key || lane.key === "group" || lane.key === "other") return button;
-      return `<div class="lane-row">${button}</div>`;
-    })
-    .join("");
-}
-
-function entryFor(item) {
-  const kind = kindOf(item);
-  const thread = displayThread(item);
-  const sender = item.group && item.sender ? `<span class="sender">${esc(item.sender)}</span>` : "";
-  let verdict = "";
-
-  if (kind === "replied") {
-    verdict = `<span class="chip" data-kind="replied">replied</span>
-      <span class="verdict-text">${esc(item.reply)}</span>`;
-  } else if (kind === "held") {
-    verdict = `<span class="chip" data-kind="held">needs you</span>
-      <span class="verdict-text quiet">no reply sent</span>`;
-  } else if (kind === "error") {
-    verdict = `<span class="chip" data-kind="error">send failed</span>
-      <span class="verdict-text quiet">nothing went out</span>`;
-  } else if (kind === "skipped") {
-    verdict = `<span class="chip">skipped</span>
-      <span class="verdict-text quiet">${esc(SKIP_TEXT[item.skip] || item.skip)}</span>`;
-  } else if (kind === "pending") {
-    verdict = `<span class="chip">pending</span>
-      <span class="verdict-text quiet">not triaged yet</span>`;
-  } else {
-    verdict = `<span class="chip">logged</span>
-      <span class="verdict-text quiet">no reply sent</span>`;
-  }
-
-  const linkable = Boolean(item.thread_id);
-  return `<article class="entry" data-kind="${kind}" data-thread="${esc(item.thread_id || "")}" data-ts="${esc(item.ts || "")}"${linkable ? ' tabindex="0" role="button"' : ""}>
-    <time datetime="${esc(item.ts || item.received_at || "")}">${clock(item.ts || item.received_at)}</time>
-    <div>
-      <div class="entry-meta">
-        <span class="entry-thread">${esc(thread)}</span>
-        ${sender}
-      </div>
-      <p class="entry-text">${esc(item.text)}</p>
-      ${item.reason && kind !== "skipped" && kind !== "pending" ? `<p class="entry-reason">${esc(item.reason)}</p>` : ""}
-      <div class="verdict">${verdict}</div>
-    </div>
-  </article>`;
-}
-
-function renderFeed() {
-  const feed = $("#feed");
-  const empty = $("#empty");
-  feed.setAttribute("aria-busy", "false");
-  const rows = (state.items || []).slice(0, state.feedLimit);
-  const signature = [
-    state.openThread || "",
-    state.feedLimit,
-    state.q || "",
-    state.kind || "",
-    state.lane || "",
-    state.items ? state.items.length : 0,
-    state.status ? state.status.missing : "",
-    state.status && state.status.counts ? state.status.counts.messages : "",
-    rows.map((item) => `${item.id}|${item.ts || ""}|${item.received_at || ""}|${item.text || ""}|${item.thread_id || ""}|${item.thread_name || ""}|${item.sender || ""}|${item.group ? 1 : 0}|${item.priority || ""}|${item.reason || ""}|${item.reply || ""}|${item.reply_status || ""}|${item.skip || ""}`).join("\n"),
-  ].join("\n");
-  if (signature === state.feedKey) return;
-  state.feedKey = signature;
-
-  if (state.openThread) {
-    feed.innerHTML = "";
-    empty.hidden = true;
-    return;
-  }
-
-  if (!rows.length) {
-    feed.innerHTML = "";
-    $("#log-count").textContent = state.items.length ? String(state.items.length) : "";
-    $("#feed-more").hidden = true;
-    empty.hidden = false;
-    if (state.status && state.status.missing) {
-      empty.textContent = `No database at ${state.status.database}. Start the harness first: harness/.venv/bin/python harness/run.py --send`;
-    } else if (state.q || state.lane || state.kind) {
-      empty.textContent = "Nothing matches. Clear the search or pick another lane.";
-    } else if (state.status && state.status.counts && state.status.counts.messages === 0) {
-      empty.textContent = "No messages yet. The next poll lands new DMs here.";
-    } else {
-      empty.textContent = "No entries yet.";
-    }
-    return;
-  }
-
-  empty.hidden = true;
-  const chunks = [];
-  let lastDay = null;
-  for (const item of rows) {
-    const key = dayKey(item.ts || item.received_at);
-    if (key !== lastDay) {
-      chunks.push(`<div class="day"><span>${esc(dayLabel(item.ts || item.received_at))}</span></div>`);
-      lastDay = key;
-    }
-    chunks.push(entryFor(item));
-  }
-  feed.innerHTML = chunks.join("");
-  $("#log-count").textContent = state.items.length ? String(state.items.length) : "";
-  const more = $("#feed-more");
-  more.hidden = state.items.length <= state.feedLimit;
-  if (!more.hidden) {
-    more.textContent = `show ${Math.min(40, state.items.length - state.feedLimit)} more`;
-  }
-}
-
-function threadRow(thread) {
-  const laneOn = ((state.status && state.status.reply_lanes) || []).includes(thread.lane);
-  const globalPaused = Boolean(state.status && state.status.paused);
-  const stateName = thread.paused
-    ? "paused"
-    : globalPaused
-      ? "idle"
-      : thread.ai || laneOn
-        ? "ai"
-        : thread.active
-          ? "active"
-          : "idle";
-  const stateLabel = thread.paused
-    ? "paused"
-    : globalPaused
-      ? "held"
-      : thread.ai || laneOn
-        ? "AI"
-        : thread.active
-          ? "active"
-          : "";
-  const goal = (state.standingItems || []).find((g) => g.thread_id === thread.thread_id);
-  const goalLabel = goal ? (goal.status === "done" ? "done" : "goal") : "";
-  const laneLabel = thread.lane && laneName(thread.lane) && laneName(thread.lane) !== thread.name
-    ? laneName(thread.lane)
-    : "";
-  return `<button class="thread" type="button" data-thread="${esc(thread.thread_id)}" data-start="${esc(thread.start || "")}" data-state="${stateName}">
-    <span class="avatar-wrap">${avatarMarkup(thread.name)}<span class="thread-mark" data-state="${stateName}" aria-hidden="true"></span></span>
-    <span class="thread-main">
-      <span class="thread-top">
-        <span class="thread-name">${esc(thread.name)}</span>
-        ${laneLabel ? `<span class="thread-lane">${esc(laneLabel)}</span>` : ""}
-        ${stateLabel ? `<span class="thread-state" data-state="${stateName}">${stateLabel}</span>` : ""}
-        ${goalLabel ? `<span class="thread-goal" data-done="${goal.status === "done"}">${goalLabel}</span>` : ""}
-      </span>
-      <span class="thread-preview">${esc(thread.last_text || "No messages")}</span>
-    </span>
-    <span class="thread-meta">${ago(thread.last_ts)}</span>
-  </button>`;
-}
-
-function renderNeeds() {
-  const all = (state.needs || []).filter(
-    (item) => item.priority === "important" && !item.reply && !item.skip
-  );
-  const rows = state.needsAll ? all : all.slice(0, 3);
-  const signature = `${state.needsAll}\n${all.map((item) => `${item.id}|${item.ts || ""}|${item.thread_id || ""}|${item.text || ""}`).join("\n")}`;
-  if (signature === state.needsKey) {
-    document.querySelectorAll("#needs-list .need-row").forEach((node, index) => {
-      const item = rows[index];
-      const time = node.querySelector(".need-time");
-      if (item && time) time.textContent = ago(item.ts);
+  function hydrateIcons(root = document) {
+    root.querySelectorAll("[data-icon]").forEach((node) => {
+      if (!node.firstChild) node.innerHTML = icon(node.dataset.icon);
     });
-    return;
   }
-  state.needsKey = signature;
-  $("#needs").hidden = !rows.length;
-  $("#needs-count").textContent = all.length ? String(all.length) : "";
-  $("#needs-list").innerHTML = rows.map((item) => `<div class="need-row">
-    <button class="need" type="button" data-thread="${esc(item.thread_id)}" data-ts="${esc(item.ts || "")}">
-      ${avatarMarkup(displayThread(item), "avatar-sm")}
-      <span class="need-name">${esc(displayThread(item))}</span>
-      <span class="need-text">${esc(item.text)}</span>
-      <span class="need-time">${ago(item.ts)}</span>
-    </button>
-    <button class="need-done quiet-link" type="button" data-handled="${esc(item.id)}" aria-label="Mark handled">done</button>
-  </div>`).join("");
-  const more = $("#needs-more");
-  more.hidden = all.length <= 3;
-  more.textContent = state.needsAll ? "fewer" : `${Math.max(0, all.length - 3)} more`;
-}
 
-function renderThreads() {
-  const all = state.threads.filter(
-    (thread) => !state.lane || thread.bucket === state.lane
-  );
-  const old = all.filter((thread) => thread.stale);
-  const rows = state.showStale ? all : all.filter((thread) => !thread.stale);
-  const pausedThreads = all.filter(
-    (thread) => thread.paused && thread.bucket !== "group"
-  ).length;
-  const signature = [
-    state.lane,
-    state.showStale,
-    state.status ? state.status.paused : "",
-    state.status ? (state.status.reply_lanes || []).join(",") : "",
-    pausedThreads,
-    old.length,
-    rows.length,
-    rows.map((thread) => {
-      const goal = (state.standingItems || []).find((g) => g.thread_id === thread.thread_id);
-      return `${thread.thread_id}|${thread.start || ""}|${thread.last_ts || ""}|${thread.last_text || ""}|${thread.count || 0}|${thread.paused ? 1 : 0}|${thread.ai ? 1 : 0}|${thread.active ? 1 : 0}|${thread.lane || ""}|${thread.name || ""}|${goal ? `${goal.status}:${goal.stage || ""}` : ""}`;
-    }).join("\n"),
-  ].join("\n");
-  if (signature === state.threadsKey) {
-    document.querySelectorAll("#thread-list .thread").forEach((node) => {
-      const thread = rows.find((item) => item.thread_id === node.dataset.thread);
-      const meta = node.querySelector(".thread-meta");
-      if (thread && meta) meta.textContent = ago(thread.last_ts);
+  function esc(value) {
+    return String(value == null ? "" : value)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;");
+  }
+
+  function parseDate(value) {
+    if (!value) return null;
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+
+  function clock(value) {
+    const d = parseDate(value);
+    if (!d) return "—";
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+
+  function dateTime(value) {
+    const d = parseDate(value);
+    if (!d) return "—";
+    return d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+
+  function ago(value) {
+    const d = parseDate(value);
+    if (!d) return "—";
+    const seconds = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
+    if (seconds < 40) return "just now";
+    if (seconds < 3600) return `${Math.round(seconds / 60)}m ago`;
+    if (seconds < 86400) return `${Math.round(seconds / 3600)}h ago`;
+    if (seconds < 86400 * 7) return `${Math.round(seconds / 86400)}d ago`;
+    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  }
+
+  function dayKey(value) {
+    const d = parseDate(value) || new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function dayLabel(value) {
+    const d = parseDate(value) || new Date();
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    if (dayKey(d) === dayKey(today)) return "Today";
+    if (dayKey(d) === dayKey(yesterday)) return "Yesterday";
+    return d.toLocaleDateString([], { month: "short", day: "numeric", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+  }
+
+  function expiryText(value) {
+    const d = parseDate(value);
+    if (!d) return "";
+    const ms = d.getTime() - Date.now();
+    if (ms <= 0) return "expired";
+    const seconds = Math.round(ms / 1000);
+    if (seconds < 60) return `expires in ${seconds}s`;
+    if (seconds < 3600) return `expires in ${Math.floor(seconds / 60)}m`;
+    return `expires in ${Math.floor(seconds / 3600)}h`;
+  }
+
+  function duration(ms) {
+    const value = Number(ms) || 0;
+    if (value < 1000) return `${value}ms`;
+    if (value < 60000) return `${(value / 1000).toFixed(1)}s`;
+    return `${Math.floor(value / 60000)}m ${Math.round((value % 60000) / 1000)}s`;
+  }
+
+  function truncate(text, max = 120) {
+    const raw = String(text == null ? "" : text).replace(/\s+/g, " ").trim();
+    return raw.length > max ? `${raw.slice(0, max - 1).trimEnd()}…` : raw;
+  }
+
+  function shortPath(path) {
+    return String(path || "").replace(/^\/Users\/[^/]+/, "~");
+  }
+
+  function statusChip(status, label = null) {
+    const raw = String(status || "unknown").toLowerCase();
+    return `<span class="status-chip" data-status="${esc(raw)}">${esc(label || status || "unknown")}</span>`;
+  }
+
+  function riskBadge(risk) {
+    const raw = String(risk || "R2").trim();
+    const map = { low: "R0", medium: "R1", high: "R2", critical: "R3", r0: "R0", r1: "R1", r2: "R2", r3: "R3" };
+    const code = map[raw.toLowerCase()] || raw;
+    const labels = { R0: "R0 read", R1: "R1 local", R2: "R2 approve", R3: "R3 blocked" };
+    return `<span class="risk-badge" data-risk="${esc(code)}">${esc(labels[code] || code)}</span>`;
+  }
+
+  function normalizeRisk(risk) {
+    const raw = String(risk || "R2").trim();
+    const map = { low: "R0", medium: "R1", high: "R2", critical: "R3", r0: "R0", r1: "R1", r2: "R2", r3: "R3" };
+    return map[raw.toLowerCase()] || raw;
+  }
+
+  function renderInline(raw) {
+    const tokens = [];
+    let out = esc(raw);
+    out = out.replace(/`([^`\n]+)`/g, (_, code) => {
+      tokens.push(`<code>${code}</code>`);
+      return `\u0000${tokens.length - 1}\u0000`;
     });
-    return;
-  }
-  state.threadsKey = signature;
-  $("#threads-count").textContent = rows.length ? String(rows.length) : "";
-  const clear = $("#thread-clear");
-  clear.hidden = !pausedThreads;
-  clear.textContent = pausedThreads === 1
-    ? "clear the pause"
-    : `clear all ${pausedThreads} pauses`;
-  const toggle = $("#show-old");
-  toggle.hidden = !old.length;
-  toggle.textContent = state.showStale
-    ? "hide old threads"
-    : `show ${old.length} old thread${old.length === 1 ? "" : "s"}`;
-  if (!rows.length) {
-    $("#thread-list").innerHTML = '<p class="empty">No thread for this lane.</p>';
-    return;
-  }
-  $("#thread-list").innerHTML = rows.map(threadRow).join("");
-}
-
-function convMessage(msg, index = 0) {
-  const who = msg.who || "them";
-  const label = who === "ai" ? aiVoiceName() : who === "them" ? (msg.author || "them") : "you";
-  let note = "";
-  let noteKind = "";
-  if (who === "them") {
-    if (msg.priority === "important") {
-      note = `held · ${msg.reason || "needs you"}`;
-      noteKind = "held";
-    } else if (msg.reply_status === "error") {
-      note = "send failed";
-      noteKind = "error";
-    } else if (msg.skip) {
-      note = `skipped · ${SKIP_TEXT[msg.skip] || msg.skip}`;
-      noteKind = "skip";
-    } else if (msg.reason) {
-      note = msg.reason;
-      noteKind = "skip";
-    }
-  }
-  const skipNote = Boolean(note && noteKind === "skip");
-  const noteId = `msg-note-${index}`;
-  const skipToggle = skipNote
-    ? `<button class="msg-skip-toggle" type="button" aria-expanded="false" aria-controls="${noteId}" aria-label="Why was this message skipped?">why?</button>`
-    : "";
-  const noteMarkup = skipNote
-    ? `<p class="msg-note" id="${noteId}" data-note-kind="skip" hidden>${esc(note)}</p>`
-    : note
-      ? `<p class="msg-note" data-note-kind="${noteKind}">${esc(note)}</p>`
-      : "";
-  const text = (msg.text || "").replace(/<@!?\d+>/g, "@you");
-  const media = msg.media || {};
-  const attachment = (media.attachments || []).find(
-    (item) => (item.type || "").startsWith("image/") && (item.local || item.url)
-  ) || {};
-  const image = attachment.local || attachment.url;
-  return `<article class="msg" data-who="${who}" data-ts="${esc(msg.ts || "")}">
-    <div class="msg-head">
-      <span class="msg-author">${esc(label)}</span>
-      <time datetime="${esc(msg.ts || "")}">${clock(msg.ts)}</time>
-      ${msg.is_ai ? '<span class="chip" data-kind="ai">AI</span>' : ""}
-      ${skipToggle}
-    </div>
-    ${text ? `<p class="msg-text">${esc(text)}</p>` : ""}
-    ${image ? `<a class="msg-image-link" href="${esc(image)}" target="_blank" rel="noreferrer" title="Open full image"><img class="msg-image" src="${esc(image)}" alt="attachment" loading="lazy" onerror="this.hidden=true;this.parentElement.nextElementSibling.hidden=false"></a>` : ""}
-    ${image ? '<span class="msg-media-fallback" hidden>image unavailable</span>' : ""}
-    ${noteMarkup}
-  </article>`;
-}
-
-function renderHyperBar(conv, { isGroup, current }) {
-  const hyper = conv.hyper || {};
-  const bar = $("#hyper-bar");
-  if (!bar) return;
-  bar.hidden = !current || isGroup || conv.paused;
-  if (bar.hidden) return;
-  const button = $("#conv-hyper");
-  button.textContent = hyper.enabled ? "stop hyper" : "start hyper";
-  button.dataset.on = hyper.enabled ? "true" : "false";
-  if (hyper.enabled) {
-    const left = Math.max(0, Math.ceil((hyper.remaining_seconds || 0) / 60));
-    const nudges = `${hyper.followups || 0}/${hyper.max_followups || 6} nudges`;
-    $("#hyper-meta").textContent = `${hyper.turns || 0}/${hyper.max_turns || 24} turns · ${left}m left · ${nudges}`;
-  } else {
-    $("#hyper-meta").textContent = "fast replies until you message or hit a limit";
-  }
-}
-
-function renderConversation(options = {}) {
-  const conv = state.conversation;
-  if (!conv) return;
-  const last = conv.messages.length ? conv.messages[conv.messages.length - 1].id : "";
-  const proactiveKey = state.proactive
-    ? `${state.proactive.id}:${state.proactive.status}:${state.proactive.revision || 1}`
-    : "";
-  let messageHash = conv.messages.length;
-  for (const item of conv.messages) {
-    const text = `${item.id}|${item.who || ""}|${item.text || ""}|${item.ts || ""}`;
-    for (let i = 0; i < text.length; i += 1) {
-      messageHash = (messageHash * 31 + text.charCodeAt(i)) | 0;
-    }
-  }
-  const isGroup = conv.bucket === "group";
-  const current = Boolean(conv.current);
-  const voice = clonedVoice();
-  const voiceKey = voice ? `${voice.key || ""}:${voice.name}` : "self";
-  renderHyperBar(conv, { isGroup, current });
-  const key = `${conv.messages.length}|${last}|${messageHash}|${conv.paused}|${conv.active}|${conv.ai}|${proactiveKey}|${state.confirmSend}|${voiceKey}`;
-  if (key === state.convKey) return;
-  state.convKey = key;
-
-  const laneOn = ((state.status && state.status.reply_lanes) || []).includes(conv.lane);
-  const aiControlled = Boolean(conv.ai) || laneOn;
-  const hyper = conv.hyper || {};
-
-  $("#conv-title").textContent = conv.name || "Thread";
-  const convAvatar = $("#conv-avatar");
-  const convParts = avatarFor(conv.name || "Thread");
-  convAvatar.textContent = convParts.initials;
-  convAvatar.style.setProperty("--hue", convParts.hue);
-  const bits = [];
-  const lane = laneName(conv.lane);
-  if (lane && lane !== conv.name) bits.push(lane);
-  if (voice) bits.push(`voice: ${voice.name}`);
-  bits.push(`${conv.count} message${conv.count === 1 ? "" : "s"}`);
-  const range = rangeLabel(conv.start, conv.end);
-  if (range) bits.push(range);
-  const globalPaused = Boolean(state.status && state.status.paused);
-  if (conv.paused) bits.push(conv.paused_source === "human" ? "paused · you sent a message" : "paused");
-  else if (globalPaused) bits.push("harness paused");
-  else if (hyper.enabled) bits.push(`hyper ${hyper.turns || 0}/${hyper.max_turns || 24}`);
-  else if (conv.ai) bits.push("AI on");
-  else if (laneOn) bits.push("AI lane");
-  else if (!isGroup) bits.push("AI off for this lane");
-  const latest = conv.messages[conv.messages.length - 1];
-  const latestAge = latest && latest.ts ? (Date.now() - new Date(latest.ts).getTime()) / 1000 : 0;
-  const maxAge = 900;
-  if (
-    current &&
-    !conv.paused &&
-    aiControlled &&
-    latest &&
-    latest.who === "them" &&
-    latestAge > maxAge
-  ) {
-    bits.push("last message too old to answer");
-  }
-  $("#conv-meta").textContent = bits.join(" · ");
-  $("#conv-meta").title = voice ? `Replying as ${voice.name}` : "";
-
-  const ai = $("#conv-ai");
-  const pause = $("#conv-stop");
-  const takeover = $("#conv-takeover");
-  if (!current || isGroup) {
-    ai.hidden = true;
-    takeover.hidden = true;
-    pause.hidden = true;
-  } else if (conv.paused) {
-    ai.hidden = false;
-    ai.textContent = "resume + reply";
-    takeover.hidden = true;
-    pause.hidden = true;
-  } else if (conv.ai || hyper.enabled) {
-    ai.hidden = true;
-    takeover.hidden = true;
-    pause.hidden = false;
-    pause.textContent = "pause AI";
-  } else if (laneOn) {
-    ai.hidden = true;
-    takeover.hidden = false;
-    pause.hidden = false;
-    pause.textContent = "pause AI";
-  } else {
-    ai.hidden = false;
-    ai.textContent = "AI take over";
-    takeover.hidden = true;
-    pause.hidden = true;
+    out = out.replace(/https?:\/\/[^\s<>"']+/g, (url) =>
+      `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
+    );
+    out = out.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    out = out.replace(/\u0000(\d+)\u0000/g, (_, index) => tokens[Number(index)]);
+    return out;
   }
 
-  renderProactive(conv, { isGroup, laneOn, current });
-  renderConvGoal(conv);
-
-  const chunks = [];
-  let currentDay = null;
-  let messageIndex = 0;
-  for (const msg of conv.messages) {
-    const day = dayKey(msg.ts);
-    if (day !== currentDay) {
-      chunks.push(`<p class="conv-day"><span>${esc(dayLabel(msg.ts))}</span></p>`);
-      currentDay = day;
-    }
-    chunks.push(convMessage(msg, messageIndex));
-    messageIndex += 1;
-  }
-  $("#conv-body").innerHTML = chunks.join("");
-
-  const body = $("#conv-body");
-  if (options.scroll && !state.at && body) {
-    body.scrollTop = body.scrollHeight;
-  }
-}
-
-function renderProactive(conv, { isGroup, current }) {
-  const card = $("#proactive-card");
-  const note = $("#proactive-note");
-  const actions = $("#proactive-actions");
-  const item = state.proactive;
-  const busy = item && ["draft", "queued", "sent"].includes(item.status);
-
-  card.hidden = !busy;
-  note.hidden = true;
-  note.textContent = "";
-
-  if (busy) {
-    $("#proactive-plan").textContent = item.plan || "opener";
-    $("#proactive-message").textContent = item.message || "";
-    const steps = item.steps || [];
-    const step = Number(item.step || 0);
-    const stepEl = $("#proactive-step");
-    if (steps.length) {
-      const index = Math.min(step, steps.length - 1);
-      stepEl.hidden = false;
-      stepEl.textContent = `step ${index + 1}/${steps.length} · ${steps[index]}`;
-    } else {
-      stepEl.hidden = true;
-      stepEl.textContent = "";
-    }
-    $("#proactive-regen").hidden = item.status !== "draft";
-    const hyperHint = $("#proactive-hyper-hint");
-    hyperHint.hidden = item.status !== "draft";
-    hyperHint.textContent = item.status === "draft" ? "queue starts a hyper session" : "";
-    if (item.status === "draft") {
-      if (conv.paused) {
-        actions.innerHTML = `<span class="proactive-state">thread paused</span>
-          <button class="quiet-link" type="button" data-act="discard">discard</button>`;
-        note.hidden = false;
-        note.textContent = "resume before queueing this opener";
-      } else if (state.needsForce) {
-        actions.innerHTML = `<span class="confirm-text">thread active ${esc(state.needsForce.last_age_minutes)}m ago. queue anyway?</span>
-          <button class="button" type="button" data-act="send-force">send anyway</button>
-          <button class="quiet-link" type="button" data-act="back">back</button>`;
-      } else if (state.confirmSend) {
-        actions.innerHTML = `<span class="confirm-text">queue this for ${esc(conv.name)}?</span>
-          <button class="button" type="button" data-act="send">queue</button>
-          <button class="quiet-link" type="button" data-act="back">back</button>`;
-      } else {
-        actions.innerHTML = `<button class="button" type="button" data-act="ask">queue</button>
-          <button class="quiet-link" type="button" data-act="discard">discard</button>`;
+  function renderTextBlock(raw) {
+    const lines = String(raw || "").split("\n");
+    const chunks = [];
+    let paragraph = [];
+    let list = null;
+    const flushParagraph = () => {
+      if (paragraph.length) {
+        chunks.push(`<p>${paragraph.join("<br>")}</p>`);
+        paragraph = [];
       }
-    } else if (item.status === "queued") {
-      if (conv.paused) {
-        actions.innerHTML = `<span class="proactive-state">thread paused</span>
-          <button class="quiet-link" type="button" data-act="cancel">cancel</button>`;
-      } else {
-        const held = item.force_send
-          ? " · sending now"
-          : item.error
-            ? ` · held: ${esc(item.error)}`
-            : " · sends on the next poll";
-        actions.innerHTML = `<span class="proactive-state">queued${held}</span>
-          <button class="quiet-link" type="button" data-act="send-now">send now</button>
-          <button class="quiet-link" type="button" data-act="cancel">cancel</button>`;
+    };
+    const flushList = () => {
+      if (list) {
+        chunks.push(`<${list.tag}>${list.items.map((item) => `<li>${item}</li>`).join("")}</${list.tag}>`);
+        list = null;
       }
-    } else {
-      actions.innerHTML = `<span class="proactive-state">sent</span>`;
+    };
+    for (const line of lines) {
+      const match = line.match(/^\s*([-*]|\d+\.)\s+(.*)$/);
+      if (match) {
+        flushParagraph();
+        const tag = /\d/.test(match[1]) ? "ol" : "ul";
+        if (!list || list.tag !== tag) {
+          flushList();
+          list = { tag, items: [] };
+        }
+        list.items.push(renderInline(match[2]));
+      } else if (!line.trim()) {
+        flushParagraph();
+        flushList();
+      } else {
+        flushList();
+        paragraph.push(renderInline(line));
+      }
     }
-    if (item.status === "draft" && item.error) {
-      note.hidden = false;
-      note.textContent = `held · ${item.error}`;
+    flushParagraph();
+    flushList();
+    return chunks.join("");
+  }
+
+  function renderMarkdown(text) {
+    const raw = String(text || "");
+    const parts = [];
+    const fence = /```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g;
+    let last = 0;
+    let match;
+    while ((match = fence.exec(raw))) {
+      if (match.index > last) parts.push(renderTextBlock(raw.slice(last, match.index)));
+      const lang = match[1] || "code";
+      const code = match[2].replace(/\n$/, "");
+      parts.push(
+        `<div class="code-block"><div class="code-head"><span>${esc(lang)}</span><button class="text-btn" type="button" data-copy-code>copy</button></div><pre><code>${esc(code)}</code></pre></div>`
+      );
+      last = fence.lastIndex;
     }
-    return;
+    if (last < raw.length) parts.push(renderTextBlock(raw.slice(last)));
+    return parts.join("") || "";
   }
 
-  $("#proactive-regen").hidden = true;
-  $("#proactive-step").hidden = true;
-  if (item && item.status === "draft" && item.error) {
-    note.hidden = false;
-    note.textContent = `held · ${item.error}`;
-    return;
-  }
-  if (item && item.status === "error") {
-    note.hidden = false;
-    note.textContent = `send failed: ${item.error || "unknown"}`;
-    return;
-  }
-
-}
-
-function currentLaneThread(lane) {
-  return (state.threads || []).find((t) => t.lane === lane && t.current) || null;
-}
-
-function renderConvGoal(conv) {
-  const goal = (state.standingItems || []).find((g) => g.thread_id === conv.thread_id);
-  const button = $("#conv-goal");
-  const laneOn = ((state.status && state.status.reply_lanes) || []).includes(conv.lane);
-  const canSet = Boolean(conv.current) && !conv.paused && conv.bucket !== "group" && (conv.ai || laneOn);
-  button.hidden = !canSet;
-  if (goal) {
-    const ctx = conv.goal_context;
-    const plan = ctx && ctx.steps && ctx.steps.length
-      ? ` · step ${Math.min(ctx.step + 1, ctx.steps.length)}/${ctx.steps.length}`
-      : "";
-    button.textContent = `goal: ${goal.goal}${plan}${goal.status === "done" ? " · done" : " · edit"}`;
-  } else if (canSet) {
-    button.textContent = "set a goal";
-  }
-}
-
-function adviceForLane(laneKey, threadId) {
-  return (state.advice || []).filter(
-    (item) =>
-      item.lane === laneKey ||
-      (threadId && item.thread_id === threadId) ||
-      (!item.lane && !item.thread_id)
-  );
-}
-
-function renderGoals() {
-  const lanes = (state.lanes || []).filter(
-    (lane) => lane.key && lane.key !== "group" && lane.key !== "other"
-  );
-  const infos = lanes.map((lane) => {
-    const thread = currentLaneThread(lane.key);
-    const goal = thread
-      ? (state.standingItems || []).find((g) => g.thread_id === thread.thread_id)
-      : null;
-    const enabled = lane.replies !== false;
-    const canSet = Boolean(thread) && enabled;
-    const isDone = Boolean(goal && goal.status === "done");
-    const stage = goal ? (goal.stage || "") : "";
-    const held = stage === "queued" && Boolean(goal.stage_error);
-    const statusText = !thread
-      ? "no thread"
-      : !enabled
-      ? "off"
-      : isDone
-        ? "done"
-        : held
-          ? "held"
-          : stage === "queued"
-            ? "queued"
-            : stage === "sent"
-              ? "running"
-              : stage === "draft"
-                ? "draft"
-                : goal
-                  ? "idle"
-                  : "set";
-    const statusKind = !thread
-      ? "off"
-      : !enabled
-      ? "off"
-      : isDone
-        ? "done"
-        : held
-          ? "held"
-          : stage === "sent"
-            ? "running"
-            : stage === "queued" || stage === "draft"
-              ? "active"
-              : "none";
-    const hasRun = ["draft", "queued", "sent"].includes(stage);
-    const primaryLabel = goal ? (hasRun ? "save goal" : "start goal") : "set goal";
-    return { lane, thread, goal, enabled, canSet, isDone, stage, held, statusText, statusKind, primaryLabel };
-  });
-
-  const signature = infos.map((info) => {
-    return `${info.lane.key}:${info.enabled ? 1 : 0}:${info.thread ? info.thread.thread_id : ""}:${info.thread ? info.thread.start : ""}:${info.thread ? info.thread.count : 0}:${info.goal ? info.goal.goal : ""}:${info.goal ? info.goal.status : ""}:${info.goal ? info.goal.stage : ""}:${info.goal ? info.goal.stage_error : ""}`;
-  }).join("|") + `|${state.goalEdit}|${(state.advice || []).map((a) => a.id).join(",")}`;
-  if (signature === state.goalsKey) return;
-  const active = document.activeElement;
-  if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA") && $("#goal-list").contains(active)) {
-    return;
-  }
-  state.goalsKey = signature;
-  $("#goals").hidden = !infos.length;
-  const goalCount = infos.filter((info) => info.goal).length;
-  $("#goals-count").textContent = goalCount ? String(goalCount) : "";
-
-  const currentIds = new Set(infos.map((info) => info.thread ? info.thread.thread_id : ""));
-  const done = (state.standingItems || [])
-    .filter((goal) => goal.status === "done" && currentIds.has(goal.thread_id))
-    .sort((a, b) => String(b.done_at || "").localeCompare(String(a.done_at || "")))[0];
-  const banner = $("#goal-done");
-  banner.hidden = !done;
-  if (done) {
-    const doneInfo = infos.find((info) => info.thread && info.thread.thread_id === done.thread_id);
-    const name = doneInfo ? doneInfo.lane.name : done.name;
-    banner.textContent = `done · ${name}: ${done.goal} · ${done.done_reason === "call" ? "call detected" : done.done_reason || "marked done"}`;
-  }
-
-  const rows = infos.map((info) => {
-    const expanded = state.goalEdit === info.lane.key;
-    return `<div class="goal-row" data-lane="${esc(info.lane.key)}" data-empty="${info.goal ? "false" : "true"}" data-selected="${expanded}">
-      <button class="goal-line" type="button" data-edit="${esc(info.lane.key)}" aria-expanded="${expanded}">
-        <span class="goal-name">${esc(info.lane.name)}${info.isDone ? ' <span class="goal-done-mark">done</span>' : ""}</span>
-        <span class="goal-text">${info.goal ? esc(info.goal.goal) : "No goal"}</span>
-        <span class="goal-status" data-state="${info.statusKind}">${info.statusText}</span>
-      </button>
-    </div>`;
-  }).join("");
-
-  const editing = infos.find((info) => info.lane.key === state.goalEdit);
-  let editor = "";
-  if (editing) {
-    const advice = editing.thread
-      ? adviceForLane(editing.lane.key, editing.thread.thread_id)
-      : [];
-    const draftLabel = "new opener";
-    const draft = state.goalDrafts[editing.lane.key];
-    const goalValue = draft !== undefined
-      ? draft
-      : (editing.goal ? editing.goal.goal : "");
-    const adviceLabel = `Advice for ${editing.lane.name}`;
-    editor = `<form class="goal-form goal-editor" data-lane="${esc(editing.lane.key)}" data-thread="${esc(editing.thread ? editing.thread.thread_id : "")}" data-start="${esc(editing.thread ? editing.thread.start : "")}">
-      <div class="goal-editor-head">
-        <div>
-          <span class="goal-editor-lane">${esc(editing.lane.name)}</span>
-          <span class="goal-editor-status" data-state="${editing.statusKind}">${editing.statusText}</span>
-        </div>
-        <button class="quiet-link" type="button" data-close-editor>close</button>
-      </div>
-      <label class="visually-hidden" for="goal-${esc(editing.lane.key)}">Goal for ${esc(editing.lane.name)}</label>
-      <div class="goal-main">
-        <input id="goal-${esc(editing.lane.key)}" type="text" value="${esc(goalValue)}" placeholder="${!editing.thread ? "no thread to plan" : editing.enabled ? "convince him to come over today at 5" : "AI is off for this lane"}" autocomplete="off" required${editing.canSet ? "" : " disabled"}>
-      </div>
-      <div class="goal-actions">
-        <button class="button" type="submit" data-label="${editing.primaryLabel}"${editing.canSet ? "" : " disabled"}>${editing.primaryLabel}</button>
-        <button class="quiet-link" type="button" data-clear${editing.goal && editing.canSet ? "" : " hidden"}${editing.canSet ? "" : " disabled"}>clear</button>
-        ${editing.goal && editing.canSet && !editing.isDone ? `<button class="quiet-link" type="button" data-draft>${draftLabel}</button>` : ""}
-        ${editing.goal && editing.canSet && !editing.isDone ? '<button class="quiet-link" type="button" data-done>done</button>' : ""}
-        ${editing.thread ? `<button class="quiet-link goal-open" type="button" data-open="${esc(editing.thread.thread_id)}" data-start="${esc(editing.thread.start)}">open</button>` : ""}
-      </div>
-      <div class="goal-advice-row">
-        <input name="advice" aria-label="${esc(adviceLabel)}" placeholder="advice (optional)" autocomplete="off"${editing.canSet ? "" : " disabled"}>
-        <button class="quiet-link" type="button" data-advice-save${editing.canSet ? "" : " disabled"}>save advice</button>
-      </div>
-      ${advice.length ? `<div class="advice-chips">${advice.map((item) => `<span class="advice-chip">${esc(item.text)}<button type="button" data-remove-advice="${item.id}" aria-label="forget this advice">×</button></span>`).join("")}</div>` : ""}
-    </form>`;
-  }
-
-  $("#goal-list").innerHTML = rows + editor;
-}
-
-function syncUrl(push = true) {
-  const params = new URLSearchParams();
-  if (state.openThread) {
-    params.set("thread", state.openThread);
-    if (state.at) params.set("at", state.at);
-  } else if (state.view === "lanes") {
-    params.set("view", "lanes");
-    if (state.settingsLane) params.set("lane", state.settingsLane);
-  } else if (state.view === "personas") {
-    params.set("view", "personas");
-    if (state.personaKey) params.set("persona", state.personaKey);
-  } else if (state.view === "agent") {
-    params.set("view", "agent");
-  } else {
-    if (state.lane) params.set("lane", state.lane);
-    if (state.kind) params.set("kind", state.kind);
-    if (state.q) params.set("q", state.q);
-  }
-  const query = params.toString();
-  const next = query ? `?${query}` : location.pathname;
-  if (next === location.pathname + location.search) return;
-  if (push) history.pushState({}, "", next);
-  else history.replaceState({}, "", next);
-}
-
-async function openConversation(threadId, start, at, push = true) {
-  const token = ++state.navToken;
-  state.pendingFocus = null;
-  if (push && !state.openThread) {
-    const origin = document.activeElement && document.activeElement.closest("[data-thread]");
-    if (origin) {
-      const thread = origin.dataset.thread;
-      const ts = origin.dataset.ts || "";
-      state.returnFocus = {
-        threadId: thread,
-        selector: origin.classList.contains("need")
-          ? `.need[data-thread="${CSS.escape(thread)}"][data-ts="${CSS.escape(ts)}"]`
-          : origin.classList.contains("entry")
-            ? `.entry[data-thread="${CSS.escape(thread)}"][data-ts="${CSS.escape(ts)}"]`
-            : `#thread-list .thread[data-thread="${CSS.escape(thread)}"]`,
-      };
-    } else {
-      state.returnFocus = null;
+  function parseDiff(text) {
+    const raw = String(text || "");
+    if (!raw.trim()) return "";
+    const sections = [];
+    let current = null;
+    for (const line of raw.split("\n")) {
+      if (line.startsWith("diff --git ")) {
+        const match = line.match(/ b\/(.+)$/);
+        current = { file: match ? match[1] : line.replace("diff --git ", ""), lines: [] };
+        sections.push(current);
+        continue;
+      }
+      if (!current) {
+        current = { file: "changes", lines: [] };
+        sections.push(current);
+      }
+      let cls = "";
+      if (line.startsWith("@@")) cls = "hunk";
+      else if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("index ")) cls = "meta";
+      else if (line.startsWith("+")) cls = "add";
+      else if (line.startsWith("-")) cls = "del";
+      current.lines.push(`<span class="diff-line ${cls}">${esc(line) || " "}</span>`);
     }
-    state.returnScroll = { x: window.scrollX, y: window.scrollY };
+    return `<div class="diff-view">${sections
+      .map((section) => `<div class="diff-file-head">${esc(section.file)}</div><pre class="diff-lines">${section.lines.join("")}</pre>`)
+      .join("")}</div>`;
   }
-  const known = (state.threads || []).find((item) => item.thread_id === threadId);
-  state.openThread = threadId;
-  state.at = at || null;
-  state.threadFromApp = push;
-  syncUrl(push);
-  state.conversation = null;
-  state.convKey = null;
-  state.proactive = null;
-  state.confirmSend = false;
-  state.needsForce = null;
-  state.followOpen = false;
-  $("#board").hidden = true;
-  $("#lane-settings").hidden = true;
-  $("#persona-settings").hidden = true;
-  $("#agent-view").hidden = true;
-  document.body.classList.remove("agent-open");
-  leaveAgentView();
-  $("#viewbar").hidden = true;
-  $("#conversation").hidden = false;
-  document.body.classList.add("thread-open");
-  $("#conv-title").textContent = known ? known.name : "Thread";
-  const loadingAvatar = avatarFor(known ? known.name : "?");
-  $("#conv-avatar").textContent = loadingAvatar.initials;
-  $("#conv-avatar").style.setProperty("--hue", loadingAvatar.hue);
-  $("#conv-meta").textContent = "loading";
-  $("#hyper-bar").hidden = true;
-  $("#hyper-setup").hidden = true;
-  $("#proactive-card").hidden = true;
-  $("#proactive-note").hidden = true;
-  $("#conv-ai").hidden = true;
-  $("#conv-stop").hidden = true;
-  $("#conv-goal").hidden = true;
-  $("#conv-body").innerHTML = '<p class="empty">Loading thread…</p>';
-  window.scrollTo(0, 0);
-  try {
-    const params = [];
-    if (at) params.push(`at=${encodeURIComponent(at)}`);
-    else if (start) params.push(`start=${encodeURIComponent(start)}`);
-    const suffix = params.length ? `?${params.join("&")}` : "";
-    const data = await api(`/api/thread/${encodeURIComponent(threadId)}${suffix}`);
-    if (token !== state.navToken) return;
-    state.conversation = data;
+
+  let toastTimer = null;
+  function toast(message, tone = "info") {
+    const region = document.getElementById("toast-region");
+    if (!region) return;
+    const node = document.createElement("div");
+    node.className = "toast";
+    node.dataset.tone = tone;
+    const span = document.createElement("span");
+    span.textContent = message;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "close";
+    close.setAttribute("aria-label", "Dismiss notification");
+    close.addEventListener("click", () => node.remove());
+    node.append(span, close);
+    region.append(node);
+    while (region.children.length > 4) region.firstElementChild.remove();
+    setTimeout(() => node.remove(), 4500);
+    if (toastTimer) clearTimeout(toastTimer);
+  }
+
+  async function copyText(text) {
     try {
-      const proactive = await api(
-        `/api/proactive?episode_id=${encodeURIComponent(state.conversation.episode_id)}`
-      );
-      if (token !== state.navToken) return;
-      state.proactive = proactive.item;
+      await navigator.clipboard.writeText(text);
+      toast("Copied.", "ok");
+      return true;
     } catch (error) {
-      if (token !== state.navToken) return;
-      state.proactive = null;
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.append(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+        toast("Copied.", "ok");
+      } catch (copyError) {
+        toast("Couldn't copy to clipboard.", "error");
+      }
+      area.remove();
+      return false;
     }
-    state.followOpen = Boolean(state.conversation.current) && !at;
-    showError("");
-    renderConversation({ scroll: true });
-    const back = $("#conv-back");
-    if (back) back.focus({ preventScroll: true });
-    if (at) {
-      const target = [...document.querySelectorAll("#conv-body .msg")].find(
-        (node) => node.dataset.ts === at
-      );
-      if (target) {
-        target.classList.add("is-target");
-        const body = $("#conv-body");
-        const centerTarget = () => {
-          if (!document.body.contains(target)) return;
-          const bodyRect = body.getBoundingClientRect();
-          const targetRect = target.getBoundingClientRect();
-          const delta = targetRect.top - bodyRect.top
-            + targetRect.height / 2 - body.clientHeight / 2;
-          body.scrollTop = Math.max(
-            0,
-            Math.min(body.scrollHeight - body.clientHeight, body.scrollTop + delta)
-          );
-        };
-        centerTarget();
-        requestAnimationFrame(centerTarget);
-        window.setTimeout(centerTarget, 300);
+  }
+
+  const state = {
+    token: "",
+    authed: false,
+    booted: false,
+    offline: false,
+    refreshing: false,
+    refreshQueued: false,
+    pollTimer: null,
+    lastSync: 0,
+    view: "chat",
+    conversations: [],
+    includeArchived: false,
+    conversationSearch: "",
+    activeConversationId: "webchat:main",
+    messages: [],
+    lastMessageId: 0,
+    messagesConversation: null,
+    messagesLoading: true,
+    messagesError: "",
+    approvalsAll: [],
+    approvalFilter: "pending",
+    approvalErrors: {},
+    busy: {},
+    runs: [],
+    runFilter: "all",
+    selectedRunId: null,
+    runDetail: null,
+    runAudit: [],
+    runDetailLoading: false,
+    runDetailError: "",
+    jobs: [],
+    jobFilter: "all",
+    selectedJobId: null,
+    events: [],
+    lastEventId: 0,
+    memory: [],
+    memoryQuery: "",
+    reminders: [],
+    routines: [],
+    mcp: [],
+    tools: [],
+    skills: [],
+    projects: { allowed_roots: [], projects: [] },
+    status: null,
+    errors: {},
+    loading: {
+      core: true,
+      tools: false,
+      memory: false,
+      automations: false,
+      runDetail: false,
+    },
+    loaded: {
+      core: false,
+      tools: false,
+      memory: false,
+      automations: false,
+    },
+    signatures: {},
+    sidebarOpen: false,
+    inspectorOpen: window.innerWidth > 1240,
+    inspectorTab: "context",
+    paletteItems: [],
+    paletteIndex: 0,
+    mcpError: "",
+    toolsError: "",
+    memoryError: "",
+    reminderError: "",
+    routineError: "",
+    confirmResolver: null,
+    renameConversationId: null,
+    sending: false,
+    composerError: "",
+    scrollOnRender: false,
+  };
+
+  const els = {};
+
+  function cacheElements() {
+    const ids = [
+      "boot-screen", "auth-screen", "auth-form", "auth-token", "auth-submit", "auth-copy-path",
+      "auth-error", "auth-status", "app-shell", "shell-backdrop", "sidebar", "sidebar-close",
+      "menu-btn", "new-session", "session-search", "session-list", "session-count",
+      "toggle-archived", "primary-nav", "nav-approvals-count", "nav-runs-count", "nav-jobs-count",
+      "nav-tools-count", "nav-memory-count", "nav-automations-count", "agent-mini",
+      "agent-status-dot", "agent-mini-name", "agent-mini-sub", "sync-time", "pause-toggle",
+      "theme-toggle", "shortcuts-btn", "logout-btn", "topbar-title", "topbar-sub",
+      "agent-state-pill", "agent-state-text", "model-chip", "approval-jump", "approval-jump-text",
+      "stop-all", "inspector-toggle", "global-banner", "global-banner-text", "global-banner-retry",
+      "offline-banner", "main-content", "view-chat", "chat-banner", "timeline", "jump-latest",
+      "composer-shell", "composer-error", "composer", "prompt", "composer-model", "composer-stop",
+      "send-btn", "view-approvals", "approvals-list", "approvals-count", "approval-filters",
+      "view-runs", "runs-list", "runs-count", "run-filters", "run-detail", "view-jobs",
+      "jobs-list", "jobs-count", "job-filters", "job-detail", "view-tools", "open-mcp-dialog",
+      "tools-count", "tools-error", "mcp-count", "mcp-error", "mcp-list", "tools-list",
+      "tool-list-count", "tool-search", "view-memory", "memory-search", "memory-count",
+      "memory-form", "memory-status", "memory-error", "memory-list", "view-automations",
+      "reminders-count", "reminders-list", "reminder-form", "reminder-status", "reminder-error",
+      "routines-count", "routines-list", "routine-form", "routine-status", "routine-error",
+      "inspector", "inspector-close", "inspector-tab-context", "inspector-tab-approvals",
+      "inspector-tab-events", "inspector-pending-count", "inspector-context",
+      "inspector-approvals", "inspector-events", "palette-dialog", "palette-input",
+      "palette-results", "rename-dialog", "rename-form", "rename-input", "rename-cancel",
+      "mcp-dialog", "mcp-form", "mcp-transport", "mcp-form-error", "mcp-cancel", "mcp-save",
+      "confirm-dialog", "confirm-title", "confirm-copy", "confirm-cancel", "confirm-ok",
+      "shortcuts-dialog", "shortcuts-close", "toast-region",
+    ];
+    for (const id of ids) els[id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = document.getElementById(id);
+    els.views = {
+      chat: els.viewChat,
+      approvals: els.viewApprovals,
+      runs: els.viewRuns,
+      jobs: els.viewJobs,
+      tools: els.viewTools,
+      memory: els.viewMemory,
+      automations: els.viewAutomations,
+    };
+    els.navButtons = [...document.querySelectorAll("#primary-nav [data-view]")];
+    els.inspectorTabs = [...document.querySelectorAll("[data-inspector-tab]")];
+    els.inspectorPanes = {
+      context: els.inspectorContext,
+      approvals: els.inspectorApprovals,
+      events: els.inspectorEvents,
+    };
+  }
+
+  class ApiError extends Error {
+    constructor(message, status = 0, body = null) {
+      super(message);
+      this.status = status;
+      this.body = body;
+    }
+  }
+
+  async function api(path, options = {}) {
+    const method = options.method || "GET";
+    const headers = Object.assign({ Accept: "application/json" }, options.headers || {});
+    if (state.token) headers.Authorization = `Bearer ${state.token}`;
+    let body = options.body;
+    if (body !== undefined && typeof body !== "string") {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(body);
+    } else if (body !== undefined && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
+    let response;
+    try {
+      response = await fetch(path, {
+        method,
+        headers,
+        body,
+        cache: "no-store",
+      });
+    } catch (error) {
+      throw new ApiError("Couldn't reach the agent daemon.", 0);
+    }
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      payload = null;
+    }
+    if (response.status === 401) {
+      if (state.authed) handleUnauthorized();
+      throw new ApiError("Agent token rejected.", 401, payload);
+    }
+    if (!response.ok) {
+      throw new ApiError((payload && payload.error) || `Request failed (${response.status})`, response.status, payload);
+    }
+    return payload || {};
+  }
+
+  function errorMessage(error) {
+    if (!error) return "Request failed.";
+    if (error.status === 0 || /Failed to fetch|NetworkError|Load failed/i.test(error.message || "")) {
+      return "Couldn't reach the agent. Check that it is running.";
+    }
+    return error.message || "Request failed.";
+  }
+
+  function storeToken(token) {
+    try {
+      localStorage.setItem(TOKEN_KEY, token);
+    } catch (error) {
+      // storage can be disabled
+    }
+  }
+
+  function readToken() {
+    try {
+      return localStorage.getItem(TOKEN_KEY) || "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function clearToken() {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+    } catch (error) {
+      // ignore
+    }
+  }
+
+  function draftKey(convId) {
+    return `${DRAFT_PREFIX}${convId}`;
+  }
+
+  function readDraft(convId) {
+    try {
+      return localStorage.getItem(draftKey(convId)) || "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function writeDraft(convId, value) {
+    try {
+      if (value) localStorage.setItem(draftKey(convId), value);
+      else localStorage.removeItem(draftKey(convId));
+    } catch (error) {
+      // ignore
+    }
+  }
+
+  function showBoot() {
+    els.bootScreen.hidden = false;
+    els.authScreen.hidden = true;
+    els.appShell.hidden = true;
+  }
+
+  function showAuth(error = "", status = "") {
+    els.bootScreen.hidden = true;
+    els.appShell.hidden = true;
+    els.authScreen.hidden = false;
+    els.authError.hidden = !error;
+    els.authError.textContent = error;
+    els.authStatus.textContent = status;
+    els.authStatus.dataset.tone = "";
+    els.authToken.value = "";
+    setTimeout(() => {
+      if (!els.authScreen.hidden) els.authToken.focus({ preventScroll: true });
+    }, 20);
+  }
+
+  function showShell() {
+    els.bootScreen.hidden = true;
+    els.authScreen.hidden = true;
+    els.appShell.hidden = false;
+  }
+
+  function resetState() {
+    stopPolling();
+    state.authed = false;
+    state.booted = false;
+    state.offline = false;
+    state.refreshing = false;
+    state.refreshQueued = false;
+    state.status = null;
+    state.conversations = [];
+    state.messages = [];
+    state.lastMessageId = 0;
+    state.messagesConversation = null;
+    state.messagesLoading = true;
+    state.messagesError = "";
+    state.approvalsAll = [];
+    state.approvalErrors = {};
+    state.busy = {};
+    state.runs = [];
+    state.runDetail = null;
+    state.runAudit = [];
+    state.runDetailError = "";
+    state.runDetailLoading = false;
+    state.jobs = [];
+    state.events = [];
+    state.lastEventId = 0;
+    state.memory = [];
+    state.reminders = [];
+    state.routines = [];
+    state.mcp = [];
+    state.tools = [];
+    state.skills = [];
+    state.projects = { allowed_roots: [], projects: [] };
+    state.errors = {};
+    state.loaded = { core: false, tools: false, memory: false, automations: false };
+    state.loading = { core: true, tools: false, memory: false, automations: false, runDetail: false };
+    state.signatures = {};
+    state.selectedRunId = null;
+    state.selectedJobId = null;
+    state.sidebarOpen = false;
+    state.sending = false;
+    state.composerError = "";
+    state.mcpError = "";
+    state.toolsError = "";
+    state.memoryError = "";
+    state.reminderError = "";
+    state.routineError = "";
+  }
+
+  function handleUnauthorized() {
+    clearToken();
+    resetState();
+    showAuth("That token didn't work. Read the current token from ~/.dispatch/agent/agent.token and try again.");
+  }
+
+  async function verifyAndStart(token, { stored = false } = {}) {
+    state.token = token;
+    state.authed = false;
+    if (stored) showBoot();
+    try {
+      const status = await api("/api/agent/status");
+      state.authed = true;
+      state.status = status;
+      state.booted = true;
+      storeToken(token);
+      showShell();
+      els.authError.hidden = true;
+      els.authStatus.textContent = "";
+      applyLocation({ initial: true });
+      loadDraftForActive();
+      renderAll();
+      try {
+        const skills = await api("/api/agent/skills");
+        state.skills = skills.items || [];
+      } catch (error) {
+        state.skills = [];
+      }
+      await refresh({ initial: true });
+      startPolling();
+    } catch (error) {
+      state.authed = false;
+      state.token = "";
+      if (error.status === 401) {
+        clearToken();
+        showAuth("That token didn't work. Read the current token from ~/.dispatch/agent/agent.token and try again.");
+      } else if (stored) {
+        showAuth(errorMessage(error));
+      } else {
+        showAuth(errorMessage(error));
       }
     }
-  } catch (error) {
-    if (token !== state.navToken) return;
-    const message = (error && error.message) || "Could not load this thread.";
-    showError(message);
-    $("#conv-meta").textContent = "could not load";
-    $("#conv-body").innerHTML = `<div class="empty">${esc(message)} <button id="conv-retry" class="quiet-link" type="button">try again</button></div>`;
-    $("#conv-retry").addEventListener("click", () => openConversation(threadId, start, at, false));
-    const back = $("#conv-back");
-    if (back) back.focus({ preventScroll: true });
   }
-}
 
-function focusReturnTarget(returnFocus) {
-  if (!returnFocus) return false;
-  const target = document.querySelector(returnFocus.selector)
-    || document.querySelector(`#thread-list .thread[data-thread="${CSS.escape(returnFocus.threadId)}"]`);
-  if (!target) return false;
-  const panel = target.closest("details");
-  if (panel) panel.open = true;
-  target.focus({ preventScroll: true });
-  return true;
-}
+  // ---- routing -------------------------------------------------------------
 
-function focusSelector(selector, attempts = 0) {
-  requestAnimationFrame(() => {
-    const target = document.querySelector(selector);
-    if (target) {
-      target.focus({ preventScroll: true });
+  function allowedView(view) {
+    if (view === "agent") return "chat";
+    return VIEWS.includes(view) ? view : "chat";
+  }
+
+  function parseLocation() {
+    const params = new URLSearchParams(location.search);
+    let storedConv = "webchat:main";
+    try {
+      storedConv = localStorage.getItem(LAST_CONV_KEY) || "webchat:main";
+    } catch (error) {
+      storedConv = "webchat:main";
+    }
+    const jobId = Number(params.get("job"));
+    const runId = Number(params.get("run"));
+    return {
+      view: allowedView(params.get("view") || "chat"),
+      conv: params.get("c") || storedConv || "webchat:main",
+      job: Number.isFinite(jobId) && jobId > 0 ? jobId : null,
+      run: Number.isFinite(runId) && runId > 0 ? runId : null,
+    };
+  }
+
+  function urlForState() {
+    const params = new URLSearchParams();
+    params.set("view", state.view);
+    if (state.view === "chat") params.set("c", state.activeConversationId);
+    if (state.view === "jobs" && state.selectedJobId) params.set("job", String(state.selectedJobId));
+    if (state.view === "runs" && state.selectedRunId) params.set("run", String(state.selectedRunId));
+    return `${location.pathname}?${params.toString()}`;
+  }
+
+  function pushUrl() {
+    try {
+      history.pushState({}, "", urlForState());
+    } catch (error) {
+      // ignore history errors
+    }
+  }
+
+  function replaceUrl() {
+    try {
+      history.replaceState({}, "", urlForState());
+    } catch (error) {
+      // ignore
+    }
+  }
+
+  function applyLocation({ initial = false } = {}) {
+    const route = parseLocation();
+    state.view = route.view;
+    if (route.conv && route.conv !== state.activeConversationId) {
+      state.activeConversationId = route.conv;
+      state.messages = [];
+      state.lastMessageId = 0;
+      state.messagesConversation = null;
+      state.messagesLoading = true;
+      state.messagesError = "";
+    }
+    if (route.job) state.selectedJobId = route.job;
+    if (route.run) state.selectedRunId = route.run;
+    if (initial) {
+      try {
+        const saved = localStorage.getItem(LAST_CONV_KEY);
+        if (saved && !new URLSearchParams(location.search).get("c")) state.activeConversationId = saved;
+      } catch (error) {
+        // ignore
+      }
+    }
+  }
+
+  function loadDraftForActive() {
+    if (!els.prompt) return;
+    els.prompt.value = readDraft(state.activeConversationId);
+    autoGrowPrompt();
+  }
+
+  // ---- data ----------------------------------------------------------------
+
+  function mergeById(existing, incoming) {
+    const map = new Map(existing.map((item) => [String(item.id), item]));
+    for (const item of incoming || []) {
+      if (item && item.id != null) map.set(String(item.id), item);
+    }
+    return [...map.values()].sort((a, b) => Number(a.id) - Number(b.id));
+  }
+
+  async function refreshVisibleView({ background = false } = {}) {
+    const view = state.view;
+    if (view === "tools") {
+      if (!state.loaded.tools && !background) state.loading.tools = true;
+      const results = await Promise.allSettled([
+        api("/api/agent/mcp"),
+        api("/api/agent/tools"),
+      ]);
+      state.loaded.tools = true;
+      state.loading.tools = false;
+      if (results[0].status === "fulfilled") {
+        state.mcp = results[0].value.items || [];
+        state.mcpError = "";
+      } else if (results[0].reason && results[0].reason.status !== 401) {
+        state.mcpError = errorMessage(results[0].reason);
+      }
+      if (results[1].status === "fulfilled") {
+        state.tools = results[1].value.items || [];
+        state.toolsError = "";
+      } else if (results[1].reason && results[1].reason.status !== 401) {
+        state.toolsError = errorMessage(results[1].reason);
+      }
+    } else if (view === "memory") {
+      if (!state.loaded.memory && !background) state.loading.memory = true;
+      try {
+        const data = await api("/api/agent/memory?limit=200");
+        state.memory = data.items || [];
+        state.loaded.memory = true;
+        state.errors.memory = "";
+      } catch (error) {
+        if (error.status !== 401) state.errors.memory = errorMessage(error);
+      } finally {
+        state.loading.memory = false;
+      }
+    } else if (view === "automations") {
+      if (!state.loaded.automations && !background) state.loading.automations = true;
+      const results = await Promise.allSettled([
+        api("/api/agent/reminders"),
+        api("/api/agent/routines"),
+      ]);
+      state.loaded.automations = true;
+      state.loading.automations = false;
+      if (results[0].status === "fulfilled") {
+        state.reminders = results[0].value.items || [];
+        state.errors.reminders = "";
+      } else if (results[0].reason && results[0].reason.status !== 401) {
+        state.errors.reminders = errorMessage(results[0].reason);
+      }
+      if (results[1].status === "fulfilled") {
+        state.routines = results[1].value.items || [];
+        state.errors.routines = "";
+      } else if (results[1].reason && results[1].reason.status !== 401) {
+        state.errors.routines = errorMessage(results[1].reason);
+      }
+    } else if (view === "runs") {
+      if (state.selectedRunId == null) {
+        const list = filteredRuns();
+        if (list.length) {
+          state.selectedRunId = list[0].id;
+          replaceUrl();
+        }
+      }
+      if (state.selectedRunId != null) {
+        const exists = state.runs.some((run) => Number(run.id) === Number(state.selectedRunId));
+        if (!exists && state.runs.length) {
+          state.selectedRunId = filteredRuns()[0]?.id || state.runs[0].id;
+          replaceUrl();
+        }
+        if (state.selectedRunId != null) {
+          await loadRunDetail(state.selectedRunId, { background: background || Boolean(state.runDetail) });
+        }
+      }
+    } else if (view === "jobs") {
+      if (state.selectedJobId == null) {
+        const list = filteredJobs();
+        if (list.length) {
+          state.selectedJobId = list[0].id;
+          replaceUrl();
+        }
+      }
+      if (state.selectedJobId != null && !state.jobs.some((job) => Number(job.id) === Number(state.selectedJobId)) && state.jobs.length) {
+        state.selectedJobId = filteredJobs()[0]?.id || state.jobs[0].id;
+        replaceUrl();
+      }
+    } else if (view === "chat") {
+      // jobs/runs already in core
+    }
+  }
+
+  async function ensureViewData(view) {
+    if (!state.authed) return;
+    const target = view || state.view;
+    let need = false;
+    if (target === "tools" && !state.loaded.tools) need = true;
+    if (target === "memory" && !state.loaded.memory) need = true;
+    if (target === "automations" && !state.loaded.automations) need = true;
+    if (target === "runs" || target === "jobs") need = true;
+    if (!need) return;
+    if (target === "tools" && !state.loaded.tools) state.loading.tools = true;
+    if (target === "memory" && !state.loaded.memory) state.loading.memory = true;
+    if (target === "automations" && !state.loaded.automations) state.loading.automations = true;
+    renderActiveView();
+    await refreshVisibleView({ background: false });
+    renderAll();
+  }
+
+  async function loadRunDetail(runId, { background = false } = {}) {
+    if (runId == null) {
+      state.runDetail = null;
+      state.runAudit = [];
+      state.runDetailError = "";
       return;
     }
-    if (attempts < 2) window.setTimeout(() => focusSelector(selector, attempts + 1), 0);
-  });
-}
-
-function focusProactiveAction(preferred = []) {
-  requestAnimationFrame(() => {
-    for (const act of preferred) {
-      const button = document.querySelector(`#proactive-actions [data-act="${CSS.escape(act)}"]`);
-      if (button && !button.hidden) {
-        button.focus({ preventScroll: true });
-        return;
-      }
+    if (!background) {
+      state.runDetailLoading = true;
+      state.runDetailError = "";
+      state.loading.runDetail = true;
+      renderRunsView();
     }
-    const card = $("#proactive-card");
-    if (card && !card.hidden) {
-      const first = card.querySelector("button, input");
-      if (first) {
-        first.focus({ preventScroll: true });
-        return;
-      }
-    }
-    const back = $("#conv-back");
-    if (back) back.focus({ preventScroll: true });
-  });
-}
-
-function closeConversation(refresh = true, push = true) {
-  state.navToken += 1;
-  state.openThread = null;
-  state.threadFromApp = false;
-  state.at = null;
-  state.conversation = null;
-  state.convKey = null;
-  state.confirmSend = false;
-  $("#conversation").hidden = true;
-  document.body.classList.remove("thread-open");
-  const laneStrip = document.querySelector(".lanes");
-  if (laneStrip) laneStrip.hidden = state.view !== "board";
-  $("#viewbar").hidden = false;
-  $("#board").hidden = state.view !== "board";
-  $("#lane-settings").hidden = state.view !== "lanes";
-  $("#persona-settings").hidden = state.view !== "personas";
-  $("#agent-view").hidden = state.view !== "agent";
-  document.body.classList.toggle("agent-open", state.view === "agent");
-  if (state.view === "agent") enterAgentView();
-  const returnFocus = state.returnFocus;
-  state.returnFocus = null;
-  if (returnFocus && state.view === "board") {
-    state.pendingFocus = returnFocus;
-    requestAnimationFrame(() => focusReturnTarget(returnFocus));
-  }
-  const restoreScroll = state.returnScroll;
-  state.returnScroll = null;
-  if (restoreScroll && state.view === "board") {
-    requestAnimationFrame(() => window.scrollTo(restoreScroll.x, restoreScroll.y));
-  }
-  if (state.view === "lanes") {
-    state.profileKey = null;
-    renderSettings(true);
-  }
-  if (state.view === "personas") {
-    renderPersonaList();
-    renderPersonaDetail(true);
-  }
-  syncUrl(push);
-  if (refresh) load();
-}
-
-async function loadEarlier() {
-  const conv = state.conversation;
-  if (!conv || !conv.messages.length) return;
-  const before = conv.messages[0].ts;
-  const body = $("#conv-body");
-  const height = body ? body.scrollHeight : 0;
-  try {
-    const data = await api(
-      `/api/thread/${encodeURIComponent(conv.thread_id)}?limit=200&before=${encodeURIComponent(before)}`
-    );
-    conv.messages = data.messages.concat(conv.messages);
-    conv.has_more = data.has_more;
-    state.convKey = null;
-    renderConversation();
-    if (body) body.scrollTop = body.scrollHeight - height;
-  } catch (error) {
-    showError(error.message);
-  }
-}
-
-function renderAll() {
-  renderStatus();
-  renderLanes();
-  renderGoals();
-  renderNeeds();
-  renderThreads();
-  renderFeed();
-}
-
-async function load() {
-  if (state.busy) {
-    state.reloadPending = true;
-    return true;
-  }
-  state.busy = true;
-  let ok = true;
-  try {
-    if (!state.booted) {
-      const boot = new URLSearchParams(location.search);
-      const view = boot.get("view");
-      state.view = ["board", "lanes", "personas", "agent"].includes(view) ? view : "board";
-      if (state.view === "lanes") {
-        state.settingsLane = boot.get("lane") || null;
-      } else if (state.view === "personas") {
-        state.personaKey = boot.get("persona") || null;
-      } else if (state.view === "agent") {
-        state.lane = "";
-        state.kind = "";
-        state.q = "";
-        state.goalEdit = null;
-      } else {
-        state.lane = boot.get("lane") || "";
-        state.kind = boot.get("kind") || "";
-        state.q = boot.get("q") || "";
-        state.goalEdit = null;
-      }
-      state.booted = true;
-      paintFilters();
-      $("#decisions").open = Boolean(state.q || state.kind);
-    }
-    const params = new URLSearchParams();
-    if (state.lane) params.set("lane", state.lane);
-    if (state.kind) params.set("kind", state.kind);
-    if (state.q) params.set("q", state.q);
-    params.set("limit", "400");
-
-    const [status, lanes, activity, threads, standing, advice, needs] = await Promise.all([
-      api("/api/status"),
-      api("/api/lanes"),
-      api(`/api/activity?${params.toString()}`),
-      api("/api/threads"),
-      api("/api/standing"),
-      api("/api/advice"),
-      api("/api/needs"),
-    ]);
-
-    state.status = status;
-    state.lanes = lanes.items || [];
-    state.threads = threads.items || [];
-    state.standingItems = standing.items || [];
-    state.advice = advice.items || [];
-    state.needs = needs.items || [];
-    state.loadError = "";
-    state.loadFailedAt = 0;
-    if (
-      state.view === "personas" &&
-      state.personaLoaded &&
-      state.personaActive &&
-      status.persona &&
-      status.persona.key !== state.personaActive.key
-    ) {
-      loadPersonas();
-    }
-
-    const firstId = (activity.items && activity.items[0] && activity.items[0].id) || null;
-    const changed = firstId && firstId !== state.firstId;
-    state.firstId = firstId;
-
-    if (state.view === "lanes" && !state.settingsLane) {
-      const choices = state.lanes.filter((lane) => lane.key !== "group" && lane.key !== "other");
-      state.settingsLane = (choices[0] || {}).key || null;
-    }
-    renderStatus();
-    renderLanes();
-    renderGoals();
-    renderNeeds();
-    renderThreads();
-    if (!state.openThread) renderView();
-    if (state.view === "lanes" && state.settingsLane && state.profileKey !== state.settingsLane) {
-      state.profileKey = state.settingsLane;
-      renderSettings(true);
-    }
-    if (state.view === "lanes" && state.settingsLane) {
-      const currentLane = new URLSearchParams(location.search).get("lane");
-      if (currentLane !== state.settingsLane) syncUrl(false);
-    }
-
-    if (state.view === "personas" && !state.personaLoaded) {
-      loadPersonas();
-    }
-
-    if (!state.deepLinkDone) {
-      state.deepLinkDone = true;
-      const boot = new URLSearchParams(location.search);
-      const wanted = boot.get("thread");
-      if (wanted) openConversation(wanted, null, boot.get("at"), false);
-    }
-
-    if (state.openThread && state.followOpen) {
-      try {
-        const threadUrl = `/api/thread/${encodeURIComponent(state.openThread)}`;
-        state.conversation = await api(threadUrl);
-        try {
-          const proactive = await api(
-            `/api/proactive?episode_id=${encodeURIComponent(state.conversation.episode_id)}`
-          );
-          state.proactive = proactive.item;
-        } catch (error) {
-          state.proactive = null;
-        }
-        state.followOpen = Boolean(state.conversation.current);
-        const messageBody = $("#conv-body");
-        const nearBottom = messageBody
-          ? messageBody.scrollHeight - messageBody.scrollTop - messageBody.clientHeight < 180
-          : false;
-        const previousScroll = messageBody ? messageBody.scrollTop : 0;
-        renderConversation({ scroll: nearBottom });
-        if (!nearBottom && messageBody) messageBody.scrollTop = previousScroll;
-        renderConvGoal(state.conversation);
-      } catch (error) {
-        showError(error.message);
-      }
-    }
-
-    if (state.nearTop || !changed) {
-      state.items = activity.items || [];
-      renderNeeds();
-      renderFeed();
-      $("#newbar").hidden = true;
-    } else {
-      $("#newbar").hidden = false;
-    }
-
-    if (state.pendingFocus) {
-      const pending = state.pendingFocus;
-      const active = document.activeElement;
-      const target = document.querySelector(pending.selector)
-        || document.querySelector(`#thread-list .thread[data-thread="${CSS.escape(pending.threadId)}"]`);
-      const keep = !active || active === document.body || active === document.documentElement
-        || (target && target.contains(active));
-      state.pendingFocus = null;
-      if (keep) requestAnimationFrame(() => focusReturnTarget(pending));
-    }
-
-    showError("");
-  } catch (error) {
-    ok = false;
-    const message = (error && error.message) || "request failed";
-    state.loadError = message;
-    state.loadFailedAt = Date.now();
-    showError(message);
-    renderStatus();
-  } finally {
-    state.busy = false;
-    if (state.reloadPending) {
-      state.reloadPending = false;
-      load();
-    }
-  }
-  return ok;
-}
-
-function applyFilter(mutate) {
-  state.returnScroll = null;
-  state.returnFocus = null;
-  state.pendingFocus = null;
-  if (state.openThread) closeConversation(false, false);
-  mutate();
-  state.nearTop = true;
-  state.feedLimit = 40;
-  $("#newbar").hidden = true;
-  renderLanes();
-  renderThreads();
-  syncUrl();
-  load();
-  window.scrollTo(0, 0);
-}
-
-function applyLogFilter(mutate) {
-  mutate();
-  state.nearTop = true;
-  state.feedLimit = 40;
-  $("#newbar").hidden = true;
-  syncUrl(false);
-  load();
-}
-
-function paintFilters() {
-  const search = $("#search");
-  if (search) search.value = state.q || "";
-  document.querySelectorAll(".filter").forEach((button) => {
-    button.setAttribute("aria-pressed", String((button.dataset.kind || "") === (state.kind || "")));
-  });
-}
-
-$("#lane-list").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-lane]");
-  if (!button) return;
-  const key = button.dataset.lane;
-  applyFilter(() => {
-    state.lane = key;
-    state.showStale = false;
-    state.needsAll = false;
-  });
-  requestAnimationFrame(() => {
-    const next = document.querySelector(`#lane-list .lane[data-lane="${CSS.escape(key)}"]`);
-    if (next) next.focus({ preventScroll: true });
-  });
-});
-
-document.querySelectorAll(".filter").forEach((button) => {
-  button.addEventListener("click", () => {
-    document.querySelectorAll(".filter").forEach((other) => other.setAttribute("aria-pressed", "false"));
-    button.setAttribute("aria-pressed", "true");
-    applyLogFilter(() => {
-      state.kind = button.dataset.kind;
-    });
-  });
-});
-
-let searchTimer = null;
-$("#search").addEventListener("input", (event) => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    applyLogFilter(() => {
-      state.q = event.target.value.trim();
-    });
-  }, 250);
-});
-
-const themeButton = $("#theme");
-function paintTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  themeButton.textContent = theme === "dark" ? "light" : "dark";
-  themeButton.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = theme === "dark" ? "#0f1013" : "#f3f3ef";
-}
-
-themeButton.addEventListener("click", () => {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  try {
-    localStorage.setItem("dispatch-theme", next);
-  } catch (error) {
-    // storage can be unavailable; the toggle still works for this session
-  }
-  paintTheme(next);
-});
-
-try {
-  const media = window.matchMedia("(prefers-color-scheme: dark)");
-  media.addEventListener("change", (event) => {
-    if (!localStorage.getItem("dispatch-theme")) {
-      paintTheme(event.matches ? "dark" : "light");
-    }
-  });
-} catch (error) {
-  // older browsers keep the boot theme
-}
-
-paintTheme(document.documentElement.dataset.theme || "dark");
-
-$("#pause").addEventListener("click", async () => {
-  if (!state.status || !state.status.running) return;
-  const pause = $("#pause");
-  pause.disabled = true;
-  try {
-    const next = !state.status.paused;
-    state.status = await api("/api/pause", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ paused: next }),
-    });
-    renderStatus();
-    showError("");
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    pause.disabled = false;
-  }
-});
-
-$("#thread-list").addEventListener("click", (event) => {
-  const row = event.target.closest("[data-thread]");
-  if (row) openConversation(row.dataset.thread, row.dataset.start);
-});
-
-function laneByKey(key) {
-  return (state.lanes || []).find((lane) => lane.key === key) || null;
-}
-
-function renderView() {
-  if (state.openThread) return;
-  const laneStrip = document.querySelector(".lanes");
-  if (laneStrip) laneStrip.hidden = state.view !== "board";
-  $("#viewbar").hidden = false;
-  $("#board").hidden = state.view !== "board";
-  $("#lane-settings").hidden = state.view !== "lanes";
-  $("#persona-settings").hidden = state.view !== "personas";
-  $("#agent-view").hidden = state.view !== "agent";
-  const agentOn = state.view === "agent";
-  document.body.classList.toggle("agent-open", agentOn);
-  document.querySelectorAll(".viewtab").forEach((tab) => {
-    tab.setAttribute("aria-pressed", String(tab.dataset.view === state.view));
-  });
-  if (agentOn) enterAgentView();
-  else leaveAgentView();
-}
-
-function switchView(view) {
-  state.returnScroll = null;
-  state.returnFocus = null;
-  if (view !== "board") {
-    state.goalEdit = null;
-    state.goalDrafts = {};
-  }
-  state.view = view;
-  if (view === "lanes") {
-    const choices = state.lanes.filter((lane) => lane.key !== "group" && lane.key !== "other");
-    if (state.lane && choices.some((lane) => lane.key === state.lane)) {
-      state.settingsLane = state.lane;
-    } else if (!state.settingsLane || !choices.some((lane) => lane.key === state.settingsLane)) {
-      state.settingsLane = (choices[0] || {}).key || null;
-    }
-    state.profileKey = null;
-    renderLanes();
-    renderSettings(true);
-  } else if (view === "personas") {
-    if (!state.personaLoaded) {
-      loadPersonas();
-    } else {
-      renderPersonaList();
-      renderPersonaDetail(true);
-      renderVoice();
-    }
-  }
-  renderView();
-  syncUrl();
-  window.scrollTo(0, 0);
-}
-
-async function setLaneEnabled(laneKey, enabled, button = null) {
-  if (button) button.disabled = true;
-  try {
-    const data = await api("/api/lane", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lane: laneKey, enabled }),
-    });
-    if (state.status) state.status.reply_lanes = data.reply_lanes;
-    state.lanes = state.lanes.map((lane) =>
-      lane.key === laneKey ? { ...lane, replies: enabled } : lane
-    );
-    state.goalsKey = null;
-    renderStatus();
-    renderLanes();
-    renderGoals();
-    if (state.view === "lanes" && state.settingsLane === laneKey) {
-      const lane = laneByKey(laneKey);
-      const sw = $("#profile-switch");
-      sw.setAttribute("aria-checked", String(enabled));
-      sw.textContent = enabled ? "arm" : "off";
-      $("#profile-status").textContent = `${lane && lane.onboarded ? "lane saved · " : ""}${enabled ? "lane armed" : "lane off"}`;
-    }
-    load();
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    if (button) button.disabled = false;
-  }
-}
-
-function renderTagPreview(field, value) {
-  const el = document.querySelector(`.tag-preview[data-preview="${field}"]`);
-  if (!el) return;
-  const tags = (value || "").split(",").map((part) => part.trim()).filter(Boolean);
-  el.innerHTML = tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("");
-}
-
-function renderQuestions(questions) {
-  state.scanQuestions = questions || [];
-  const box = $("#scan-questions");
-  box.hidden = !state.scanQuestions.length;
-  $("#scan-question-list").innerHTML = state.scanQuestions.map((question, index) => `<label class="scan-question">
-    <span>${esc(question)}</span>
-    <input data-q="${index}" placeholder="your answer" autocomplete="off">
-  </label>`).join("");
-}
-
-
-function personaByKey(key) {
-  return (state.personas || []).find((item) => item.key === key) || null;
-}
-
-function slugify(value) {
-  return String(value || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-}
-
-function statChips(stats) {
-  if (!stats || !stats.messages) return "";
-  return [
-    `${stats.messages} messages`,
-    `${stats.words_median} word median`,
-    `${stats.under6}% under 6`,
-    `${stats.lowercase_start}% lowercase`,
-    `${stats.question}% questions`,
-    `${stats.emoji}% emoji`,
-  ].map((text) => `<span class="stat-chip">${esc(text)}</span>`).join("");
-}
-
-function renderSampleLines(target, lines, limit = 18) {
-  const box = document.querySelector(target);
-  if (!box) return;
-  const picked = (lines || []).filter(Boolean).slice(0, limit);
-  box.innerHTML = picked.length
-    ? picked.map((line) => `<p class="sample-line">${esc(line)}</p>`).join("")
-    : '<p class="empty">No samples.</p>';
-}
-
-function sourceText(item) {
-  if (!item || item.kind === "self") return "the original voice";
-  if (item.source === "export") return "Discord";
-  if (item.source === "thread") return "thread";
-  if (item.source === "text") return "pasted";
-  return "built by hand";
-}
-
-function renderVoice() {
-  const active = state.personaActive || { name: "Ahsan", kind: "self", key: "ahsan" };
-  $("#voice-name").textContent = active.name;
-  $("#voice-meta").textContent = active.kind === "self"
-    ? "the original voice"
-    : `${(active.stats && active.stats.messages) || 0} messages · ${sourceText(active)}`;
-  const reset = $("#voice-default");
-  reset.hidden = active.kind === "self";
-  reset.disabled = false;
-  reset.textContent = "back to Ahsan";
-}
-
-function renderPersonaList() {
-  const list = $("#persona-list");
-  if (!state.personas.length) {
-    list.innerHTML = '<p class="empty">No voices yet.</p>';
-    return;
-  }
-  list.innerHTML = state.personas.map((item) => {
-    const count = item.kind === "self"
-      ? "default voice"
-      : `${(item.stats && item.stats.messages) || 0} msgs · ${sourceText(item)}`;
-    return `<button class="persona-row" type="button" data-persona="${esc(item.key)}" aria-pressed="${item.key === state.personaKey}">
-      ${avatarMarkup(item.name, "avatar-sm")}
-      <span class="persona-row-main">
-        <span class="persona-row-name">${esc(item.name)}</span>
-        <span class="persona-row-meta">${esc(count)}</span>
-      </span>
-      ${item.active ? '<span class="persona-badge">active</span>' : ""}
-    </button>`;
-  }).join("");
-}
-
-function renderPersonaDetail(force = false) {
-  const active = document.activeElement;
-  if (
-    force
-    && active
-    && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")
-    && $("#persona-form").contains(active)
-  ) {
-    force = false;
-  }
-  let item = personaByKey(state.personaKey);
-  if (!item) item = state.personaActive || state.personas[0] || null;
-  state.personaKey = item ? item.key : null;
-  const form = $("#persona-form");
-  const note = $("#persona-self-note");
-  if (!item) {
-    $("#persona-name").textContent = "—";
-    $("#persona-meta").textContent = "Pick a voice.";
-    form.hidden = true;
-    note.hidden = true;
-    $("#persona-stats").innerHTML = "";
-    renderSampleLines("#persona-samples", []);
-    $("#persona-active").disabled = true;
-    $("#persona-delete").hidden = true;
-    return;
-  }
-  $("#persona-name").textContent = item.name;
-  $("#persona-meta").textContent = item.kind === "self"
-    ? "default voice · Ahsan"
-    : `${(item.stats && item.stats.messages) || 0} messages · ${sourceText(item)}`;
-  $("#persona-active").disabled = Boolean(item.active);
-  $("#persona-active").textContent = item.active ? "in use" : "use this voice";
-  $("#persona-delete").hidden = item.kind === "self";
-  $("#persona-stats").innerHTML = statChips(item.stats);
-  $("#persona-stats").hidden = !item.stats || !item.stats.messages;
-  renderSampleLines("#persona-samples", item.samples || []);
-  note.hidden = item.kind !== "self";
-  $("#persona-samples-block").hidden = item.kind === "self";
-  $("#persona-test-block").hidden = item.kind === "self";
-  $("#persona-test-lines").hidden = true;
-  $("#persona-test-lines").innerHTML = "";
-  form.hidden = item.kind === "self";
-  if (item.kind === "self") return;
-  if (state.profileKey === `persona:${item.key}` && !force) return;
-  state.profileKey = `persona:${item.key}`;
-  form.elements.name.value = item.name || "";
-  form.elements.source.value = item.source_ref || item.source || "";
-  form.elements.card.value = item.card || "";
-  form.elements.tone.value = item.tone || "";
-  form.elements.avoid.value = item.avoid || "";
-  form.elements.traits.value = item.traits || "";
-  form.elements.interests.value = item.interests || "";
-  form.elements.keywords.value = item.keywords || "";
-  form.elements.notes.value = item.notes || "";
-  renderTagPreview("persona-traits", item.traits || "");
-  renderTagPreview("persona-interests", item.interests || "");
-  renderTagPreview("persona-keywords", item.keywords || "");
-  $("#persona-message").textContent = "";
-}
-
-async function loadPersonas() {
-  try {
-    const data = await api("/api/personas");
-    state.personas = data.items || [];
-    state.personaActive = data.active || state.personas[0] || null;
-    state.personaSources = data.sources || [];
-    state.personaLoaded = true;
-    if (!state.personaKey && state.personaActive) state.personaKey = state.personaActive.key;
-    if (!personaByKey(state.personaKey)) {
-      state.personaKey = state.personaActive ? state.personaActive.key : (state.personas[0] || {}).key || null;
-    }
-    renderVoice();
-    renderPersonaList();
-    renderPersonaDetail(true);
-    renderCloneSources();
-    if (state.status && state.personaActive) {
-      state.status.persona = {
-        key: state.personaActive.key,
-        name: state.personaActive.name,
-        kind: state.personaActive.kind,
-      };
-      renderStatus();
-    }
-    syncUrl(false);
-  } catch (error) {
-    showError(error.message);
-  }
-}
-
-async function activatePersona(key, button = null) {
-  if (!key) return;
-  if (button) button.disabled = true;
-  try {
-    const data = await api("/api/personas/activate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key }),
-    });
-    state.personas = data.items || state.personas;
-    state.personaActive = data.active || null;
-    if (state.status && state.personaActive) {
-      state.status.persona = {
-        key: state.personaActive.key,
-        name: state.personaActive.name,
-        kind: state.personaActive.kind,
-      };
-    }
-    renderVoice();
-    renderPersonaList();
-    renderPersonaDetail(true);
-    renderStatus();
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    if (button) button.disabled = false;
-  }
-}
-
-async function deletePersona(key) {
-  const item = personaByKey(key);
-  if (!item || item.kind === "self") return;
-  if (!window.confirm(`Delete ${item.name}? The messages stay.`)) return;
-  try {
-    const data = await api("/api/personas/delete", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key }),
-    });
-    state.personas = data.items || [];
-    state.personaActive = data.active || null;
-    state.personaKey = state.personaActive ? state.personaActive.key : null;
-    state.profileKey = null;
-    if (state.status && state.personaActive) {
-      state.status.persona = {
-        key: state.personaActive.key,
-        name: state.personaActive.name,
-        kind: state.personaActive.kind,
-      };
-      renderStatus();
-    }
-    renderVoice();
-    renderPersonaList();
-    renderPersonaDetail(true);
-  } catch (error) {
-    showError(error.message);
-  }
-}
-
-/* clone onboarding */
-
-function cloneSource() {
-  const value = $("#clone-source").value || "";
-  const index = value.indexOf(":");
-  return {
-    source: index > 0 ? value.slice(0, index) : "text",
-    ref: index > 0 ? value.slice(index + 1) : "",
-    value,
-  };
-}
-
-function renderCloneSources() {
-  const select = $("#clone-source");
-  const current = select.value;
-  let html = '<optgroup label="Discord exports">';
-  for (const item of state.personaSources || []) {
-    html += `<option value="export:${esc(item.ref)}" data-name="${esc(item.name)}">${esc(item.name)} · ${item.messages} messages</option>`;
-  }
-  html += '</optgroup><optgroup label="Live threads">';
-  const seen = new Set();
-  for (const thread of state.threads || []) {
-    if (!thread.lane || thread.lane === "group" || thread.lane === "other") continue;
-    if (seen.has(thread.lane)) continue;
-    seen.add(thread.lane);
-    html += `<option value="thread:${esc(thread.thread_id)}" data-name="${esc(thread.name)}">${esc(thread.name)} · ${thread.count} recent</option>`;
-  }
-  html += '</optgroup><option value="text:" data-name="">Paste messages</option>';
-  select.innerHTML = html;
-  if ([...select.options].some((option) => option.value === current)) select.value = current;
-  const picked = select.selectedOptions[0];
-  const paste = $("#clone-paste");
-  paste.hidden = cloneSource().source !== "text";
-  const name = $("#clone-form").elements.name;
-  if (!name.value && picked && picked.dataset.name) name.value = picked.dataset.name;
-}
-
-function setCloneStep(step) {
-  state.cloneStep = step;
-  document.querySelectorAll(".clone-step").forEach((node) => {
-    node.hidden = Number(node.dataset.step) !== step;
-  });
-  document.querySelectorAll("#clone-steps li").forEach((node) => {
-    if (Number(node.dataset.step) === step) node.setAttribute("aria-current", "step");
-    else node.removeAttribute("aria-current");
-  });
-}
-
-function openClone() {
-  const form = $("#clone-form");
-  form.hidden = false;
-  $("#persona-new").hidden = true;
-  form.reset();
-  state.clone = null;
-  state.cloneStep = 1;
-  $("#clone-status").textContent = "";
-  $("#clone-voice-message").textContent = "";
-  $("#clone-save-status").textContent = "";
-  $("#clone-stats").hidden = true;
-  $("#clone-preview-lines").hidden = true;
-  $("#clone-scanline").hidden = true;
-  $("#clone-questions").hidden = true;
-  $("#clone-question-list").innerHTML = "";
-  renderCloneSources();
-  setCloneStep(1);
-  form.scrollIntoView({ behavior: preferredScrollBehavior(), block: "start" });
-  form.elements.name.focus();
-}
-
-function closeClone() {
-  $("#clone-form").hidden = true;
-  $("#persona-new").hidden = false;
-  $("#persona-new").focus({ preventScroll: true });
-  $("#clone-status").textContent = "";
-  $("#clone-save-status").textContent = "";
-  state.clone = null;
-}
-
-function cloneFormValues() {
-  const form = $("#clone-form");
-  return {
-    name: form.elements.name.value.trim(),
-    text: form.elements.text.value,
-    card: form.elements.card.value.trim(),
-    traits: form.elements.traits.value.trim(),
-    interests: form.elements.interests.value.trim(),
-    keywords: form.elements.keywords.value.trim(),
-    tone: form.elements.tone.value.trim(),
-    avoid: form.elements.avoid.value.trim(),
-  };
-}
-
-function renderCloneQuestions(questions) {
-  const box = $("#clone-questions");
-  const list = $("#clone-question-list");
-  const rows = (questions || []).filter(Boolean).slice(0, 4);
-  box.hidden = !rows.length;
-  list.innerHTML = rows.map((question, index) => `<label class="scan-question">
-    <span>${esc(question)}</span>
-    <input data-q="${index}" placeholder="your answer" autocomplete="off">
-  </label>`).join("");
-}
-
-function fillClone(result) {
-  const form = $("#clone-form");
-  form.elements.name.value = result.name || form.elements.name.value;
-  form.elements.card.value = result.card || "";
-  form.elements.tone.value = result.tone || "";
-  form.elements.avoid.value = result.avoid || "";
-  form.elements.traits.value = (result.traits || []).join(", ");
-  form.elements.interests.value = (result.interests || []).join(", ");
-  form.elements.keywords.value = (result.keywords || []).join(", ");
-  renderTagPreview("clone-traits", form.elements.traits.value);
-  renderTagPreview("clone-interests", form.elements.interests.value);
-  renderTagPreview("clone-keywords", form.elements.keywords.value);
-  $("#clone-stats").innerHTML = statChips(result.stats);
-  $("#clone-stats").hidden = !result.stats;
-  renderCloneQuestions(result.questions || []);
-  renderSampleLines("#clone-samples", result.samples || [], 20);
-}
-
-async function scanClone() {
-  const started = cloneSource();
-  const values = cloneFormValues();
-  if (!values.name) {
-    $("#clone-status").textContent = "Name the voice first.";
-    $("#clone-form").elements.name.focus();
-    return;
-  }
-  const button = $("#clone-scan");
-  const status = $("#clone-status");
-  const scanline = $("#clone-scanline");
-  button.disabled = true;
-  button.textContent = "reading…";
-  status.textContent = "";
-  $("#clone-save-status").textContent = "";
-  scanline.hidden = false;
-  try {
-    const scan = await api("/api/personas/scan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...started, name: values.name, text: values.text }),
-    });
-    state.clone = { ...scan };
-    $("#clone-stats").innerHTML = statChips(scan.stats);
-    $("#clone-stats").hidden = false;
-    renderSampleLines("#clone-samples", scan.samples || [], 20);
-    status.textContent = `read ${scan.messages} messages · drafting the voice card…`;
-    button.textContent = "drafting…";
-    const draft = await api("/api/personas/draft", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...started, name: values.name, text: values.text }),
-    });
-    state.clone = { ...scan, ...draft };
-    fillClone(state.clone);
-    setCloneStep(2);
-    status.textContent = `read ${scan.messages} messages · card drafted`;
-  } catch (error) {
-    status.textContent = error.message;
-    if (state.clone) {
-      fillClone(state.clone);
-      setCloneStep(2);
-    }
-  } finally {
-    button.disabled = false;
-    button.textContent = "scan + draft";
-    scanline.hidden = true;
-  }
-}
-
-async function previewClone() {
-  const values = cloneFormValues();
-  const message = $("#clone-test-text").value.trim();
-  const box = $("#clone-preview-lines");
-  const button = $("#clone-preview");
-  if (!message) {
-    box.hidden = false;
-    box.innerHTML = '<p class="empty">Write something first.</p>';
-    return;
-  }
-  button.disabled = true;
-  button.textContent = "writing…";
-  box.hidden = false;
-  box.innerHTML = '<p class="empty">thinking…</p>';
-  try {
-    const data = await api("/api/personas/preview", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...values,
-        stats: (state.clone && state.clone.stats) || {},
-        samples: (state.clone && state.clone.samples) || [],
-        message,
-        recipient: "you",
-      }),
-    });
-    const lines = data.lines || [];
-    box.innerHTML = lines.length
-      ? `<p class="clone-preview-label">${esc(values.name)} would say</p>` +
-        lines.map((line) => `<p class="clone-line">${esc(line)}</p>`).join("")
-      : '<p class="empty">No reply. It read that as a closed thread.</p>';
-  } catch (error) {
-    box.innerHTML = `<p class="empty">${esc(error.message)}</p>`;
-  } finally {
-    button.disabled = false;
-    button.textContent = "test reply";
-  }
-}
-
-async function saveClone(event) {
-  event.preventDefault();
-  const values = cloneFormValues();
-  const status = $("#clone-save-status");
-  const button = $("#clone-form").querySelector('button[type="submit"]');
-  if (!values.name) {
-    status.textContent = "Name required.";
-    return;
-  }
-  if (!values.card) {
-    status.textContent = "The voice card is empty.";
-    return;
-  }
-  button.disabled = true;
-  status.textContent = "saving…";
-  const existing = personaByKey(slugify(values.name));
-  const answers = [...document.querySelectorAll("#clone-question-list input")]
-    .map((input, index) => {
-      const answer = input.value.trim();
-      const question = (state.clone && state.clone.questions && state.clone.questions[index]) || "";
-      return answer ? `Q: ${question}\nA: ${answer}` : "";
-    })
-    .filter(Boolean);
-  try {
-    const payload = {
-      key: existing && existing.kind !== "self" ? existing.key : "",
-      name: values.name,
-      card: values.card,
-      traits: values.traits,
-      interests: values.interests,
-      keywords: values.keywords,
-      tone: values.tone,
-      avoid: values.avoid,
-      source: (state.clone && state.clone.source) || cloneSource().source,
-      ref: (state.clone && state.clone.ref) || cloneSource().ref,
-      stats: (state.clone && state.clone.stats) || {},
-      samples: (state.clone && state.clone.samples) || [],
-      activate: $("#clone-activate").checked,
-    };
-    if (answers.length) payload.notes = answers.join("\n\n");
-    const data = await api("/api/personas/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    state.personas = data.items || state.personas;
-    state.personaActive = data.active || state.personaActive;
-    state.personaKey = data.item ? data.item.key : state.personaKey;
-    if (state.status && state.personaActive) {
-      state.status.persona = {
-        key: state.personaActive.key,
-        name: state.personaActive.name,
-        kind: state.personaActive.kind,
-      };
-    }
-    closeClone();
-    renderVoice();
-    renderPersonaList();
-    renderPersonaDetail(true);
-    renderStatus();
-    switchView("personas");
-  } catch (error) {
-    status.textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-}
-
-$("#thread-clear").addEventListener("click", async () => {
-  const button = $("#thread-clear");
-  if (!window.confirm("Clear the pauses in this view? The AI can answer in those threads again.")) {
-    return;
-  }
-  button.disabled = true;
-  try {
-    const data = await api("/api/threads/resume", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lane: state.lane || "" }),
-    });
-    state.threads = data.items || state.threads;
-    await load();
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    button.disabled = false;
-  }
-});
-
-$("#voice-pill").addEventListener("click", () => switchView("personas"));
-$("#voice-banner").addEventListener("click", () => switchView("personas"));
-$("#voice-default").addEventListener("click", () => activatePersona("ahsan", $("#voice-default")));
-$("#persona-new").addEventListener("click", openClone);
-$("#clone-cancel").addEventListener("click", closeClone);
-$("#clone-source").addEventListener("change", () => {
-  const picked = $("#clone-source").selectedOptions[0];
-  const name = $("#clone-form").elements.name;
-  if (picked && picked.dataset.name) name.value = picked.dataset.name;
-  $("#clone-paste").hidden = cloneSource().source !== "text";
-});
-$("#clone-scan").addEventListener("click", scanClone);
-$("#clone-back").addEventListener("click", () => setCloneStep(1));
-$("#clone-to-test").addEventListener("click", () => {
-  setCloneStep(3);
-  $("#clone-test-text").focus();
-});
-$("#clone-preview").addEventListener("click", previewClone);
-$("#clone-test-text").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    previewClone();
-  }
-});
-$("#clone-form").addEventListener("submit", (event) => {
-  if (state.cloneStep !== 3) {
-    event.preventDefault();
-    return;
-  }
-  saveClone(event);
-});
-
-$("#persona-list").addEventListener("click", (event) => {
-  const row = event.target.closest("[data-persona]");
-  if (!row) return;
-  state.personaKey = row.dataset.persona;
-  renderPersonaList();
-  renderPersonaDetail(true);
-  syncUrl();
-  focusSelector(`#persona-list .persona-row[data-persona="${CSS.escape(state.personaKey)}"]`);
-});
-$("#persona-active").addEventListener("click", () => activatePersona(state.personaKey, $("#persona-active")));
-$("#persona-test").addEventListener("click", async () => {
-  const item = personaByKey(state.personaKey);
-  if (!item) return;
-  const form = $("#persona-form");
-  const message = $("#persona-test-text").value.trim();
-  const box = $("#persona-test-lines");
-  const button = $("#persona-test");
-  if (!message) {
-    box.hidden = false;
-    box.innerHTML = '<p class="empty">Write something first.</p>';
-    return;
-  }
-  button.disabled = true;
-  button.textContent = "writing…";
-  box.hidden = false;
-  box.innerHTML = '<p class="empty">thinking…</p>';
-  try {
-    const data = await api("/api/personas/preview", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: form.elements.name.value.trim() || item.name,
-        card: form.elements.card.value.trim(),
-        tone: form.elements.tone.value.trim(),
-        avoid: form.elements.avoid.value.trim(),
-        traits: form.elements.traits.value.trim(),
-        interests: form.elements.interests.value.trim(),
-        keywords: form.elements.keywords.value.trim(),
-        stats: item.stats || {},
-        samples: item.samples || [],
-        message,
-        recipient: "you",
-      }),
-    });
-    const lines = data.lines || [];
-    box.innerHTML = lines.length
-      ? `<p class="clone-preview-label">${esc(item.name)} would say</p>` +
-        lines.map((line) => `<p class="clone-line">${esc(line)}</p>`).join("")
-      : '<p class="empty">No reply. It read that as a closed thread.</p>';
-  } catch (error) {
-    box.innerHTML = `<p class="empty">${esc(error.message)}</p>`;
-  } finally {
-    button.disabled = false;
-    button.textContent = "test reply";
-  }
-});
-$("#persona-test-text").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    $("#persona-test").click();
-  }
-});
-$("#persona-delete").addEventListener("click", () => deletePersona(state.personaKey));
-$("#persona-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const item = personaByKey(state.personaKey);
-  if (!item || item.kind === "self") return;
-  const form = event.target;
-  const button = form.querySelector('button[type="submit"]');
-  const message = $("#persona-message");
-  const payload = { key: item.key };
-  for (const field of ["name", "card", "tone", "avoid", "traits", "interests", "keywords", "notes"]) {
-    payload[field] = form.elements[field].value.trim();
-  }
-  button.disabled = true;
-  message.textContent = "saving…";
-  try {
-    const data = await api("/api/personas/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    state.personas = data.items || state.personas;
-    state.personaActive = data.active || state.personaActive;
-    state.profileKey = null;
-    if (state.status && state.personaActive) {
-      state.status.persona = {
-        key: state.personaActive.key,
-        name: state.personaActive.name,
-        kind: state.personaActive.kind,
-      };
-      renderStatus();
-    }
-    renderVoice();
-    renderPersonaList();
-    renderPersonaDetail(true);
-    $("#persona-message").textContent = "saved";
-  } catch (error) {
-    message.textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-});
-
-[["clone-traits", "clone-form", "traits"], ["clone-interests", "clone-form", "interests"],
- ["clone-keywords", "clone-form", "keywords"], ["persona-traits", "persona-form", "traits"],
- ["persona-interests", "persona-form", "interests"], ["persona-keywords", "persona-form", "keywords"]]
-  .forEach(([preview, formId, field]) => {
-    const input = document.querySelector(`#${formId} input[name="${field}"]`);
-    if (input) input.addEventListener("input", () => renderTagPreview(preview, input.value));
-  });
-
-function renderSettings(force = false) {
-  const picker = $("#settings-lane");
-  const choices = state.lanes.filter(
-    (item) => item.key && item.key !== "group" && item.key !== "other"
-  );
-  if (choices.length && !choices.some((item) => item.key === state.settingsLane)) {
-    state.settingsLane = choices[0].key;
-  }
-  if (picker) {
-    if (picker.options.length !== choices.length) {
-      picker.innerHTML = choices
-        .map((item) => `<option value="${esc(item.key)}"${item.key === state.settingsLane ? " selected" : ""}>${esc(item.name)}</option>`)
-        .join("");
-    } else {
-      picker.value = state.settingsLane || "";
-    }
-  }
-  const lane = laneByKey(state.settingsLane);
-  const form = $("#profile-form");
-  if (!lane) {
-    $("#profile-name").textContent = "—";
-    $("#profile-status").textContent = "Pick a lane.";
-    form.hidden = true;
-    return;
-  }
-  form.hidden = false;
-  if (state.profileKey === lane.key && !force) return;
-  state.profileKey = lane.key;
-  $("#profile-name").textContent = lane.name;
-  $("#profile-status").textContent = `${lane.onboarded ? "lane saved · " : ""}${lane.replies ? "lane armed" : "lane off"}`;
-  const sw = $("#profile-switch");
-  sw.setAttribute("aria-checked", String(Boolean(lane.replies)));
-  sw.textContent = lane.replies ? "arm" : "off";
-  for (const field of ["name", "aliases", "tone", "avoid", "traits", "interests", "keywords", "card", "notes"]) {
-    form.elements[field].value = lane[field] || "";
-  }
-  for (const field of ["traits", "interests", "keywords"]) {
-    renderTagPreview(field, form.elements[field].value);
-  }
-  $("#profile-message").textContent = "";
-  $("#scan-questions").hidden = true;
-  state.scanQuestions = [];
-  $("#profile-scanline").hidden = true;
-}
-
-async function scanLane(threadId, name) {
-  const button = $("#profile-scan");
-  const line = $("#profile-scanline");
-  const message = $("#profile-message");
-  if (!threadId) {
-    message.textContent = "no thread to scan";
-    return;
-  }
-  button.disabled = true;
-  button.textContent = "scanning…";
-  line.hidden = false;
-  message.textContent = "";
-  try {
-    const result = await api("/api/lane/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ thread_id: threadId, name }),
-    });
-    const form = $("#profile-form");
-    for (const field of ["traits", "interests", "keywords"]) {
-      const current = form.elements[field].value.split(",").map((part) => part.trim()).filter(Boolean);
-      const merged = [...new Set([...current, ...(result[field] || [])])];
-      form.elements[field].value = merged.join(", ");
-      renderTagPreview(field, form.elements[field].value);
-    }
-    if (result.tone) form.elements.tone.value = result.tone;
-    if (result.avoid) form.elements.avoid.value = result.avoid;
-    renderQuestions(result.questions || []);
-    message.textContent = `read ${result.messages} messages · ${result.interests.length} interests`;
-  } catch (error) {
-    message.textContent = error.message;
-  } finally {
-    button.disabled = false;
-    button.textContent = "scan thread";
-    line.hidden = true;
-  }
-}
-
-function renderOnboardThreads() {
-  const select = $("#onboard-thread");
-  const current = select.value;
-  const options = ['<option value="">new name</option>'];
-  for (const thread of state.threads || []) {
-    if (thread.bucket === "group" || thread.lane) continue;
-    options.push(`<option value="${esc(thread.thread_id)}">${esc(thread.name)} · ${thread.count}</option>`);
-  }
-  select.innerHTML = options.join("");
-  if ([...select.options].some((option) => option.value === current)) {
-    select.value = current;
-  }
-}
-
-function openOnboard() {
-  const form = $("#onboard-form");
-  form.hidden = false;
-  $("#onboard-toggle").hidden = true;
-  $("#onboard-status").textContent = "";
-  renderOnboardThreads();
-  form.querySelector('input[name="name"]').focus();
-  form.scrollIntoView({ behavior: preferredScrollBehavior(), block: "center" });
-}
-
-$("#viewbar").addEventListener("click", (event) => {
-  const tab = event.target.closest("[data-view]");
-  if (tab) switchView(tab.dataset.view);
-});
-
-$("#lane-add-shortcut").addEventListener("click", () => {
-  switchView("lanes");
-  openOnboard();
-});
-$("#settings-lane").addEventListener("change", (event) => {
-  state.settingsLane = event.target.value;
-  state.profileKey = null;
-  renderSettings(true);
-  syncUrl();
-});
-$("#onboard-toggle").addEventListener("click", openOnboard);
-$("#onboard-cancel").addEventListener("click", () => {
-  $("#onboard-form").hidden = true;
-  $("#onboard-form").reset();
-  $("#onboard-status").textContent = "";
-  $("#onboard-toggle").hidden = false;
-  $("#onboard-toggle").focus({ preventScroll: true });
-});
-$("#onboard-thread").addEventListener("change", (event) => {
-  const thread = (state.threads || []).find((item) => item.thread_id === event.target.value);
-  if (!thread) return;
-  const form = $("#onboard-form");
-  form.elements.name.value = thread.name;
-  form.elements.aliases.value = thread.name;
-  form.elements.key.value = "";
-});
-
-$("#onboard-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.target;
-  const button = form.querySelector('button[type="submit"]');
-  const status = $("#onboard-status");
-  const threadId = $("#onboard-thread").value;
-  const payload = Object.fromEntries(new FormData(form));
-  button.disabled = true;
-  status.textContent = "creating…";
-  try {
-    const result = await api("/api/lane/new", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const item = result.item;
-    state.lanes.push({ ...item, replies: false, count: 0, sent: 0, skipped: 0, held: 0, last: null });
-    state.settingsLane = item.key;
-    state.profileKey = null;
-    form.hidden = true;
-    form.reset();
-    $("#onboard-toggle").hidden = false;
-    renderLanes();
-    renderSettings(true);
-    syncUrl();
-    await load();
-    if (threadId) {
-      await scanLane(threadId, item.name);
-    } else {
-      $("#profile-message").textContent = "Lane added. Add a style card or scan later.";
-    }
-  } catch (error) {
-    status.textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-});
-
-$("#profile-scan").addEventListener("click", () => {
-  const lane = laneByKey(state.settingsLane);
-  if (!lane) return;
-  const thread = currentLaneThread(lane.key);
-  scanLane(thread ? thread.thread_id : "", lane.name);
-});
-
-$("#profile-switch").addEventListener("click", () => {
-  const lane = laneByKey(state.settingsLane);
-  if (!lane) return;
-  setLaneEnabled(lane.key, !lane.replies, $("#profile-switch"));
-});
-
-$("#profile-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const lane = laneByKey(state.settingsLane);
-  if (!lane) return;
-  const form = event.target;
-  const button = form.querySelector('button[type="submit"]');
-  const message = $("#profile-message");
-  const payload = { lane: lane.key, onboarded: true };
-  for (const field of ["name", "aliases", "tone", "avoid", "traits", "interests", "keywords", "card", "notes"]) {
-    payload[field] = form.elements[field].value.trim();
-  }
-  const answers = [...document.querySelectorAll("#scan-question-list input")]
-    .map((input, index) => {
-      const answer = input.value.trim();
-      return answer ? `Q: ${state.scanQuestions[index]}\nA: ${answer}` : "";
-    })
-    .filter(Boolean);
-  if (answers.length) {
-    payload.notes = [payload.notes, ...answers].join("\n\n").trim();
-  }
-  button.disabled = true;
-  message.textContent = "saving…";
-  try {
-    const data = await api("/api/lane/update", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    state.lanes = state.lanes.map((item) =>
-      item.key === lane.key
-        ? { ...item, ...data.item, count: item.count, replies: item.replies }
-        : item
-    );
-    state.profileKey = null;
-    state.goalsKey = null;
-    renderLanes();
-    renderGoals();
-    renderThreads();
-    renderSettings(true);
-    $("#profile-message").textContent = "saved";
-  } catch (error) {
-    message.textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-});
-
-["traits", "interests", "keywords"].forEach((field) => {
-  const input = document.querySelector(`#profile-form input[name="${field}"]`);
-  input.addEventListener("input", () => renderTagPreview(field, input.value));
-});
-
-$("#feed").addEventListener("click", (event) => {
-  const entry = event.target.closest(".entry[data-thread]");
-  if (entry && entry.dataset.thread) openConversation(entry.dataset.thread, null, entry.dataset.ts);
-});
-$("#feed").addEventListener("keydown", (event) => {
-  if (event.key !== "Enter" && event.key !== " ") return;
-  const entry = event.target.closest(".entry[data-thread]");
-  if (!entry || !entry.dataset.thread) return;
-  event.preventDefault();
-  openConversation(entry.dataset.thread, null, entry.dataset.ts);
-});
-
-$("#needs-list").addEventListener("click", async (event) => {
-  const done = event.target.closest("[data-handled]");
-  if (done) {
-    const messageId = done.dataset.handled;
-    const row = done.closest(".need-row");
-    const rowsBefore = [...document.querySelectorAll("#needs-list .need-row")];
-    const rowIndex = row ? Math.max(0, rowsBefore.indexOf(row)) : 0;
-    const threadLink = row ? row.querySelector(".need[data-thread]") : null;
-    const threadId = threadLink ? threadLink.dataset.thread : "";
-    done.disabled = true;
     try {
-      await api("/api/needs/handled", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message_id: messageId }),
-      });
-      for (const list of [state.needs || [], state.items || []]) {
-        const item = list.find((entry) => entry.id === messageId);
-        if (item) item.skip = "handled";
+      const results = await Promise.allSettled([
+        api(`/api/agent/runs/${encodeURIComponent(runId)}`),
+        api(`/api/agent/audit?run_id=${encodeURIComponent(runId)}&limit=100`),
+      ]);
+      if (Number(state.selectedRunId) !== Number(runId)) return;
+      if (results[0].status === "fulfilled") {
+        state.runDetail = results[0].value.item || null;
+        state.runDetailError = "";
+      } else if (results[0].reason && results[0].reason.status !== 401) {
+        if (!background || !state.runDetail) state.runDetailError = errorMessage(results[0].reason);
       }
-      renderNeeds();
-      renderFeed();
-      requestAnimationFrame(() => {
-        const nextRows = [...document.querySelectorAll("#needs-list .need-row")];
-        if (nextRows.length) {
-          const nextRow = nextRows[Math.min(rowIndex, nextRows.length - 1)];
-          const target = nextRow ? nextRow.querySelector(".need-done") : null;
-          if (target) {
-            target.focus({ preventScroll: true });
-            return;
+      if (results[1].status === "fulfilled") {
+        state.runAudit = results[1].value.items || [];
+      }
+    } catch (error) {
+      if (error && error.status === 401) return;
+      if (!background || !state.runDetail) state.runDetailError = errorMessage(error);
+    } finally {
+      state.runDetailLoading = false;
+      state.loading.runDetail = false;
+    }
+  }
+
+  function stopPollingTimer() {
+    if (state.pollTimer) {
+      clearTimeout(state.pollTimer);
+      state.pollTimer = null;
+    }
+  }
+
+  function stopPolling() {
+    stopPollingTimer();
+  }
+
+  function schedulePoll() {
+    stopPollingTimer();
+    if (!state.authed || document.hidden) return;
+    const delay = state.view === "chat" ? POLL_MS : 3200;
+    state.pollTimer = setTimeout(() => {
+      state.pollTimer = null;
+      if (!state.authed || document.hidden) return;
+      refresh();
+    }, delay);
+  }
+
+  function startPolling() {
+    schedulePoll();
+  }
+
+  // ---- derived data --------------------------------------------------------
+
+  function activeConversation() {
+    return state.conversations.find((item) => item.id === state.activeConversationId) || null;
+  }
+
+  function activeConversationTitle() {
+    const conv = activeConversation();
+    if (conv) return conv.title;
+    if (state.activeConversationId === "webchat:main") return "Main thread";
+    return state.activeConversationId;
+  }
+
+  function pendingApprovals() {
+    return state.approvalsAll.filter((item) => item.status === "pending");
+  }
+
+  function activeRuns() {
+    return state.runs.filter((run) => ACTIVE_RUN.has(run.status));
+  }
+
+  function activeJobs() {
+    return state.jobs.filter((job) => ACTIVE_JOB.has(job.status));
+  }
+
+  function conversationRuns(convId) {
+    return state.runs.filter((run) => (run.source_conversation_id || "webchat:main") === convId);
+  }
+
+  function activeRunForConversation(convId) {
+    return conversationRuns(convId).find((run) => ACTIVE_RUN.has(run.status)) || null;
+  }
+
+  function filteredConversations() {
+    const query = state.conversationSearch.trim().toLowerCase();
+    const list = state.conversations || [];
+    if (!query) return list;
+    return list.filter((item) => {
+      const haystack = `${item.title || ""} ${item.id || ""} ${item.last_message || ""} ${item.channel || ""}`.toLowerCase();
+      return haystack.includes(query);
+    });
+  }
+
+  function filteredApprovals() {
+    const list = state.approvalsAll || [];
+    if (state.approvalFilter === "pending") return list.filter((item) => item.status === "pending");
+    if (state.approvalFilter === "resolved") return list.filter((item) => item.status !== "pending");
+    return list;
+  }
+
+  function filteredRuns() {
+    const list = state.runs || [];
+    if (state.runFilter === "active") return list.filter((run) => ACTIVE_RUN.has(run.status));
+    if (state.runFilter === "failed") return list.filter((run) => ["failed", "cancelled"].includes(run.status));
+    if (state.runFilter === "done") return list.filter((run) => run.status === "done");
+    return list;
+  }
+
+  function filteredJobs() {
+    const list = state.jobs || [];
+    if (state.jobFilter === "active") return list.filter((job) => ACTIVE_JOB.has(job.status));
+    if (state.jobFilter === "done") return list.filter((job) => job.status === "done");
+    if (state.jobFilter === "failed") return list.filter((job) => ["failed", "cancelled"].includes(job.status));
+    return list;
+  }
+
+  function selectedJob() {
+    return state.jobs.find((job) => Number(job.id) === Number(state.selectedJobId)) || null;
+  }
+
+  // ---- shell rendering -----------------------------------------------------
+
+  function renderAll() {
+    if (!state.booted && !state.authed) return;
+    renderShellState();
+    renderSidebar();
+    renderTopbar();
+    renderBanners();
+    renderInspector();
+    renderActiveView();
+  }
+
+  function renderShellState() {
+    const inspectorVisible = state.view === "chat" && state.inspectorOpen;
+    els.appShell.classList.toggle("inspector-visible", inspectorVisible);
+    els.appShell.classList.toggle("sidebar-open", state.sidebarOpen);
+    els.shellBackdrop.hidden = !(state.sidebarOpen || inspectorVisible);
+    els.inspector.hidden = !inspectorVisible;
+  }
+
+  function navBadge(el, count, tone = "") {
+    if (!el) return;
+    el.hidden = !count;
+    el.textContent = count ? String(count) : "";
+    el.dataset.tone = tone;
+  }
+
+  function renderSidebar() {
+    const list = filteredConversations();
+    els.sessionCount.textContent = list.length ? String(list.length) : "";
+    const sig = JSON.stringify([
+      list,
+      state.conversationSearch,
+      state.activeConversationId,
+      state.includeArchived,
+      state.loaded.core,
+      state.errors.conversations || "",
+      state.loading.core,
+    ]);
+    if (state.signatures.sidebar !== sig) {
+      state.signatures.sidebar = sig;
+      const scroll = els.sessionList.scrollTop;
+      let html = "";
+      if (state.loading.core && !state.loaded.core && !state.conversations.length) {
+        html = '<div class="skeleton" style="height:44px;margin:4px 0"></div><div class="skeleton" style="height:44px;margin:4px 0"></div><div class="skeleton" style="height:44px;margin:4px 0"></div>';
+      } else if (state.errors.conversations && !state.conversations.length) {
+        html = `<div class="form-error">Couldn't load sessions: ${esc(state.errors.conversations)}</div>`;
+      } else if (!list.length) {
+        html = `<div class="sidebar-empty">${state.conversationSearch ? "No sessions match." : "No sessions yet."}</div>`;
+      } else {
+        html = list.map((conv) => {
+          const active = conv.id === state.activeConversationId;
+          const run = conv.active_run;
+          const preview = conv.last_message || (run ? run.prompt : "No messages yet");
+          const time = conv.last_message_at || conv.updated_at || conv.created_at;
+          const meta = [];
+          if (run) meta.push(statusChip(run.status, run.status === "waiting_approval" ? "needs approval" : run.status));
+          if (conv.pending_approvals) meta.push(`<span class="chip">${conv.pending_approvals} pending</span>`);
+          if (conv.channel && conv.channel !== "webchat") meta.push(`<span>${esc(conv.channel)}</span>`);
+          meta.push(`<time datetime="${esc(time)}" title="${esc(dateTime(time))}">${esc(ago(time))}</time>`);
+          return `<div class="session-row" role="listitem" data-session-id="${esc(conv.id)}" data-active="${active}" data-pinned="${Boolean(conv.pinned)}" data-archived="${Boolean(conv.archived)}">
+            <button class="session-main" type="button" data-session-open="${esc(conv.id)}">
+              <span class="session-title-row"><span class="session-title-icon">${icon("pin", 11)}</span><span class="session-title">${esc(conv.title)}</span></span>
+              <span class="session-preview">${esc(preview)}</span>
+              <span class="session-meta">${meta.join("")}</span>
+            </button>
+            <span class="session-actions">
+              <button class="icon-btn" type="button" data-session-pin="${esc(conv.id)}" aria-label="${conv.pinned ? "Unpin" : "Pin"} session ${esc(conv.title)}" title="${conv.pinned ? "Unpin" : "Pin"}">${icon(conv.pinned ? "pin" : "pin", 13)}</button>
+              <button class="icon-btn" type="button" data-session-archive="${esc(conv.id)}" data-archive-to="${conv.archived ? "false" : "true"}" aria-label="${conv.archived ? "Restore" : "Archive"} session ${esc(conv.title)}" title="${conv.archived ? "Restore" : "Archive"}">${icon(conv.archived ? "restore" : "archive", 13)}</button>
+            </span>
+          </div>`;
+        }).join("");
+      }
+      els.sessionList.innerHTML = html;
+      els.sessionList.scrollTop = scroll;
+    }
+    els.toggleArchived.setAttribute("aria-pressed", String(state.includeArchived));
+    els.toggleArchived.textContent = state.includeArchived ? "Hide archived" : "Show archived";
+
+    els.navButtons.forEach((button) => {
+      if (button.dataset.view === state.view) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
+    const pending = pendingApprovals().length;
+    const runsActive = activeRuns().length;
+    const jobsActive = activeJobs().length;
+    const counts = state.status && state.status.counts ? state.status.counts : {};
+    navBadge(els.navApprovalsCount, pending, "warn");
+    navBadge(els.navRunsCount, runsActive, "active");
+    navBadge(els.navJobsCount, jobsActive, "active");
+    navBadge(els.navToolsCount, counts.mcp_servers || 0, "");
+    navBadge(els.navMemoryCount, counts.memories || 0, "");
+    const automationCount = (counts.reminders || 0) + (counts.routines || 0);
+    navBadge(els.navAutomationsCount, automationCount, "");
+
+    const status = state.status;
+    const paused = Boolean(status && status.paused);
+    const statusKey = !status ? (state.offline ? "offline" : "loading") : paused ? "paused" : "live";
+    els.agentStatusDot.dataset.state = statusKey;
+    els.agentMiniName.textContent = (status && status.name) || "Dispatch";
+    els.agentMiniSub.textContent = status
+      ? `${status.model || "model"} · ${paused ? "paused" : "running"}${status.version ? ` · v${status.version}` : ""}`
+      : state.offline ? "offline" : "connecting";
+    els.syncTime.textContent = state.lastSync ? clock(new Date(state.lastSync).toISOString()) : "";
+    els.syncTime.title = state.lastSync ? `Last sync ${dateTime(new Date(state.lastSync).toISOString())}` : "Not synced yet";
+    els.pauseToggle.textContent = paused ? "resume" : "pause";
+    els.pauseToggle.setAttribute("aria-pressed", String(paused));
+    els.pauseToggle.classList.toggle("btn-warn", paused);
+    const light = document.documentElement.dataset.theme === "light";
+    const themeNode = els.themeToggle.querySelector("[data-icon]");
+    if (themeNode) themeNode.innerHTML = icon(light ? "moon" : "sun");
+    els.themeToggle.setAttribute("aria-label", light ? "Switch to dark theme" : "Switch to light theme");
+    els.themeToggle.title = light ? "Switch to dark theme" : "Switch to light theme";
+  }
+
+  function renderTopbar() {
+    const status = state.status || {};
+    const paused = Boolean(status.paused);
+    const stateKey = !state.status ? (state.offline ? "offline" : state.loading.core ? "loading" : "error") : paused ? "paused" : "live";
+    els.agentStatePill.dataset.state = stateKey;
+    els.agentStateText.textContent = stateKey === "loading" ? "connecting" : stateKey;
+    els.modelChip.textContent = status.model || "model";
+    els.modelChip.title = status.model || "";
+    els.composerModel.textContent = status.model || "model";
+    els.topbarTitle.textContent = state.view === "chat" ? activeConversationTitle() : VIEW_LABELS[state.view];
+    els.topbarTitle.disabled = state.view !== "chat";
+    els.topbarTitle.title = state.view === "chat" ? "Rename session" : "";
+    const conv = activeConversation();
+    if (state.view === "chat") {
+      const bits = [conv ? conv.channel || "webchat" : "session", `${state.messages.length} message${state.messages.length === 1 ? "" : "s"}`];
+      els.topbarSub.textContent = bits.join(" · ");
+    } else {
+      els.topbarSub.textContent = "";
+    }
+    const pending = pendingApprovals().length;
+    els.approvalJump.hidden = pending === 0;
+    els.approvalJumpText.textContent = pending === 1 ? "1 approval" : `${pending} approvals`;
+    const activeTotal = activeRuns().length + activeJobs().length;
+    els.stopAll.disabled = activeTotal === 0;
+    els.stopAll.title = activeTotal ? `Cancel ${activeRuns().length} run(s) and ${activeJobs().length} job(s)` : "Nothing running";
+    els.inspectorToggle.hidden = state.view !== "chat";
+    els.inspectorToggle.setAttribute("aria-pressed", String(Boolean(state.inspectorOpen)));
+    els.inspectorToggle.setAttribute("aria-label", state.inspectorOpen ? "Hide inspector" : "Show inspector");
+    els.composerStop.hidden = activeTotal === 0;
+  }
+
+  function renderBanners() {
+    const errors = state.errors;
+    const firstError = errors.status || errors.conversations || errors.approvals || errors.runs || errors.jobs || errors.events;
+    if (firstError) {
+      els.globalBanner.hidden = false;
+      els.globalBannerText.textContent = `Couldn't refresh agent state: ${firstError}`;
+    } else {
+      els.globalBanner.hidden = true;
+    }
+    els.offlineBanner.hidden = !state.offline;
+  }
+
+  // ---- inspector -----------------------------------------------------------
+
+  function renderInspector() {
+    const visible = state.view === "chat" && state.inspectorOpen;
+    els.inspector.hidden = !visible;
+    els.inspectorTabs.forEach((button) => {
+      const selected = button.dataset.inspectorTab === state.inspectorTab;
+      button.setAttribute("aria-selected", String(selected));
+    });
+    for (const [key, pane] of Object.entries(els.inspectorPanes)) {
+      pane.hidden = key !== state.inspectorTab;
+    }
+    els.inspectorPendingCount.textContent = pendingApprovals().length ? String(pendingApprovals().length) : "";
+    if (!visible) return;
+    if (state.inspectorTab === "context") renderInspectorContext();
+    else if (state.inspectorTab === "approvals") renderInspectorApprovals();
+    else if (state.inspectorTab === "events") renderInspectorEvents();
+  }
+
+  function renderInspectorContext() {
+    const status = state.status;
+    const counts = (status && status.counts) || {};
+    const conv = activeConversation();
+    const runs = conversationRuns(state.activeConversationId);
+    const activeRun = activeRunForConversation(state.activeConversationId);
+    const sig = JSON.stringify([
+      status, conv, runs, activeRun, state.skills, state.projects, Math.floor(Date.now() / 30000),
+    ]);
+    if (state.signatures.inspectorContext === sig) return;
+    state.signatures.inspectorContext = sig;
+    if (!status) {
+      els.inspectorContext.innerHTML = '<div class="form-error">Agent status unavailable.</div>';
+      return;
+    }
+    const channels = status.channels || {};
+    const channelBits = Object.entries(channels).map(([name, info]) =>
+      `<span class="chip">${esc(name)} ${info && info.enabled ? "on" : "off"}</span>`
+    ).join(" ");
+    const countCells = [
+      ["active runs", counts.runs_active || 0],
+      ["waiting approval", counts.runs_waiting_approval || 0],
+      ["pending approvals", counts.approvals_pending || 0],
+      ["active jobs", counts.jobs_active || 0],
+      ["memories", counts.memories || 0],
+      ["reminders", counts.reminders || 0],
+      ["routines", counts.routines || 0],
+      ["mcp servers", counts.mcp_servers || 0],
+    ].map(([label, value]) => `<div class="count-cell"><strong>${esc(value)}</strong><span>${esc(label)}</span></div>`).join("");
+    const skills = state.skills.length
+      ? state.skills.map((skill) => `<div class="skill-item"><div class="skill-name">${esc(skill.name)}</div><div class="skill-desc">${esc(skill.description || "No description.")}</div></div>`).join("")
+      : '<div class="empty-copy">No skills loaded on disk.</div>';
+    const runRows = runs.slice(0, 5).map((run) => `<div class="inspector-kv"><div><span>${statusChip(run.status)} <span class="mono">#${esc(run.id)}</span></span><span class="mono" title="${esc(dateTime(run.created_at))}">${esc(ago(run.created_at))}</span></div><div><span class="skill-desc">${esc(truncate(run.prompt, 84))}</span></div></div>`).join("");
+    const projects = state.projects.projects || [];
+    const roots = state.projects.allowed_roots || [];
+    const projectRows = projects.length
+      ? projects.map((project) => `<div class="skill-item"><div class="skill-name">${esc(project.name)}</div><div class="skill-desc mono">${esc(shortPath(project.path))}</div></div>`).join("")
+      : `<div class="empty-copy">No git projects under ${esc(roots.map(shortPath).join(", ") || "~/.dispatch/projects")}.</div>`;
+    els.inspectorContext.innerHTML = `
+      <section class="inspector-card">
+        <h3>Agent</h3>
+        <dl class="inspector-kv">
+          <div><dt>name</dt><dd>${esc(status.name || "Dispatch")}</dd></div>
+          <div><dt>model</dt><dd>${esc(status.model || "—")}</dd></div>
+          <div><dt>version</dt><dd>v${esc(status.version || "1")} · pid ${esc(status.pid || "—")}</dd></div>
+          <div><dt>state</dt><dd>${status.paused ? "paused" : "live"}</dd></div>
+          <div><dt>channels</dt><dd>${channelBits || "—"}</dd></div>
+        </dl>
+      </section>
+      <section class="inspector-card">
+        <h3>Queue</h3>
+        <div class="count-grid">${countCells}</div>
+      </section>
+      <section class="inspector-card">
+        <h3>Current session</h3>
+        <dl class="inspector-kv">
+          <div><dt>title</dt><dd>${esc(conv ? conv.title : activeConversationTitle())}</dd></div>
+          <div><dt>id</dt><dd>${esc(state.activeConversationId)}</dd></div>
+          <div><dt>messages</dt><dd>${esc(state.messages.length)}</dd></div>
+          <div><dt>status</dt><dd>${activeRun ? statusChip(activeRun.status) : "idle"}</dd></div>
+        </dl>
+        <div class="mcp-actions"><button class="btn btn-quiet" type="button" data-open-runs-for-conv>${icon("pulse", 13)} View runs</button><button class="btn btn-quiet" type="button" data-rename-session>${icon("edit", 13)} Rename</button></div>
+      </section>
+      <section class="inspector-card">
+        <h3>Recent runs</h3>
+        ${runRows || '<div class="empty-copy">No runs in this session yet.</div>'}
+      </section>
+      <section class="inspector-card">
+        <h3>Projects</h3>
+        <div class="skill-list">${projectRows}</div>
+      </section>
+      <section class="inspector-card">
+        <h3>Skills</h3>
+        <div class="skill-list">${skills}</div>
+      </section>`;
+  }
+
+  function renderInspectorApprovals() {
+    const pending = pendingApprovals();
+    const sig = JSON.stringify([
+      pending,
+      state.approvalErrors,
+      Object.entries(state.busy).filter(([key]) => key.startsWith("approval:")),
+      state.errors.approvals || "",
+    ]);
+    if (state.signatures.inspectorApprovals === sig) return;
+    state.signatures.inspectorApprovals = sig;
+    if (state.errors.approvals) {
+      els.inspectorApprovals.innerHTML = `<div class="form-error">Couldn't load approvals: ${esc(state.errors.approvals)}</div>`;
+      return;
+    }
+    if (!pending.length) {
+      els.inspectorApprovals.innerHTML = `<div class="empty-state compact"><div class="empty-art">${icon("shield", 18)}</div><div class="empty-title">No approvals waiting</div><div class="empty-copy">Actions that need a yes show up here before Dispatch runs them.</div></div>`;
+      return;
+    }
+    els.inspectorApprovals.innerHTML = pending.map((item) => approvalCard(item)).join("") +
+      '<button class="btn btn-quiet btn-wide" type="button" data-goto-view="approvals">Open approvals view</button>';
+  }
+
+  function renderInspectorEvents() {
+    const items = state.events.slice(-60).reverse();
+    const sig = JSON.stringify([items.map((event) => [event.id, event.created_at]), state.errors.events || ""]);
+    if (state.signatures.inspectorEvents === sig) return;
+    state.signatures.inspectorEvents = sig;
+    if (state.errors.events && !items.length) {
+      els.inspectorEvents.innerHTML = `<div class="form-error">Couldn't load events: ${esc(state.errors.events)}</div>`;
+      return;
+    }
+    if (!items.length) {
+      els.inspectorEvents.innerHTML = '<div class="empty-state compact"><div class="empty-copy">No events yet.</div></div>';
+      return;
+    }
+    els.inspectorEvents.innerHTML = `<div class="inspector-events">${items.map((event) => `
+      <div class="inspector-event">
+        <time datetime="${esc(event.created_at || "")}" title="${esc(dateTime(event.created_at))}">${esc(clock(event.created_at))}</time>
+        <div><div class="inspector-event-kind">${esc(event.kind || "event")}</div><div class="inspector-event-text">${esc(event.text || "")}</div></div>
+      </div>`).join("")}</div>`;
+  }
+
+  // ---- approval card -------------------------------------------------------
+
+  function approvalCard(item, { compact = false } = {}) {
+    const id = String(item.id == null ? "" : item.id);
+    const status = item.status || "pending";
+    const busy = state.busy[`approval:${id}`] || "";
+    const itemError = state.approvalErrors[id] || "";
+    const expires = item.expires_at || "";
+    const expired = Boolean(expires) && new Date(expires).getTime() <= Date.now();
+    let argsText = "{}";
+    try {
+      argsText = JSON.stringify(item.args == null ? {} : item.args, null, 2);
+    } catch (error) {
+      argsText = String(item.args || "");
+    }
+    const metaBits = [];
+    if (item.run_id != null) metaBits.push(`run #${item.run_id}`);
+    if (item.job_id != null) metaBits.push(`job #${item.job_id}`);
+    if (item.created_at) metaBits.push(`asked ${ago(item.created_at)}`);
+    const actions = status === "pending"
+      ? `<div class="approval-actions">
+          <button class="btn btn-primary" type="button" data-approval-id="${esc(id)}" data-decision="approve"${busy ? " disabled" : ""}>${busy === "approve" ? "Approving…" : `${icon("check", 14)} Approve`}</button>
+          <button class="btn btn-danger" type="button" data-approval-id="${esc(id)}" data-decision="deny"${busy ? " disabled" : ""}>${busy === "deny" ? "Denying…" : `${icon("x", 14)} Deny`}</button>
+          <span class="approval-note">${busy ? (busy === "approve" ? "Sending approval…" : "Sending denial…") : `code ${esc(item.code || id)}`}</span>
+        </div>`
+      : `<div class="approval-resolved-meta">${esc(status)}${item.resolved_at ? ` · ${esc(dateTime(item.resolved_at))}` : ""}</div>`;
+    return `<article class="approval-card" data-approval-id="${esc(id)}" data-status="${esc(status)}">
+      <div class="approval-head">
+        <div class="approval-title">
+          <span class="approval-tool">${esc(item.tool || "tool")}</span>
+          ${riskBadge(item.risk || "R2")}
+          ${statusChip(status)}
+          <span class="approval-code">${esc(item.code || id)}</span>
+        </div>
+        <span class="approval-expiry" data-expires="${esc(expires)}" data-expired="${expired}">${esc(expiryText(expires))}</span>
+      </div>
+      ${metaBits.length ? `<p class="approval-meta">${esc(metaBits.join(" · "))}</p>` : ""}
+      <p class="approval-summary">${esc(item.summary || "No summary given.")}</p>
+      <details class="approval-args"><summary>Arguments</summary><pre>${esc(argsText)}</pre></details>
+      ${compact ? "" : actions}
+      ${compact && status === "pending" ? `<div class="approval-actions"><button class="btn btn-primary" type="button" data-open-approval-view>${icon("shield", 14)} Review</button></div>` : ""}
+      ${itemError ? `<p class="form-error approval-error" role="alert">${esc(itemError)}</p>` : ""}
+    </article>`;
+  }
+
+  // ---- chat ----------------------------------------------------------------
+
+  function renderActiveView() {
+    for (const [view, section] of Object.entries(els.views)) {
+      section.hidden = view !== state.view;
+    }
+    if (state.view === "chat") renderChatView();
+    else if (state.view === "approvals") renderApprovalsView();
+    else if (state.view === "runs") renderRunsView();
+    else if (state.view === "jobs") renderJobsView();
+    else if (state.view === "tools") renderToolsView();
+    else if (state.view === "memory") renderMemoryView();
+    else if (state.view === "automations") renderAutomationsView();
+  }
+
+  function renderChatView() {
+    const status = state.status || {};
+    const activeRun = activeRunForConversation(state.activeConversationId);
+    const bannerBits = [];
+    let bannerTone = "";
+    if (status.paused) {
+      bannerTone = "warn";
+      bannerBits.push(`<span>Agent is paused. Messages queue but tools and runs stay stopped.</span>`);
+      bannerBits.push(`<button class="btn btn-warn" type="button" data-resume-agent>Resume agent</button>`);
+    }
+    if (activeRun) {
+      if (!bannerTone) bannerTone = "live";
+      const label = activeRun.status === "waiting_approval" ? "waiting for approval" : activeRun.status === "queued" ? "queued" : "working";
+      bannerBits.push(`${icon("pulse", 14)}<span>Run #${esc(activeRun.id)} · ${esc(label)}</span>`);
+      if (activeRun.status === "waiting_approval") {
+        bannerBits.push(`<button class="btn btn-warn" type="button" data-goto-view="approvals">Review approval</button>`);
+      }
+      bannerBits.push(`<span class="mono">${esc(truncate(activeRun.prompt, 100))}</span>`);
+    }
+    const bannerSig = bannerBits.join("|");
+    if (state.signatures.chatBanner !== bannerSig) {
+      state.signatures.chatBanner = bannerSig;
+      els.chatBanner.hidden = !bannerBits.length;
+      els.chatBanner.dataset.tone = bannerTone;
+      els.chatBanner.innerHTML = bannerBits.join("");
+    }
+
+    if (state.messagesLoading && state.messagesConversation !== state.activeConversationId && !state.messages.length) {
+      if (state.signatures.timeline !== "loading") {
+        state.signatures.timeline = "loading";
+        els.timeline.innerHTML = '<div class="timeline-loading"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>';
+      }
+      updateComposerState();
+      return;
+    }
+    if (state.messagesError && !state.messages.length) {
+      els.timeline.innerHTML = `<div class="empty-state"><div class="empty-art">${icon("alert", 20)}</div><div class="empty-title">Couldn't load this session</div><div class="empty-copy">${esc(state.messagesError)}</div><button class="btn" type="button" data-retry-chat>${icon("refresh", 14)} Retry</button></div>`;
+      state.signatures.timeline = `error:${state.messagesError}`;
+      updateComposerState();
+      return;
+    }
+
+    const items = buildTimelineItems(state.activeConversationId);
+    const busySnapshot = Object.entries(state.busy).filter(([key]) => key.startsWith("approval:"));
+    const sig = JSON.stringify([
+      state.activeConversationId,
+      items,
+      state.busy && Object.fromEntries(busySnapshot),
+      state.approvalErrors,
+      activeRun ? [activeRun.id, activeRun.status] : null,
+      state.messagesError,
+    ]);
+    if (state.signatures.timeline !== sig) {
+      state.signatures.timeline = sig;
+      const nearBottom = els.timeline.scrollHeight - els.timeline.scrollTop - els.timeline.clientHeight < 140;
+      const changedConversation = state.renderedConversation !== state.activeConversationId;
+      let html = "";
+      if (!items.length) {
+        const suggestions = [
+          "Check what needs a reply in my DMs",
+          "Summarize today's completed runs",
+          "List the coding projects in my workspaces",
+          "Remember that I prefer short replies after 1am",
+        ];
+        html = `<div class="empty-state">
+          <div class="empty-art">${icon("terminal", 22)}</div>
+          <div class="empty-title">What are we working on?</div>
+          <div class="empty-copy">Dispatch can read DMs, run background coding jobs in worktrees, call MCP tools, keep memory, and schedule routines. Every side effect stops for your approval.</div>
+          <div class="suggestion-grid">${suggestions.map((text) => `<button class="suggestion-btn" type="button" data-suggest="${esc(text)}">${esc(text)}</button>`).join("")}</div>
+        </div>`;
+      } else {
+        let currentDay = "";
+        for (const item of items) {
+          const day = dayKey(item.ts);
+          if (day !== currentDay) {
+            currentDay = day;
+            html += `<div class="day-separator">${esc(dayLabel(item.ts))}</div>`;
+          }
+          if (item.type === "message") html += messageMarkup(item.message);
+          else if (item.type === "approval") html += approvalCard(item.approval);
+          else if (item.type === "job") html += jobCard(item.job);
+          else html += activityMarkup(item.event);
+        }
+      }
+      if (activeRun) {
+        html += `<div class="activity-row" data-kind="active"><div class="activity-icon">${icon("pulse", 13)}</div><div class="activity-main"><div class="activity-line"><span class="activity-kind">${esc(activeRun.status === "waiting_approval" ? "waiting for approval" : "working")}</span><span class="activity-text">Run #${esc(activeRun.id)} · ${esc(truncate(activeRun.prompt, 100))}</span><span class="activity-time"><span class="status-dot" data-state="running"></span></span></div></div></div>`;
+      }
+      els.timeline.innerHTML = html;
+      state.renderedConversation = state.activeConversationId;
+      if (nearBottom || changedConversation || state.scrollOnRender) {
+        state.scrollOnRender = false;
+        requestAnimationFrame(() => {
+          els.timeline.scrollTop = els.timeline.scrollHeight;
+          updateJumpLatest();
+        });
+      }
+    }
+    updateJumpLatest();
+    updateComposerState();
+  }
+
+  function buildTimelineItems(convId) {
+    const items = [];
+    let order = 0;
+    for (const message of state.messages) {
+      items.push({
+        type: "message",
+        ts: message.created_at,
+        order: message.role === "owner" ? 1 : 3,
+        seq: order++,
+        message,
+      });
+    }
+    const runs = conversationRuns(convId);
+    const runIds = new Set(runs.map((run) => Number(run.id)));
+    const jobMap = new Map(state.jobs.map((job) => [Number(job.id), job]));
+    const relevantEvents = state.events.filter((event) => {
+      if (event.run_id != null && runIds.has(Number(event.run_id))) return true;
+      if (event.job_id != null) {
+        const job = jobMap.get(Number(event.job_id));
+        if (job && job.run_id != null && runIds.has(Number(job.run_id))) return true;
+      }
+      return false;
+    });
+    const jobEventTimes = new Map();
+    for (const event of relevantEvents) {
+      if (event.job_id != null && String(event.kind || "").startsWith("job_")) {
+        const id = Number(event.job_id);
+        if (!jobEventTimes.has(id) || String(event.created_at) > jobEventTimes.get(id)) {
+          jobEventTimes.set(id, event.created_at);
+        }
+      }
+    }
+    for (const event of relevantEvents) {
+      const kind = String(event.kind || "");
+      if (SKIP_EVENTS.has(kind) || kind.startsWith("job_")) continue;
+      items.push({
+        type: "event",
+        ts: event.created_at,
+        order: 2,
+        seq: order++,
+        event,
+      });
+    }
+    const seenJobs = new Set();
+    for (const [jobId, ts] of jobEventTimes.entries()) {
+      const job = jobMap.get(jobId);
+      if (!job || seenJobs.has(jobId)) continue;
+      seenJobs.add(jobId);
+      items.push({ type: "job", ts, order: 2.5, seq: order++, job });
+    }
+    for (const job of state.jobs) {
+      const jobId = Number(job.id);
+      if (seenJobs.has(jobId)) continue;
+      if (job.run_id == null || !runIds.has(Number(job.run_id))) continue;
+      if (!["coding"].includes(job.kind)) continue;
+      seenJobs.add(jobId);
+      items.push({ type: "job", ts: job.updated_at || job.created_at, order: 2.5, seq: order++, job });
+    }
+    for (const approval of state.approvalsAll) {
+      if (approval.status !== "pending") continue;
+      const belongs = approval.run_id != null
+        ? runIds.has(Number(approval.run_id))
+        : convId === "webchat:main";
+      if (!belongs) continue;
+      items.push({
+        type: "approval",
+        ts: approval.created_at,
+        order: 2.8,
+        seq: order++,
+        approval,
+      });
+    }
+    items.sort((a, b) => {
+      const ta = parseDate(a.ts)?.getTime() || 0;
+      const tb = parseDate(b.ts)?.getTime() || 0;
+      if (ta !== tb) return ta - tb;
+      if (a.order !== b.order) return a.order - b.order;
+      return a.seq - b.seq;
+    });
+    return items;
+  }
+
+  function messageMarkup(message) {
+    const owner = message.role === "owner";
+    const runBit = message.run_id != null ? `<span class="msg-run">run #${esc(message.run_id)}</span>` : "";
+    if (owner) {
+      return `<article class="msg-row owner" data-message-id="${esc(message.id)}">
+        <div class="msg-body">
+          <div class="msg-head"><span class="msg-author">You</span><time class="msg-time" datetime="${esc(message.created_at || "")}" title="${esc(dateTime(message.created_at))}">${esc(clock(message.created_at))}</time>${runBit}</div>
+          <div class="msg-content">${renderMarkdown(message.text)}</div>
+        </div>
+      </article>`;
+    }
+    return `<article class="msg-row agent" data-message-id="${esc(message.id)}">
+      <div class="msg-avatar" aria-hidden="true">D</div>
+      <div class="msg-body">
+        <div class="msg-head"><span class="msg-author">Dispatch</span><time class="msg-time" datetime="${esc(message.created_at || "")}" title="${esc(dateTime(message.created_at))}">${esc(clock(message.created_at))}</time>${runBit}</div>
+        <div class="msg-content">${renderMarkdown(message.text)}</div>
+      </div>
+    </article>`;
+  }
+
+  function eventMeta(event) {
+    const data = event.data || {};
+    const kind = String(event.kind || "event");
+    if (kind === "tool_result") {
+      return {
+        label: data.tool ? `tool ${data.tool}` : "tool result",
+        icon: data.ok === false ? "alert" : "tool",
+      };
+    }
+    if (kind === "tool_blocked") return { label: "tool blocked", icon: "shield" };
+    if (kind === "approval_resolved") return { label: "approval", icon: "shield" };
+    if (kind === "run_failed") return { label: "run failed", icon: "alert" };
+    if (kind === "run_cancelled") return { label: "run stopped", icon: "stop" };
+    if (kind === "paused") return { label: "paused", icon: "pause" };
+    if (kind === "stop_requested") return { label: "stop", icon: "stop" };
+    if (kind === "approval_resolved") return { label: "approval", icon: "shield" };
+    if (kind === "routine_run") return { label: "routine", icon: "calendar" };
+    if (kind === "reminder_fired") return { label: "reminder", icon: "clock" };
+    if (kind === "outbox_sent") return { label: "outbox", icon: "send" };
+    if (kind === "outbox_failed") return { label: "outbox failed", icon: "alert" };
+    if (kind === "channel_blocked") return { label: "channel blocked", icon: "shield" };
+    if (kind === "mcp_tool_toggled" || kind === "mcp_refresh") return { label: "mcp", icon: "wrench" };
+    return { label: kind.replaceAll("_", " "), icon: "terminal" };
+  }
+
+  function activityMarkup(event) {
+    const meta = eventMeta(event);
+    const data = event.data || {};
+    const hasData = Object.keys(data).length > 0;
+    const excerpt = data.excerpt ? `<div class="excerpt">${esc(truncate(data.excerpt, 240))}</div>` : "";
+    return `<div class="activity-row" data-kind="${esc(event.kind || "event")}">
+      <div class="activity-icon">${icon(meta.icon, 13)}</div>
+      <div class="activity-main">
+        <div class="activity-line">
+          <span class="activity-kind">${esc(meta.label)}</span>
+          <span class="activity-text">${esc(event.text || "")}</span>
+          <time class="activity-time" datetime="${esc(event.created_at || "")}" title="${esc(dateTime(event.created_at))}">${esc(clock(event.created_at))}</time>
+        </div>
+        ${excerpt}
+        ${hasData ? `<details class="activity-details"><summary>payload</summary><pre class="activity-pre">${esc(JSON.stringify(data, null, 2))}</pre></details>` : ""}
+      </div>
+    </div>`;
+  }
+
+  function jobCard(job) {
+    const result = job.result && typeof job.result === "object" ? job.result : {};
+    const input = job.input && typeof job.input === "object" ? job.input : {};
+    const files = Array.isArray(result.changed_files) ? result.changed_files : [];
+    const repoName = input.repo ? shortPath(input.repo).split("/").pop() : "workspace";
+    const merged = Boolean(result.merged);
+    return `<div class="job-card" data-job-card="${esc(job.id)}">
+      <div class="job-card-head">
+        ${icon("branch", 14)}
+        <span class="job-card-title">Job #${esc(job.id)} · ${esc(job.kind || "coding")}</span>
+        ${statusChip(job.status)}
+        ${merged ? statusChip("merged", "merged") : ""}
+        <span class="job-card-repo">${esc(repoName)}</span>
+      </div>
+      <div class="job-card-meta">${esc(truncate(input.instruction || input.repo || "No instruction", 150))}</div>
+      ${files.length ? `<div class="file-chips">${files.map((file) => `<span class="file-chip">${esc(file)}</span>`).join("")}</div>` : ""}
+      ${result.diff_stat ? `<div class="job-card-meta">${esc(result.diff_stat)}</div>` : ""}
+      ${job.error ? `<p class="form-error" style="margin-top:7px">${esc(job.error)}</p>` : ""}
+      <div class="job-card-actions">
+        <button class="btn btn-quiet" type="button" data-open-job="${esc(job.id)}">${icon("file", 13)} View diff</button>
+        ${job.status === "done" && result.commit && !merged ? `<button class="btn btn-quiet" type="button" data-merge-job="${esc(job.id)}">${icon("branch", 13)} Merge branch</button>` : ""}
+      </div>
+    </div>`;
+  }
+
+  function updateJumpLatest() {
+    const el = els.timeline;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    els.jumpLatest.hidden = distance < 180;
+  }
+
+  function updateComposerState() {
+    els.composerError.hidden = !state.composerError;
+    els.composerError.textContent = state.composerError;
+    const disabled = state.sending;
+    els.sendBtn.disabled = disabled;
+    els.sendBtn.innerHTML = state.sending
+      ? '${icon("send", 14)}<span>Sending…</span>'
+      : `${icon("send", 14)}<span>Send</span>`;
+    els.prompt.placeholder = `Message Dispatch in ${activeConversationTitle()}`;
+  }
+
+  function autoGrowPrompt() {
+    if (!els.prompt) return;
+    els.prompt.style.height = "auto";
+    els.prompt.style.height = `${Math.min(els.prompt.scrollHeight, 220)}px`;
+  }
+
+  // ---- approvals view ------------------------------------------------------
+
+  function renderApprovalsView() {
+    const list = filteredApprovals();
+    els.approvalsCount.textContent = list.length ? String(list.length) : "";
+    document.querySelectorAll("[data-approval-filter]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.approvalFilter === state.approvalFilter));
+    });
+    const sig = JSON.stringify([
+      list,
+      state.approvalFilter,
+      state.approvalErrors,
+      Object.entries(state.busy).filter(([key]) => key.startsWith("approval:")),
+      state.loaded.core,
+      state.errors.approvals || "",
+      state.loading.core,
+    ]);
+    if (state.signatures.approvalsView === sig) return;
+    state.signatures.approvalsView = sig;
+    if (state.loading.core && !state.loaded.core && !state.approvalsAll.length) {
+      els.approvalsList.innerHTML = '<div class="skeleton" style="height:120px"></div><div class="skeleton" style="height:120px"></div>';
+      return;
+    }
+    if (state.errors.approvals && !state.approvalsAll.length) {
+      els.approvalsList.innerHTML = `<div class="form-error">Couldn't load approvals: ${esc(state.errors.approvals)}</div>`;
+      return;
+    }
+    if (!list.length) {
+      const emptyCopy = state.approvalFilter === "pending"
+        ? "Actions that need a yes show up here with the exact payload before Dispatch runs them."
+        : "No approvals match this filter yet.";
+      els.approvalsList.innerHTML = `<div class="empty-state"><div class="empty-art">${icon("shield", 20)}</div><div class="empty-title">${state.approvalFilter === "pending" ? "No approvals waiting" : "Nothing here"}</div><div class="empty-copy">${esc(emptyCopy)}</div></div>`;
+      return;
+    }
+    els.approvalsList.innerHTML = list.map((item) => approvalCard(item)).join("");
+  }
+
+  // ---- runs view -----------------------------------------------------------
+
+  function renderRunsView() {
+    const list = filteredRuns();
+    els.runsCount.textContent = list.length ? String(list.length) : "";
+    document.querySelectorAll("[data-run-filter]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.runFilter === state.runFilter));
+    });
+    const convMap = new Map(state.conversations.map((conv) => [conv.id, conv.title]));
+    const listSig = JSON.stringify([
+      list.map((run) => [run.id, run.status, run.updated_at || run.created_at, run.finished_at, run.error]),
+      state.runFilter,
+      state.selectedRunId,
+      state.loaded.core,
+      state.errors.runs || "",
+      state.loading.core,
+    ]);
+    if (state.signatures.runsList !== listSig) {
+      state.signatures.runsList = listSig;
+      const scroll = els.runsList.scrollTop;
+      if (state.loading.core && !state.loaded.core && !state.runs.length) {
+        els.runsList.innerHTML = '<div class="skeleton" style="height:54px"></div><div class="skeleton" style="height:54px"></div><div class="skeleton" style="height:54px"></div>';
+      } else if (state.errors.runs && !state.runs.length) {
+        els.runsList.innerHTML = `<div class="form-error">Couldn't load runs: ${esc(state.errors.runs)}</div>`;
+      } else if (!list.length) {
+        els.runsList.innerHTML = '<div class="empty-state compact"><div class="empty-title">No runs here</div><div class="empty-copy">Start a task in chat and its runs show up here.</div></div>';
+      } else {
+        els.runsList.innerHTML = list.map((run) => {
+          const convId = run.source_conversation_id || "webchat:main";
+          const convTitle = convMap.get(convId) || convId;
+          return `<button class="list-row" type="button" role="listitem" data-run-open="${esc(run.id)}" data-active="${Number(state.selectedRunId) === Number(run.id)}">
+            <span class="list-row-head"><span class="list-row-id">#${esc(run.id)}</span>${statusChip(run.status)}<span class="list-row-title">${esc(truncate(run.prompt, 80))}</span></span>
+            <span class="list-row-meta"><span>${esc(convTitle)}</span><span>${esc(ago(run.finished_at || run.started_at || run.created_at))}</span></span>
+          </button>`;
+        }).join("");
+      }
+      els.runsList.scrollTop = scroll;
+    }
+    renderRunDetail();
+  }
+
+  function renderRunDetail() {
+    const id = state.selectedRunId;
+    const sig = JSON.stringify([
+      id,
+      state.runDetail,
+      state.runAudit,
+      state.runDetailLoading,
+      state.runDetailError,
+      state.busy[`run:${id}`] || "",
+    ]);
+    if (state.signatures.runDetail === sig) return;
+    state.signatures.runDetail = sig;
+    if (id == null) {
+      els.runDetail.innerHTML = `<div class="detail-empty"><div class="empty-state"><div class="empty-art">${icon("pulse", 20)}</div><div class="empty-title">Pick a run</div><div class="empty-copy">Inspect the prompt, tool calls, and transcript for any run.</div></div></div>`;
+      return;
+    }
+    if (state.runDetailLoading && !state.runDetail) {
+      els.runDetail.innerHTML = '<div class="timeline-loading"><div class="skeleton" style="height:44px"></div><div class="skeleton" style="height:120px"></div><div class="skeleton" style="height:80px"></div></div>';
+      return;
+    }
+    if (state.runDetailError && !state.runDetail) {
+      els.runDetail.innerHTML = `<div class="empty-state"><div class="empty-art">${icon("alert", 20)}</div><div class="empty-title">Couldn't load run #${esc(id)}</div><div class="empty-copy">${esc(state.runDetailError)}</div><button class="btn" type="button" data-retry-run="${esc(id)}">${icon("refresh", 14)} Retry</button></div>`;
+      return;
+    }
+    const run = state.runDetail;
+    if (!run) {
+      els.runDetail.innerHTML = `<div class="detail-empty"><div class="empty-state"><div class="empty-copy">Loading run #${esc(id)}…</div></div></div>`;
+      return;
+    }
+    const convId = run.source_conversation_id || "webchat:main";
+    const conv = state.conversations.find((item) => item.id === convId);
+    const started = parseDate(run.started_at)?.getTime();
+    const finished = parseDate(run.finished_at)?.getTime();
+    const elapsed = started && finished ? duration(finished - started) : started ? "running" : "—";
+    const kv = [
+      ["conversation", conv ? conv.title : convId],
+      ["created", dateTime(run.created_at)],
+      ["started", dateTime(run.started_at)],
+      ["finished", dateTime(run.finished_at)],
+      ["duration", elapsed],
+      ["attempts", run.attempts != null ? String(run.attempts) : "—"],
+    ].map(([label, value]) => `<div class="kv"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("");
+    const transcript = Array.isArray(run.transcript) ? run.transcript : [];
+    const transcriptHtml = transcript.length
+      ? transcript.map((entry) => {
+          if (!entry || !entry.role) return "";
+          if (entry.role === "system") return "";
+          const role = entry.role;
+          const name = entry.name ? ` · ${entry.name}` : "";
+          if (role === "assistant") {
+            const calls = Array.isArray(entry.tool_calls) && entry.tool_calls.length
+              ? entry.tool_calls.map((call) => {
+                  const fn = call.function || call;
+                  return `<div class="transcript-tool"><strong>${esc(fn.name || "tool")}</strong>\n${esc(typeof fn.arguments === "string" ? fn.arguments : JSON.stringify(fn.arguments || {}, null, 2))}</div>`;
+                }).join("")
+              : "";
+            const content = entry.content ? `<div class="transcript-content">${renderMarkdown(entry.content)}</div>` : "";
+            if (!content && !calls) return "";
+            return `<div class="transcript-item"><div class="transcript-role">assistant</div>${content}${calls}</div>`;
+          }
+          const text = entry.content == null ? "" : typeof entry.content === "string" ? entry.content : JSON.stringify(entry.content, null, 2);
+          if (role === "tool") {
+            return `<div class="transcript-item"><div class="transcript-role">tool result${esc(name)}</div><div class="transcript-tool">${esc(text)}</div></div>`;
+          }
+          return `<div class="transcript-item"><div class="transcript-role">${esc(role)}${esc(name)}</div><div class="transcript-content">${role === "user" ? esc(text) : renderMarkdown(text)}</div></div>`;
+        }).join("")
+      : '<div class="empty-copy">No transcript stored for this run.</div>';
+    const auditHtml = state.runAudit.length
+      ? `<table class="audit-table"><thead><tr><th>tool</th><th>risk</th><th>decision</th><th>time</th><th>result</th></tr></thead><tbody>${state.runAudit.map((row) => `<tr>
+          <td>${esc(row.tool)}</td>
+          <td>${esc(row.risk || "—")}</td>
+          <td>${esc(row.decision || "—")}</td>
+          <td>${esc(duration(row.duration_ms))}</td>
+          <td>${esc(row.error || truncate(row.result || "", 100) || "ok")}</td>
+        </tr>`).join("")}</tbody></table>`
+      : '<div class="empty-copy">No audit rows yet.</div>';
+    els.runDetail.innerHTML = `
+      <div class="detail-head">
+        <div class="detail-title"><h3>Run #${esc(run.id)}</h3>${statusChip(run.status)}</div>
+        <div class="detail-actions">
+          <button class="btn btn-quiet" type="button" data-open-conversation="${esc(convId)}">${icon("chat", 14)} Open session</button>
+        </div>
+      </div>
+      ${run.error ? `<p class="form-error" style="margin-top:10px">${esc(run.error)}</p>` : ""}
+      <section class="detail-section"><h4>Prompt</h4><div class="detail-prompt">${esc(run.prompt || "")}</div></section>
+      <section class="detail-section"><h4>Details</h4><div class="kv-grid">${kv}</div></section>
+      <section class="detail-section"><h4>Transcript</h4><div class="transcript">${transcriptHtml}</div></section>
+      <section class="detail-section"><h4>Tool audit</h4>${auditHtml}</section>`;
+  }
+
+  // ---- jobs view -----------------------------------------------------------
+
+  function renderJobsView() {
+    const list = filteredJobs();
+    els.jobsCount.textContent = list.length ? String(list.length) : "";
+    document.querySelectorAll("[data-job-filter]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.jobFilter === state.jobFilter));
+    });
+    const listSig = JSON.stringify([
+      list,
+      state.jobFilter,
+      state.selectedJobId,
+      state.loaded.core,
+      state.errors.jobs || "",
+      state.loading.core,
+      state.busy.job || "",
+    ]);
+    if (state.signatures.jobsList !== listSig) {
+      state.signatures.jobsList = listSig;
+      const scroll = els.jobsList.scrollTop;
+      if (state.loading.core && !state.loaded.core && !state.jobs.length) {
+        els.jobsList.innerHTML = '<div class="skeleton" style="height:54px"></div><div class="skeleton" style="height:54px"></div><div class="skeleton" style="height:54px"></div>';
+      } else if (state.errors.jobs && !state.jobs.length) {
+        els.jobsList.innerHTML = `<div class="form-error">Couldn't load jobs: ${esc(state.errors.jobs)}</div>`;
+      } else if (!list.length) {
+        els.jobsList.innerHTML = '<div class="empty-state compact"><div class="empty-title">No coding jobs</div><div class="empty-copy">Ask Dispatch to edit a project and the job shows up here.</div></div>';
+      } else {
+        els.jobsList.innerHTML = list.map((job) => {
+          const input = job.input && typeof job.input === "object" ? job.input : {};
+          const repoName = input.repo ? shortPath(input.repo).split("/").pop() : job.kind || "job";
+          return `<button class="list-row" type="button" role="listitem" data-job-open="${esc(job.id)}" data-active="${Number(state.selectedJobId) === Number(job.id)}">
+            <span class="list-row-head"><span class="list-row-id">#${esc(job.id)}</span>${statusChip(job.status)}<span class="list-row-title">${esc(repoName)}</span></span>
+            <span class="list-row-preview">${esc(truncate(input.instruction || job.error || "No instruction", 110))}</span>
+            <span class="list-row-meta"><span>${esc(ago(job.updated_at || job.created_at))}</span><span>${esc(job.kind || "coding")}</span></span>
+          </button>`;
+        }).join("");
+      }
+      els.jobsList.scrollTop = scroll;
+    }
+    renderJobDetail();
+  }
+
+  function renderJobDetail() {
+    const job = selectedJob();
+    const sig = JSON.stringify([
+      job,
+      state.selectedJobId,
+      state.busy.job || "",
+      state.jobActionError || "",
+    ]);
+    if (state.signatures.jobDetail === sig) return;
+    state.signatures.jobDetail = sig;
+    if (!job) {
+      els.jobDetail.innerHTML = `<div class="detail-empty"><div class="empty-state"><div class="empty-art">${icon("branch", 20)}</div><div class="empty-title">Pick a coding job</div><div class="empty-copy">Review files, diffs, worker output, and merge the branch when it looks right.</div></div></div>`;
+      return;
+    }
+    const input = job.input && typeof job.input === "object" ? job.input : {};
+    const result = job.result && typeof job.result === "object" ? job.result : {};
+    const files = Array.isArray(result.changed_files) ? result.changed_files : [];
+    const allowed = Array.isArray(input.allowed_paths) ? input.allowed_paths : [];
+    const merged = Boolean(result.merged);
+    const busy = state.busy.job || "";
+    const actions = [];
+    if (ACTIVE_JOB.has(job.status)) actions.push(`<button class="btn btn-danger" type="button" data-cancel-job="${esc(job.id)}"${busy ? " disabled" : ""}>${icon("stop", 14)} ${busy ? "Cancelling…" : "Cancel job"}</button>`);
+    if (job.status === "done" && result.commit && !merged) actions.push(`<button class="btn btn-primary" type="button" data-merge-job="${esc(job.id)}"${busy ? " disabled" : ""}>${icon("branch", 14)} ${busy ? "Merging…" : "Merge branch"}</button>`);
+    const data = [
+      ["repo", shortPath(input.repo || "—")],
+      ["branch", result.branch || "—"],
+      ["base", result.base_commit ? result.base_commit.slice(0, 10) : "—"],
+      ["commit", result.commit ? result.commit.slice(0, 10) : "—"],
+      ["worktree", result.worktree ? shortPath(result.worktree) : "—"],
+    ].map(([label, value]) => `<div class="kv"><dt>${esc(label)}</dt><dd class="mono">${esc(value)}</dd></div>`).join("");
+    els.jobDetail.innerHTML = `
+      <div class="detail-head">
+        <div class="detail-title"><h3>Job #${esc(job.id)}</h3>${statusChip(job.status)}${merged ? statusChip("merged", "merged") : ""}<span class="chip">${esc(job.kind || "coding")}</span></div>
+        <div class="detail-actions">${actions.join("") || '<button class="btn btn-quiet" type="button" data-open-conversation="webchat:main">' + icon("chat", 14) + " Open session</button>"}</div>
+      </div>
+      ${job.error ? `<p class="form-error" style="margin-top:10px">${esc(job.error)}</p>` : ""}
+      <section class="detail-section"><h4>Instruction</h4><div class="detail-prompt">${esc(input.instruction || "No instruction recorded.")}</div></section>
+      <section class="detail-section"><h4>Worktree</h4><div class="kv-grid">${data}</div></section>
+      ${allowed.length ? `<section class="detail-section"><h4>Allowed paths</h4><div class="file-chips">${allowed.map((item) => `<span class="file-chip">${esc(item)}</span>`).join("")}</div></section>` : ""}
+      ${files.length ? `<section class="detail-section"><h4>Changed files · ${files.length}</h4><div class="file-chips">${files.map((file) => `<span class="file-chip">${esc(file)}</span>`).join("")}</div></section>` : ""}
+      ${result.diff_stat ? `<section class="detail-section"><h4>Diff stat</h4><pre class="transcript-tool">${esc(result.diff_stat)}</pre></section>` : ""}
+      <section class="detail-section"><h4>Diff</h4>${result.diff ? parseDiff(result.diff) : '<div class="diff-empty">No diff recorded for this job.</div>'}</section>
+      ${result.output_tail ? `<section class="detail-section"><h4>Worker output</h4><details class="activity-details" open><summary>tail</summary><pre class="activity-pre">${esc(result.output_tail)}</pre></details></section>` : ""}
+      <section class="detail-section"><h4>Timestamps</h4><dl class="inspector-kv"><div><dt>created</dt><dd>${esc(dateTime(job.created_at))}</dd></div><div><dt>updated</dt><dd>${esc(dateTime(job.updated_at))}</dd></div></dl></section>`;
+  }
+
+  // ---- tools view ----------------------------------------------------------
+
+  function renderToolsView() {
+    const loading = state.loading.tools && !state.loaded.tools;
+    const query = (state.toolSearch || "").trim().toLowerCase();
+    const servers = (state.mcp || []).filter((server) => {
+      if (!query) return true;
+      return `${server.name} ${server.transport} ${server.status}`.toLowerCase().includes(query);
+    });
+    const tools = (state.tools || []).filter((tool) => {
+      if (!query) return true;
+      return `${tool.name} ${tool.description || ""} ${tool.source || ""}`.toLowerCase().includes(query);
+    });
+    els.mcpCount.textContent = servers.length ? String(servers.length) : "";
+    els.toolListCount.textContent = tools.length ? String(tools.length) : "";
+    els.toolsCount.textContent = tools.length ? `${tools.length} of ${state.tools.length}` : "";
+    els.mcpError.hidden = !state.mcpError;
+    els.mcpError.textContent = state.mcpError;
+    els.toolsError.hidden = !state.toolsError;
+    els.toolsError.textContent = state.toolsError;
+    const mcpSig = JSON.stringify([servers, loading, state.mcpError, state.busy]);
+    if (state.signatures.mcpList !== mcpSig) {
+      state.signatures.mcpList = mcpSig;
+      if (loading) els.mcpList.innerHTML = '<div class="skeleton" style="height:78px"></div><div class="skeleton" style="height:78px"></div>';
+      else if (state.mcpError && !state.mcp.length) els.mcpList.innerHTML = "";
+      else if (!servers.length) els.mcpList.innerHTML = `<div class="empty-state compact"><div class="empty-copy">${query ? "No MCP servers match this search." : "No MCP servers configured yet."}</div></div>`;
+      else {
+        els.mcpList.innerHTML = servers.map((server) => {
+          const refreshKey = `mcp-refresh:${server.name}`;
+          const deleteKey = `mcp-delete:${server.name}`;
+          const busy = state.busy[refreshKey] || state.busy[deleteKey] || "";
+          const toolCount = (server.tools || []).length;
+          return `<article class="mcp-card" data-enabled="${server.enabled !== false}" data-mcp-server="${esc(server.name)}">
+            <div class="mcp-head">
+              <span class="mcp-name">${esc(server.name)}</span>
+              <span class="chip">${esc(server.transport || "stdio")}</span>
+              ${statusChip(server.status || "unchecked")}
+              <span class="count">${toolCount} tool${toolCount === 1 ? "" : "s"}</span>
+              ${server.enabled === false ? '<span class="chip">off</span>' : ""}
+            </div>
+            ${server.error ? `<p class="form-error" style="margin-top:7px">${esc(server.error)}</p>` : ""}
+            ${server.command ? `<p class="mcp-meta mono">${esc(shortPath(server.command))} ${esc((server.args || []).join(" "))}</p>` : server.url ? `<p class="mcp-meta mono">${esc(server.url)}</p>` : ""}
+            <div class="mcp-actions">
+              <button class="btn btn-quiet" type="button" data-mcp-refresh="${esc(server.name)}" aria-label="Refresh server ${esc(server.name)}"${busy ? " disabled" : ""}>${icon("refresh", 13)} ${busy === refreshKey ? "refreshing…" : "refresh"}</button>
+              <button class="btn btn-quiet" type="button" data-mcp-delete="${esc(server.name)}" aria-label="Delete server ${esc(server.name)}"${busy ? " disabled" : ""}>${icon("trash", 13)} ${busy === deleteKey ? "deleting…" : "delete"}</button>
+            </div>
+          </article>`;
+        }).join("");
+      }
+    }
+    const toolsSig = JSON.stringify([tools, loading, state.toolsError, state.busy, state.tools.length]);
+    if (state.signatures.toolsList !== toolsSig) {
+      state.signatures.toolsList = toolsSig;
+      if (loading) els.toolsList.innerHTML = '<div class="skeleton" style="height:64px"></div><div class="skeleton" style="height:64px"></div><div class="skeleton" style="height:64px"></div>';
+      else if (state.toolsError && !state.tools.length) els.toolsList.innerHTML = "";
+      else if (!tools.length) els.toolsList.innerHTML = `<div class="empty-state compact"><div class="empty-copy">${query ? "No tools match this search." : "No tools discovered yet."}</div></div>`;
+      else {
+        els.toolsList.innerHTML = tools.map((tool) => {
+          const isMcp = Boolean(tool.server && tool.tool);
+          const busyKey = `mcp-tool:${tool.server}:${tool.tool}`;
+          const busy = state.busy[busyKey];
+          const enabled = tool.enabled !== false;
+          return `<article class="tool-row" data-tool-name="${esc(tool.name)}" data-tool-source="${esc(tool.source || "builtin")}">
+            <div class="tool-head">
+              <span class="mono-name">${esc(tool.name)}</span>
+              ${riskBadge(tool.risk)}
+              <span class="tool-source">${esc(tool.source || "builtin")}</span>
+              ${!enabled ? '<span class="chip">off</span>' : ""}
+              ${isMcp ? `<button class="switch tool-toggle" type="button" role="switch" aria-checked="${enabled}" data-toggle-tool-server="${esc(tool.server)}" data-toggle-tool-name="${esc(tool.tool)}" data-toggle-to="${enabled ? "false" : "true"}" aria-label="${enabled ? "Disable" : "Enable"} tool ${esc(tool.name)}"${busy ? " disabled" : ""}>${busy ? "saving…" : enabled ? "on" : "off"}</button>` : ""}
+            </div>
+            <p class="tool-desc">${esc(tool.description || "No description.")}</p>
+          </article>`;
+        }).join("");
+      }
+    }
+  }
+
+  // ---- memory view ---------------------------------------------------------
+
+  function renderMemoryView() {
+    const query = (state.memoryQuery || "").trim().toLowerCase();
+    const items = (state.memory || []).filter((item) => {
+      if (!query) return true;
+      return `${item.content} ${item.scope || ""} ${item.source || ""}`.toLowerCase().includes(query);
+    });
+    els.memoryCount.textContent = items.length ? `${items.length}${items.length !== state.memory.length ? ` of ${state.memory.length}` : ""}` : "";
+    els.memoryError.hidden = !state.memoryError;
+    els.memoryError.textContent = state.memoryError;
+    const sig = JSON.stringify([items, state.memoryQuery, state.loading.memory, state.errors.memory || "", state.busy, state.loaded.memory]);
+    if (state.signatures.memoryList === sig) return;
+    state.signatures.memoryList = sig;
+    if (state.loading.memory && !state.loaded.memory) {
+      els.memoryList.innerHTML = '<div class="skeleton" style="height:72px"></div><div class="skeleton" style="height:72px"></div>';
+      return;
+    }
+    if (state.errors.memory && !state.memory.length) {
+      els.memoryList.innerHTML = `<div class="form-error">Couldn't load memory: ${esc(state.errors.memory)}</div>`;
+      return;
+    }
+    if (!items.length) {
+      els.memoryList.innerHTML = `<div class="empty-state"><div class="empty-art">${icon("book", 20)}</div><div class="empty-title">${query ? "No memories match" : "No memories yet"}</div><div class="empty-copy">Add a fact below or tell Dispatch to remember something in chat.</div></div>`;
+      return;
+    }
+    els.memoryList.innerHTML = items.map((item) => {
+      const busy = state.busy[`memory:${item.id}`];
+      return `<article class="card" data-memory-id="${esc(item.id)}">
+        <div class="card-head"><span class="chip">${esc(item.scope || "owner")}</span><span class="card-meta">${esc(item.source || "")}${item.source ? " · " : ""}${esc(ago(item.updated_at || item.created_at))}</span></div>
+        <p class="card-text" style="margin-top:6px">${esc(item.content)}</p>
+        <div class="card-actions"><button class="btn btn-quiet" type="button" data-delete-memory="${esc(item.id)}" aria-label="Delete memory: ${esc(truncate(item.content, 50))}"${busy ? " disabled" : ""}>${icon("trash", 13)} ${busy ? "deleting…" : "delete"}</button></div>
+      </article>`;
+    }).join("");
+  }
+
+  // ---- automations view ----------------------------------------------------
+
+  function renderAutomationsView() {
+    els.remindersCount.textContent = state.reminders.length ? String(state.reminders.length) : "";
+    els.routinesCount.textContent = state.routines.length ? String(state.routines.length) : "";
+    els.reminderError.hidden = !state.reminderError;
+    els.reminderError.textContent = state.reminderError;
+    els.routineError.hidden = !state.routineError;
+    els.routineError.textContent = state.routineError;
+    const loading = state.loading.automations && !state.loaded.automations;
+    const reminderSig = JSON.stringify([state.reminders, loading, state.errors.reminders || "", state.busy, state.loaded.automations]);
+    if (state.signatures.remindersList !== reminderSig) {
+      state.signatures.remindersList = reminderSig;
+      if (loading) els.remindersList.innerHTML = '<div class="skeleton" style="height:64px"></div><div class="skeleton" style="height:64px"></div>';
+      else if (state.errors.reminders && !state.reminders.length) els.remindersList.innerHTML = `<div class="form-error">Couldn't load reminders: ${esc(state.errors.reminders)}</div>`;
+      else if (!state.reminders.length) els.remindersList.innerHTML = '<div class="empty-state compact"><div class="empty-copy">No reminders yet. Set one above.</div></div>';
+      else {
+        els.remindersList.innerHTML = state.reminders.map((item) => {
+          const pending = item.status === "pending";
+          const busy = state.busy[`reminder:${item.id}`];
+          return `<article class="card" data-reminder-id="${esc(item.id)}" data-status="${esc(item.status)}">
+            <div class="card-head">${statusChip(item.status)}<span class="card-meta">due ${esc(dateTime(item.due_at))}${pending ? ` · ${esc(expiryText(item.due_at).replace("expires in", "in"))}` : ""}</span></div>
+            <p class="card-text" style="margin-top:5px">${esc(item.text)}</p>
+            ${pending ? `<div class="card-actions"><button class="btn btn-quiet" type="button" data-cancel-reminder="${esc(item.id)}"${busy ? " disabled" : ""}>${icon("x", 13)} ${busy ? "cancelling…" : "cancel"}</button></div>` : ""}
+          </article>`;
+        }).join("");
+      }
+    }
+    const routineSig = JSON.stringify([state.routines, loading, state.errors.routines || "", state.busy, state.loaded.automations]);
+    if (state.signatures.routinesList !== routineSig) {
+      state.signatures.routinesList = routineSig;
+      if (loading) els.routinesList.innerHTML = '<div class="skeleton" style="height:74px"></div><div class="skeleton" style="height:74px"></div>';
+      else if (state.errors.routines && !state.routines.length) els.routinesList.innerHTML = `<div class="form-error">Couldn't load routines: ${esc(state.errors.routines)}</div>`;
+      else if (!state.routines.length) els.routinesList.innerHTML = '<div class="empty-state compact"><div class="empty-copy">No routines yet. Add a schedule above.</div></div>';
+      else {
+        els.routinesList.innerHTML = state.routines.map((item) => {
+          const enabled = Boolean(item.enabled);
+          const toggleBusy = state.busy[`routine-toggle:${item.id}`];
+          const runBusy = state.busy[`routine-run:${item.id}`];
+          const deleteBusy = state.busy[`routine-delete:${item.id}`];
+          const meta = [];
+          meta.push(item.next_run_at ? `next ${dateTime(item.next_run_at)}` : "no next run");
+          if (item.last_run_at) meta.push(`last ${ago(item.last_run_at)}`);
+          return `<article class="card" data-routine-id="${esc(item.id)}">
+            <div class="card-head">
+              <span class="card-title">${esc(item.name)}</span>
+              <span class="chip mono">${esc(item.schedule || "")}</span>
+              <button class="switch" type="button" role="switch" aria-checked="${enabled}" aria-label="${enabled ? "Pause" : "Enable"} routine ${esc(item.name)}" data-toggle-routine="${esc(item.id)}"${toggleBusy ? " disabled" : ""}>${toggleBusy ? "saving…" : enabled ? "on" : "off"}</button>
+            </div>
+            <p class="card-text" style="margin-top:6px">${esc(truncate(item.prompt || "", 220))}</p>
+            <p class="card-meta" style="margin-top:5px">${esc(meta.join(" · "))}</p>
+            <div class="card-actions">
+              <button class="btn btn-quiet" type="button" data-run-routine="${esc(item.id)}"${runBusy ? " disabled" : ""}>${icon("play", 13)} ${runBusy ? "starting…" : "run now"}</button>
+              <button class="btn btn-quiet" type="button" data-delete-routine="${esc(item.id)}"${deleteBusy ? " disabled" : ""}>${icon("trash", 13)} ${deleteBusy ? "deleting…" : "delete"}</button>
+            </div>
+          </article>`;
+        }).join("");
+      }
+    }
+  }
+
+  // ---- actions -------------------------------------------------------------
+
+  async function refresh(options = {}) {
+    await refreshInternal({ initial: Boolean(options.initial), forceView: false });
+  }
+
+  const refreshInternal = async ({ initial = false, forceView = false } = {}) => {
+    if (!state.authed) return;
+    if (state.refreshing) {
+      state.refreshQueued = true;
+      return;
+    }
+    state.refreshing = true;
+    stopPollingTimer();
+    if (initial) state.loading.core = true;
+    const activeId = state.activeConversationId;
+    const replacing = state.messagesConversation !== activeId;
+    if (replacing) state.messagesLoading = true;
+    if (state.view === "tools" && !state.loaded.tools) state.loading.tools = true;
+    if (state.view === "memory" && !state.loaded.memory) state.loading.memory = true;
+    if (state.view === "automations" && !state.loaded.automations) state.loading.automations = true;
+    const eventsPath = state.lastEventId
+      ? `/api/agent/events?after=${encodeURIComponent(state.lastEventId)}&limit=200`
+      : "/api/agent/events?after=0&limit=200&tail=1";
+    const convPath = `/api/agent/conversations?limit=100${state.includeArchived ? "&include_archived=1" : ""}`;
+    const msgPath = `/api/agent/messages?conversation_id=${encodeURIComponent(activeId)}&after=${replacing ? 0 : state.lastMessageId}&limit=200`;
+    const requests = [
+      ["status", () => api("/api/agent/status")],
+      ["conversations", () => api(convPath)],
+      ["approvals", () => api("/api/agent/approvals?limit=100")],
+      ["runs", () => api("/api/agent/runs?limit=60")],
+      ["jobs", () => api("/api/agent/jobs?limit=60")],
+      ["events", () => api(eventsPath)],
+      ["messages", () => api(msgPath)],
+      ["projects", () => api("/api/agent/projects")],
+    ];
+    if (state.view === "tools") {
+      requests.push(["mcp", () => api("/api/agent/mcp")]);
+      requests.push(["tools", () => api("/api/agent/tools")]);
+    } else if (state.view === "memory") {
+      requests.push(["memory", () => api("/api/agent/memory?limit=200")]);
+    } else if (state.view === "automations") {
+      requests.push(["reminders", () => api("/api/agent/reminders")]);
+      requests.push(["routines", () => api("/api/agent/routines")]);
+    }
+    let results;
+    try {
+      results = await Promise.allSettled(requests.map(([, fn]) => fn()));
+    } catch (error) {
+      results = [];
+    }
+    if (!state.authed) {
+      state.refreshing = false;
+      return;
+    }
+    const anyOk = results.some((item) => item.status === "fulfilled");
+    const networkFailed = results.some((item) => item.status === "rejected" && item.reason && item.reason.status === 0);
+    if (anyOk) state.offline = false;
+    else if (networkFailed) state.offline = true;
+    let authLost = false;
+    results.forEach((result, index) => {
+      const key = requests[index][0];
+      if (result.status === "rejected") {
+        const error = result.reason || new Error("Request failed");
+        if (error.status === 401) {
+          authLost = true;
+          return;
+        }
+        state.errors[key] = errorMessage(error);
+        if (key === "messages") {
+          state.messagesLoading = false;
+          state.messagesError = errorMessage(error);
+        }
+        if (key === "memory") state.memoryError = errorMessage(error);
+        if (key === "mcp") state.mcpError = errorMessage(error);
+        if (key === "tools") state.toolsError = errorMessage(error);
+        return;
+      }
+      state.errors[key] = "";
+      const data = result.value || {};
+      if (key === "status") state.status = data;
+      else if (key === "conversations") state.conversations = data.items || [];
+      else if (key === "approvals") state.approvalsAll = data.items || [];
+      else if (key === "runs") state.runs = data.items || [];
+      else if (key === "jobs") state.jobs = data.items || [];
+      else if (key === "events") {
+        const incoming = data.items || [];
+        if (incoming.length) {
+          state.events = mergeById(state.events, incoming).slice(-500);
+          for (const item of incoming) {
+            const id = Number(item.id);
+            if (Number.isFinite(id)) state.lastEventId = Math.max(state.lastEventId, id);
           }
         }
-        const threadRow = threadId
-          ? document.querySelector(`#thread-list .thread[data-thread="${CSS.escape(threadId)}"]`)
-          : null;
-        const fallback = threadRow
-          || document.querySelector("#thread-list .thread")
-          || $("#needs-more");
-        if (fallback && !fallback.hidden) fallback.focus({ preventScroll: true });
-      });
-    } catch (error) {
-      showError(error.message);
-    }
-    return;
-  }
-  const row = event.target.closest("[data-thread]");
-  if (row) openConversation(row.dataset.thread, null, row.dataset.ts);
-});
-
-$("#conv-body").addEventListener("click", (event) => {
-  const toggle = event.target.closest(".msg-skip-toggle");
-  if (!toggle) return;
-  const note = document.getElementById(toggle.getAttribute("aria-controls"));
-  if (!note) return;
-  const open = toggle.getAttribute("aria-expanded") !== "true";
-  toggle.setAttribute("aria-expanded", String(open));
-  note.hidden = !open;
-});
-
-$("#conv-back").addEventListener("click", () => {
-  if (state.threadFromApp) {
-    state.threadFromApp = false;
-    history.back();
-    return;
-  }
-  closeConversation(true, false);
-});
-
-$("#conv-stop").addEventListener("click", async () => {
-  const conv = state.conversation;
-  if (!conv) return;
-  const button = $("#conv-stop");
-  button.disabled = true;
-  try {
-    const next = !conv.paused;
-    await api("/api/thread", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ thread_id: conv.thread_id, paused: next }),
-    });
-    conv.paused = next;
-    conv.active = next ? false : conv.active;
-    state.convKey = null;
-    renderConversation();
-    load();
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    button.disabled = false;
-  }
-});
-
-$("#conv-takeover").addEventListener("click", async () => {
-  const conv = state.conversation;
-  if (!conv) return;
-  const button = $("#conv-takeover");
-  button.disabled = true;
-  try {
-    const data = await api("/api/thread", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ thread_id: conv.thread_id, ai: true }),
-    });
-    conv.ai = data.ai;
-    state.convKey = null;
-    renderConversation();
-    load();
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    button.disabled = false;
-  }
-});
-
-$("#conv-ai").addEventListener("click", async () => {
-  const conv = state.conversation;
-  if (!conv) return;
-  const button = $("#conv-ai");
-  button.disabled = true;
-  try {
-    const data = await api("/api/thread", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ thread_id: conv.thread_id, ai: true, paused: false }),
-    });
-    conv.ai = data.ai;
-    conv.paused = data.paused;
-    state.convKey = null;
-    renderConversation();
-    load();
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    button.disabled = false;
-  }
-});
-
-function goalError(form, message) {
-  let note = form.querySelector(".goal-row-note");
-  if (!note) {
-    note = document.createElement("p");
-    note.className = "goal-row-note";
-    form.append(note);
-  }
-  note.textContent = message;
-}
-
-$("#goal-list").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.target.closest("form[data-lane]");
-  if (!form) return;
-  const input = form.querySelector("input");
-  const goal = input.value.trim();
-  const adviceInput = form.querySelector('input[name="advice"]');
-  const advice = adviceInput ? adviceInput.value.trim() : "";
-  const threadId = form.dataset.thread;
-  const start = form.dataset.start;
-  if (!goal || !threadId) return;
-  const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
-  button.textContent = "setting…";
-  try {
-    const data = await api("/api/proactive/plan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        thread_id: threadId,
-        start,
-        goal,
-        advice,
-        mode: "watch",
-        force: true,
-        queue: true,
-      }),
-    });
-    if (data.standing) {
-      state.standingItems = (state.standingItems || []).filter(
-        (g) => g.thread_id !== threadId
-      );
-      state.standingItems.push(data.standing);
-    }
-    if (data.note) {
-      goalError(form, data.note);
-      return;
-    }
-    delete state.goalDrafts[form.dataset.lane];
-    state.proactive = data.item || null;
-    await openConversation(threadId, start);
-  } catch (error) {
-    goalError(form, error.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = button.dataset.label || "set goal";
-  }
-});
-
-$("#goal-list").addEventListener("keydown", (event) => {
-  if (event.key !== "Enter" || event.target.name !== "advice") return;
-  event.preventDefault();
-  const form = event.target.closest("form[data-lane]");
-  const save = form ? form.querySelector("[data-advice-save]") : null;
-  if (save) save.click();
-});
-
-$("#goal-list").addEventListener("input", (event) => {
-  const input = event.target.closest('form.goal-editor input[id^="goal-"]');
-  if (!input) return;
-  const form = input.closest("form[data-lane]");
-  if (form) state.goalDrafts[form.dataset.lane] = input.value;
-});
-
-function closeGoalEditor() {
-  const key = state.goalEdit;
-  if (!key) return;
-  const active = document.activeElement;
-  if (
-    active
-    && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")
-    && $("#goal-list").contains(active)
-  ) {
-    active.blur();
-  }
-  delete state.goalDrafts[key];
-  state.goalEdit = null;
-  state.goalsKey = null;
-  renderGoals();
-  const row = document.querySelector(`#goal-list .goal-row[data-lane="${CSS.escape(key)}"] .goal-line`);
-  if (row) row.focus({ preventScroll: true });
-}
-
-$("#goal-list").addEventListener("click", async (event) => {
-  const close = event.target.closest("[data-close-editor]");
-  if (close) {
-    closeGoalEditor();
-    return;
-  }
-  const edit = event.target.closest("[data-edit]");
-  if (edit) {
-    const key = edit.dataset.edit;
-    if (state.goalEdit === key) {
-      closeGoalEditor();
-      return;
-    }
-    state.goalEdit = key;
-    state.goalsKey = null;
-    renderGoals();
-    window.setTimeout(() => {
-      const input = document.querySelector(`#goal-list form[data-lane="${state.goalEdit}"] input`);
-      if (input) input.focus();
-    }, 0);
-    return;
-  }
-  const open = event.target.closest("[data-open]");
-  if (open) {
-    openConversation(open.dataset.open, open.dataset.start);
-    return;
-  }
-  const draft = event.target.closest("[data-draft]");
-  if (draft) {
-    const form = draft.closest("form[data-lane]");
-    if (!form) return;
-    const input = form.querySelector("input");
-    const threadId = form.dataset.thread;
-    const start = form.dataset.start;
-    const goal = input.value.trim();
-    if (!goal || !threadId) return;
-    draft.disabled = true;
-    draft.textContent = "drafting…";
-    try {
-      const data = await api("/api/proactive/plan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          thread_id: threadId,
-          start,
-          goal,
-          mode: "watch",
-          force: true,
-        }),
-      });
-      if (data.standing) {
-        state.standingItems = (state.standingItems || []).filter(
-          (g) => g.thread_id !== threadId
-        );
-        state.standingItems.push(data.standing);
+      } else if (key === "messages") {
+        if (state.activeConversationId !== activeId) return;
+        const incoming = data.items || [];
+        if (replacing) {
+          state.messages = incoming;
+          state.messagesConversation = activeId;
+        } else if (incoming.length) {
+          state.messages = mergeById(state.messages, incoming);
+        }
+        for (const item of incoming) {
+          const id = Number(item.id);
+          if (Number.isFinite(id)) state.lastMessageId = Math.max(state.lastMessageId, id);
+        }
+        state.messagesLoading = false;
+        state.messagesError = "";
+      } else if (key === "mcp") {
+        state.mcp = data.items || [];
+        state.mcpError = "";
+        state.loaded.tools = true;
+        state.loading.tools = false;
+      } else if (key === "tools") {
+        state.tools = data.items || [];
+        state.toolsError = "";
+        state.loaded.tools = true;
+        state.loading.tools = false;
+      } else if (key === "memory") {
+        state.memory = data.items || [];
+        state.memoryError = "";
+        state.loaded.memory = true;
+        state.loading.memory = false;
+      } else if (key === "reminders") {
+        state.reminders = data.items || [];
+        state.errors.reminders = "";
+        state.loaded.automations = true;
+        state.loading.automations = false;
+      } else if (key === "routines") {
+        state.routines = data.items || [];
+        state.errors.routines = "";
+        state.loaded.automations = true;
+        state.loading.automations = false;
+      } else if (key === "projects") {
+        state.projects = {
+          allowed_roots: data.allowed_roots || [],
+          projects: data.projects || [],
+        };
       }
-      state.proactive = data.item || null;
-      await openConversation(threadId, start);
-    } catch (error) {
-      goalError(form, error.message);
-    } finally {
-      draft.disabled = false;
-      draft.textContent = "new opener";
-    }
-    return;
-  }
-  const saveAdvice = event.target.closest("[data-advice-save]");
-  if (saveAdvice) {
-    const form = saveAdvice.closest("form[data-lane]");
-    if (!form) return;
-    const input = form.querySelector('input[name="advice"]');
-    const text = input ? input.value.trim() : "";
-    if (!text) return;
-    saveAdvice.disabled = true;
-    try {
-      const data = await api("/api/advice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lane: form.dataset.lane,
-          thread_id: form.dataset.thread,
-          text,
-        }),
-      });
-      state.advice = data.items || state.advice;
-      state.goalsKey = null;
-      renderGoals();
-    } catch (error) {
-      goalError(form, error.message);
-    } finally {
-      saveAdvice.disabled = false;
-    }
-    return;
-  }
-  const removeAdvice = event.target.closest("[data-remove-advice]");
-  if (removeAdvice) {
-    removeAdvice.disabled = true;
-    try {
-      const data = await api("/api/advice/delete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: Number(removeAdvice.dataset.removeAdvice) }),
-      });
-      state.advice = data.items || state.advice;
-      state.goalsKey = null;
-      renderGoals();
-    } catch (error) {
-      showError(error.message);
-    }
-    return;
-  }
-  const done = event.target.closest("[data-done]");
-  if (done) {
-    const form = done.closest("form[data-lane]");
-    if (!form) return;
-    const laneKey = form.dataset.lane;
-    done.disabled = true;
-    try {
-      const data = await api("/api/standing", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ thread_id: form.dataset.thread, done: true }),
-      });
-      state.standingItems = (state.standingItems || []).filter(
-        (goal) => goal.thread_id !== form.dataset.thread
-      );
-      state.goalDrafts[laneKey] = "";
-      state.goalsKey = null;
-      renderGoals();
-      renderLanes();
-      focusSelector(`#goal-list .goal-row[data-lane="${CSS.escape(laneKey)}"] .goal-line`);
-    } catch (error) {
-      goalError(form, error.message);
-    } finally {
-      done.disabled = false;
-    }
-    return;
-  }
-  const button = event.target.closest("[data-clear]");
-  if (!button) return;
-  const form = button.closest("form[data-lane]");
-  if (!form) return;
-  const threadId = form.dataset.thread;
-  const laneKey = form.dataset.lane;
-  button.disabled = true;
-  try {
-    await api("/api/standing", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ thread_id: threadId, delete: true }),
     });
-    state.standingItems = (state.standingItems || []).filter(
-      (g) => g.thread_id !== threadId
-    );
-    state.goalDrafts[laneKey] = "";
-    renderGoals();
-    renderLanes();
-    focusSelector(`#goal-list .goal-row[data-lane="${CSS.escape(laneKey)}"] .goal-line`);
-  } catch (error) {
-    goalError(form, error.message);
-  } finally {
-    button.disabled = false;
-  }
-});
-
-$("#show-old").addEventListener("click", () => {
-  state.showStale = !state.showStale;
-  renderThreads();
-});
-
-function goHome(keepLane = false) {
-  state.returnScroll = null;
-  state.returnFocus = null;
-  state.goalDrafts = {};
-  state.view = "board";
-  if (!keepLane) state.lane = "";
-  state.personaKey = null;
-  state.goalEdit = null;
-  state.kind = "";
-  state.q = "";
-  state.feedLimit = 40;
-  closeConversation(false, false);
-  paintFilters();
-  $("#decisions").open = false;
-  renderView();
-  syncUrl(false);
-  renderAll();
-  load();
-  window.scrollTo(0, 0);
-}
-
-$("#home").addEventListener("click", () => goHome());
-
-$("#conv-goal").addEventListener("click", () => {
-  const lane = state.conversation ? state.conversation.lane : "";
-  goHome(true);
-  if (!lane) return;
-  state.goalEdit = lane;
-  state.goalsKey = null;
-  renderGoals();
-  window.setTimeout(() => {
-    const input = document.querySelector(`#goal-list form[data-lane="${lane}"] input`);
-    if (input) {
-      input.focus();
-      input.scrollIntoView({ block: "center", behavior: preferredScrollBehavior() });
+    if (authLost) {
+      state.refreshing = false;
+      if (state.refreshQueued) {
+        state.refreshQueued = false;
+        setTimeout(() => refreshInternal({ initial, forceView: true }), 0);
+      }
+      return;
     }
-  }, 350);
-});
-
-$("#proactive-card").addEventListener("click", async (event) => {
-  const button = event.target.closest("[data-act]");
-  if (!button) return;
-  const act = button.dataset.act;
-  if (act === "ask") {
-    state.confirmSend = true;
-    state.convKey = null;
-    renderConversation();
-    focusProactiveAction(["send"]);
-    return;
-  }
-  if (act === "back") {
-    state.confirmSend = false;
-    state.needsForce = null;
-    state.convKey = null;
-    renderConversation();
-    focusProactiveAction(["ask"]);
-    return;
-  }
-  const item = state.proactive;
-  if (!item) return;
-  button.disabled = true;
-  try {
-    if (act === "send" || act === "send-force" || act === "send-now") {
-      const data = await api("/api/proactive/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: item.id,
-          force: act === "send-force" || act === "send-now",
-        }),
-      });
-      state.proactive = data.item;
-      state.confirmSend = false;
-      state.needsForce = null;
-      state.convKey = null;
-      renderConversation();
-      focusProactiveAction(["send-now", "ask", "send-force", "back"]);
-      load();
-    } else if (act === "discard" || act === "cancel") {
-      state.needsForce = null;
-      const data = await api("/api/proactive/cancel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: item.id }),
-      });
-      state.proactive = data.item;
-      state.confirmSend = false;
-      state.convKey = null;
-      renderConversation();
-      focusProactiveAction([]);
+    state.loaded.core = true;
+    state.loading.core = false;
+    state.loading.tools = false;
+    state.loading.memory = false;
+    state.loading.automations = false;
+    if (state.view === "runs") {
+      if (state.selectedRunId == null && state.runs.length) {
+        state.selectedRunId = filteredRuns()[0]?.id || state.runs[0].id;
+        replaceUrl();
+      }
+      if (state.selectedRunId != null) {
+        const exists = state.runs.some((run) => Number(run.id) === Number(state.selectedRunId));
+        if (!exists && state.runs.length) {
+          state.selectedRunId = filteredRuns()[0]?.id || state.runs[0].id;
+          replaceUrl();
+        }
+        if (state.selectedRunId != null) {
+          await loadRunDetail(state.selectedRunId, { background: Boolean(state.runDetail) && !forceView });
+        }
+      }
     }
-  } catch (error) {
-    if (error.body && error.body.needs_force) {
-      state.needsForce = error.body;
-      state.confirmSend = false;
-      state.convKey = null;
-      renderConversation();
-      focusProactiveAction(["send-force", "back"]);
-    } else {
-      showError(error.message);
+    if (state.view === "jobs") {
+      if (state.selectedJobId == null && state.jobs.length) {
+        state.selectedJobId = filteredJobs()[0]?.id || state.jobs[0].id;
+        replaceUrl();
+      }
+      if (state.selectedJobId != null && !state.jobs.some((job) => Number(job.id) === Number(state.selectedJobId)) && state.jobs.length) {
+        state.selectedJobId = filteredJobs()[0]?.id || state.jobs[0].id;
+        replaceUrl();
+      }
     }
-  } finally {
-    button.disabled = false;
-  }
-});
-
-$("#proactive-regen-button").addEventListener("click", async () => {
-  const item = state.proactive;
-  if (!item || item.status !== "draft") return;
-  const advice = $("#proactive-advice").value.trim();
-  const button = $("#proactive-regen-button");
-  button.disabled = true;
-  button.textContent = "rewriting…";
-  try {
-    const data = await api("/api/proactive/regenerate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: item.id,
-        advice,
-        remember: $("#proactive-remember").checked,
-      }),
-    });
-    state.proactive = data.item;
-    if (data.advice) state.advice = data.advice;
-    $("#proactive-advice").value = "";
-    $("#proactive-remember").checked = false;
-    state.convKey = null;
-    renderConversation();
-    renderGoals();
-  } catch (error) {
-    const note = $("#proactive-note");
-    note.hidden = false;
-    note.textContent = error.message;
-  } finally {
-    button.disabled = false;
-    button.textContent = "regenerate";
-  }
-});
-
-$("#proactive-advice").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    $("#proactive-regen-button").click();
-  }
-});
-
-$("#conv-hyper").addEventListener("click", async () => {
-  const conv = state.conversation;
-  const hyper = (conv && conv.hyper) || {};
-  if (!conv) return;
-  if (!hyper.enabled) {
-    $("#hyper-setup").hidden = false;
-    const input = $("#hyper-setup input[name='turns']");
-    if (input) input.focus();
-    return;
-  }
-  const button = $("#conv-hyper");
-  button.disabled = true;
-  try {
-    const data = await api("/api/hyper", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ thread_id: conv.thread_id, enabled: false }),
-    });
-    conv.hyper = data.hyper;
-    state.convKey = null;
-    renderConversation();
-    load();
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    button.disabled = false;
-  }
-});
-
-$("#hyper-cancel").addEventListener("click", () => {
-  $("#hyper-setup").hidden = true;
-});
-
-$("#hyper-setup").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const conv = state.conversation;
-  if (!conv) return;
-  const form = event.target;
-  const button = form.querySelector('button[type="submit"]');
-  const turns = Number(form.elements.turns.value) || 24;
-  const minutes = Number(form.elements.minutes.value) || 30;
-  const followupSeconds = Number(form.elements.followup_seconds.value) || 60;
-  const maxFollowups = Number(form.elements.max_followups.value) || 6;
-  button.disabled = true;
-  button.textContent = "starting…";
-  try {
-    const data = await api("/api/hyper", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        thread_id: conv.thread_id,
-        enabled: true,
-        max_turns: turns,
-        max_minutes: minutes,
-        followup_seconds: followupSeconds,
-        max_followups: maxFollowups,
-      }),
-    });
-    conv.hyper = data.hyper;
-    form.hidden = true;
-    state.convKey = null;
-    renderConversation();
-    load();
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = "start";
-  }
-});
-
-$("#needs-more").addEventListener("click", () => {
-  state.needsAll = !state.needsAll;
-  renderNeeds();
-});
-
-$("#feed-more").addEventListener("click", () => {
-  state.feedLimit += 40;
-  renderFeed();
-});
-
-
-$("#newbutton").addEventListener("click", () => {
-  window.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
-  state.nearTop = true;
-  state.items = [];
-  load();
-});
-
-$("#logbox").addEventListener("toggle", async (event) => {
-  if (!event.target.open) return;
-  try {
-    const data = await api("/api/log?lines=160");
-    $("#logtail").textContent = (data.lines || []).join("\n");
-    $("#logtail").scrollTop = $("#logtail").scrollHeight;
-  } catch (error) {
-    $("#logtail").textContent = error.message;
-  }
-});
-
-window.addEventListener(
-  "scroll",
-  () => {
-    state.nearTop = window.scrollY < 140;
-    if (state.nearTop && !$("#newbar").hidden) {
-      $("#newbar").hidden = true;
-      load();
+    state.lastSync = Date.now();
+    state.refreshing = false;
+    renderAll();
+    schedulePoll();
+    if (state.refreshQueued) {
+      state.refreshQueued = false;
+      setTimeout(() => refreshInternal({ initial, forceView: true }), 0);
     }
-  },
-  { passive: true }
-);
-
-document.addEventListener("keydown", (event) => {
-  const target = event.target;
-  const typing = Boolean(
-    target
-    && (target.matches("input, textarea, select") || target.isContentEditable)
-  );
-  if (
-    event.key === "/"
-    && !typing
-    && !event.ctrlKey
-    && !event.metaKey
-    && !event.altKey
-    && !state.openThread
-    && state.view === "board"
-  ) {
-    event.preventDefault();
-    $("#decisions").open = true;
-    const search = $("#search");
-    if (search) search.focus();
-    return;
-  }
-  if (event.key !== "Escape" || (target && target.matches("select"))) return;
-  if (!$("#clone-form").hidden) {
-    closeClone();
-    return;
-  }
-  if (!$("#hyper-bar").hidden && !$("#hyper-setup").hidden) {
-    $("#hyper-setup").hidden = true;
-    $("#conv-hyper").focus({ preventScroll: true });
-    return;
-  }
-  if (!$("#onboard-form").hidden) {
-    $("#onboard-cancel").click();
-    return;
-  }
-  if (state.goalEdit) closeGoalEditor();
-});
-
-window.addEventListener("popstate", () => {
-  const params = new URLSearchParams(location.search);
-  const thread = params.get("thread");
-  const at = params.get("at");
-  const lane = params.get("lane") || "";
-  const view = params.get("view");
-  const restoreScroll = state.returnScroll;
-  if (!thread) state.returnScroll = null;
-  state.view = ["board", "lanes", "personas", "agent"].includes(view) ? view : "board";
-  state.goalEdit = null;
-  state.goalDrafts = {};
-  state.goalsKey = null;
-  if (state.view === "lanes") {
-    state.settingsLane = lane || null;
-    state.profileKey = null;
-    state.lane = "";
-  } else if (state.view === "personas") {
-    state.personaKey = params.get("persona") || null;
-  } else if (state.view === "agent") {
-    state.lane = "";
-    state.kind = "";
-    state.q = "";
-  } else {
-    state.lane = lane;
-    state.kind = params.get("kind") || "";
-    state.q = params.get("q") || "";
-  }
-  if (state.view !== "board") {
-    state.kind = "";
-    state.q = "";
-  }
-  paintFilters();
-  if (state.q || state.kind) $("#decisions").open = true;
-  if (thread) {
-    openConversation(thread, null, at, false);
-    return;
-  }
-  closeConversation(false, false);
-  renderView();
-  if (state.view === "lanes") {
-    renderLanes();
-    renderSettings(true);
-    if (state.settingsLane && params.get("lane") !== state.settingsLane) syncUrl(false);
-  } else if (state.view === "personas") {
-    if (!state.personaLoaded) {
-      loadPersonas();
-    } else {
-      renderPersonaList();
-      renderPersonaDetail(true);
-      renderVoice();
-    }
-  } else if (state.view === "agent") {
-    renderLanes();
-  } else {
-    renderLanes();
-  }
-  if (restoreScroll) {
-    window.scrollTo(restoreScroll.x, restoreScroll.y);
-  } else {
-    window.scrollTo(0, 0);
-  }
-  load();
-});
-
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible") return;
-  load();
-  if (state.view === "agent" && agentState.authed) refreshAgent();
-});
-
-/* ---------------------------------------------------------------------------
- * Agent view
- * ------------------------------------------------------------------------- */
-
-const AGENT_TOKEN_KEY = "dispatch-agent-token";
-const AGENT_CONVERSATION = "webchat:main";
-const AGENT_SECTIONS = [
-  "status",
-  "messages",
-  "approvals",
-  "runs",
-  "jobs",
-  "events",
-  "memory",
-  "reminders",
-  "routines",
-  "mcp",
-];
-
-const agentState = {
-  active: false,
-  token: "",
-  authed: false,
-  authError: "",
-  authStatus: "",
-  status: null,
-  messages: [],
-  lastMessageId: 0,
-  lastEventId: 0,
-  approvals: [],
-  approvalErrors: {},
-  runs: [],
-  jobs: [],
-  events: [],
-  memory: [],
-  reminders: [],
-  routines: [],
-  mcp: [],
-  errors: {},
-  loading: {},
-  loaded: {},
-  signatures: {},
-  busy: {},
-  sending: false,
-  toolQuery: "",
-  workError: "",
-  mcpError: "",
-  chatError: "",
-  forceScroll: false,
-  lastSync: 0,
-  pollTimer: null,
-};
-
-function readStoredAgentToken() {
-  try {
-    return localStorage.getItem(AGENT_TOKEN_KEY) || "";
-  } catch (error) {
-    return "";
-  }
-}
-
-function storeAgentToken(token) {
-  try {
-    localStorage.setItem(AGENT_TOKEN_KEY, token);
-  } catch (error) {
-    // storage may be unavailable; the token still works for this page
-  }
-}
-
-function clearStoredAgentToken() {
-  try {
-    localStorage.removeItem(AGENT_TOKEN_KEY);
-  } catch (error) {
-    // ignore storage errors
-  }
-}
-
-function resetAgentData() {
-  agentState.status = null;
-  agentState.messages = [];
-  agentState.lastMessageId = 0;
-  agentState.lastEventId = 0;
-  agentState.approvals = [];
-  agentState.approvalErrors = {};
-  agentState.runs = [];
-  agentState.jobs = [];
-  agentState.events = [];
-  agentState.memory = [];
-  agentState.reminders = [];
-  agentState.routines = [];
-  agentState.mcp = [];
-  agentState.errors = {};
-  agentState.loading = {};
-  agentState.loaded = {};
-  agentState.signatures = {};
-  agentState.busy = {};
-  agentState.sending = false;
-  agentState.toolQuery = "";
-  agentState.workError = "";
-  agentState.mcpError = "";
-  agentState.chatError = "";
-  agentState.forceScroll = false;
-  agentState.lastSync = 0;
-}
-
-function agentHumanError(error) {
-  const message = error && error.message ? String(error.message) : "Request failed.";
-  if (/Failed to fetch|NetworkError|Load failed/i.test(message)) {
-    return "Couldn't reach the agent. Check that it is running.";
-  }
-  return message;
-}
-
-function agentDisplayName() {
-  const status = agentState.status;
-  if (status && status.name) return status.name;
-  if (status && status.identity && status.identity.name) return status.identity.name;
-  return "Dispatch";
-}
-
-function agentUntil(iso) {
-  if (!iso) return "";
-  const target = new Date(iso).getTime();
-  if (!Number.isFinite(target)) return "";
-  const seconds = Math.round((target - Date.now()) / 1000);
-  if (seconds <= 0) return "expired";
-  if (seconds < 60) return `in ${seconds}s`;
-  if (seconds < 3600) return `in ${Math.floor(seconds / 60)}m`;
-  if (seconds < 86400) return `in ${Math.floor(seconds / 3600)}h`;
-  return `in ${Math.floor(seconds / 86400)}d`;
-}
-
-function agentExpiryText(iso) {
-  if (!iso) return "";
-  const target = new Date(iso).getTime();
-  if (!Number.isFinite(target)) return "";
-  if (target <= Date.now()) return "expired";
-  return `expires ${agentUntil(iso)}`;
-}
-
-function agentDateTime(iso) {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString([], {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
-
-function agentStatusKey(status) {
-  const raw = String(status || "").toLowerCase().trim().replace(/[^a-z_]+/g, "_");
-  const map = {
-    ok: "ok",
-    healthy: "ok",
-    live: "live",
-    running: "running",
-    queued: "queued",
-    waiting: "waiting_approval",
-    waiting_approval: "waiting_approval",
-    done: "done",
-    completed: "done",
-    success: "done",
-    failed: "failed",
-    error: "error",
-    cancelled: "cancelled",
-    canceled: "cancelled",
-    pending: "pending",
-    offline: "offline",
   };
-  return map[raw] || "idle";
-}
 
-function agentRiskKey(risk) {
-  const raw = String(risk || "unknown").toLowerCase().trim().replace(/[^a-z0-9_-]+/g, "");
-  if (raw === "high" || raw === "critical" || raw === "medium" || raw === "low") {
-    return `risk-${raw}`;
-  }
-  return "idle";
-}
-
-function agentTruncate(value, max = 90) {
-  const text = String(value == null ? "" : value);
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
-}
-
-function linkifyAgentText(value) {
-  const raw = String(value == null ? "" : value);
-  const pattern = /https?:\/\/[^\s<>"']+/g;
-  let out = "";
-  let last = 0;
-  for (const match of raw.matchAll(pattern)) {
-    out += esc(raw.slice(last, match.index));
-    const url = match[0];
-    out += `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`;
-    last = match.index + url.length;
-  }
-  out += esc(raw.slice(last));
-  return out;
-}
-
-async function agentApi(path, options = {}) {
-  if (!agentState.token) {
-    const error = new Error("Paste the agent token to continue.");
-    error.status = 401;
-    handleAgentUnauthorized();
-    throw error;
-  }
-  const headers = Object.assign({}, options.headers || {}, {
-    Authorization: `Bearer ${agentState.token}`,
-  });
-  let response;
-  try {
-    response = await fetch(path, Object.assign({}, options, { headers }));
-  } catch (networkError) {
-    throw new Error("Couldn't reach the agent. Check that it is running.");
-  }
-  let body = null;
-  try {
-    body = await response.json();
-  } catch (parseError) {
-    body = null;
-  }
-  if (response.status === 401) {
-    handleAgentUnauthorized();
-    const error = new Error("Agent token rejected.");
-    error.status = 401;
-    throw error;
-  }
-  if (!response.ok) {
-    const error = new Error((body && body.error) || `request failed (${response.status})`);
-    error.status = response.status;
-    error.body = body;
-    throw error;
-  }
-  return body || {};
-}
-
-function clearAgentTransientDom() {
-  setAgentActionStatus("");
-  for (const selector of [
-    "#agent-head-error",
-    "#agent-chat-error",
-    "#agent-work-error",
-    "#agent-mcp-error",
-    "#agent-memory-error",
-    "#agent-reminder-error",
-    "#agent-routine-error",
-  ]) {
-    setAgentPlainError(selector, "");
-  }
-  for (const selector of [
-    "#agent-memory-status",
-    "#agent-reminder-status",
-    "#agent-routine-status",
-    "#agent-mcp-form-status",
-  ]) {
-    setAgentFormNote(selector, "");
-  }
-}
-
-function handleAgentUnauthorized() {
-  if (!agentState.authed) return;
-  agentState.token = "";
-  agentState.authed = false;
-  clearStoredAgentToken();
-  resetAgentData();
-  stopAgentPolling();
-  clearAgentTransientDom();
-  agentState.authError = "That token didn't work. Read the current token from ~/.dispatch/agent/agent.token and try again.";
-  agentState.authStatus = "";
-  renderAgent();
-}
-
-function agentLogout() {
-  agentState.token = "";
-  agentState.authed = false;
-  clearStoredAgentToken();
-  resetAgentData();
-  stopAgentPolling();
-  clearAgentTransientDom();
-  agentState.authError = "";
-  agentState.authStatus = "Token removed from this browser.";
-  const tokenInput = $("#agent-token");
-  if (tokenInput) tokenInput.value = "";
-  const chatInput = $("#agent-input");
-  if (chatInput) chatInput.value = "";
-  renderAgent();
-  if (tokenInput) tokenInput.focus({ preventScroll: true });
-}
-
-function setAgentActionStatus(message, tone = "") {
-  const el = $("#agent-action-status");
-  if (!el) return;
-  el.textContent = message || "";
-  el.dataset.tone = tone || "";
-}
-
-function setAgentInlineError(selector, message) {
-  const el = $(selector);
-  if (!el) return;
-  el.textContent = "";
-  if (message) {
-    el.append(document.createTextNode(message));
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "quiet-link agent-retry";
-    button.dataset.agentRetry = "1";
-    button.textContent = "retry";
-    el.append(document.createTextNode(" "));
-    el.append(button);
-  }
-  el.hidden = !message;
-}
-
-function setAgentPlainError(selector, message) {
-  const el = $(selector);
-  if (!el) return;
-  el.textContent = message || "";
-  el.hidden = !message;
-}
-
-function setAgentFormNote(selector, message) {
-  const el = $(selector);
-  if (el) el.textContent = message || "";
-}
-
-function setAgentFormError(selector, message) {
-  const el = $(selector);
-  if (!el) return;
-  el.textContent = message || "";
-  el.hidden = !message;
-}
-
-function enterAgentView() {
-  if (agentState.active) return;
-  agentState.active = true;
-  if (!agentState.token && !agentState.authed) {
-    const stored = readStoredAgentToken();
-    if (stored) {
-      agentState.token = stored;
-      agentState.authed = true;
-    }
-  }
-  if (agentState.authed && agentState.token) {
-    renderAgent();
-    refreshAgent({ initial: !agentState.loaded.status });
-  } else {
-    renderAgent();
-  }
-}
-
-function leaveAgentView() {
-  agentState.active = false;
-  stopAgentPolling();
-}
-
-function stopAgentPolling() {
-  if (agentState.pollTimer) {
-    clearTimeout(agentState.pollTimer);
-    agentState.pollTimer = null;
-  }
-}
-
-function scheduleAgentPoll() {
-  stopAgentPolling();
-  if (!agentState.active || state.view !== "agent" || !agentState.authed) return;
-  agentState.pollTimer = setTimeout(async () => {
-    agentState.pollTimer = null;
-    if (!agentState.active || state.view !== "agent" || !agentState.authed) return;
-    await refreshAgent();
-  }, 4000);
-}
-
-function applyAgentSection(key, data) {
-  if (key === "status") {
-    agentState.status = data || null;
-  } else if (key === "messages") {
-    const byId = new Map(agentState.messages.map((item) => [String(item.id), item]));
-    for (const item of (data && data.items) || []) {
-      if (!item || item.id == null) continue;
-      const idKey = String(item.id);
-      byId.set(idKey, Object.assign({}, byId.get(idKey) || {}, item));
-      const numericId = Number(item.id);
-      if (Number.isFinite(numericId)) {
-        agentState.lastMessageId = Math.max(agentState.lastMessageId, numericId);
-      }
-    }
-    agentState.messages = [...byId.values()].sort((a, b) => {
-      const left = Number(a.id);
-      const right = Number(b.id);
-      if (Number.isFinite(left) && Number.isFinite(right) && left !== right) return left - right;
-      return String(a.created_at || "").localeCompare(String(b.created_at || ""));
-    });
-  } else if (key === "approvals") {
-    agentState.approvals = (data && data.items) || [];
-  } else if (key === "runs") {
-    agentState.runs = (data && data.items) || [];
-  } else if (key === "jobs") {
-    agentState.jobs = (data && data.items) || [];
-  } else if (key === "events") {
-    const byId = new Map(agentState.events.map((item) => [String(item.id), item]));
-    for (const item of (data && data.items) || []) {
-      if (!item || item.id == null) continue;
-      byId.set(String(item.id), item);
-      const numericId = Number(item.id);
-      if (Number.isFinite(numericId)) {
-        agentState.lastEventId = Math.max(agentState.lastEventId, numericId);
-      }
-    }
-    agentState.events = [...byId.values()]
-      .sort((a, b) => Number(a.id) - Number(b.id))
-      .slice(-300);
-  } else if (key === "memory") {
-    agentState.memory = (data && data.items) || [];
-  } else if (key === "reminders") {
-    agentState.reminders = (data && data.items) || [];
-  } else if (key === "routines") {
-    agentState.routines = (data && data.items) || [];
-  } else if (key === "mcp") {
-    agentState.mcp = (data && data.items) || [];
-  }
-}
-
-async function refreshAgent({ initial = false } = {}) {
-  if (!agentState.authed || !agentState.token) return;
-  const token = agentState.token;
-  if (initial) {
-    agentState.errors = {};
-    agentState.loaded = {};
-    agentState.signatures = {};
-    for (const key of AGENT_SECTIONS) agentState.loading[key] = true;
-    renderAgent();
-  }
-  const after = agentState.lastMessageId || 0;
-  const afterEvent = agentState.lastEventId || 0;
-  const eventsPath = afterEvent
-    ? `/api/agent/events?after=${encodeURIComponent(afterEvent)}&limit=100`
-    : "/api/agent/events?after=0&limit=100&tail=1";
-  const requests = [
-    ["status", "/api/agent/status"],
-    [
-      "messages",
-      `/api/agent/messages?conversation_id=${encodeURIComponent(AGENT_CONVERSATION)}&after=${encodeURIComponent(after)}&limit=100`,
-    ],
-    ["approvals", "/api/agent/approvals?status=pending"],
-    ["runs", "/api/agent/runs?limit=20"],
-    ["jobs", "/api/agent/jobs?limit=30"],
-    ["events", eventsPath],
-    ["memory", "/api/agent/memory?limit=50"],
-    ["reminders", "/api/agent/reminders"],
-    ["routines", "/api/agent/routines"],
-    ["mcp", "/api/agent/mcp"],
-  ];
-  const results = await Promise.allSettled(requests.map(([, path]) => agentApi(path)));
-  if (!agentState.authed || agentState.token !== token) return;
-  results.forEach((result, index) => {
-    const key = requests[index][0];
-    agentState.loading[key] = false;
-    if (result.status === "fulfilled") {
-      agentState.loaded[key] = true;
-      agentState.errors[key] = "";
-      try {
-        applyAgentSection(key, result.value);
-      } catch (error) {
-        agentState.loaded[key] = false;
-        agentState.errors[key] = agentHumanError(error);
-      }
-    } else {
-      const error = result.reason;
-      if (error && error.status === 401) return;
-      agentState.errors[key] = agentHumanError(error);
-    }
-  });
-  agentState.lastSync = Date.now();
-  renderAgent();
-  scheduleAgentPoll();
-}
-
-function renderAgent() {
-  const auth = $("#agent-auth");
-  const app = $("#agent-app");
-  if (!auth || !app) return;
-  const showAuth = !agentState.authed;
-  auth.hidden = !showAuth;
-  app.hidden = showAuth;
-  if (showAuth) {
-    renderAgentAuth();
-    return;
-  }
-  renderAgentHeader();
-  renderAgentApprovals();
-  renderAgentMessages();
-  renderAgentChatSync();
-  renderAgentChatStatus();
-  renderAgentComposer();
-  renderAgentWork();
-  renderAgentMemory();
-  renderAgentReminders();
-  renderAgentRoutines();
-  renderAgentMcp();
-  syncAgentMcpFields();
-}
-
-function renderAgentAuth() {
-  const errorEl = $("#agent-auth-error");
-  if (errorEl) {
-    errorEl.hidden = !agentState.authError;
-    errorEl.textContent = agentState.authError || "";
-  }
-  const statusEl = $("#agent-auth-status");
-  if (statusEl) statusEl.textContent = agentState.authStatus || "";
-  const save = $("#agent-auth-save");
-  if (save) {
-    save.disabled = false;
-    save.textContent = "Save token";
-  }
-}
-
-function renderAgentHeader() {
-  const status = agentState.status;
-  const error = agentState.errors.status || "";
-  const loading = Boolean(agentState.loading.status);
-  const nameEl = $("#agent-name");
-  if (nameEl) nameEl.textContent = agentDisplayName();
-
-  const stateEl = $("#agent-state");
-  const stateText = $("#agent-state-text");
-  let key = "loading";
-  let text = "connecting";
-  if (status) {
-    if (status.paused) {
-      key = "paused";
-      text = "paused";
-    } else {
-      key = "live";
-      text = "live";
-    }
-  } else if (error) {
-    key = "error";
-    text = "offline";
-  } else if (!loading) {
-    key = "loading";
-    text = "connecting";
-  }
-  if (stateEl) {
-    stateEl.dataset.state = key;
-    const titleBits = [];
-    if (status) {
-      titleBits.push(`model ${status.model || "unknown"}`);
-      titleBits.push(`session ${status.session || "main"}`);
-      if (status.pid != null) titleBits.push(`pid ${status.pid}`);
-    }
-    if (error) titleBits.push(`status error: ${error}`);
-    stateEl.title = titleBits.join(" · ");
-    stateEl.setAttribute("aria-label", `Agent ${text}${titleBits.length ? `: ${titleBits.join(", ")}` : ""}`);
-  }
-  if (stateText) stateText.textContent = text;
-  setAgentInlineError("#agent-head-error", error ? `Couldn't load agent status: ${error}` : "");
-
-  const sub = $("#agent-sub");
-  if (sub) {
-    if (status) {
-      sub.textContent = `${status.model || "model unknown"} · session ${status.session || "main"}${status.version ? ` · v${status.version}` : ""}`;
-    } else {
-      sub.textContent = loading ? "Loading status…" : "Agent console";
-    }
-  }
-
-  const meta = $("#agent-meta");
-  if (meta) {
-    if (status) {
-      const channels = status.channels && typeof status.channels === "object" ? status.channels : {};
-      const channelBits = Object.entries(channels).map(([channelName, info]) => {
-        const on = Boolean(info && info.enabled);
-        return `<span class="agent-channel" data-on="${on}">${esc(channelName)} ${on ? "on" : "off"}</span>`;
-      });
-      if (!channelBits.length) {
-        channelBits.push('<span class="agent-channel" data-on="false">no channels</span>');
-      }
-      const extra = [];
-      if (status.pid != null) extra.push(`pid ${status.pid}`);
-      if (status.last_message_at) extra.push(`last message ${ago(status.last_message_at)}`);
-      else extra.push("no messages yet");
-      meta.innerHTML = `${channelBits.join(" ")} <span>${esc(extra.join(" · "))}</span>`;
-    } else {
-      meta.textContent = error ? "Agent status unavailable." : "Connecting to the agent…";
-    }
-  }
-
-  const pauseBtn = $("#agent-pause");
-  if (pauseBtn) {
-    const paused = Boolean(status && status.paused);
-    const busy = agentState.busy.pause;
-    pauseBtn.setAttribute("aria-pressed", String(paused));
-    pauseBtn.disabled = !status || Boolean(busy);
-    pauseBtn.textContent = busy
-      ? busy === "pause" ? "pausing…" : "resuming…"
-      : paused ? "resume agent" : "pause agent";
-  }
-  const stopBtn = $("#agent-stop");
-  if (stopBtn) {
-    const busy = Boolean(agentState.busy.stop);
-    stopBtn.disabled = busy;
-    stopBtn.textContent = busy ? "stopping…" : "Stop work";
-  }
-}
-
-function approvalCardMarkup(item) {
-  const id = String(item.id == null ? "" : item.id);
-  const busy = agentState.busy[`approval:${id}`] || "";
-  const itemError = agentState.approvalErrors[id] || "";
-  const expiresAt = item.expires_at || "";
-  const expired = Boolean(expiresAt) && new Date(expiresAt).getTime() <= Date.now();
-  let argsText = "{}";
-  try {
-    argsText = JSON.stringify(item.args == null ? {} : item.args, null, 2);
-  } catch (error) {
-    argsText = String(item.args || "");
-  }
-  const metaBits = [];
-  if (item.run_id != null) metaBits.push(`run #${item.run_id}`);
-  if (item.job_id != null) metaBits.push(`job #${item.job_id}`);
-  if (item.created_at) metaBits.push(`asked ${ago(item.created_at)}`);
-  return `<article class="approval-card" data-approval-id="${esc(id)}" data-risk="${esc(item.risk || "")}">
-    <div class="approval-head">
-      <div class="approval-title">
-        <span class="approval-tool">${esc(item.tool || "tool")}</span>
-        <span class="agent-chip" data-state="${esc(agentRiskKey(item.risk))}">${esc(item.risk || "unknown")} risk</span>
-        <span class="approval-code">${esc(item.code || id)}</span>
-      </div>
-      <span class="approval-expiry" data-expires="${esc(expiresAt)}" data-expired="${expired}">${esc(agentExpiryText(expiresAt))}</span>
-    </div>
-    ${metaBits.length ? `<p class="approval-meta">${esc(metaBits.join(" · "))}</p>` : ""}
-    <p class="approval-summary">${esc(item.summary || "No summary given.")}</p>
-    <details class="approval-args">
-      <summary>Arguments</summary>
-      <pre>${esc(argsText)}</pre>
-    </details>
-    <div class="approval-actions">
-      <button class="button approval-approve" type="button" data-approval-id="${esc(id)}" data-decision="approve"${busy ? " disabled" : ""}>${busy === "approve" ? "Approving…" : "Approve"}</button>
-      <button class="button approval-deny" type="button" data-approval-id="${esc(id)}" data-decision="deny"${busy ? " disabled" : ""}>${busy === "deny" ? "Denying…" : "Deny"}</button>
-      <span class="approval-note" role="status">${busy ? (busy === "approve" ? "Sending approval…" : "Sending denial…") : ""}</span>
-    </div>
-    ${itemError ? `<p class="agent-inline-error" role="alert">${esc(itemError)}</p>` : ""}
-  </article>`;
-}
-
-function updateApprovalExpiries() {
-  document.querySelectorAll("#agent-approvals .approval-expiry").forEach((node) => {
-    const expires = node.dataset.expires || "";
-    node.textContent = agentExpiryText(expires);
-    node.dataset.expired = String(Boolean(expires) && new Date(expires).getTime() <= Date.now());
-  });
-}
-
-function renderAgentApprovals() {
-  const list = $("#agent-approvals");
-  if (!list) return;
-  const items = agentState.approvals || [];
-  const busyBits = items.map((item) => agentState.busy[`approval:${item.id}`] || "");
-  const errorBits = items.map((item) => agentState.approvalErrors[item.id] || "");
-  const signature = JSON.stringify([
-    items,
-    busyBits,
-    errorBits,
-    agentState.errors.approvals || "",
-    Boolean(agentState.loading.approvals),
-    Boolean(agentState.loaded.approvals),
-  ]);
-  if (signature === agentState.signatures.approvals) {
-    updateApprovalExpiries();
-    return;
-  }
-  agentState.signatures.approvals = signature;
-  const panel = $("#agent-approvals-panel");
-  if (panel) panel.dataset.hasPending = String(items.length > 0);
-  const countEl = $("#agent-approvals-count");
-  if (countEl) {
-    if (agentState.loaded.approvals) countEl.textContent = items.length ? String(items.length) : "";
-    else {
-      const pending = agentState.status && agentState.status.counts && agentState.status.counts.approvals_pending;
-      countEl.textContent = pending ? String(pending) : "";
-    }
-  }
-  let html = "";
-  if (agentState.loading.approvals && !agentState.loaded.approvals) {
-    html += '<p class="agent-state">Loading approvals…</p>';
-  }
-  if (agentState.errors.approvals) {
-    html += `<p class="agent-inline-error" role="alert">Couldn't load approvals: ${esc(agentState.errors.approvals)} <button class="quiet-link agent-retry" type="button" data-agent-retry="1">retry</button></p>`;
-  }
-  if (items.length) {
-    html += items.map(approvalCardMarkup).join("");
-  } else if (agentState.loaded.approvals && !agentState.errors.approvals) {
-    html += '<p class="agent-empty">No approvals waiting. Dispatch asks here before it runs anything that needs a yes.</p>';
-  } else if (!agentState.loading.approvals && !agentState.errors.approvals) {
-    html = '<p class="agent-state">Loading approvals…</p>';
-  }
-  list.innerHTML = html;
-  updateApprovalExpiries();
-}
-
-function agentMessageMarkup(msg) {
-  const role = msg.role === "owner" ? "owner" : "agent";
-  const author = role === "owner" ? "you" : agentDisplayName();
-  const createdAt = msg.created_at || "";
-  const runBit = msg.run_id != null ? `<span class="agent-msg-run">run #${esc(msg.run_id)}</span>` : "";
-  return `<article class="agent-msg" data-role="${role}" data-message-id="${esc(msg.id)}">
-    <div class="agent-msg-head">
-      <span class="agent-msg-author">${esc(author)}</span>
-      <time datetime="${esc(createdAt)}" title="${esc(agentDateTime(createdAt))}">${esc(clock(createdAt))}</time>
-    </div>
-    <div class="agent-bubble">${linkifyAgentText(msg.text || "")}</div>
-    ${runBit}
-  </article>`;
-}
-
-function renderAgentMessages() {
-  const body = $("#agent-messages");
-  if (!body) return;
-  const messages = agentState.messages || [];
-  const signature = JSON.stringify([
-    messages.map((item) => [item.id, item.role, item.text, item.created_at, item.run_id]),
-    agentState.errors.messages || "",
-    Boolean(agentState.loading.messages),
-    Boolean(agentState.loaded.messages),
-  ]);
-  if (signature === agentState.signatures.messages) return;
-  const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 90;
-  const previousTop = body.scrollTop;
-  agentState.signatures.messages = signature;
-
-  let html = "";
-  if (agentState.loading.messages && !agentState.loaded.messages) {
-    html += '<p class="agent-state">Loading messages…</p>';
-  }
-  if (agentState.errors.messages) {
-    html += `<p class="agent-inline-error" role="alert">Couldn't load messages: ${esc(agentState.errors.messages)} <button class="quiet-link agent-retry" type="button" data-agent-retry="1">retry</button></p>`;
-  }
-  if (messages.length) {
-    let currentDay = null;
-    for (const msg of messages) {
-      const day = dayKey(msg.created_at);
-      if (day !== currentDay) {
-        html += `<p class="agent-day"><span>${esc(dayLabel(msg.created_at))}</span></p>`;
-        currentDay = day;
-      }
-      html += agentMessageMarkup(msg);
-    }
-  } else if (agentState.loaded.messages && !agentState.errors.messages) {
-    html += '<p class="agent-empty">No messages yet. Ask Dispatch for a status check or send a task.</p>';
-  } else if (!agentState.loading.messages && !agentState.errors.messages) {
-    html = '<p class="agent-state">Loading messages…</p>';
-  }
-  body.innerHTML = html;
-  if (agentState.forceScroll || nearBottom) {
-    body.scrollTop = body.scrollHeight;
-    agentState.forceScroll = false;
-  } else {
-    body.scrollTop = previousTop;
-  }
-}
-
-function renderAgentChatSync() {
-  const el = $("#agent-chat-sync");
-  if (!el) return;
-  if (agentState.errors.messages) el.textContent = "sync error";
-  else if (agentState.lastSync) el.textContent = `synced ${ago(new Date(agentState.lastSync).toISOString())}`;
-  else el.textContent = "";
-}
-
-function renderAgentChatStatus() {
-  const el = $("#agent-typing");
-  if (!el) return;
-  let text = "";
-  if (agentState.authed) {
-    if (agentState.sending) {
-      text = "sending…";
-    } else {
-      const runs = agentState.runs || [];
-      const active = runs.find((run) => {
-        const status = String(run.status || "").toLowerCase();
-        return status === "running" || status === "queued" || status === "waiting_approval";
-      });
-      if (active) {
-        const status = String(active.status || "").toLowerCase();
-        if (status === "waiting_approval") text = `waiting for approval · run #${active.id}`;
-        else if (status === "queued") text = `queued · run #${active.id}`;
-        else text = `${agentDisplayName()} is working · run #${active.id}`;
-      }
-    }
-  }
-  el.textContent = text;
-  el.hidden = !text;
-}
-
-function renderAgentComposer() {
-  const send = $("#agent-send");
-  if (!send) return;
-  send.disabled = agentState.sending;
-  send.textContent = agentState.sending ? "Sending…" : "Send";
-}
-
-function agentStatusChip(status) {
-  const label = status || "unknown";
-  return `<span class="agent-chip" data-state="${esc(agentStatusKey(status))}">${esc(label)}</span>`;
-}
-
-function agentInlineLoaderError(message) {
-  return `<p class="agent-inline-error" role="alert">${esc(message)} <button class="quiet-link agent-retry" type="button" data-agent-retry="1">retry</button></p>`;
-}
-
-function renderAgentWork() {
-  const runs = agentState.runs || [];
-  const jobs = agentState.jobs || [];
-  const events = agentState.events || [];
-  const workSummary = $("#agent-work-summary");
-  if (workSummary) {
-    const counts = agentState.status && agentState.status.counts;
-    const activeRuns = counts && counts.runs_active != null
-      ? Number(counts.runs_active)
-      : runs.filter((run) => ["running", "queued"].includes(String(run.status || "").toLowerCase())).length;
-    const activeJobs = counts && counts.jobs_active != null
-      ? Number(counts.jobs_active)
-      : jobs.filter((job) => ["running", "queued"].includes(String(job.status || "").toLowerCase())).length;
-    workSummary.textContent = `${activeRuns} active run${activeRuns === 1 ? "" : "s"} · ${activeJobs} active job${activeJobs === 1 ? "" : "s"}`;
-  }
-  setAgentPlainError("#agent-work-error", agentState.workError);
-
-  const runsEl = $("#agent-runs");
-  const runsSig = JSON.stringify([
-    runs,
-    agentState.errors.runs || "",
-    Boolean(agentState.loading.runs),
-    Boolean(agentState.loaded.runs),
-  ]);
-  if (runsEl && runsSig !== agentState.signatures.runs) {
-    agentState.signatures.runs = runsSig;
-    let html = "";
-    if (agentState.loading.runs && !agentState.loaded.runs) html += '<p class="agent-state">Loading runs…</p>';
-    if (agentState.errors.runs) html += agentInlineLoaderError(`Couldn't load runs: ${agentState.errors.runs}`);
-    if (runs.length) {
-      html += runs.map((run) => {
-        const prompt = agentTruncate(run.prompt || "No prompt recorded.", 140);
-        const bits = [];
-        if (run.created_at) bits.push(`created ${ago(run.created_at)}`);
-        if (run.finished_at) bits.push(`finished ${ago(run.finished_at)}`);
-        return `<article class="agent-row" data-run-id="${esc(run.id)}">
-          <div class="agent-row-head">
-            <span class="agent-row-id">#${esc(run.id)}</span>
-            ${agentStatusChip(run.status)}
-          </div>
-          <p class="agent-row-text">${esc(prompt)}</p>
-          <p class="agent-row-meta">${esc(bits.join(" · "))}</p>
-          ${run.error ? `<p class="agent-row-error">${esc(run.error)}</p>` : ""}
-        </article>`;
-      }).join("");
-    } else if (agentState.loaded.runs && !agentState.errors.runs) {
-      html += '<p class="agent-empty">No runs yet.</p>';
-    } else if (!agentState.loading.runs && !agentState.errors.runs) {
-      html = '<p class="agent-state">Loading runs…</p>';
-    }
-    runsEl.innerHTML = html;
-  }
-  const runsCount = $("#agent-runs-count");
-  if (runsCount) runsCount.textContent = runs.length ? String(runs.length) : "";
-
-  const jobsEl = $("#agent-jobs");
-  const jobBusy = jobs.map((job) => agentState.busy[`job:${job.id}`] || "");
-  const jobsSig = JSON.stringify([
-    jobs,
-    jobBusy,
-    agentState.errors.jobs || "",
-    Boolean(agentState.loading.jobs),
-    Boolean(agentState.loaded.jobs),
-  ]);
-  if (jobsEl && jobsSig !== agentState.signatures.jobs) {
-    agentState.signatures.jobs = jobsSig;
-    let html = "";
-    if (agentState.loading.jobs && !agentState.loaded.jobs) html += '<p class="agent-state">Loading jobs…</p>';
-    if (agentState.errors.jobs) html += agentInlineLoaderError(`Couldn't load jobs: ${agentState.errors.jobs}`);
-    if (jobs.length) {
-      html += jobs.map((job) => {
-        const status = String(job.status || "").toLowerCase();
-        const cancellable = status === "queued" || status === "running";
-        const busy = agentState.busy[`job:${job.id}`];
-        const inputText = job.input && typeof job.input === "object"
-          ? agentTruncate(Object.entries(job.input).map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`).join(" · "), 130)
-          : "";
-        return `<article class="agent-row" data-job-id="${esc(job.id)}">
-          <div class="agent-row-head">
-            <span class="agent-row-id">#${esc(job.id)}</span>
-            <span class="agent-kind">${esc(job.kind || "job")}</span>
-            ${agentStatusChip(job.status)}
-          </div>
-          ${inputText ? `<p class="agent-row-text">${esc(inputText)}</p>` : ""}
-          ${job.error ? `<p class="agent-row-error">${esc(job.error)}</p>` : ""}
-          <div class="agent-row-actions">
-            <span class="agent-row-meta">updated ${esc(ago(job.updated_at || job.created_at))}</span>
-            ${cancellable ? `<button class="quiet-link" type="button" data-job-cancel="${esc(job.id)}"${busy ? " disabled" : ""}>${busy ? "cancelling…" : "cancel"}</button>` : ""}
-          </div>
-        </article>`;
-      }).join("");
-    } else if (agentState.loaded.jobs && !agentState.errors.jobs) {
-      html += '<p class="agent-empty">No jobs yet.</p>';
-    } else if (!agentState.loading.jobs && !agentState.errors.jobs) {
-      html = '<p class="agent-state">Loading jobs…</p>';
-    }
-    jobsEl.innerHTML = html;
-  }
-  const jobsCount = $("#agent-jobs-count");
-  if (jobsCount) jobsCount.textContent = jobs.length ? String(jobs.length) : "";
-
-  const eventsEl = $("#agent-events");
-  const eventsCount = $("#agent-events-count");
-  if (eventsCount) eventsCount.textContent = events.length ? String(events.length) : "";
-  const eventsSig = JSON.stringify([
-    events,
-    agentState.errors.events || "",
-    Boolean(agentState.loading.events),
-    Boolean(agentState.loaded.events),
-  ]);
-  if (eventsEl && eventsSig !== agentState.signatures.events) {
-    agentState.signatures.events = eventsSig;
-    let html = "";
-    if (agentState.loading.events && !agentState.loaded.events) html += '<p class="agent-state">Loading events…</p>';
-    if (agentState.errors.events) html += agentInlineLoaderError(`Couldn't load events: ${agentState.errors.events}`);
-    const ordered = events.slice(-30).reverse();
-    if (ordered.length) {
-      html += ordered.map((event) => {
-        const meta = [];
-        if (event.run_id != null) meta.push(`run #${event.run_id}`);
-        if (event.job_id != null) meta.push(`job #${event.job_id}`);
-        return `<div class="agent-event">
-          <time datetime="${esc(event.created_at || "")}" title="${esc(agentDateTime(event.created_at))}">${esc(clock(event.created_at))}</time>
-          <div class="agent-event-body">
-            <span class="agent-event-kind">${esc(event.kind || "event")}</span>
-            <span class="agent-event-text">${esc(event.text || "")}</span>
-            ${meta.length ? `<div class="agent-event-meta">${esc(meta.join(" · "))}</div>` : ""}
-          </div>
-        </div>`;
-      }).join("");
-    } else if (agentState.loaded.events && !agentState.errors.events) {
-      html += '<p class="agent-empty">No events yet.</p>';
-    } else if (!agentState.loading.events && !agentState.errors.events) {
-      html = '<p class="agent-state">Loading events…</p>';
-    }
-    eventsEl.innerHTML = html;
-  }
-}
-
-function renderAgentMemory() {
-  const list = $("#agent-memory-list");
-  if (!list) return;
-  const items = agentState.memory || [];
-  const busyBits = items.map((item) => agentState.busy[`memory:${item.id}`] || "");
-  const signature = JSON.stringify([
-    items,
-    busyBits,
-    agentState.errors.memory || "",
-    Boolean(agentState.loading.memory),
-    Boolean(agentState.loaded.memory),
-  ]);
-  const countEl = $("#agent-memory-count");
-  if (countEl) countEl.textContent = items.length ? String(items.length) : "";
-  if (signature === agentState.signatures.memory) return;
-  agentState.signatures.memory = signature;
-  let html = "";
-  if (agentState.loading.memory && !agentState.loaded.memory) html += '<p class="agent-state">Loading memories…</p>';
-  if (agentState.errors.memory) html += agentInlineLoaderError(`Couldn't load memories: ${agentState.errors.memory}`);
-  if (items.length) {
-    html += items.map((item) => {
-      const busy = agentState.busy[`memory:${item.id}`];
-      const meta = [item.scope || "general"];
-      if (item.source) meta.push(item.source);
-      meta.push(ago(item.updated_at || item.created_at));
-      return `<article class="agent-row agent-row-split" data-memory-id="${esc(item.id)}">
-        <div class="agent-row-body">
-          <p class="agent-row-text">${esc(item.content)}</p>
-          <p class="agent-row-meta">${esc(meta.join(" · "))}</p>
-        </div>
-        <button class="quiet-link danger" type="button" data-memory-delete="${esc(item.id)}" aria-label="Delete memory: ${esc(agentTruncate(item.content, 56))}"${busy ? " disabled" : ""}>${busy ? "deleting…" : "delete"}</button>
-      </article>`;
-    }).join("");
-  } else if (agentState.loaded.memory && !agentState.errors.memory) {
-    html += '<p class="agent-empty">No memories yet. Add one below.</p>';
-  } else if (!agentState.loading.memory && !agentState.errors.memory) {
-    html = '<p class="agent-state">Loading memories…</p>';
-  }
-  list.innerHTML = html;
-}
-
-function renderAgentReminders() {
-  const list = $("#agent-reminders-list");
-  if (!list) return;
-  const items = agentState.reminders || [];
-  const busyBits = items.map((item) => agentState.busy[`reminder:${item.id}`] || "");
-  const signature = JSON.stringify([
-    items,
-    busyBits,
-    agentState.errors.reminders || "",
-    Boolean(agentState.loading.reminders),
-    Boolean(agentState.loaded.reminders),
-  ]);
-  const countEl = $("#agent-reminders-count");
-  if (countEl) countEl.textContent = items.length ? String(items.length) : "";
-  if (signature === agentState.signatures.reminders) return;
-  agentState.signatures.reminders = signature;
-  let html = "";
-  if (agentState.loading.reminders && !agentState.loaded.reminders) html += '<p class="agent-state">Loading reminders…</p>';
-  if (agentState.errors.reminders) html += agentInlineLoaderError(`Couldn't load reminders: ${agentState.errors.reminders}`);
-  if (items.length) {
-    html += items.map((item) => {
-      const busy = agentState.busy[`reminder:${item.id}`];
-      const pending = String(item.status || "").toLowerCase() === "pending";
-      const dueText = item.due_at
-        ? `due ${agentDateTime(item.due_at)}${pending ? ` (${agentUntil(item.due_at)})` : ""}`
-        : "no due time";
-      return `<article class="agent-row agent-row-split" data-reminder-id="${esc(item.id)}">
-        <div class="agent-row-body">
-          <p class="agent-row-text">${esc(item.text)}</p>
-          <p class="agent-row-meta">${esc(dueText)}</p>
-          <div class="agent-row-head agent-row-head-tight">${agentStatusChip(item.status)}</div>
-        </div>
-        ${pending ? `<button class="quiet-link" type="button" data-reminder-cancel="${esc(item.id)}" aria-label="Cancel reminder: ${esc(agentTruncate(item.text, 56))}"${busy ? " disabled" : ""}>${busy ? "cancelling…" : "cancel"}</button>` : ""}
-      </article>`;
-    }).join("");
-  } else if (agentState.loaded.reminders && !agentState.errors.reminders) {
-    html += '<p class="agent-empty">No reminders yet. Set one below.</p>';
-  } else if (!agentState.loading.reminders && !agentState.errors.reminders) {
-    html = '<p class="agent-state">Loading reminders…</p>';
-  }
-  list.innerHTML = html;
-}
-
-function renderAgentRoutines() {
-  const list = $("#agent-routines-list");
-  if (!list) return;
-  const items = agentState.routines || [];
-  const busyBits = items.map((item) => [
-    agentState.busy[`routine-toggle:${item.id}`] || "",
-    agentState.busy[`routine-run:${item.id}`] || "",
-    agentState.busy[`routine-delete:${item.id}`] || "",
-  ].join("|"));
-  const signature = JSON.stringify([
-    items,
-    busyBits,
-    agentState.errors.routines || "",
-    Boolean(agentState.loading.routines),
-    Boolean(agentState.loaded.routines),
-  ]);
-  const countEl = $("#agent-routines-count");
-  if (countEl) countEl.textContent = items.length ? String(items.length) : "";
-  if (signature === agentState.signatures.routines) return;
-  agentState.signatures.routines = signature;
-  let html = "";
-  if (agentState.loading.routines && !agentState.loaded.routines) html += '<p class="agent-state">Loading routines…</p>';
-  if (agentState.errors.routines) html += agentInlineLoaderError(`Couldn't load routines: ${agentState.errors.routines}`);
-  if (items.length) {
-    html += items.map((item) => {
-      const toggling = agentState.busy[`routine-toggle:${item.id}`];
-      const running = agentState.busy[`routine-run:${item.id}`];
-      const deleting = agentState.busy[`routine-delete:${item.id}`];
-      const enabled = Boolean(item.enabled);
-      const meta = [];
-      if (item.next_run_at) meta.push(`next ${agentDateTime(item.next_run_at)}`);
-      else meta.push("no next run");
-      if (item.last_run_at) meta.push(`last run ${ago(item.last_run_at)}`);
-      return `<article class="agent-row" data-routine-id="${esc(item.id)}">
-        <div class="agent-row-head agent-row-head-split">
-          <div class="agent-row-head">
-            <span class="agent-row-title">${esc(item.name)}</span>
-            <span class="agent-schedule">${esc(item.schedule || "")}</span>
-          </div>
-          <button class="lane-switch agent-switch" type="button" role="switch" aria-checked="${enabled}" aria-label="Toggle routine ${esc(item.name)}" data-routine-toggle="${esc(item.id)}"${toggling ? " disabled" : ""}>${toggling ? "saving…" : enabled ? "on" : "off"}</button>
-        </div>
-        <p class="agent-row-text">${esc(agentTruncate(item.prompt || "", 200))}</p>
-        <p class="agent-row-meta">${esc(meta.join(" · "))}</p>
-        <div class="agent-row-actions">
-          <button class="quiet-link" type="button" data-routine-run="${esc(item.id)}"${running ? " disabled" : ""}>${running ? "starting…" : "run now"}</button>
-          <button class="quiet-link danger" type="button" data-routine-delete="${esc(item.id)}"${deleting ? " disabled" : ""}>${deleting ? "deleting…" : "delete"}</button>
-        </div>
-      </article>`;
-    }).join("");
-  } else if (agentState.loaded.routines && !agentState.errors.routines) {
-    html += '<p class="agent-empty">No routines yet. Add one below.</p>';
-  } else if (!agentState.loading.routines && !agentState.errors.routines) {
-    html = '<p class="agent-state">Loading routines…</p>';
-  }
-  list.innerHTML = html;
-}
-
-function agentMcpTools() {
-  const tools = [];
-  for (const server of agentState.mcp || []) {
-    for (const tool of server.tools || []) {
-      tools.push({
-        server: server.name || "",
-        name: tool.name || "",
-        description: tool.description || "",
-        risk: tool.risk || "",
-        enabled: tool.enabled !== false,
-        serverStatus: server.status || "",
-      });
-    }
-  }
-  return tools;
-}
-
-function renderAgentTools() {
-  const list = $("#agent-tools-list");
-  if (!list) return;
-  const all = agentMcpTools();
-  const query = String(agentState.toolQuery || "").trim().toLowerCase();
-  const filtered = query
-    ? all.filter((tool) => `${tool.server} ${tool.name} ${tool.description}`.toLowerCase().includes(query))
-    : all;
-  const countEl = $("#agent-tools-count");
-  if (countEl) countEl.textContent = all.length ? `${filtered.length}${query ? ` of ${all.length}` : ""}` : "";
-  const busyBits = all.map((tool) => agentState.busy[`mcp-tool:${tool.server}:${tool.name}`] || "");
-  const signature = JSON.stringify([
-    all,
-    busyBits,
-    query,
-    agentState.errors.mcp || "",
-    Boolean(agentState.loading.mcp),
-    Boolean(agentState.loaded.mcp),
-  ]);
-  if (signature === agentState.signatures.tools) return;
-  agentState.signatures.tools = signature;
-  let html = "";
-  if (agentState.loading.mcp && !agentState.loaded.mcp) html += '<p class="agent-state">Loading tools…</p>';
-  if (agentState.errors.mcp) html += agentInlineLoaderError(`Couldn't load tools: ${agentState.errors.mcp}`);
-  if (filtered.length) {
-    html += filtered.map((tool) => {
-      const fullName = `mcp__${tool.server}__${tool.name}`;
-      const busy = agentState.busy[`mcp-tool:${tool.server}:${tool.name}`];
-      const toggleLabel = tool.enabled ? "disable" : "enable";
-      return `<article class="agent-tool-row" data-tool-server="${esc(tool.server)}" data-tool-name="${esc(tool.name)}">
-        <div class="agent-tool-head">
-          <code class="agent-tool-name">${esc(fullName)}</code>
-          <span class="agent-chip" data-state="${esc(agentRiskKey(tool.risk))}">${esc(tool.risk || "unknown")} risk</span>
-          ${tool.enabled ? "" : '<span class="agent-chip">off</span>'}
-          <button class="quiet-link" type="button" data-mcp-tool-server="${esc(tool.server)}" data-mcp-tool-name="${esc(tool.name)}" data-mcp-tool-enabled="${tool.enabled ? "0" : "1"}" aria-label="${toggleLabel} tool ${esc(fullName)}"${busy ? " disabled" : ""}>${busy ? "saving…" : toggleLabel}</button>
-        </div>
-        <p class="agent-tool-desc">${esc(tool.description || "No description.")}</p>
-      </article>`;
-    }).join("");
-  } else if (all.length && query) {
-    html += '<p class="agent-empty">No tools match this search.</p>';
-  } else if (agentState.loaded.mcp && !agentState.errors.mcp) {
-    html += '<p class="agent-empty">No tools discovered yet.</p>';
-  } else if (!agentState.loading.mcp && !agentState.errors.mcp) {
-    html = '<p class="agent-state">Loading tools…</p>';
-  }
-  list.innerHTML = html;
-}
-
-function renderAgentMcp() {
-  const list = $("#agent-mcp-list");
-  if (!list) return;
-  const servers = agentState.mcp || [];
-  const busyBits = servers.map((server) => [
-    agentState.busy[`mcp-refresh:${server.name}`] || "",
-    agentState.busy[`mcp-delete:${server.name}`] || "",
-  ].join("|"));
-  const signature = JSON.stringify([
-    servers,
-    busyBits,
-    agentState.errors.mcp || "",
-    agentState.mcpError || "",
-    Boolean(agentState.loading.mcp),
-    Boolean(agentState.loaded.mcp),
-  ]);
-  const countEl = $("#agent-mcp-count");
-  if (countEl) countEl.textContent = servers.length ? String(servers.length) : "";
-  setAgentPlainError("#agent-mcp-error", agentState.mcpError);
-  if (signature === agentState.signatures.mcp) {
-    renderAgentTools();
-    return;
-  }
-  agentState.signatures.mcp = signature;
-  let html = "";
-  if (agentState.loading.mcp && !agentState.loaded.mcp) html += '<p class="agent-state">Loading servers…</p>';
-  if (agentState.errors.mcp) html += agentInlineLoaderError(`Couldn't load servers: ${agentState.errors.mcp}`);
-  if (servers.length) {
-    html += servers.map((server) => {
-      const name = String(server.name || "");
-      const refreshing = agentState.busy[`mcp-refresh:${name}`];
-      const deleting = agentState.busy[`mcp-delete:${name}`];
-      const tools = server.tools || [];
-      return `<article class="agent-row agent-mcp-server" data-mcp-server="${esc(name)}">
-        <div class="agent-mcp-head">
-          <span class="agent-mcp-name">${esc(name)}</span>
-          <span class="agent-chip">${esc(server.transport || "stdio")}</span>
-          ${agentStatusChip(server.status)}
-          <span class="agent-row-meta">${tools.length} tool${tools.length === 1 ? "" : "s"}</span>
-          ${server.enabled === false ? '<span class="agent-chip">off</span>' : ""}
-        </div>
-        ${server.error ? `<p class="agent-row-error">${esc(server.error)}</p>` : ""}
-        <div class="agent-row-actions">
-          <button class="quiet-link" type="button" data-mcp-refresh="${esc(name)}" aria-label="Refresh server ${esc(name)}"${refreshing || deleting ? " disabled" : ""}>${refreshing ? "refreshing…" : "refresh"}</button>
-          <button class="quiet-link danger" type="button" data-mcp-delete="${esc(name)}" aria-label="Delete server ${esc(name)}"${deleting || refreshing ? " disabled" : ""}>${deleting ? "deleting…" : "delete"}</button>
-        </div>
-      </article>`;
-    }).join("");
-  } else if (agentState.loaded.mcp && !agentState.errors.mcp) {
-    html += '<p class="agent-empty">No MCP servers yet. Add one below.</p>';
-  } else if (!agentState.loading.mcp && !agentState.errors.mcp) {
-    html = '<p class="agent-state">Loading servers…</p>';
-  }
-  list.innerHTML = html;
-  renderAgentTools();
-}
-
-function syncAgentMcpFields() {
-  const select = $("#agent-mcp-transport");
-  if (!select) return;
-  const transport = select.value || "stdio";
-  document.querySelectorAll("[data-mcp-field]").forEach((field) => {
-    field.hidden = field.dataset.mcpField !== transport;
-  });
-}
-
-async function resolveAgentApproval(id, decision) {
-  const key = `approval:${id}`;
-  if (agentState.busy[key]) return;
-  const item = (agentState.approvals || []).find((entry) => String(entry.id) === String(id));
-  agentState.busy[key] = decision;
-  delete agentState.approvalErrors[id];
-  renderAgentApprovals();
-  try {
-    const result = await agentApi("/api/agent/approvals/resolve", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, decision }),
-    });
-    if (!agentState.authed) return;
-    const expected = decision === "approve" ? "approved" : "denied";
-    const resolvedStatus = result && result.approval && result.approval.status;
-    if (resolvedStatus && resolvedStatus !== expected) {
-      delete agentState.busy[key];
-      agentState.approvals = agentState.approvals.filter((entry) => String(entry.id) !== String(id));
-      setAgentActionStatus(`Approval is ${resolvedStatus}; nothing ran.`, "error");
-      renderAgentApprovals();
-      await refreshAgent();
+  async function sendMessage(event) {
+    if (event) event.preventDefault();
+    if (state.sending) return;
+    const text = els.prompt.value.trim();
+    if (!text) {
+      state.composerError = "Write a message first.";
+      updateComposerState();
+      els.prompt.focus();
       return;
     }
-    agentState.approvals = agentState.approvals.filter((entry) => String(entry.id) !== String(id));
-    delete agentState.busy[key];
-    delete agentState.approvalErrors[id];
-    const code = (result.approval && result.approval.code) || (item && item.code) || id;
-    setAgentActionStatus(decision === "approve" ? `Approved ${code}.` : `Denied ${code}.`, "ok");
-    renderAgentApprovals();
-    requestAnimationFrame(() => {
-      const next = document.querySelector("#agent-approvals [data-decision='approve']");
-      if (next) next.focus({ preventScroll: true });
-      else {
-        const heading = $("#agent-approvals-title");
-        if (heading) heading.focus({ preventScroll: true });
+    state.sending = true;
+    state.composerError = "";
+    updateComposerState();
+    const conv = activeConversation();
+    const channel = conv && conv.channel === "telegram" ? "telegram" : "webchat";
+    try {
+      const result = await api("/api/agent/message", {
+        method: "POST",
+        body: {
+          text,
+          channel,
+          conversation_id: state.activeConversationId,
+        },
+      });
+      if (result && result.ignored && !result.approval_resolved) {
+        toast("Agent is paused or ignored that message. Resume it before sending.", "error");
       }
-    });
-    await refreshAgent();
-  } catch (error) {
-    delete agentState.busy[key];
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    if (error && error.status === 409) {
-      agentState.approvals = agentState.approvals.filter((entry) => String(entry.id) !== String(id));
-      delete agentState.approvalErrors[id];
-      setAgentActionStatus(agentHumanError(error), "error");
-      renderAgentApprovals();
-      await refreshAgent();
-      return;
-    }
-    agentState.approvalErrors[id] = `Couldn't ${decision}: ${agentHumanError(error)}`;
-    renderAgentApprovals();
-  }
-}
-
-async function sendAgentMessage() {
-  if (agentState.sending) return;
-  const input = $("#agent-input");
-  if (!input) return;
-  const text = input.value.trim();
-  if (!text) {
-    agentState.chatError = "Write a message first.";
-    setAgentPlainError("#agent-chat-error", agentState.chatError);
-    input.focus();
-    return;
-  }
-  agentState.sending = true;
-  agentState.chatError = "";
-  setAgentPlainError("#agent-chat-error", "");
-  renderAgentChatStatus();
-  renderAgentComposer();
-  try {
-    const result = await agentApi("/api/agent/message", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, channel: "webchat", conversation_id: AGENT_CONVERSATION }),
-    });
-    if (!agentState.authed) return;
-    if (result && result.message_id != null) {
-      const id = Number(result.message_id);
-      if (Number.isFinite(id)) {
-        if (!agentState.messages.some((msg) => Number(msg.id) === id)) {
-          agentState.messages.push({
+      if (result && result.message_id != null) {
+        const id = Number(result.message_id);
+        if (Number.isFinite(id) && !state.messages.some((msg) => Number(msg.id) === id)) {
+          state.messages.push({
             id,
-            conversation_id: AGENT_CONVERSATION,
+            conversation_id: state.activeConversationId,
             role: "owner",
             text,
             created_at: new Date().toISOString(),
-            channel: "webchat",
+            channel,
             run_id: result.run_id == null ? null : result.run_id,
             meta: {},
           });
-          agentState.messages.sort((a, b) => Number(a.id) - Number(b.id));
+          state.messages.sort((a, b) => Number(a.id) - Number(b.id));
+          state.lastMessageId = Math.max(state.lastMessageId, id);
         }
-        agentState.lastMessageId = Math.max(agentState.lastMessageId, id);
       }
+      els.prompt.value = "";
+      autoGrowPrompt();
+      writeDraft(state.activeConversationId, "");
+      state.scrollOnRender = true;
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      if (error.status === 401) return;
+      state.composerError = `Couldn't send: ${errorMessage(error)}`;
+      toast(state.composerError, "error");
+    } finally {
+      state.sending = false;
+      updateComposerState();
+      els.prompt.focus();
     }
-    input.value = "";
-    agentState.forceScroll = true;
-    const note = result && result.approval_resolved
-      ? "Sent and resolved an approval."
-      : result && result.ignored
-        ? "Stored without starting a run."
-        : result && result.run_id != null
-          ? `Sent · queued run #${result.run_id}.`
-          : "Sent.";
-    setAgentActionStatus(note, "ok");
-    renderAgentMessages();
-    renderAgentChatStatus();
-    await refreshAgent();
-  } catch (error) {
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    agentState.chatError = `Message not sent: ${agentHumanError(error)}`;
-    setAgentPlainError("#agent-chat-error", agentState.chatError);
-  } finally {
-    agentState.sending = false;
-    renderAgentChatStatus();
-    renderAgentComposer();
-    if (agentState.authed) input.focus({ preventScroll: true });
   }
-}
 
-async function toggleAgentPause() {
-  const status = agentState.status;
-  if (!status || agentState.busy.pause) return;
-  const next = !status.paused;
-  agentState.busy.pause = next ? "pause" : "resume";
-  renderAgentHeader();
-  try {
-    const result = await agentApi("/api/agent/pause", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ paused: next }),
-    });
-    if (!agentState.authed) return;
-    if (agentState.status) agentState.status.paused = Boolean(result && result.paused);
-    delete agentState.busy.pause;
-    setAgentActionStatus(next ? "Agent paused. New runs and sends wait." : "Agent resumed.", "ok");
-    renderAgentHeader();
-    await refreshAgent();
-  } catch (error) {
-    delete agentState.busy.pause;
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    renderAgentHeader();
-    setAgentActionStatus(`Couldn't ${next ? "pause" : "resume"} the agent: ${agentHumanError(error)}`, "error");
-  }
-}
-
-async function stopAgentWork() {
-  if (agentState.busy.stop) return;
-  agentState.busy.stop = true;
-  setAgentActionStatus("");
-  renderAgentHeader();
-  try {
-    const result = await agentApi("/api/agent/stop", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
-    if (!agentState.authed) return;
-    delete agentState.busy.stop;
-    const runs = Number(result && result.cancelled_runs) || 0;
-    const jobs = Number(result && result.cancelled_jobs) || 0;
-    setAgentActionStatus(`Stopped ${runs} run${runs === 1 ? "" : "s"} and ${jobs} job${jobs === 1 ? "" : "s"}.`, "ok");
-    renderAgentHeader();
-    await refreshAgent();
-  } catch (error) {
-    delete agentState.busy.stop;
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    renderAgentHeader();
-    setAgentActionStatus(`Couldn't stop work: ${agentHumanError(error)}`, "error");
-  }
-}
-
-async function cancelAgentJob(id) {
-  const key = `job:${id}`;
-  if (agentState.busy[key]) return;
-  agentState.busy[key] = true;
-  agentState.workError = "";
-  setAgentPlainError("#agent-work-error", "");
-  renderAgentWork();
-  try {
-    const result = await agentApi(`/api/agent/jobs/${encodeURIComponent(id)}/cancel`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
-    if (!agentState.authed) return;
-    if (result && result.job) {
-      agentState.jobs = agentState.jobs.map((job) => (String(job.id) === String(id) ? result.job : job));
-    } else {
-      agentState.jobs = agentState.jobs.map((job) => (String(job.id) === String(id) ? { ...job, status: "cancelled" } : job));
-    }
-    delete agentState.busy[key];
-    setAgentActionStatus(`Cancelled job #${id}.`, "ok");
-    renderAgentWork();
-    await refreshAgent();
-  } catch (error) {
-    delete agentState.busy[key];
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    agentState.workError = `Couldn't cancel job #${id}: ${agentHumanError(error)}`;
-    setAgentPlainError("#agent-work-error", agentState.workError);
-    renderAgentWork();
-  }
-}
-
-async function addAgentMemory(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const content = form.elements.content.value.trim();
-  const scope = form.elements.scope.value.trim();
-  setAgentFormError("#agent-memory-error", "");
-  setAgentFormNote("#agent-memory-status", "");
-  if (!content) {
-    setAgentFormError("#agent-memory-error", "Add the memory text first.");
-    form.elements.content.focus();
-    return;
-  }
-  const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
-  button.textContent = "Adding…";
-  const payload = { content };
-  if (scope) payload.scope = scope;
-  try {
-    await agentApi("/api/agent/memory", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!agentState.authed) return;
-    form.reset();
-    setAgentFormNote("#agent-memory-status", "Memory saved.");
-    await refreshAgent();
-  } catch (error) {
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    setAgentFormError("#agent-memory-error", `Couldn't save memory: ${agentHumanError(error)}`);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Add memory";
-  }
-}
-
-async function deleteAgentMemory(id) {
-  const key = `memory:${id}`;
-  if (agentState.busy[key]) return;
-  agentState.busy[key] = true;
-  setAgentFormError("#agent-memory-error", "");
-  renderAgentMemory();
-  try {
-    await agentApi(`/api/agent/memory/${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (!agentState.authed) return;
-    agentState.memory = agentState.memory.filter((item) => String(item.id) !== String(id));
-    delete agentState.busy[key];
-    setAgentFormNote("#agent-memory-status", "Memory deleted.");
-    renderAgentMemory();
-    await refreshAgent();
-  } catch (error) {
-    delete agentState.busy[key];
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    setAgentFormError("#agent-memory-error", `Couldn't delete memory: ${agentHumanError(error)}`);
-    renderAgentMemory();
-  }
-}
-
-async function addAgentReminder(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const text = form.elements.text.value.trim();
-  const minutes = Number(form.elements.minutes.value);
-  setAgentFormError("#agent-reminder-error", "");
-  setAgentFormNote("#agent-reminder-status", "");
-  if (!text) {
-    setAgentFormError("#agent-reminder-error", "Write what to remind you about.");
-    form.elements.text.focus();
-    return;
-  }
-  if (!Number.isFinite(minutes) || minutes < 1) {
-    setAgentFormError("#agent-reminder-error", "Set minutes to 1 or more.");
-    form.elements.minutes.focus();
-    return;
-  }
-  const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
-  button.textContent = "Adding…";
-  try {
-    await agentApi("/api/agent/reminders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, delay_seconds: Math.round(minutes * 60) }),
-    });
-    if (!agentState.authed) return;
-    form.reset();
-    setAgentFormNote("#agent-reminder-status", "Reminder set.");
-    await refreshAgent();
-  } catch (error) {
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    setAgentFormError("#agent-reminder-error", `Couldn't add reminder: ${agentHumanError(error)}`);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Add reminder";
-  }
-}
-
-async function cancelAgentReminder(id) {
-  const key = `reminder:${id}`;
-  if (agentState.busy[key]) return;
-  agentState.busy[key] = true;
-  setAgentFormError("#agent-reminder-error", "");
-  renderAgentReminders();
-  try {
-    await agentApi(`/api/agent/reminders/${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (!agentState.authed) return;
-    agentState.reminders = agentState.reminders.map((item) =>
-      String(item.id) === String(id) ? { ...item, status: "cancelled" } : item
-    );
-    delete agentState.busy[key];
-    setAgentFormNote("#agent-reminder-status", "Reminder cancelled.");
-    renderAgentReminders();
-    await refreshAgent();
-  } catch (error) {
-    delete agentState.busy[key];
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    setAgentFormError("#agent-reminder-error", `Couldn't cancel reminder: ${agentHumanError(error)}`);
-    renderAgentReminders();
-  }
-}
-
-async function addAgentRoutine(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const name = form.elements.name.value.trim();
-  const schedule = form.elements.schedule.value.trim();
-  const prompt = form.elements.prompt.value.trim();
-  setAgentFormError("#agent-routine-error", "");
-  setAgentFormNote("#agent-routine-status", "");
-  if (!name || !schedule || !prompt) {
-    setAgentFormError("#agent-routine-error", "Name, schedule, and prompt are all required.");
-    return;
-  }
-  const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
-  button.textContent = "Adding…";
-  try {
-    await agentApi("/api/agent/routines", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, prompt, schedule, enabled: true }),
-    });
-    if (!agentState.authed) return;
-    form.reset();
-    setAgentFormNote("#agent-routine-status", "Routine added.");
-    await refreshAgent();
-  } catch (error) {
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    setAgentFormError("#agent-routine-error", `Couldn't add routine: ${agentHumanError(error)}`);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Add routine";
-  }
-}
-
-async function toggleAgentRoutine(id) {
-  const item = (agentState.routines || []).find((entry) => String(entry.id) === String(id));
-  if (!item) return;
-  const key = `routine-toggle:${id}`;
-  if (agentState.busy[key]) return;
-  agentState.busy[key] = true;
-  setAgentFormError("#agent-routine-error", "");
-  renderAgentRoutines();
-  try {
-    const result = await agentApi("/api/agent/routines", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: item.name,
-        prompt: item.prompt,
-        schedule: item.schedule,
-        enabled: !item.enabled,
-      }),
-    });
-    if (!agentState.authed) return;
-    const updated = result && result.item ? result.item : { ...item, enabled: !item.enabled };
-    agentState.routines = agentState.routines.map((entry) =>
-      String(entry.id) === String(id) ? updated : entry
-    );
-    delete agentState.busy[key];
-    setAgentFormNote("#agent-routine-status", updated.enabled ? "Routine enabled." : "Routine paused.");
-    renderAgentRoutines();
-    await refreshAgent();
-  } catch (error) {
-    delete agentState.busy[key];
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    setAgentFormError("#agent-routine-error", `Couldn't toggle routine: ${agentHumanError(error)}`);
-    renderAgentRoutines();
-  }
-}
-
-async function runAgentRoutine(id) {
-  const key = `routine-run:${id}`;
-  if (agentState.busy[key]) return;
-  agentState.busy[key] = true;
-  setAgentFormError("#agent-routine-error", "");
-  renderAgentRoutines();
-  try {
-    const result = await agentApi(`/api/agent/routines/${encodeURIComponent(id)}/run`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
-    if (!agentState.authed) return;
-    delete agentState.busy[key];
-    setAgentFormNote("#agent-routine-status", `Started run #${result && result.run_id != null ? result.run_id : "new"}.`);
-    renderAgentRoutines();
-    await refreshAgent();
-  } catch (error) {
-    delete agentState.busy[key];
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    setAgentFormError("#agent-routine-error", `Couldn't run routine: ${agentHumanError(error)}`);
-    renderAgentRoutines();
-  }
-}
-
-async function deleteAgentRoutine(id) {
-  const key = `routine-delete:${id}`;
-  if (agentState.busy[key]) return;
-  agentState.busy[key] = true;
-  setAgentFormError("#agent-routine-error", "");
-  renderAgentRoutines();
-  try {
-    await agentApi(`/api/agent/routines/${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (!agentState.authed) return;
-    agentState.routines = agentState.routines.filter((item) => String(item.id) !== String(id));
-    delete agentState.busy[key];
-    setAgentFormNote("#agent-routine-status", "Routine deleted.");
-    renderAgentRoutines();
-    await refreshAgent();
-  } catch (error) {
-    delete agentState.busy[key];
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    setAgentFormError("#agent-routine-error", `Couldn't delete routine: ${agentHumanError(error)}`);
-    renderAgentRoutines();
-  }
-}
-
-async function addAgentMcp(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const name = form.elements.name.value.trim();
-  const transport = form.elements.transport.value || "stdio";
-  agentState.mcpError = "";
-  setAgentPlainError("#agent-mcp-error", "");
-  setAgentFormNote("#agent-mcp-form-status", "");
-  if (!name) {
-    agentState.mcpError = "Name the server first.";
-    setAgentPlainError("#agent-mcp-error", agentState.mcpError);
-    form.elements.name.focus();
-    return;
-  }
-  const payload = { name, transport, enabled: true };
-  if (transport === "stdio") {
-    const command = form.elements.command.value.trim();
-    if (!command) {
-      agentState.mcpError = "Add a command for a stdio server.";
-      setAgentPlainError("#agent-mcp-error", agentState.mcpError);
-      form.elements.command.focus();
-      return;
-    }
-    payload.command = command;
-    payload.args = form.elements.args.value
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-    const env = {};
-    for (const line of form.elements.env.value.split("\n")) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      const index = trimmed.indexOf("=");
-      if (index > 0) env[trimmed.slice(0, index).trim()] = trimmed.slice(index + 1).trim();
-    }
-    if (Object.keys(env).length) payload.env = env;
-  } else {
-    const url = form.elements.url.value.trim();
-    if (!url) {
-      agentState.mcpError = "Add a URL for an http server.";
-      setAgentPlainError("#agent-mcp-error", agentState.mcpError);
-      form.elements.url.focus();
-      return;
-    }
-    payload.url = url;
-  }
-  const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
-  button.textContent = "Adding…";
-  try {
-    await agentApi("/api/agent/mcp", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!agentState.authed) return;
-    agentState.mcpError = "";
-    setAgentPlainError("#agent-mcp-error", "");
-    form.reset();
-    syncAgentMcpFields();
-    setAgentFormNote("#agent-mcp-form-status", "Server saved and refreshed.");
-    await refreshAgent();
-  } catch (error) {
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    agentState.mcpError = `Couldn't add server: ${agentHumanError(error)}`;
-    setAgentPlainError("#agent-mcp-error", agentState.mcpError);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Add server";
-  }
-}
-
-async function refreshAgentMcp(name) {
-  const key = `mcp-refresh:${name}`;
-  if (agentState.busy[key]) return;
-  agentState.busy[key] = true;
-  agentState.mcpError = "";
-  setAgentPlainError("#agent-mcp-error", "");
-  renderAgentMcp();
-  try {
-    const result = await agentApi(`/api/agent/mcp/${encodeURIComponent(name)}/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
-    if (!agentState.authed) return;
-    if (result && result.item) {
-      agentState.mcp = agentState.mcp.map((server) =>
-        server.name === name ? result.item : server
-      );
-    }
-    delete agentState.busy[key];
-    setAgentFormNote("#agent-mcp-form-status", `Refreshed ${name}.`);
-    renderAgentMcp();
-    await refreshAgent();
-  } catch (error) {
-    delete agentState.busy[key];
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    agentState.mcpError = `Couldn't refresh ${name}: ${agentHumanError(error)}`;
-    setAgentPlainError("#agent-mcp-error", agentState.mcpError);
-    renderAgentMcp();
-  }
-}
-
-async function setAgentMcpTool(server, name, enabled) {
-  const key = `mcp-tool:${server}:${name}`;
-  if (agentState.busy[key]) return;
-  agentState.busy[key] = true;
-  agentState.mcpError = "";
-  setAgentPlainError("#agent-mcp-error", "");
-  renderAgentTools();
-  try {
-    const result = await agentApi(
-      `/api/agent/mcp/${encodeURIComponent(server)}/tools/${encodeURIComponent(name)}`,
-      {
+  async function resolveApproval(id, decision) {
+    const key = `approval:${id}`;
+    if (state.busy[key]) return;
+    const item = state.approvalsAll.find((entry) => String(entry.id) === String(id));
+    state.busy[key] = decision;
+    delete state.approvalErrors[id];
+    renderAll();
+    try {
+      const result = await api("/api/agent/approvals/resolve", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: Boolean(enabled) }),
+        body: { id, decision },
+      });
+      const expected = decision === "approve" ? "approved" : "denied";
+      const status = result && result.approval ? result.approval.status : "";
+      if (status && status !== expected) {
+        toast(`Approval is ${status}; nothing ran.`, "error");
+      } else {
+        const code = (result.approval && result.approval.code) || (item && item.code) || "";
+        toast(decision === "approve" ? `Approved ${code}.`.trim() : `Denied ${code}.`.trim(), "ok");
       }
-    );
-    if (!agentState.authed) return;
-    if (result && result.item) {
-      agentState.mcp = agentState.mcp.map((item) =>
-        item.name === server ? result.item : item
-      );
+      delete state.busy[key];
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      delete state.busy[key];
+      if (error.status === 401) return;
+      if (error.status === 409) {
+        toast(error.message, "error");
+        await refreshInternal({ forceView: true });
+      } else {
+        state.approvalErrors[id] = `Couldn't ${decision}: ${errorMessage(error)}`;
+        toast(state.approvalErrors[id], "error");
+        renderAll();
+      }
     }
-    delete agentState.busy[key];
-    setAgentFormNote(
-      "#agent-mcp-form-status",
-      `${enabled ? "Enabled" : "Disabled"} ${server}/${name}.`
-    );
-    renderAgentMcp();
-    await refreshAgent();
-  } catch (error) {
-    delete agentState.busy[key];
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    agentState.mcpError = `Couldn't update ${server}/${name}: ${agentHumanError(error)}`;
-    setAgentPlainError("#agent-mcp-error", agentState.mcpError);
-    renderAgentMcp();
   }
-}
 
-async function deleteAgentMcp(name) {
-  const key = `mcp-delete:${name}`;
-  if (agentState.busy[key]) return;
-  agentState.busy[key] = true;
-  agentState.mcpError = "";
-  setAgentPlainError("#agent-mcp-error", "");
-  renderAgentMcp();
-  try {
-    await agentApi(`/api/agent/mcp/${encodeURIComponent(name)}`, { method: "DELETE" });
-    if (!agentState.authed) return;
-    agentState.mcp = agentState.mcp.filter((server) => server.name !== name);
-    delete agentState.busy[key];
-    setAgentFormNote("#agent-mcp-form-status", `Deleted ${name}.`);
-    renderAgentMcp();
-    await refreshAgent();
-  } catch (error) {
-    delete agentState.busy[key];
-    if (error && error.status === 401) return;
-    if (!agentState.authed) return;
-    agentState.mcpError = `Couldn't delete ${name}: ${agentHumanError(error)}`;
-    setAgentPlainError("#agent-mcp-error", agentState.mcpError);
-    renderAgentMcp();
+  async function togglePause() {
+    if (!state.status) return;
+    const next = !state.status.paused;
+    els.pauseToggle.disabled = true;
+    try {
+      await api("/api/agent/pause", { method: "POST", body: { paused: next } });
+      toast(next ? "Agent paused." : "Agent resumed.", next ? "info" : "ok");
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      if (error.status !== 401) toast(`Couldn't ${next ? "pause" : "resume"}: ${errorMessage(error)}`, "error");
+    } finally {
+      els.pauseToggle.disabled = false;
+    }
   }
-}
 
-$("#agent-auth-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const input = $("#agent-token");
-  const token = input ? input.value.trim() : "";
-  if (!token) {
-    agentState.authError = "Paste a token first.";
-    renderAgent();
-    return;
+  async function stopAll({ confirm = true } = {}) {
+    const runs = activeRuns().length;
+    const jobs = activeJobs().length;
+    if (!runs && !jobs) {
+      toast("Nothing is running.");
+      return;
+    }
+    if (confirm) {
+      const ok = await confirmDialog({
+        title: "Stop active work?",
+        copy: `Cancel ${runs} run(s) and ${jobs} job(s). Pending approvals are denied and running coding workers stop.`,
+        okLabel: "Stop all",
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    try {
+      const result = await api("/api/agent/stop", { method: "POST", body: {} });
+      toast(`Stopped ${result.cancelled_runs || 0} run(s) and ${result.cancelled_jobs || 0} job(s).`, "ok");
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      if (error.status !== 401) toast(`Couldn't stop work: ${errorMessage(error)}`, "error");
+    }
   }
-  agentState.token = token;
-  agentState.authed = true;
-  agentState.authError = "";
-  agentState.authStatus = "Checking token…";
-  storeAgentToken(token);
-  resetAgentData();
-  if (input) input.value = "";
-  renderAgent();
-  await refreshAgent({ initial: true });
-});
 
-$("#agent-logout").addEventListener("click", agentLogout);
+  async function newSession() {
+    try {
+      const result = await api("/api/agent/conversations", { method: "POST", body: {} });
+      const item = result.item;
+      if (item) {
+        state.conversations = [item, ...state.conversations.filter((conv) => conv.id !== item.id)];
+        state.activeConversationId = item.id;
+        state.messages = [];
+        state.lastMessageId = 0;
+        state.messagesConversation = null;
+        state.messagesLoading = true;
+        try {
+          localStorage.setItem(LAST_CONV_KEY, item.id);
+        } catch (error) {
+          // ignore
+        }
+        state.view = "chat";
+        state.sidebarOpen = false;
+        closeMobileDrawers();
+        loadDraftForActive();
+        pushUrl();
+        state.scrollOnRender = true;
+        renderAll();
+        await refreshInternal({ forceView: true });
+        els.prompt.focus();
+        toast("New session ready.", "ok");
+      }
+    } catch (error) {
+      if (error.status !== 401) toast(`Couldn't create session: ${errorMessage(error)}`, "error");
+    }
+  }
 
-$("#agent-view").addEventListener("click", (event) => {
-  const retry = event.target.closest("[data-agent-retry]");
-  if (retry) {
+  async function selectConversation(convId) {
+    if (!convId) return;
+    if (convId === state.activeConversationId && state.view === "chat") {
+      state.sidebarOpen = false;
+      renderShellState();
+      return;
+    }
+    state.activeConversationId = convId;
+    state.view = "chat";
+    state.messages = [];
+    state.lastMessageId = 0;
+    state.messagesConversation = null;
+    state.messagesLoading = true;
+    state.messagesError = "";
+    state.composerError = "";
+    state.renderedConversation = null;
+    state.scrollOnRender = true;
+    try {
+      localStorage.setItem(LAST_CONV_KEY, convId);
+    } catch (error) {
+      // ignore
+    }
+    loadDraftForActive();
+    pushUrl();
+    closeMobileDrawers();
+    renderAll();
+    await refreshInternal({ forceView: true });
+    await ensureViewData("chat");
+  }
+
+  async function updateConversation(convId, updates, message = "") {
+    try {
+      await api("/api/agent/conversations", { method: "POST", body: { id: convId, ...updates } });
+      if (message) toast(message, "ok");
+      if (updates.archived === true && convId === state.activeConversationId) {
+        const next = state.conversations.find((conv) => conv.id !== convId && !conv.archived) || { id: "webchat:main" };
+        state.activeConversationId = next.id;
+        state.messages = [];
+        state.lastMessageId = 0;
+        state.messagesConversation = null;
+        state.messagesLoading = true;
+        try {
+          localStorage.setItem(LAST_CONV_KEY, next.id);
+        } catch (error) {
+          // ignore
+        }
+        loadDraftForActive();
+        replaceUrl();
+      }
+      state.signatures.sidebar = null;
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      if (error.status !== 401) toast(`Couldn't update session: ${errorMessage(error)}`, "error");
+    }
+  }
+
+  async function togglePin(convId) {
+    const conv = state.conversations.find((item) => item.id === convId);
+    if (!conv) return;
+    await updateConversation(convId, { pinned: !conv.pinned }, conv.pinned ? "Session unpinned." : "Session pinned.");
+  }
+
+  async function toggleArchive(convId, archived) {
+    await updateConversation(convId, { archived }, archived ? "Session archived." : "Session restored.");
+  }
+
+  async function setView(view, { push = true, skipLoad = false } = {}) {
+    const next = allowedView(view);
+    const changed = next !== state.view;
+    state.view = next;
+    state.sidebarOpen = false;
+    closeMobileDrawers();
+    if (next === "chat" && state.inspectorOpen) {
+      // keep inspector state
+    }
+    if (push) {
+      if (changed) pushUrl();
+      else replaceUrl();
+    }
+    renderAll();
+    if (!skipLoad) await ensureViewData(next);
+  }
+
+  function closeMobileDrawers() {
+    if (state.sidebarOpen) state.sidebarOpen = false;
+    if (window.innerWidth <= 1240 && state.inspectorOpen && state.view === "chat") {
+      // leave inspector open if opened intentionally; backdrop closes it
+    }
+    renderShellState();
+  }
+
+  function openRenameDialog(convId = null) {
+    const conv = convId ? state.conversations.find((item) => item.id === convId) : activeConversation();
+    if (!conv && !convId) {
+      toast("Only chat sessions can be renamed.");
+      return;
+    }
+    state.renameConversationId = convId || state.activeConversationId;
+    els.renameInput.value = conv ? conv.title : activeConversationTitle();
+    if (typeof els.renameDialog.showModal === "function") els.renameDialog.showModal();
+    else els.renameDialog.setAttribute("open", "");
+    setTimeout(() => {
+      els.renameInput.focus();
+      els.renameInput.select();
+    }, 10);
+  }
+
+  function closeDialog(dialog) {
+    if (!dialog) return;
+    if (typeof dialog.close === "function" && dialog.open) dialog.close();
+    else dialog.removeAttribute("open");
+  }
+
+  function confirmDialog({ title, copy, okLabel = "Confirm", danger = true }) {
+    return new Promise((resolve) => {
+      if (state.confirmResolver) {
+        const old = state.confirmResolver;
+        state.confirmResolver = null;
+        old(false);
+      }
+      state.confirmResolver = resolve;
+      els.confirmTitle.textContent = title;
+      els.confirmCopy.textContent = copy;
+      els.confirmOk.textContent = okLabel;
+      els.confirmOk.className = danger ? "btn btn-danger" : "btn btn-primary";
+      if (typeof els.confirmDialog.showModal === "function") els.confirmDialog.showModal();
+      else els.confirmDialog.setAttribute("open", "");
+    });
+  }
+
+  function resolveConfirm(value) {
+    const resolve = state.confirmResolver;
+    state.confirmResolver = null;
+    closeDialog(els.confirmDialog);
+    if (resolve) resolve(value);
+  }
+
+  async function selectRun(runId) {
+    const id = Number(runId);
+    if (!Number.isFinite(id)) return;
+    state.selectedRunId = id;
+    state.runDetail = null;
+    state.runAudit = [];
+    state.runDetailError = "";
+    replaceUrl();
+    renderRunsView();
+    await loadRunDetail(id);
+    renderRunsView();
+  }
+
+  async function selectJob(jobId) {
+    const id = Number(jobId);
+    if (!Number.isFinite(id)) return;
+    state.selectedJobId = id;
+    replaceUrl();
+    renderJobsView();
+  }
+
+  async function cancelJob(jobId) {
+    const key = `job:${jobId}`;
+    if (state.busy[key]) return;
+    state.busy[key] = true;
+    state.busy.job = "cancel";
+    renderAll();
+    try {
+      await api(`/api/agent/jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST", body: {} });
+      toast(`Cancelled job #${jobId}.`, "ok");
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      if (error.status !== 401) toast(`Couldn't cancel job: ${errorMessage(error)}`, "error");
+    } finally {
+      delete state.busy[key];
+      state.busy.job = "";
+      renderAll();
+    }
+  }
+
+  async function mergeJob(jobId) {
+    const job = state.jobs.find((item) => Number(item.id) === Number(jobId));
+    const ok = await confirmDialog({
+      title: `Merge job #${jobId}?`,
+      copy: `This merges branch ${job?.result?.branch || "(unknown)"} into the repo's main checkout. The branch diff was re-validated against allowed paths.`,
+      okLabel: "Merge branch",
+      danger: false,
+    });
+    if (!ok) return;
+    const key = `job:${jobId}`;
+    if (state.busy[key]) return;
+    state.busy[key] = true;
+    state.busy.job = "merge";
+    renderAll();
+    try {
+      const result = await api(`/api/agent/jobs/${encodeURIComponent(jobId)}/merge`, { method: "POST", body: {} });
+      toast(result.already_merged ? `Job #${jobId} is already merged.` : `Merged job #${jobId}.`, "ok");
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      if (error.status !== 401) toast(`Couldn't merge job: ${errorMessage(error)}`, "error");
+    } finally {
+      delete state.busy[key];
+      state.busy.job = "";
+      renderAll();
+    }
+  }
+
+  async function toggleMcpTool(server, tool, enabled) {
+    const key = `mcp-tool:${server}:${tool}`;
+    if (state.busy[key]) return;
+    state.busy[key] = true;
+    state.mcpError = "";
+    renderToolsView();
+    try {
+      const result = await api(`/api/agent/mcp/${encodeURIComponent(server)}/tools/${encodeURIComponent(tool)}`, {
+        method: "POST",
+        body: { enabled },
+      });
+      if (result && result.item) {
+        state.mcp = state.mcp.map((item) => (item.name === server ? result.item : item));
+        state.tools = state.tools.map((item) =>
+          item.server === server && item.tool === tool ? { ...item, enabled } : item
+        );
+      }
+      toast(`${enabled ? "Enabled" : "Disabled"} ${server}/${tool}.`, "ok");
+      delete state.busy[key];
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      delete state.busy[key];
+      if (error.status !== 401) {
+        state.mcpError = `Couldn't update ${server}/${tool}: ${errorMessage(error)}`;
+        toast(state.mcpError, "error");
+      }
+    } finally {
+      state.busy[key] = false;
+      delete state.busy[key];
+      renderToolsView();
+    }
+  }
+
+  async function refreshMcp(name) {
+    const key = `mcp-refresh:${name}`;
+    if (state.busy[key]) return;
+    state.busy[key] = true;
+    state.mcpError = "";
+    renderToolsView();
+    try {
+      const result = await api(`/api/agent/mcp/${encodeURIComponent(name)}/refresh`, { method: "POST", body: {} });
+      if (result && result.item) {
+        state.mcp = state.mcp.map((item) => (item.name === name ? result.item : item));
+      }
+      toast(`Refreshed ${name}.`, "ok");
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      if (error.status !== 401) {
+        state.mcpError = `Couldn't refresh ${name}: ${errorMessage(error)}`;
+        toast(state.mcpError, "error");
+      }
+    } finally {
+      delete state.busy[key];
+      renderToolsView();
+    }
+  }
+
+  async function deleteMcp(name) {
+    const ok = await confirmDialog({
+      title: `Delete MCP server ${name}?`,
+      copy: "Its discovered tools and stored credentials in the agent config are removed. Run the server elsewhere if you still need it.",
+      okLabel: "Delete server",
+      danger: true,
+    });
+    if (!ok) return;
+    const key = `mcp-delete:${name}`;
+    if (state.busy[key]) return;
+    state.busy[key] = true;
+    state.mcpError = "";
+    renderToolsView();
+    try {
+      await api(`/api/agent/mcp/${encodeURIComponent(name)}`, { method: "DELETE" });
+      toast(`Deleted ${name}.`, "ok");
+      delete state.busy[key];
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      delete state.busy[key];
+      if (error.status !== 401) {
+        state.mcpError = `Couldn't delete ${name}: ${errorMessage(error)}`;
+        toast(state.mcpError, "error");
+      }
+    } finally {
+      renderToolsView();
+    }
+  }
+
+  async function submitMcpForm(event) {
     event.preventDefault();
-    refreshAgent();
+    const form = event.currentTarget;
+    const transport = form.elements.transport.value;
+    const payload = {
+      name: form.elements.name.value.trim(),
+      transport,
+    };
+    els.mcpFormError.hidden = true;
+    els.mcpFormError.textContent = "";
+    if (!payload.name) {
+      els.mcpFormError.hidden = false;
+      els.mcpFormError.textContent = "Add a server name.";
+      form.elements.name.focus();
+      return;
+    }
+    if (transport === "stdio") {
+      const command = form.elements.command.value.trim();
+      if (!command) {
+        els.mcpFormError.hidden = false;
+        els.mcpFormError.textContent = "Add a command for a stdio server.";
+        form.elements.command.focus();
+        return;
+      }
+      payload.command = command;
+      payload.args = form.elements.args.value.split("\n").map((line) => line.trim()).filter(Boolean);
+      const env = {};
+      for (const line of form.elements.env.value.split("\n")) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        const index = trimmed.indexOf("=");
+        if (index > 0) env[trimmed.slice(0, index).trim()] = trimmed.slice(index + 1).trim();
+      }
+      if (Object.keys(env).length) payload.env = env;
+    } else {
+      const url = form.elements.url.value.trim();
+      if (!url) {
+        els.mcpFormError.hidden = false;
+        els.mcpFormError.textContent = "Add a URL for an http server.";
+        form.elements.url.focus();
+        return;
+      }
+      payload.url = url;
+    }
+    els.mcpSave.disabled = true;
+    els.mcpSave.textContent = "Saving…";
+    try {
+      await api("/api/agent/mcp", { method: "POST", body: payload });
+      form.reset();
+      syncMcpFields();
+      closeDialog(els.mcpDialog);
+      toast(`Saved and refreshed ${payload.name}.`, "ok");
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      if (error.status !== 401) {
+        els.mcpFormError.hidden = false;
+        els.mcpFormError.textContent = `Couldn't add server: ${errorMessage(error)}`;
+      }
+    } finally {
+      els.mcpSave.disabled = false;
+      els.mcpSave.textContent = "Save and refresh";
+    }
   }
-});
 
-$("#agent-pause").addEventListener("click", toggleAgentPause);
-$("#agent-stop").addEventListener("click", stopAgentWork);
+  function syncMcpFields() {
+    const transport = els.mcpTransport.value || "stdio";
+    els.mcpForm.querySelectorAll("[data-mcp-field]").forEach((field) => {
+      field.hidden = field.dataset.mcpField !== transport;
+    });
+  }
 
-$("#agent-approvals").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-approval-id][data-decision]");
-  if (!button) return;
-  resolveAgentApproval(button.dataset.approvalId, button.dataset.decision);
-});
-
-$("#agent-composer").addEventListener("submit", (event) => {
-  event.preventDefault();
-  sendAgentMessage();
-});
-
-$("#agent-input").addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+  async function submitMemory(event) {
     event.preventDefault();
-    const form = event.target.closest("form");
-    if (form) form.requestSubmit();
+    const form = event.currentTarget;
+    const content = form.elements.content.value.trim();
+    const scope = form.elements.scope.value.trim();
+    els.memoryError.hidden = true;
+    els.memoryError.textContent = "";
+    if (!content) {
+      els.memoryError.hidden = false;
+      els.memoryError.textContent = "Write something to remember.";
+      form.elements.content.focus();
+      return;
+    }
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = "Saving…";
+    try {
+      const body = { content };
+      if (scope) body.scope = scope;
+      await api("/api/agent/memory", { method: "POST", body });
+      form.reset();
+      els.memoryStatus.textContent = "Memory saved.";
+      toast("Memory saved.", "ok");
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      if (error.status !== 401) {
+        els.memoryError.hidden = false;
+        els.memoryError.textContent = `Couldn't save memory: ${errorMessage(error)}`;
+      }
+    } finally {
+      button.disabled = false;
+      button.textContent = "Add memory";
+    }
   }
-});
 
-$("#agent-jobs").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-job-cancel]");
-  if (button) cancelAgentJob(button.dataset.jobCancel);
-});
-
-$("#agent-memory-form").addEventListener("submit", addAgentMemory);
-$("#agent-memory-list").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-memory-delete]");
-  if (button) deleteAgentMemory(button.dataset.memoryDelete);
-});
-
-$("#agent-reminder-form").addEventListener("submit", addAgentReminder);
-$("#agent-reminders-list").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-reminder-cancel]");
-  if (button) cancelAgentReminder(button.dataset.reminderCancel);
-});
-
-$("#agent-routine-form").addEventListener("submit", addAgentRoutine);
-$("#agent-routines-list").addEventListener("click", (event) => {
-  const toggle = event.target.closest("[data-routine-toggle]");
-  if (toggle) {
-    toggleAgentRoutine(toggle.dataset.routineToggle);
-    return;
+  async function deleteMemory(id) {
+    const key = `memory:${id}`;
+    if (state.busy[key]) return;
+    state.busy[key] = true;
+    renderMemoryView();
+    try {
+      await api(`/api/agent/memory/${encodeURIComponent(id)}`, { method: "DELETE" });
+      state.memory = state.memory.filter((item) => String(item.id) !== String(id));
+      els.memoryStatus.textContent = "Memory deleted.";
+      toast("Memory deleted.", "ok");
+      delete state.busy[key];
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      delete state.busy[key];
+      if (error.status !== 401) {
+        state.memoryError = `Couldn't delete memory: ${errorMessage(error)}`;
+        toast(state.memoryError, "error");
+        renderMemoryView();
+      }
+    }
   }
-  const run = event.target.closest("[data-routine-run]");
-  if (run) {
-    runAgentRoutine(run.dataset.routineRun);
-    return;
-  }
-  const del = event.target.closest("[data-routine-delete]");
-  if (del) deleteAgentRoutine(del.dataset.routineDelete);
-});
 
-$("#agent-mcp-form").addEventListener("submit", addAgentMcp);
-$("#agent-mcp-transport").addEventListener("change", syncAgentMcpFields);
-$("#agent-mcp-list").addEventListener("click", (event) => {
-  const refresh = event.target.closest("[data-mcp-refresh]");
-  if (refresh) {
-    refreshAgentMcp(refresh.dataset.mcpRefresh);
-    return;
+  async function submitReminder(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const text = form.elements.text.value.trim();
+    const minutes = Number(form.elements.minutes.value);
+    els.reminderError.hidden = true;
+    els.reminderError.textContent = "";
+    els.reminderStatus.textContent = "";
+    if (!text) {
+      els.reminderError.hidden = false;
+      els.reminderError.textContent = "Write what to remind you about.";
+      form.elements.text.focus();
+      return;
+    }
+    if (!Number.isFinite(minutes) || minutes < 1) {
+      els.reminderError.hidden = false;
+      els.reminderError.textContent = "Set minutes to 1 or more.";
+      form.elements.minutes.focus();
+      return;
+    }
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = "Adding…";
+    try {
+      await api("/api/agent/reminders", {
+        method: "POST",
+        body: { text, delay_seconds: Math.round(minutes * 60) },
+      });
+      form.reset();
+      form.elements.minutes.value = "30";
+      els.reminderStatus.textContent = "Reminder set.";
+      toast("Reminder set.", "ok");
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      if (error.status !== 401) {
+        els.reminderError.hidden = false;
+        els.reminderError.textContent = `Couldn't add reminder: ${errorMessage(error)}`;
+      }
+    } finally {
+      button.disabled = false;
+      button.textContent = "Add reminder";
+    }
   }
-  const del = event.target.closest("[data-mcp-delete]");
-  if (del) deleteAgentMcp(del.dataset.mcpDelete);
-});
-$("#agent-tool-search").addEventListener("input", (event) => {
-  agentState.toolQuery = event.target.value || "";
-  renderAgentTools();
-});
-$("#agent-tools-list").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-mcp-tool-server][data-mcp-tool-name]");
-  if (!button) return;
-  setAgentMcpTool(
-    button.dataset.mcpToolServer,
-    button.dataset.mcpToolName,
-    button.dataset.mcpToolEnabled === "1"
-  );
-});
 
-let pollDelay = 5000;
-let pollTimer = null;
-async function poll() {
-  clearTimeout(pollTimer);
-  const ok = await load();
-  pollDelay = ok === false ? Math.min(pollDelay * 2, 30000) : 5000;
-  pollTimer = setTimeout(poll, pollDelay);
-}
-poll();
+  async function cancelReminder(id) {
+    const key = `reminder:${id}`;
+    if (state.busy[key]) return;
+    state.busy[key] = true;
+    renderAutomationsView();
+    try {
+      await api(`/api/agent/reminders/${encodeURIComponent(id)}`, { method: "DELETE" });
+      els.reminderStatus.textContent = "Reminder cancelled.";
+      toast("Reminder cancelled.", "ok");
+      delete state.busy[key];
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      delete state.busy[key];
+      if (error.status !== 401) {
+        state.reminderError = `Couldn't cancel reminder: ${errorMessage(error)}`;
+        toast(state.reminderError, "error");
+        renderAutomationsView();
+      }
+    }
+  }
+
+  async function submitRoutine(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const name = form.elements.name.value.trim();
+    const schedule = form.elements.schedule.value.trim();
+    const prompt = form.elements.prompt.value.trim();
+    els.routineError.hidden = true;
+    els.routineError.textContent = "";
+    els.routineStatus.textContent = "";
+    if (!name || !schedule || !prompt) {
+      els.routineError.hidden = false;
+      els.routineError.textContent = "Name, schedule, and prompt are all required.";
+      return;
+    }
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = "Adding…";
+    try {
+      await api("/api/agent/routines", {
+        method: "POST",
+        body: { name, prompt, schedule, enabled: true },
+      });
+      form.reset();
+      els.routineStatus.textContent = "Routine added.";
+      toast("Routine added.", "ok");
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      if (error.status !== 401) {
+        els.routineError.hidden = false;
+        els.routineError.textContent = `Couldn't add routine: ${errorMessage(error)}`;
+      }
+    } finally {
+      button.disabled = false;
+      button.textContent = "Add routine";
+    }
+  }
+
+  async function toggleRoutine(id) {
+    const item = state.routines.find((entry) => String(entry.id) === String(id));
+    if (!item) return;
+    const key = `routine-toggle:${id}`;
+    if (state.busy[key]) return;
+    state.busy[key] = true;
+    renderAutomationsView();
+    try {
+      await api("/api/agent/routines", {
+        method: "POST",
+        body: {
+          name: item.name,
+          prompt: item.prompt,
+          schedule: item.schedule,
+          enabled: !item.enabled,
+        },
+      });
+      els.routineStatus.textContent = item.enabled ? "Routine paused." : "Routine enabled.";
+      delete state.busy[key];
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      delete state.busy[key];
+      if (error.status !== 401) {
+        state.routineError = `Couldn't toggle routine: ${errorMessage(error)}`;
+        toast(state.routineError, "error");
+        renderAutomationsView();
+      }
+    }
+  }
+
+  async function runRoutine(id) {
+    const key = `routine-run:${id}`;
+    if (state.busy[key]) return;
+    state.busy[key] = true;
+    renderAutomationsView();
+    try {
+      const result = await api(`/api/agent/routines/${encodeURIComponent(id)}/run`, { method: "POST", body: {} });
+      els.routineStatus.textContent = `Started run #${result.run_id}.`;
+      toast(`Started run #${result.run_id}.`, "ok");
+      delete state.busy[key];
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      delete state.busy[key];
+      if (error.status !== 401) {
+        state.routineError = `Couldn't run routine: ${errorMessage(error)}`;
+        toast(state.routineError, "error");
+        renderAutomationsView();
+      }
+    }
+  }
+
+  async function deleteRoutine(id) {
+    const key = `routine-delete:${id}`;
+    if (state.busy[key]) return;
+    state.busy[key] = true;
+    renderAutomationsView();
+    try {
+      await api(`/api/agent/routines/${encodeURIComponent(id)}`, { method: "DELETE" });
+      els.routineStatus.textContent = "Routine deleted.";
+      toast("Routine deleted.", "ok");
+      delete state.busy[key];
+      await refreshInternal({ forceView: true });
+    } catch (error) {
+      delete state.busy[key];
+      if (error.status !== 401) {
+        state.routineError = `Couldn't delete routine: ${errorMessage(error)}`;
+        toast(state.routineError, "error");
+        renderAutomationsView();
+      }
+    }
+  }
+
+  // ---- palette -------------------------------------------------------------
+
+  function paletteActions() {
+    const paused = Boolean(state.status && state.status.paused);
+    return [
+      { group: "Actions", label: "New session", hint: "N", icon: "plus", run: () => newSession() },
+      { group: "Actions", label: "Focus composer", hint: "chat", icon: "chat", run: () => { if (state.view !== "chat") setView("chat"); setTimeout(() => els.prompt.focus(), 30); } },
+      { group: "Actions", label: paused ? "Resume agent" : "Pause agent", hint: "kill switch", icon: paused ? "play" : "pause", run: () => togglePause() },
+      { group: "Actions", label: "Stop all work", hint: "cancel runs + jobs", icon: "stop", run: () => stopAll({ confirm: true }) },
+      { group: "Actions", label: "Toggle theme", hint: "dark / light", icon: "sun", run: () => toggleTheme() },
+      { group: "Actions", label: "Copy token path", hint: "~/.dispatch/agent/agent.token", icon: "copy", run: () => copyText("~/.dispatch/agent/agent.token") },
+      { group: "Actions", label: "Keyboard shortcuts", hint: "?", icon: "command", run: () => openShortcuts() },
+      { group: "Actions", label: "Open DM harness", hint: "new tab", icon: "external", run: () => window.open("/harness.html", "_blank", "noopener") },
+      { group: "Go", label: "Approvals", hint: pendingApprovals().length ? `${pendingApprovals().length} pending` : "view", icon: "shield", run: () => setView("approvals") },
+      { group: "Go", label: "Runs", hint: "view", icon: "pulse", run: () => setView("runs") },
+      { group: "Go", label: "Coding jobs", hint: "view", icon: "branch", run: () => setView("jobs") },
+      { group: "Go", label: "Tools & MCP", hint: "view", icon: "wrench", run: () => setView("tools") },
+      { group: "Go", label: "Memory", hint: "view", icon: "book", run: () => setView("memory") },
+      { group: "Go", label: "Automations", hint: "view", icon: "calendar", run: () => setView("automations") },
+    ];
+  }
+
+  function renderPalette(query = "") {
+    const needle = query.trim().toLowerCase();
+    const actions = paletteActions();
+    const matchedActions = actions.filter((action) => `${action.group} ${action.label} ${action.hint}`.toLowerCase().includes(needle));
+    const matchedSessions = state.conversations
+      .filter((conv) => `${conv.title} ${conv.id} ${conv.last_message || ""}`.toLowerCase().includes(needle))
+      .slice(0, 8)
+      .map((conv) => ({
+        group: "Sessions",
+        label: conv.title,
+        hint: conv.id === state.activeConversationId ? "current" : "session",
+        icon: "chat",
+        run: () => selectConversation(conv.id),
+      }));
+    const grouped = [];
+    for (const item of [...matchedActions, ...matchedSessions]) {
+      let bucket = grouped.find((entry) => entry.group === item.group);
+      if (!bucket) {
+        bucket = { group: item.group, items: [] };
+        grouped.push(bucket);
+      }
+      bucket.items.push(item);
+    }
+    const flat = grouped.flatMap((bucket) => bucket.items);
+    if (!flat.length) {
+      state.paletteItems = [];
+      state.paletteIndex = 0;
+      els.paletteResults.innerHTML = '<div class="empty-state compact"><div class="empty-copy">No commands or sessions match.</div></div>';
+      return;
+    }
+    if (state.paletteIndex >= flat.length) state.paletteIndex = 0;
+    state.paletteItems = flat;
+    let index = 0;
+    els.paletteResults.innerHTML = grouped.map((bucket) => {
+      const rows = bucket.items.map((item) => {
+        const selected = index === state.paletteIndex;
+        const currentIndex = index++;
+        return `<button class="palette-item" type="button" role="option" aria-selected="${selected}" data-selected="${selected}" data-palette-index="${currentIndex}">
+          ${icon(item.icon || "command", 15)}
+          <span class="palette-item-label">${esc(item.label)}</span>
+          <span class="palette-item-hint">${esc(item.hint || "")}</span>
+        </button>`;
+      }).join("");
+      return `<div class="palette-group">${esc(bucket.group)}</div>${rows}`;
+    }).join("");
+  }
+
+  function openPalette() {
+    if (typeof els.paletteDialog.showModal === "function") {
+      if (!els.paletteDialog.open) els.paletteDialog.showModal();
+    } else {
+      els.paletteDialog.setAttribute("open", "");
+    }
+    els.paletteInput.value = "";
+    state.paletteIndex = 0;
+    renderPalette("");
+    setTimeout(() => els.paletteInput.focus(), 10);
+  }
+
+  function runPaletteSelection(index) {
+    const item = state.paletteItems[index];
+    if (!item) return;
+    closeDialog(els.paletteDialog);
+    setTimeout(() => item.run(), 0);
+  }
+
+  function openShortcuts() {
+    if (typeof els.shortcutsDialog.showModal === "function") els.shortcutsDialog.showModal();
+    else els.shortcutsDialog.setAttribute("open", "");
+    setTimeout(() => els.shortcutsClose.focus(), 10);
+  }
+
+  function toggleTheme() {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", next === "light" ? "#f3f4f0" : "#0b0c0e");
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch (error) {
+      // ignore
+    }
+    renderSidebar();
+  }
+
+  function applyStoredTheme() {
+    let saved = "dark";
+    try {
+      saved = localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+    } catch (error) {
+      saved = "dark";
+    }
+    document.documentElement.dataset.theme = saved;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", saved === "light" ? "#f3f4f0" : "#0b0c0e");
+  }
+
+  // ---- event wiring --------------------------------------------------------
+
+  function wireEvents() {
+    els.authForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const token = els.authToken.value.trim();
+      if (!token) {
+        els.authError.hidden = false;
+        els.authError.textContent = "Paste the agent token first.";
+        els.authToken.focus();
+        return;
+      }
+      els.authSubmit.disabled = true;
+      els.authSubmit.textContent = "Connecting…";
+      els.authError.hidden = true;
+      try {
+        await verifyAndStart(token, { stored: false });
+      } finally {
+        els.authSubmit.disabled = false;
+        els.authSubmit.textContent = "Connect";
+      }
+    });
+    els.authCopyPath.addEventListener("click", () => copyText("~/.dispatch/agent/agent.token"));
+
+    els.newSession.addEventListener("click", newSession);
+    els.sidebarClose.addEventListener("click", () => closeSidebar());
+    els.menuBtn.addEventListener("click", () => openSidebar());
+    els.shellBackdrop.addEventListener("click", () => {
+      if (state.sidebarOpen) closeSidebar();
+      if (state.inspectorOpen && window.innerWidth <= 1240) {
+        state.inspectorOpen = false;
+        renderAll();
+      }
+    });
+    els.sessionSearch.addEventListener("input", (event) => {
+      state.conversationSearch = event.target.value || "";
+      renderSidebar();
+    });
+    els.toggleArchived.addEventListener("click", async () => {
+      state.includeArchived = !state.includeArchived;
+      try {
+        const data = await api(`/api/agent/conversations?limit=100${state.includeArchived ? "&include_archived=1" : ""}`);
+        state.conversations = data.items || [];
+        renderSidebar();
+      } catch (error) {
+        if (error.status !== 401) toast(`Couldn't load archived sessions: ${errorMessage(error)}`, "error");
+      }
+    });
+    els.sessionList.addEventListener("click", (event) => {
+      const pin = event.target.closest("[data-session-pin]");
+      if (pin) {
+        event.preventDefault();
+        togglePin(pin.dataset.sessionPin);
+        return;
+      }
+      const archive = event.target.closest("[data-session-archive]");
+      if (archive) {
+        event.preventDefault();
+        toggleArchive(archive.dataset.sessionArchive, archive.dataset.archiveTo === "true");
+        return;
+      }
+      const open = event.target.closest("[data-session-open]");
+      if (open) selectConversation(open.dataset.sessionOpen);
+    });
+    els.primaryNav.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-view]");
+      if (!button) return;
+      setView(button.dataset.view);
+    });
+    els.pauseToggle.addEventListener("click", togglePause);
+    els.themeToggle.addEventListener("click", toggleTheme);
+    els.shortcutsBtn.addEventListener("click", openShortcuts);
+    els.logoutBtn.addEventListener("click", () => {
+      clearToken();
+      resetState();
+      showAuth("", "Token removed from this browser.");
+    });
+    els.topbarTitle.addEventListener("click", () => {
+      if (state.view === "chat") openRenameDialog();
+    });
+    els.approvalJump.addEventListener("click", () => setView("approvals"));
+    els.stopAll.addEventListener("click", () => stopAll({ confirm: true }));
+    els.inspectorToggle.addEventListener("click", () => {
+      state.inspectorOpen = !state.inspectorOpen;
+      if (state.inspectorOpen) state.inspectorTab = state.inspectorTab || "context";
+      renderAll();
+    });
+    els.inspectorClose.addEventListener("click", () => {
+      state.inspectorOpen = false;
+      renderAll();
+    });
+    document.querySelector(".inspector-head").addEventListener("click", (event) => {
+      const tab = event.target.closest("[data-inspector-tab]");
+      if (!tab) return;
+      state.inspectorTab = tab.dataset.inspectorTab;
+      renderInspector();
+    });
+
+    els.timeline.addEventListener("click", (event) => {
+      const approval = event.target.closest("[data-approval-id][data-decision]");
+      if (approval) {
+        resolveApproval(approval.dataset.approvalId, approval.dataset.decision);
+        return;
+      }
+      const jobOpen = event.target.closest("[data-open-job]");
+      if (jobOpen) {
+        state.selectedJobId = Number(jobOpen.dataset.openJob);
+        setView("jobs");
+        return;
+      }
+      const merge = event.target.closest("[data-merge-job]");
+      if (merge) {
+        mergeJob(merge.dataset.mergeJob);
+        return;
+      }
+      const copyBtn = event.target.closest("[data-copy-code]");
+      if (copyBtn) {
+        const code = copyBtn.closest(".code-block")?.querySelector("code");
+        if (code) copyText(code.textContent || "");
+        return;
+      }
+      const suggest = event.target.closest("[data-suggest]");
+      if (suggest) {
+        els.prompt.value = suggest.dataset.suggest;
+        writeDraft(state.activeConversationId, els.prompt.value);
+        autoGrowPrompt();
+        els.prompt.focus();
+        return;
+      }
+      const goView = event.target.closest("[data-goto-view]");
+      if (goView) {
+        setView(goView.dataset.gotoView);
+        return;
+      }
+      const resume = event.target.closest("[data-resume-agent]");
+      if (resume) togglePause();
+    });
+    els.chatBanner.addEventListener("click", (event) => {
+      const goView = event.target.closest("[data-goto-view]");
+      if (goView) {
+        setView(goView.dataset.gotoView);
+        return;
+      }
+      if (event.target.closest("[data-resume-agent]")) togglePause();
+    });
+    els.timeline.addEventListener("scroll", updateJumpLatest, { passive: true });
+    els.jumpLatest.addEventListener("click", () => {
+      els.timeline.scrollTop = els.timeline.scrollHeight;
+      updateJumpLatest();
+    });
+    els.composer.addEventListener("submit", sendMessage);
+    els.prompt.addEventListener("input", () => {
+      autoGrowPrompt();
+      writeDraft(state.activeConversationId, els.prompt.value);
+      if (state.composerError) {
+        state.composerError = "";
+        updateComposerState();
+      }
+    });
+    els.prompt.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        sendMessage();
+      }
+    });
+    els.composerStop.addEventListener("click", () => stopAll({ confirm: true }));
+
+    els.approvalsList.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-approval-id][data-decision]");
+      if (button) resolveApproval(button.dataset.approvalId, button.dataset.decision);
+    });
+    els.approvalFilters.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-approval-filter]");
+      if (!button) return;
+      state.approvalFilter = button.dataset.approvalFilter;
+      renderApprovalsView();
+    });
+    els.runFilters.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-run-filter]");
+      if (!button) return;
+      state.runFilter = button.dataset.runFilter;
+      renderRunsView();
+    });
+    els.runsList.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-run-open]");
+      if (button) selectRun(button.dataset.runOpen);
+    });
+    els.runDetail.addEventListener("click", (event) => {
+      const retry = event.target.closest("[data-retry-run]");
+      if (retry) {
+        loadRunDetail(retry.dataset.retryRun).then(renderRunsView);
+        return;
+      }
+      const conv = event.target.closest("[data-open-conversation]");
+      if (conv) selectConversation(conv.dataset.openConversation);
+    });
+    els.jobFilters.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-job-filter]");
+      if (!button) return;
+      state.jobFilter = button.dataset.jobFilter;
+      renderJobsView();
+    });
+    els.jobsList.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-job-open]");
+      if (button) selectJob(button.dataset.jobOpen);
+    });
+    els.jobDetail.addEventListener("click", (event) => {
+      const cancel = event.target.closest("[data-cancel-job]");
+      if (cancel) {
+        cancelJob(cancel.dataset.cancelJob);
+        return;
+      }
+      const merge = event.target.closest("[data-merge-job]");
+      if (merge) mergeJob(merge.dataset.mergeJob);
+    });
+
+    els.openMcpDialog.addEventListener("click", () => {
+      els.mcpForm.reset();
+      els.mcpFormError.hidden = true;
+      syncMcpFields();
+      if (typeof els.mcpDialog.showModal === "function") els.mcpDialog.showModal();
+      else els.mcpDialog.setAttribute("open", "");
+      setTimeout(() => els.mcpForm.elements.name.focus(), 20);
+    });
+    els.mcpCancel.addEventListener("click", () => closeDialog(els.mcpDialog));
+    els.mcpForm.addEventListener("submit", submitMcpForm);
+    els.mcpTransport.addEventListener("change", syncMcpFields);
+    els.toolSearch.addEventListener("input", (event) => {
+      state.toolSearch = event.target.value || "";
+      renderToolsView();
+    });
+    els.mcpList.addEventListener("click", (event) => {
+      const refresh = event.target.closest("[data-mcp-refresh]");
+      if (refresh) {
+        refreshMcp(refresh.dataset.mcpRefresh);
+        return;
+      }
+      const del = event.target.closest("[data-mcp-delete]");
+      if (del) deleteMcp(del.dataset.mcpDelete);
+    });
+    els.toolsList.addEventListener("click", (event) => {
+      const toggle = event.target.closest("[data-toggle-tool-server][data-toggle-tool-name]");
+      if (!toggle) return;
+      toggleMcpTool(toggle.dataset.toggleToolServer, toggle.dataset.toggleToolName, toggle.dataset.toggleTo === "true");
+    });
+
+    els.memoryForm.addEventListener("submit", submitMemory);
+    els.memorySearch.addEventListener("input", (event) => {
+      state.memoryQuery = event.target.value || "";
+      renderMemoryView();
+    });
+    els.memoryList.addEventListener("click", (event) => {
+      const del = event.target.closest("[data-delete-memory]");
+      if (del) deleteMemory(del.dataset.deleteMemory);
+    });
+    els.reminderForm.addEventListener("submit", submitReminder);
+    els.routineForm.addEventListener("submit", submitRoutine);
+    els.remindersList.addEventListener("click", (event) => {
+      const cancel = event.target.closest("[data-cancel-reminder]");
+      if (cancel) cancelReminder(cancel.dataset.cancelReminder);
+    });
+    els.routinesList.addEventListener("click", (event) => {
+      const toggle = event.target.closest("[data-toggle-routine]");
+      if (toggle) {
+        toggleRoutine(toggle.dataset.toggleRoutine);
+        return;
+      }
+      const run = event.target.closest("[data-run-routine]");
+      if (run) {
+        runRoutine(run.dataset.runRoutine);
+        return;
+      }
+      const del = event.target.closest("[data-delete-routine]");
+      if (del) deleteRoutine(del.dataset.deleteRoutine);
+    });
+
+    els.inspectorContext.addEventListener("click", (event) => {
+      if (event.target.closest("[data-open-runs-for-conv]")) {
+        setView("runs");
+        return;
+      }
+      if (event.target.closest("[data-rename-session]")) openRenameDialog();
+    });
+    els.inspectorApprovals.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-approval-id][data-decision]");
+      if (button) {
+        resolveApproval(button.dataset.approvalId, button.dataset.decision);
+        return;
+      }
+      if (event.target.closest("[data-open-approval-view]") || event.target.closest("[data-goto-view]")) {
+        setView("approvals");
+      }
+    });
+
+    els.globalBannerRetry.addEventListener("click", () => refresh());
+
+    els.renameCancel.addEventListener("click", () => closeDialog(els.renameDialog));
+    els.renameForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const title = els.renameInput.value.trim();
+      if (!title) {
+        els.renameInput.focus();
+        return;
+      }
+      const convId = state.renameConversationId;
+      closeDialog(els.renameDialog);
+      await updateConversation(convId, { title }, "Session renamed.");
+    });
+    els.renameDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeDialog(els.renameDialog);
+    });
+    els.renameDialog.addEventListener("click", (event) => {
+      if (event.target === els.renameDialog) closeDialog(els.renameDialog);
+    });
+
+    els.confirmCancel.addEventListener("click", () => resolveConfirm(false));
+    els.confirmOk.addEventListener("click", () => resolveConfirm(true));
+    els.confirmDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      resolveConfirm(false);
+    });
+    els.confirmDialog.addEventListener("click", (event) => {
+      if (event.target === els.confirmDialog) resolveConfirm(false);
+    });
+
+    els.shortcutsClose.addEventListener("click", () => closeDialog(els.shortcutsDialog));
+    els.shortcutsDialog.addEventListener("click", (event) => {
+      if (event.target === els.shortcutsDialog) closeDialog(els.shortcutsDialog);
+    });
+
+    els.mcpDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeDialog(els.mcpDialog);
+    });
+    els.mcpDialog.addEventListener("click", (event) => {
+      if (event.target === els.mcpDialog) closeDialog(els.mcpDialog);
+    });
+
+    els.paletteInput.addEventListener("input", () => {
+      state.paletteIndex = 0;
+      renderPalette(els.paletteInput.value);
+    });
+    els.paletteInput.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        if (state.paletteItems.length) {
+          state.paletteIndex = (state.paletteIndex + 1) % state.paletteItems.length;
+          renderPalette(els.paletteInput.value);
+          const selected = els.paletteResults.querySelector('[data-selected="true"]');
+          if (selected) selected.scrollIntoView({ block: "nearest" });
+        }
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        if (state.paletteItems.length) {
+          state.paletteIndex = (state.paletteIndex - 1 + state.paletteItems.length) % state.paletteItems.length;
+          renderPalette(els.paletteInput.value);
+          const selected = els.paletteResults.querySelector('[data-selected="true"]');
+          if (selected) selected.scrollIntoView({ block: "nearest" });
+        }
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        runPaletteSelection(state.paletteIndex);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        closeDialog(els.paletteDialog);
+      }
+    });
+    els.paletteResults.addEventListener("click", (event) => {
+      const item = event.target.closest("[data-palette-index]");
+      if (!item) return;
+      runPaletteSelection(Number(item.dataset.paletteIndex));
+    });
+    els.paletteDialog.addEventListener("click", (event) => {
+      if (event.target === els.paletteDialog) closeDialog(els.paletteDialog);
+    });
+    els.paletteDialog.addEventListener("close", () => {
+      state.paletteIndex = 0;
+    });
+
+    document.addEventListener("keydown", (event) => {
+      const target = event.target;
+      const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        openPalette();
+        return;
+      }
+      if (typing) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === "/") {
+        event.preventDefault();
+        openSidebar();
+        els.sessionSearch.focus();
+        els.sessionSearch.select();
+        return;
+      }
+      if (event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        newSession();
+        return;
+      }
+      if (event.key === "?") {
+        event.preventDefault();
+        openShortcuts();
+      }
+    });
+
+    window.addEventListener("popstate", async () => {
+      if (!state.authed) return;
+      const beforeConv = state.activeConversationId;
+      applyLocation();
+      if (beforeConv !== state.activeConversationId) {
+        state.messages = [];
+        state.lastMessageId = 0;
+        state.messagesConversation = null;
+        state.messagesLoading = true;
+        state.renderedConversation = null;
+        loadDraftForActive();
+      }
+      renderAll();
+      await refreshInternal({ forceView: true });
+      await ensureViewData();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopPollingTimer();
+      } else if (state.authed) {
+        refresh();
+      }
+    });
+  }
+
+  function openSidebar() {
+    state.sidebarOpen = true;
+    renderShellState();
+  }
+
+  function closeSidebar() {
+    state.sidebarOpen = false;
+    renderShellState();
+  }
+
+  function bindGlobalErrors() {
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason;
+      if (reason && reason.status === 401) return;
+      // Network failures are surfaced inline; log unexpected errors once.
+      console.error("Unhandled rejection:", reason);
+    });
+  }
+
+  async function boot() {
+    applyStoredTheme();
+    cacheElements();
+    hydrateIcons(document);
+    wireEvents();
+    bindGlobalErrors();
+    syncMcpFields();
+    const token = readToken();
+    if (!token) {
+      showAuth();
+      return;
+    }
+    await verifyAndStart(token, { stored: true });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();

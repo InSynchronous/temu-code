@@ -12,7 +12,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import __version__, channels, coding, config, db, identity, mcp_registry, orchestrator, scheduler, tools
+from . import __version__, channels, coding, config, db, identity, mcp_registry, orchestrator, policy, scheduler, tools
 from .util import iso, json_load, now, parse_when
 
 log = logging.getLogger("agent.daemon")
@@ -262,9 +262,63 @@ class Handler(BaseHTTPRequestHandler):
             limit = int((query.get("limit") or ["100"])[0] or 100)
             self.send_json({"items": db.list_messages(conversation_id=conv or None, after=after, limit=limit)})
             return
+        if path == "/api/agent/conversations":
+            limit = int((query.get("limit") or ["100"])[0] or 100)
+            include_archived = str((query.get("include_archived") or ["0"])[0]).lower() in ("1", "true", "yes")
+            self.send_json({"items": db.list_conversations(include_archived=include_archived, limit=limit)})
+            return
         if path == "/api/agent/runs":
             limit = int((query.get("limit") or ["20"])[0] or 20)
             self.send_json({"items": db.list_runs(limit)})
+            return
+        match = re.fullmatch(r"/api/agent/runs/(\d+)", path)
+        if match:
+            run = db.get_run(int(match.group(1)), include_private=True)
+            if not run:
+                raise LookupError("run not found")
+            self.send_json({"item": run})
+            return
+        if path == "/api/agent/audit":
+            limit = int((query.get("limit") or ["100"])[0] or 100)
+            raw_run = (query.get("run_id") or [""])[0]
+            run_id = int(raw_run) if raw_run else None
+            self.send_json({"items": db.list_audit(run_id=run_id, limit=limit)})
+            return
+        if path == "/api/agent/projects":
+            self.send_json(coding.list_projects())
+            return
+        if path == "/api/agent/tools":
+            server_map = {item["name"]: item for item in db.list_mcp_servers()}
+            items = []
+            for spec in tools.BUILTIN_SPECS:
+                name = spec["name"]
+                if name in policy.READ_TOOLS:
+                    risk = "R0"
+                elif name in policy.LOCAL_TOOLS or name == "remember":
+                    risk = "R1"
+                else:
+                    risk = "R2"
+                items.append({
+                    "name": name,
+                    "description": spec.get("description") or "",
+                    "parameters": spec.get("parameters") or {},
+                    "source": "builtin",
+                    "risk": risk,
+                    "enabled": True,
+                })
+            for row in db.list_mcp_tools():
+                server = server_map.get(row["server"])
+                items.append({
+                    "name": f"mcp__{row['server']}__{row['name']}",
+                    "description": row.get("description") or "",
+                    "parameters": json_load(row.get("schema"), {}),
+                    "source": f"mcp:{row['server']}",
+                    "server": row["server"],
+                    "tool": row["name"],
+                    "risk": row.get("risk") or "R2",
+                    "enabled": bool(server and server.get("enabled") and row.get("enabled")),
+                })
+            self.send_json({"items": items})
             return
         if path == "/api/agent/events":
             after = int((query.get("after") or ["0"])[0] or 0)
@@ -310,6 +364,32 @@ class Handler(BaseHTTPRequestHandler):
             external_id = str(body.get("external_id") or f"api:{uuid.uuid4().hex}")
             result = ingest_owner_message(channel, conv, "owner", text, external_id)
             self.send_json({"ok": True, **result})
+            return
+        if path == "/api/agent/conversations":
+            if body.get("id") is not None:
+                conv_id = str(body.get("id") or "").strip()
+                if not conv_id:
+                    raise ValueError("id is required")
+                updates = {}
+                if "title" in body:
+                    updates["title"] = str(body.get("title") or "").strip()[:120]
+                if "pinned" in body:
+                    if not isinstance(body.get("pinned"), bool):
+                        raise ValueError("pinned must be true or false")
+                    updates["pinned"] = body["pinned"]
+                if "archived" in body:
+                    if not isinstance(body.get("archived"), bool):
+                        raise ValueError("archived must be true or false")
+                    updates["archived"] = body["archived"]
+                item = db.update_conversation(conv_id, **updates)
+                if not item:
+                    raise LookupError("conversation not found")
+            else:
+                item = db.create_conversation(
+                    str(body.get("title") or "").strip(),
+                    str(body.get("channel") or "webchat"),
+                )
+            self.send_json({"item": item})
             return
         if path == "/api/agent/approvals/resolve":
             raw_decision = body.get("decision")
@@ -422,6 +502,15 @@ class Handler(BaseHTTPRequestHandler):
             if not job:
                 raise LookupError("job not found")
             self.send_json({"ok": True, "job": job})
+            return
+        match = re.fullmatch(r"/api/agent/jobs/(\d+)/merge", path)
+        if match:
+            job_id = int(match.group(1))
+            try:
+                result = coding.merge_job(job_id)
+            except coding.CodingError as exc:
+                raise ValueError(str(exc)) from exc
+            self.send_json({"ok": True, **result, "job": db.get_job(job_id)})
             return
         if path == "/api/agent/mcp":
             item = mcp_registry.add_server(body)

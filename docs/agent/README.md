@@ -1,7 +1,7 @@
 # Dispatch agent
 
 Dispatch is a local personal agent that runs alongside the DM harness. You text
-it from the dashboard's Agent tab or from Telegram, and it can answer, remember
+it from the agent harness at `/` or from Telegram, and it can answer, remember
 things, set reminders, run routines, call MCP tools, start background coding
 jobs in isolated git worktrees, and queue approved Discord messages through the
 DM harness.
@@ -58,10 +58,19 @@ same outbound queue, global pause, hard-deny lanes, and per-thread checks.
 ## dashboard
 
 The dashboard proxies `/api/agent/*` to `127.0.0.1:8792` and forwards your
-`Authorization` header. Open **Agent**, paste the token once, and you get chat,
-approval cards, runs, jobs, memory, reminders, routines, and MCP server
-controls. There is no token in the static bundle. The proxy returns 502 if the
-agent daemon is down.
+`Authorization` header. `/` is the agent harness: a three-pane workspace with a
+session sidebar, a conversation timeline that mixes messages, tool activity,
+inline approval cards, and job cards, and a context inspector. Views cover
+approvals, run transcripts with tool audit rows, coding jobs with full diffs
+and owner merge/cancel controls, tools and MCP servers, memory, and reminders
+and routines. It also has session create/rename/pin/archive, per-session drafts,
+safe markdown/code blocks, command palette (`Ctrl/Cmd+K`), shortcuts (`N`, `/`,
+`?`), pause/stop, theme toggle, and responsive drawers down to 390px.
+
+The original DM console remains at `/harness.html` with inbox, threads, goals,
+lanes, voices, advice, and logs. Paste the token on the first harness load; it
+stays in localStorage and goes only in the Authorization header. There is no
+token in the static bundle. The proxy returns 502 if the agent daemon is down.
 
 ## tools
 
@@ -77,7 +86,7 @@ Approval cards show the exact action, for example:
 send Friend5: "yo can u call me?" (thread is paused; this overrides the pause for one message)
 ```
 
-Reply `yes CODE` or `no CODE` in chat, or press Approve/Deny in the dashboard.
+Reply `yes CODE` or `no CODE` in chat, or press Approve/Deny in the harness.
 Multiple pending approvals require the 4-character code. `stop` cancels active
 runs and coding jobs. The pause switch stops new runs, tools, reminders, and
 outbox sends.
@@ -111,7 +120,7 @@ No token means WebChat only. Unknown Telegram senders are ignored and logged as
 
 ## MCP setup
 
-Add a server from the Agent tab or:
+Add a server from the Tools & MCP view or:
 
 ```
 curl -X POST http://127.0.0.1:8792/api/agent/mcp \
@@ -134,9 +143,10 @@ Allowed roots come from `DISPATCH_ALLOWED_ROOTS` (default
 install because macOS launchd jobs cannot read `~/Documents` without Full Disk
 Access. Point `DISPATCH_ALLOWED_ROOTS` at other directories outside protected
 folders for more projects. A job runs an instruction in a worktree and returns
-branch, base commit, changed files, diff, and a commit; `coding_merge` is the
-only way the repo's main checkout changes, and it requires approval after
-re-validating the full diff and branch tip. The worker still runs as your user
+branch, base commit, changed files, diff, and a commit; the repo's main
+checkout changes only through a `coding_merge` approval or the authenticated
+owner Merge branch button in Coding jobs. Both re-validate the full diff and
+branch tip first. The worker still runs as your user
 with a scrubbed environment, so `allowed_paths` is a guardrail, not an OS
 sandbox; only point it at trusted repos and instructions.
 
@@ -145,8 +155,11 @@ sandbox; only point it at trusted repos and instructions.
 ```
 harness/.venv/bin/python tests/agent/test_unit.py
 harness/.venv/bin/python tests/agent/test_agent.py
+harness/.venv/bin/python tests/ui/smoke.py --grep "agent harness"
 ```
 
 The end-to-end suite starts the real daemon as a subprocess against fake model,
 Dispatch, Telegram, MCP, and coding-worker services using temp homes and ports.
-It never touches the live database, profiles, or processes.
+The UI smoke suite mocks every API call and covers the agent harness at `/` plus
+the DM console at `/harness.html`. It never touches the live database, profiles,
+processes, or Discord.

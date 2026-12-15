@@ -18,6 +18,8 @@ Shape notes, taken from dashboard/server.py:
 
 from __future__ import annotations
 
+import json
+
 import base64
 import copy
 from datetime import datetime, timedelta, timezone
@@ -1041,3 +1043,410 @@ def build_fixture(now: datetime | None = None) -> dict:
             "agent": agent,
         }
     )
+
+
+def build_agent_fixture(now: datetime | None = None) -> dict:
+    """Richer fixture for the agent harness UI tests."""
+    now = (now or datetime.now(timezone.utc)).replace(microsecond=0)
+    fixture = build_fixture(now)
+    agent = fixture["agent"]
+    main_id = "webchat:main"
+    research_id = "webchat:research"
+    old_id = "webchat:old"
+
+    agent["messages"].extend([
+        {
+            "id": 101,
+            "conversation_id": research_id,
+            "role": "owner",
+            "text": "Why is the worktree still dirty?",
+            "created_at": iso(now - timedelta(hours=2)),
+            "channel": "webchat",
+            "run_id": None,
+            "meta": {},
+        },
+        {
+            "id": 102,
+            "conversation_id": research_id,
+            "role": "agent",
+            "text": "The branch is clean now. All tests passed after the merge check.",
+            "created_at": iso(now - timedelta(hours=1, minutes=58)),
+            "channel": "webchat",
+            "run_id": None,
+            "meta": {},
+        },
+    ])
+
+    agent["conversations"] = [
+        {
+            "id": main_id,
+            "title": "Main thread",
+            "channel": "webchat",
+            "pinned": True,
+            "archived": False,
+            "created_at": iso(now - timedelta(days=2)),
+            "updated_at": iso(now - timedelta(minutes=9)),
+            "last_message": "Checked five DMs. Friend5 asked about Saturday at the lake.",
+            "last_message_at": iso(now - timedelta(minutes=9)),
+            "last_role": "agent",
+            "message_count": 2,
+            "pending_approvals": 1,
+            "active_run": {
+                "id": 2,
+                "status": "waiting_approval",
+                "prompt": "Check unread DMs and list what needs a reply.",
+                "created_at": iso(now - timedelta(minutes=4)),
+            },
+        },
+        {
+            "id": research_id,
+            "title": "Worktree cleanup",
+            "channel": "webchat",
+            "pinned": False,
+            "archived": False,
+            "created_at": iso(now - timedelta(hours=3)),
+            "updated_at": iso(now - timedelta(hours=1, minutes=58)),
+            "last_message": "The branch is clean now. All tests passed after the merge check.",
+            "last_message_at": iso(now - timedelta(hours=1, minutes=58)),
+            "last_role": "agent",
+            "message_count": 2,
+            "pending_approvals": 0,
+            "active_run": None,
+        },
+        {
+            "id": old_id,
+            "title": "Old experiment",
+            "channel": "webchat",
+            "pinned": False,
+            "archived": True,
+            "created_at": iso(now - timedelta(days=9)),
+            "updated_at": iso(now - timedelta(days=8)),
+            "last_message": "Archived session.",
+            "last_message_at": iso(now - timedelta(days=8)),
+            "last_role": "agent",
+            "message_count": 1,
+            "pending_approvals": 0,
+            "active_run": None,
+        },
+    ]
+
+    agent["runs"] = [
+        {
+            "id": 3,
+            "status": "done",
+            "prompt": "Improve the README and update docs",
+            "created_at": iso(now - timedelta(hours=1)),
+            "started_at": iso(now - timedelta(hours=1)),
+            "finished_at": iso(now - timedelta(minutes=55)),
+            "error": "",
+            "source_channel": "webchat",
+            "source_conversation_id": main_id,
+        },
+        {
+            "id": 2,
+            "status": "waiting_approval",
+            "prompt": "Check unread DMs and list what needs a reply.",
+            "created_at": iso(now - timedelta(minutes=4)),
+            "started_at": iso(now - timedelta(minutes=3)),
+            "finished_at": None,
+            "error": "",
+            "source_channel": "webchat",
+            "source_conversation_id": main_id,
+        },
+        {
+            "id": 1,
+            "status": "done",
+            "prompt": "Draft a reply to Friend5 about Saturday.",
+            "created_at": iso(now - timedelta(minutes=20)),
+            "started_at": iso(now - timedelta(minutes=19)),
+            "finished_at": iso(now - timedelta(minutes=18)),
+            "error": "",
+            "source_channel": "webchat",
+            "source_conversation_id": main_id,
+        },
+    ]
+
+    agent["run_transcripts"] = {
+        "3": [
+            {"role": "user", "content": "Improve the README and update docs"},
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {
+                            "name": "coding_start",
+                            "arguments": json.dumps(
+                                {"repo_path": "~/.dispatch/projects/ahsan-clone"}
+                            ),
+                        },
+                    }
+                ],
+            },
+            {"role": "tool", "name": "coding_start", "content": '{"job":{"id":30,"status":"queued"}}'},
+            {"role": "assistant", "content": "Started job #30 on ahsan-clone. I’ll report when it finishes."},
+        ],
+        "2": [
+            {"role": "user", "content": "Check unread DMs and list what needs a reply."},
+            {"role": "assistant", "content": "Checking your threads now."},
+        ],
+    }
+
+    agent["audit"] = [
+        {
+            "id": 9,
+            "run_id": 3,
+            "job_id": 30,
+            "tool": "coding_start",
+            "args": {"repo_path": "~/.dispatch/projects/ahsan-clone"},
+            "risk": "R1",
+            "decision": "allow",
+            "approval_id": "",
+            "result": '{"job":{"id":30}}',
+            "error": "",
+            "duration_ms": 14,
+            "created_at": iso(now - timedelta(minutes=58)),
+        },
+        {
+            "id": 8,
+            "run_id": 2,
+            "job_id": None,
+            "tool": "dispatch_send_dm",
+            "args": {"thread_id": "discord:friend5", "text": "u free saturday at the lake?"},
+            "risk": "R2",
+            "decision": "pending",
+            "approval_id": "appr_1",
+            "result": "",
+            "error": "",
+            "duration_ms": 3,
+            "created_at": iso(now - timedelta(minutes=2)),
+        },
+    ]
+
+    agent["approvals"].insert(
+        0,
+        {
+            "id": "appr_0",
+            "code": "C3D4",
+            "status": "approved",
+            "tool": "dispatch_set_goal",
+            "summary": "Set a goal for Friend5 to coordinate Saturday at the lake.",
+            "args": {"thread_id": "discord:friend5", "goal": "plan Saturday at the lake"},
+            "risk": "medium",
+            "run_id": 1,
+            "job_id": None,
+            "created_at": iso(now - timedelta(minutes=16)),
+            "expires_at": iso(now + timedelta(minutes=12)),
+            "resolved_at": iso(now - timedelta(minutes=15)),
+        },
+    )
+
+    agent["events"] = [
+        {
+            "id": 1,
+            "run_id": 3,
+            "job_id": None,
+            "kind": "tool_result",
+            "text": "coding_start finished",
+            "data": {"tool": "coding_start", "ok": True, "excerpt": '{"job":{"id":30,"status":"queued"}}'},
+            "created_at": iso(now - timedelta(minutes=58)),
+        },
+        {
+            "id": 2,
+            "run_id": 2,
+            "job_id": None,
+            "kind": "tool_result",
+            "text": "dispatch_threads finished",
+            "data": {"tool": "dispatch_threads", "ok": True, "excerpt": "5 threads, 2 need replies"},
+            "created_at": iso(now - timedelta(minutes=3)),
+        },
+        {
+            "id": 4,
+            "run_id": 2,
+            "job_id": None,
+            "kind": "approval_requested",
+            "text": "approval needed [A7K2]: send Friend5 a message",
+            "data": {"approval_id": "appr_1", "code": "A7K2", "tool": "dispatch_send_dm"},
+            "created_at": iso(now - timedelta(minutes=2)),
+        },
+        {
+            "id": 5,
+            "run_id": 1,
+            "job_id": 30,
+            "kind": "job_done",
+            "text": "coding job 30 finished: 2 file(s) changed",
+            "data": {"branch": "dispatch/job-30-ahsan-clone", "commit": "f6e5d4c3b2a1", "changed_files": ["README.md", "docs/agent/CONTRACTS.md"]},
+            "created_at": iso(now - timedelta(minutes=56)),
+        },
+        {
+            "id": 6,
+            "run_id": 1,
+            "job_id": None,
+            "kind": "approval_resolved",
+            "text": "approval C3D4 approved",
+            "data": {"approval_id": "appr_0", "decision": "approved"},
+            "created_at": iso(now - timedelta(minutes=15)),
+        },
+    ]
+    agent["next"]["event"] = 7
+    agent["next"]["conversation"] = 4
+
+    diff_text = "\n".join([
+        "diff --git a/README.md b/README.md",
+        "index 1111111..2222222 100644",
+        "--- a/README.md",
+        "+++ b/README.md",
+        "@@ -1,4 +1,4 @@",
+        " # Dispatch",
+        "-Old setup line",
+        "+New setup line with the agent daemon port.",
+        "diff --git a/docs/agent/CONTRACTS.md b/docs/agent/CONTRACTS.md",
+        "index 3333333..4444444 100644",
+        "--- a/docs/agent/CONTRACTS.md",
+        "+++ b/docs/agent/CONTRACTS.md",
+        "@@ -10,3 +10,6 @@",
+        " Existing contract line.",
+        "+New endpoint documented.",
+        "+New approval rule documented.",
+    ])
+    agent["jobs"] = [
+        {
+            "id": 31,
+            "kind": "coding",
+            "status": "running",
+            "input": {
+                "repo": "~/.dispatch/projects/ahsan-clone",
+                "instruction": "Refactor dashboard CSS tokens and keep contrast AA",
+                "allowed_paths": ["dashboard/static/ui.css"],
+            },
+            "result": None,
+            "error": "",
+            "run_id": 2,
+            "created_at": iso(now - timedelta(minutes=8)),
+            "updated_at": iso(now - timedelta(minutes=3)),
+        },
+        {
+            "id": 30,
+            "kind": "coding",
+            "status": "done",
+            "input": {
+                "repo": "~/.dispatch/projects/ahsan-clone",
+                "instruction": "Update the agent API docs and README setup line",
+                "allowed_paths": ["README.md", "docs/agent/"],
+            },
+            "result": {
+                "job_id": 30,
+                "repo": "~/.dispatch/projects/ahsan-clone",
+                "branch": "dispatch/job-30-ahsan-clone",
+                "worktree": "~/.dispatch/workspaces/ahsan-clone-30",
+                "base_commit": "a1b2c3d4e5f6a7b8c9d0",
+                "commit": "f6e5d4c3b2a1a0b9c8d7",
+                "changed_files": ["README.md", "docs/agent/CONTRACTS.md"],
+                "diff_stat": "README.md | 2 +-\n docs/agent/CONTRACTS.md | 2 ++\n 2 files changed, 3 insertions(+), 1 deletion(-)",
+                "diff": diff_text,
+                "output_tail": '{"event":"done","text":"updated docs"}',
+            },
+            "error": "",
+            "run_id": 1,
+            "created_at": iso(now - timedelta(minutes=61)),
+            "updated_at": iso(now - timedelta(minutes=56)),
+        },
+        {
+            "id": 29,
+            "kind": "coding",
+            "status": "failed",
+            "input": {
+                "repo": "~/.dispatch/projects/sample-project",
+                "instruction": "Write outside the allowed path",
+                "allowed_paths": ["README.md"],
+            },
+            "result": None,
+            "error": "changed path outside allowed paths: outside.txt",
+            "run_id": 1,
+            "created_at": iso(now - timedelta(hours=2)),
+            "updated_at": iso(now - timedelta(hours=2)),
+        },
+    ]
+
+    agent["tools"] = [
+        {
+            "name": "dispatch_status",
+            "description": "Read the DM harness live state: running, paused, lanes, last poll.",
+            "source": "builtin",
+            "risk": "R0",
+            "enabled": True,
+        },
+        {
+            "name": "search_memory",
+            "description": "Search durable memories.",
+            "source": "builtin",
+            "risk": "R0",
+            "enabled": True,
+        },
+        {
+            "name": "remember",
+            "description": "Save a durable fact or preference about Ahsan.",
+            "source": "builtin",
+            "risk": "R1",
+            "enabled": True,
+        },
+        {
+            "name": "coding_start",
+            "description": "Start a background coding job in an isolated git worktree.",
+            "source": "builtin",
+            "risk": "R1",
+            "enabled": True,
+        },
+        {
+            "name": "dispatch_send_dm",
+            "description": "Queue a Discord DM from Ahsan to a contact. Requires owner approval.",
+            "source": "builtin",
+            "risk": "R2",
+            "enabled": True,
+        },
+        {
+            "name": "coding_merge",
+            "description": "Merge a finished coding job branch into its repo. Requires approval.",
+            "source": "builtin",
+            "risk": "R2",
+            "enabled": True,
+        },
+        {
+            "name": "mcp__filesystem__read_file",
+            "description": "Read a file from disk.",
+            "source": "mcp:filesystem",
+            "server": "filesystem",
+            "tool": "read_file",
+            "risk": "R0",
+            "enabled": True,
+        },
+        {
+            "name": "mcp__filesystem__write_file",
+            "description": "Write a file to disk.",
+            "source": "mcp:filesystem",
+            "server": "filesystem",
+            "tool": "write_file",
+            "risk": "R2",
+            "enabled": False,
+        },
+        {
+            "name": "mcp__calendar__list_events",
+            "description": "List upcoming calendar events.",
+            "source": "mcp:calendar",
+            "server": "calendar",
+            "tool": "list_events",
+            "risk": "R2",
+            "enabled": True,
+        },
+    ]
+    agent["mcp"][0]["tools"][1]["enabled"] = False
+    agent["projects"] = {
+        "allowed_roots": ["~/.dispatch/projects"],
+        "projects": [
+            {"name": "ahsan-clone", "path": "~/.dispatch/projects/ahsan-clone"},
+            {"name": "sample-project", "path": "~/.dispatch/projects/sample-project"},
+        ],
+    }
+    return fixture

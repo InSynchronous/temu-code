@@ -6,8 +6,8 @@ A project to build an AI that writes and talks like Ahsan, split into two modes:
 
 - **clone / eval (`eval/`, `data/`)**: per-friend lane cards, prompt baseline conditions, held-out split, blind grading site on port 8787, practice chat on 8788, and research notes. The baseline runs through the local OpenCode service and sends real chat text to hosted DeepSeek; read the privacy caveat in `eval/README.md`.
 - **DM harness (`harness/`)**: Playwright polls Discord DMs through a persistent profile, stores messages in `harness/harness.db`, triages with a direct model API, sends macOS notifications for important messages, and drafts or sends casual replies through per-lane cards and examples. It publishes `state["harness:heartbeat"]` and recovers from a closed browser with `browser_restart` events.
-- **dashboard (`dashboard/`)**: local console at `http://localhost:8789` for held messages, threads, goals, lanes, voices, advice, and logs. It never sends directly; it writes controls and queued openers into SQLite and the harness sends them.
-- **personal agent (`agent/`)**: local daemon with its own identity. Text it from the dashboard Agent tab or Telegram; it remembers facts, sets reminders and routines, uses MCP tools, starts background coding jobs in isolated git worktrees, and sends Discord messages through the same Dispatch approval and outbound path. See `docs/agent/README.md`.
+- **dashboard (`dashboard/`)**: local agent harness at `http://localhost:8789` plus the DM console at `/harness.html`. The harness has multi-session chat, inline approvals, run transcripts, audit logs, worktree diffs with merge/cancel, tools and MCP controls, memory, reminders, routines, a context inspector, and a command palette. The DM console holds the original inbox, threads, goals, lanes, voices, advice, and logs. Neither UI sends Discord messages directly; they write controls and queued outbound rows into SQLite and the harness sends them.
+- **personal agent (`agent/`)**: local daemon with its own identity. Text it from the agent harness or Telegram; it remembers facts, sets reminders and routines, uses MCP tools, starts background coding jobs in isolated git worktrees, and sends Discord messages through the same Dispatch approval and outbound path. See `docs/agent/README.md`.
 - **MCP server (`mcp_server/`)**: stdio server that drives the same dashboard HTTP API, so an agent can read state, set goals, manage lanes and voices, and queue openers. It also exposes `dispatch_send_dm` over the outbound queue.
 
 ## setup
@@ -56,7 +56,8 @@ Dashboard:
 
 ```
 python3 dashboard/server.py
-# http://localhost:8789, or launch with DASHBOARD_HOST=127.0.0.1 for local-only access
+# http://localhost:8789 (agent harness) and /harness.html (DM console)
+# launch with DASHBOARD_HOST=127.0.0.1 for local-only access
 ```
 
 Online backup of both deployed SQLite databases:
@@ -105,7 +106,7 @@ Tests:
 scripts/test.sh
 ```
 
-`scripts/test.sh` runs the recovery, rule, backend, and outbound tests under `tests/harness/`, the agent unit and end-to-end tests under `tests/agent/`, the fake DM smoke test (`tests/fake_dm/smoke.py`), and the Playwright UI smoke suite (`tests/ui/smoke.py`). The UI suite mocks every `/api/*` response in the browser and loads the real static files from a dashboard at `http://127.0.0.1:8789`. If nothing is answering there, `scripts/test.sh` starts a temporary dashboard on `127.0.0.1:8789` with a temp database and logs, waits for `/api/status`, runs the suite, and stops it. If a dashboard already answers there, it reuses it and leaves it running.
+`scripts/test.sh` runs the recovery, rule, backend, and outbound tests under `tests/harness/`, the agent unit and end-to-end tests under `tests/agent/`, the fake DM smoke test (`tests/fake_dm/smoke.py`), and the Playwright UI smoke suite (`tests/ui/smoke.py`: 60 DM console cases at `/harness.html` plus 14 agent harness cases at `/`). The UI suite mocks every `/api/*` response in the browser and loads the real static files from a dashboard at `http://127.0.0.1:8789`. If nothing is answering there, `scripts/test.sh` starts a temporary dashboard on `127.0.0.1:8789` with a temp database and logs, waits for `/api/status`, runs the suite, and stops it. If a dashboard already answers there, it reuses it and leaves it running.
 
 Individual tests use `harness/.venv/bin/python`:
 
@@ -136,7 +137,7 @@ repo to `~/.dispatch/projects/ahsan-clone` for coding jobs, and starts
 `ai.dispatch.dashboard`, `ai.dispatch.harness`, and `ai.dispatch.agent`. They
 start at login and restart after crashes. Open `http://172.17.56.161:8789` from
 a phone on the same LAN, or `http://127.0.0.1:8789` on this Mac, then paste the
-token from `~/.dispatch/agent/agent.token` in the Agent tab. Logs live under
+token from `~/.dispatch/agent/agent.token` in the agent harness at `/`. The original DM console stays at `/harness.html`. Logs live under
 `~/.dispatch/app/harness/logs/`; `./deploy/uninstall.sh` stops and removes the
 services without deleting deployed data. This is LAN-only: the dashboard has no
 login and holds private DMs, so do not expose it to the public internet.

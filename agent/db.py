@@ -6,6 +6,7 @@ import hashlib
 import json
 import sqlite3
 import threading
+import uuid
 from contextlib import contextmanager
 
 from . import config
@@ -214,6 +215,15 @@ create table if not exists outbox (
   created_at text not null,
   updated_at text not null
 );
+create table if not exists conversations (
+  id text primary key,
+  title text not null default '',
+  channel text not null default 'webchat',
+  pinned integer not null default 0,
+  archived integer not null default 0,
+  created_at text not null,
+  updated_at text not null
+);
 """
 
 
@@ -221,6 +231,31 @@ def init():
     config.ensure_dirs()
     with conn() as db:
         db.executescript(SCHEMA)
+        stamp = iso()
+        db.execute(
+            """insert or ignore into conversations (id, title, channel, pinned, archived, created_at, updated_at)
+               select distinct conversation_id,
+                      case when conversation_id = 'webchat:main' then 'Main thread' else '' end,
+                      coalesce(max(channel), 'webchat'), 0, 0, ?, ?
+               from messages group by conversation_id""",
+            (stamp, stamp),
+        )
+        db.execute(
+            """insert or ignore into conversations (id, title, channel, pinned, archived, created_at, updated_at)
+               select distinct source_conversation_id,
+                      case when source_conversation_id = 'webchat:main' then 'Main thread' else '' end,
+                      coalesce(max(source_channel), 'webchat'), 0, 0, ?, ?
+               from runs group by source_conversation_id""",
+            (stamp, stamp),
+        )
+        db.execute(
+            """insert or ignore into conversations (id, title, channel, pinned, archived, created_at, updated_at)
+               values ('webchat:main', 'Main thread', 'webchat', 0, 0, ?, ?)""",
+            (stamp, stamp),
+        )
+        db.execute(
+            "update conversations set title = 'Main thread' where id = 'webchat:main' and (title is null or title = '')"
+        )
         try:
             config.token_path().chmod(0o600)
         except OSError:
@@ -303,15 +338,158 @@ def event_public(row):
     }
 
 
+# ---- conversations ---------------------------------------------------------
+
+def _title_from_text(text, limit=72):
+    clean = " ".join((text or "").split())
+    if not clean:
+        return ""
+    if len(clean) <= limit:
+        return clean
+    return clean[: limit - 1].rstrip() + "…"
+
+
+def _touch_conversation(db, conversation_id, channel="webchat", stamp=None, owner_text=None):
+    conversation_id = str(conversation_id or "").strip()
+    if not conversation_id:
+        return
+    stamp = stamp or iso()
+    channel = str(channel or "webchat")
+    row = db.execute("select id, title from conversations where id = ?", (conversation_id,)).fetchone()
+    if not row:
+        title = "Main thread" if conversation_id == "webchat:main" else _title_from_text(owner_text)
+        db.execute(
+            """insert into conversations (id, title, channel, pinned, archived, created_at, updated_at)
+               values (?,?,?,0,0,?,?)""",
+            (conversation_id, title, channel, stamp, stamp),
+        )
+        return
+    if owner_text and conversation_id != "webchat:main" and not (row["title"] or "").strip():
+        db.execute(
+            "update conversations set title = ?, updated_at = ? where id = ?",
+            (_title_from_text(owner_text), stamp, conversation_id),
+        )
+    else:
+        db.execute("update conversations set updated_at = ? where id = ?", (stamp, conversation_id))
+
+
+def _conversation_item(db, row):
+    conv_id = row["id"]
+    title = (row["title"] or "").strip()
+    if not title:
+        first = db.execute(
+            "select text from messages where conversation_id = ? and role = 'owner' order by id asc limit 1",
+            (conv_id,),
+        ).fetchone()
+        title = _title_from_text(first["text"]) if first else ""
+    if not title:
+        title = "Main thread" if conv_id == "webchat:main" else "New session"
+    last = db.execute(
+        "select role, text, created_at, channel from messages where conversation_id = ? order by id desc limit 1",
+        (conv_id,),
+    ).fetchone()
+    count = db.execute("select count(*) from messages where conversation_id = ?", (conv_id,)).fetchone()[0]
+    active = db.execute(
+        """select id, status, prompt, created_at from runs
+           where source_conversation_id = ? and status in ('queued', 'running', 'waiting_approval')
+           order by id desc limit 1""",
+        (conv_id,),
+    ).fetchone()
+    pending = db.execute(
+        """select count(*) from approvals a join runs r on r.id = a.run_id
+           where r.source_conversation_id = ? and a.status = 'pending'""",
+        (conv_id,),
+    ).fetchone()[0]
+    return {
+        "id": conv_id,
+        "title": title[:120],
+        "channel": row["channel"] or "webchat",
+        "pinned": bool(row["pinned"]),
+        "archived": bool(row["archived"]),
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+        "last_message": (last["text"] or "")[:160] if last else "",
+        "last_message_at": last["created_at"] if last else None,
+        "last_role": last["role"] if last else "",
+        "message_count": int(count),
+        "pending_approvals": int(pending),
+        "active_run": {
+            "id": active["id"], "status": active["status"], "prompt": active["prompt"][:160],
+            "created_at": active["created_at"],
+        } if active else None,
+    }
+
+
+def list_conversations(include_archived=False, limit=100):
+    limit = max(1, min(int(limit or 100), 300))
+    with conn() as db:
+        if include_archived:
+            rows = db.execute(
+                "select * from conversations order by pinned desc, updated_at desc, created_at desc limit ?",
+                (limit,),
+            ).fetchall()
+        else:
+            rows = db.execute(
+                """select * from conversations where archived = 0
+                   order by pinned desc, updated_at desc, created_at desc limit ?""",
+                (limit,),
+            ).fetchall()
+        return [_conversation_item(db, row) for row in rows]
+
+
+def get_conversation(conversation_id):
+    with conn() as db:
+        row = db.execute("select * from conversations where id = ?", (str(conversation_id),)).fetchone()
+        return _conversation_item(db, row) if row else None
+
+
+def create_conversation(title="", channel="webchat"):
+    stamp = iso()
+    channel = str(channel or "webchat")
+    conversation_id = f"webchat:{uuid.uuid4().hex[:12]}"
+    with conn() as db:
+        db.execute(
+            """insert into conversations (id, title, channel, pinned, archived, created_at, updated_at)
+               values (?,?,?,0,0,?,?)""",
+            (conversation_id, _title_from_text(title, 120), channel, stamp, stamp),
+        )
+        row = db.execute("select * from conversations where id = ?", (conversation_id,)).fetchone()
+        return _conversation_item(db, row)
+
+
+def update_conversation(conversation_id, title=None, pinned=None, archived=None):
+    with conn() as db:
+        row = db.execute("select * from conversations where id = ?", (str(conversation_id),)).fetchone()
+        if not row:
+            return None
+        sets, args = [], []
+        if title is not None:
+            sets.append("title = ?")
+            args.append(_title_from_text(title, 120))
+        if pinned is not None:
+            sets.append("pinned = ?")
+            args.append(1 if pinned else 0)
+        if archived is not None:
+            sets.append("archived = ?")
+            args.append(1 if archived else 0)
+        if sets:
+            args.append(str(conversation_id))
+            db.execute(f"update conversations set {', '.join(sets)} where id = ?", args)
+        updated = db.execute("select * from conversations where id = ?", (str(conversation_id),)).fetchone()
+        return _conversation_item(db, updated)
+
+
 # ---- messages --------------------------------------------------------------
 
 def add_message(conversation_id, role, text, channel="webchat", run_id=None, external_id=None, meta=None):
+    stamp = iso()
     with conn() as db:
         cur = db.execute(
             """insert into messages (conversation_id, role, text, channel, run_id, external_id, meta, created_at)
                values (?,?,?,?,?,?,?,?)""",
-            (conversation_id, role, (text or "")[:8000], channel, run_id, external_id, json_dump(meta or {}), iso()),
+            (conversation_id, role, (text or "")[:8000], channel, run_id, external_id, json_dump(meta or {}), stamp),
         )
+        _touch_conversation(db, conversation_id, channel, stamp, owner_text=text if role == "owner" else None)
         return cur.lastrowid
 
 
@@ -357,6 +535,7 @@ def recent_messages(limit=20, conversation_id=None):
 
 def record_inbound(channel, external_id, conversation_id, sender, text):
     """Store an inbound message once; returns (message_id, duplicate)."""
+    stamp = iso()
     with conn() as db:
         existing = db.execute(
             "select message_id from inbound_messages where channel = ? and external_id = ?",
@@ -366,15 +545,16 @@ def record_inbound(channel, external_id, conversation_id, sender, text):
             return existing["message_id"], True
         cur = db.execute(
             "insert into inbound_messages (channel, external_id, conversation_id, sender, text, created_at) values (?,?,?,?,?,?)",
-            (channel, str(external_id), conversation_id, sender, (text or "")[:8000], iso()),
+            (channel, str(external_id), conversation_id, sender, (text or "")[:8000], stamp),
         )
         inbound_id = cur.lastrowid
         msg = db.execute(
             "insert into messages (conversation_id, role, text, channel, external_id, meta, created_at) values (?,?,?,?,?,?,?)",
-            (conversation_id, "owner", (text or "")[:8000], channel, str(external_id), json_dump({"inbound_id": inbound_id}), iso()),
+            (conversation_id, "owner", (text or "")[:8000], channel, str(external_id), json_dump({"inbound_id": inbound_id}), stamp),
         )
         message_id = msg.lastrowid
         db.execute("update inbound_messages set message_id = ? where id = ?", (message_id, inbound_id))
+        _touch_conversation(db, conversation_id, channel, stamp, owner_text=text)
         return message_id, False
 
 
@@ -383,6 +563,7 @@ def record_inbound(channel, external_id, conversation_id, sender, text):
 def create_run(prompt, trigger_message_id=None, conversation_id="webchat:main", channel="webchat", session_id="main", run_id=None):
     stamp = iso()
     with conn() as db:
+        _touch_conversation(db, conversation_id, channel, stamp)
         if run_id:
             db.execute(
                 """insert into runs (id, session_id, trigger_message_id, source_conversation_id, source_channel, prompt, status, created_at)
@@ -892,6 +1073,34 @@ def audit(run_id, tool, args, risk, decision, approval_id="", result="", error="
             (run_id, job_id, tool, json_dump(args or {})[:8000], risk or "", decision or "",
              approval_id or "", (result or "")[:4000], (error or "")[:1000], int(duration_ms or 0), iso()),
         )
+
+
+def list_audit(run_id=None, limit=100):
+    limit = max(1, min(int(limit or 100), 500))
+    with conn() as db:
+        if run_id is not None:
+            rows = db.execute(
+                "select * from audit_log where run_id = ? order by id desc limit ?", (int(run_id), limit)
+            ).fetchall()
+        else:
+            rows = db.execute("select * from audit_log order by id desc limit ?", (limit,)).fetchall()
+    return [
+        {
+            "id": row["id"],
+            "run_id": row["run_id"],
+            "job_id": row["job_id"],
+            "tool": row["tool"],
+            "args": json_load(row["args"], {}),
+            "risk": row["risk"] or "",
+            "decision": row["decision"] or "",
+            "approval_id": row["approval_id"] or "",
+            "result": row["result"] or "",
+            "error": row["error"] or "",
+            "duration_ms": int(row["duration_ms"] or 0),
+            "created_at": row["created_at"],
+        }
+        for row in rows
+    ]
 
 
 # ---- outbox ----------------------------------------------------------------
