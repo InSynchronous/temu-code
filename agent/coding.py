@@ -301,6 +301,7 @@ def run_job(job):
         result = {
             "job_id": job_id,
             "repo": str(repo),
+            "engine": "opencode-cli",
             "branch": branch,
             "worktree": str(worktree),
             "base_commit": base,

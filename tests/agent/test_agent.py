@@ -415,6 +415,7 @@ class AgentTests(unittest.TestCase):
             job = h.wait(lambda: next((j for j in h.api("GET", "/api/agent/jobs")["items"] if j["status"] == "done"), None), timeout=15)
             self.assertIsNotNone(job)
             self.assertEqual(job["result"]["changed_files"], ["README.md"])
+            self.assertEqual(job["result"]["engine"], "opencode-cli")
             approval = h.wait_approval(timeout=15)
             self.assertIsNotNone(approval)
             self.assertEqual(approval["tool"], "coding_merge")

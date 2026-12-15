@@ -1885,6 +1885,7 @@
     if (job.status === "done" && result.commit && !merged) actions.push(`<button class="btn btn-primary" type="button" data-merge-job="${esc(job.id)}"${busy ? " disabled" : ""}>${icon("branch", 14)} ${busy ? "Merging…" : "Merge branch"}</button>`);
     const data = [
       ["repo", shortPath(input.repo || "—")],
+      ["engine", result.engine || "opencode-cli"],
       ["branch", result.branch || "—"],
       ["base", result.base_commit ? result.base_commit.slice(0, 10) : "—"],
       ["commit", result.commit ? result.commit.slice(0, 10) : "—"],
