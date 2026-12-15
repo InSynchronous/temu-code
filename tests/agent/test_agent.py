@@ -527,7 +527,7 @@ class AgentTests(unittest.TestCase):
                     if last.get("role") == "tool":
                         return {"content": "nothing blocked."}
                     return {
-                        "content": "checking",
+                        "content": "checking any blockers",
                         "tool_calls": [{"name": "dispatch_status", "arguments": {}}],
                     }
                 if "slow check" in user:
@@ -548,14 +548,14 @@ class AgentTests(unittest.TestCase):
                 item["text"] for item in items
                 if item.get("run_id") == started["run_id"] and item["role"] == "agent"
             ]
-            self.assertEqual(agent_texts, ["checking", "nothing blocked."])
+            self.assertEqual(agent_texts, ["checking any blockers", "nothing blocked."])
             events = [
                 event for event in h.api("GET", "/api/agent/events?limit=200")["items"]
                 if event.get("run_id") == started["run_id"]
             ]
             progress_at = next(
                 index for index, event in enumerate(events)
-                if event["kind"] == "agent_message" and event["text"] == "checking"
+                if event["kind"] == "agent_message" and event["text"] == "checking any blockers"
             )
             tool_at = next(
                 index for index, event in enumerate(events)
@@ -570,7 +570,7 @@ class AgentTests(unittest.TestCase):
                 item["text"] for item in items
                 if item.get("run_id") == slow["run_id"] and item["role"] == "agent"
             ]
-            self.assertEqual(slow_texts, ["checking", "slow check done."])
+            self.assertEqual(slow_texts, ["checking slow check", "slow check done."])
             self.assertFalse(any(text == "on it." for text in slow_texts))
         finally:
             h.stop()
