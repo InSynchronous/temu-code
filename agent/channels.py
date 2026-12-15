@@ -55,6 +55,21 @@ def owner_target(channel=None, conversation_id=None):
     )
 
 
+def owner_telegram_target():
+    channel, conversation = owner_target()
+    if channel == "telegram" and str(conversation).startswith("telegram:"):
+        return str(conversation)
+    saved = db.get_state("owner:telegram")
+    if saved and str(saved).startswith("telegram:"):
+        return str(saved)
+    ids = sorted(config.telegram_allowed_users())
+    if ids:
+        return f"telegram:{ids[0]}"
+    if str(conversation).startswith("telegram:"):
+        return str(conversation)
+    return ""
+
+
 def send_agent_message(conversation_id, channel, text, run_id=None, meta=None, idempotency_key=None):
     """Persist an agent message and queue delivery for non-WebChat channels."""
     text = (text or "").strip()
@@ -515,7 +530,7 @@ class TelegramChannel:
         finally:
             refresh_approval_batch()
 
-    def poll_once(self, ingest, stop_event, resolve_approval=None):
+    def poll_once(self, ingest, stop_event, resolve_approval=None, secretary_ingest=None):
         offset = db.get_state("telegram:offset") or ""
         query = {"timeout": 1}
         if offset:
@@ -540,13 +555,42 @@ class TelegramChannel:
                 continue
             chat_id = str((message.get("chat") or {}).get("id") or "")
             user_id = str((message.get("from") or {}).get("id") or "")
-            username = str((message.get("from") or {}).get("username") or "").strip().lower().lstrip("@")
+            sender = message.get("from") or {}
+            username = str(sender.get("username") or "").strip().lower().lstrip("@")
             if not chat_id or not user_id or not self._sender_allowed(user_id, username):
-                db.add_event(kind="channel_blocked", text="ignored telegram message from unknown sender",
-                             data={"chat_id": chat_id, "user_id": user_id, "username": username})
+                chat = message.get("chat") or {}
+                is_private = (
+                    str(chat.get("type") or "private") == "private"
+                    and str(chat_id) == str(user_id)
+                    and not bool(sender.get("is_bot"))
+                )
+                if secretary_ingest and is_private and config.secretary_enabled():
+                    display = " ".join(
+                        part for part in (sender.get("first_name"), sender.get("last_name")) if part
+                    ).strip() or username or "guest"
+                    try:
+                        secretary_ingest(
+                            update_id=f"telegram:{update_id}",
+                            chat_id=chat_id,
+                            user_id=user_id,
+                            username=username,
+                            display_name=display[:120],
+                            text=text,
+                            has_media=has_media,
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        db.add_event(
+                            kind="secretary_error",
+                            text=f"secretary enqueue failed: {str(exc)[:160]}",
+                            data={"chat_id": chat_id, "user_id": user_id},
+                        )
+                else:
+                    db.add_event(kind="channel_blocked", text="ignored telegram message from unknown sender",
+                                 data={"chat_id": chat_id, "user_id": user_id, "username": username})
                 if update_id is not None:
                     db.set_state("telegram:offset", str(int(update_id) + 1))
                 continue
+            db.set_state("owner:telegram", f"telegram:{chat_id}")
             attachments = []
             notes = []
             if has_media:
@@ -573,12 +617,15 @@ class TelegramChannel:
             if update_id is not None:
                 db.set_state("telegram:offset", str(int(update_id) + 1))
 
-    def run_poll(self, ingest, stop_event, resolve_approval=None):
+    def run_poll(self, ingest, stop_event, resolve_approval=None, secretary_ingest=None):
         if not self.enabled:
             return
         while not stop_event.is_set():
             try:
-                self.poll_once(ingest, stop_event, resolve_approval=resolve_approval)
+                self.poll_once(
+                    ingest, stop_event, resolve_approval=resolve_approval,
+                    secretary_ingest=secretary_ingest,
+                )
             except Exception as exc:  # noqa: BLE001
                 log.warning("telegram poll failed: %s", str(exc)[:200])
                 stop_event.wait(2)
@@ -586,13 +633,16 @@ class TelegramChannel:
             stop_event.wait(0.5)
 
 
-def start_telegram_thread(ingest, stop_event, resolve_approval=None):
+def start_telegram_thread(ingest, stop_event, resolve_approval=None, secretary_ingest=None):
     channel = TelegramChannel()
     if not channel.enabled:
         return None
 
     def loop():
-        channel.run_poll(ingest, stop_event, resolve_approval=resolve_approval)
+        channel.run_poll(
+            ingest, stop_event, resolve_approval=resolve_approval,
+            secretary_ingest=secretary_ingest,
+        )
 
     thread = threading.Thread(target=loop, name="telegram", daemon=True)
     thread.start()

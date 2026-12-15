@@ -224,6 +224,41 @@ create table if not exists conversations (
   created_at text not null,
   updated_at text not null
 );
+create table if not exists secretary_inbox (
+  id integer primary key autoincrement,
+  update_id text not null unique,
+  chat_id text not null,
+  user_id text not null,
+  username text not null default '',
+  display_name text not null default '',
+  text text not null,
+  status text not null default 'queued',
+  error text not null default '',
+  created_at text not null,
+  started_at text,
+  finished_at text
+);
+create index if not exists idx_secretary_inbox_status on secretary_inbox(status, id);
+create index if not exists idx_secretary_inbox_user on secretary_inbox(user_id, created_at);
+create table if not exists secretary_messages (
+  id integer primary key autoincrement,
+  chat_id text not null,
+  user_id text not null default '',
+  username text not null default '',
+  display_name text not null default '',
+  role text not null,
+  text text not null,
+  created_at text not null
+);
+create index if not exists idx_secretary_messages_chat on secretary_messages(chat_id, id);
+create table if not exists secretary_notes (
+  id integer primary key autoincrement,
+  user_id text not null,
+  username text not null default '',
+  display_name text not null default '',
+  text text not null,
+  created_at text not null
+);
 """
 
 
@@ -1301,3 +1336,109 @@ def count_state():
             "routines": one("select count(*) from routines"),
             "mcp_servers": one("select count(*) from mcp_servers"),
         }
+
+# ---- secretary (guest) inbox -----------------------------------------------
+
+def secretary_inbox_by_update(update_id):
+    with conn() as db:
+        row = db.execute(
+            "select * from secretary_inbox where update_id = ?", (str(update_id),)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def add_secretary_inbox(update_id, chat_id, user_id, username, display_name, text):
+    stamp = iso()
+    with conn() as db:
+        existing = db.execute(
+            "select * from secretary_inbox where update_id = ?", (str(update_id),)
+        ).fetchone()
+        if existing:
+            return dict(existing), True
+        cur = db.execute(
+            """insert into secretary_inbox
+               (update_id, chat_id, user_id, username, display_name, text, status, created_at)
+               values (?,?,?,?,?,?,'queued',?)""",
+            (str(update_id), str(chat_id), str(user_id), username or "", display_name or "",
+             (text or "")[:4000], stamp),
+        )
+        row = db.execute("select * from secretary_inbox where id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row), False
+
+
+def secretary_recent_count(user_id, since_iso):
+    with conn() as db:
+        row = db.execute(
+            "select count(*) from secretary_inbox where user_id = ? and created_at >= ?",
+            (str(user_id), str(since_iso)),
+        ).fetchone()
+    return int(row[0] or 0)
+
+
+def claim_secretary_inbox():
+    stamp = iso()
+    with conn() as db:
+        row = db.execute(
+            "select * from secretary_inbox where status = 'queued' order by id asc limit 1"
+        ).fetchone()
+        if not row:
+            return None
+        cur = db.execute(
+            """update secretary_inbox set status = 'running', started_at = ?, error = ''
+               where id = ? and status = 'queued'""",
+            (stamp, row["id"]),
+        )
+        if not cur.rowcount:
+            return None
+        return dict(row)
+
+
+def update_secretary_inbox(row_id, status="done", error=""):
+    with conn() as db:
+        db.execute(
+            "update secretary_inbox set status = ?, error = ?, finished_at = ? where id = ?",
+            (status, str(error or "")[:500], iso(), int(row_id)),
+        )
+
+
+def add_secretary_message(chat_id, role, text, user_id="", username="", display_name=""):
+    with conn() as db:
+        cur = db.execute(
+            """insert into secretary_messages
+               (chat_id, user_id, username, display_name, role, text, created_at)
+               values (?,?,?,?,?,?,?)""",
+            (str(chat_id), str(user_id or ""), username or "", display_name or "",
+             role, (text or "")[:4000], iso()),
+        )
+        return cur.lastrowid
+
+
+def secretary_history(chat_id, limit=8):
+    with conn() as db:
+        rows = db.execute(
+            "select * from secretary_messages where chat_id = ? order by id desc limit ?",
+            (str(chat_id), limit),
+        ).fetchall()
+    return [dict(row) for row in reversed(rows)]
+
+
+def add_secretary_note(user_id, username, display_name, text):
+    stamp = iso()
+    with conn() as db:
+        cur = db.execute(
+            """insert into secretary_notes (user_id, username, display_name, text, created_at)
+               values (?,?,?,?,?)""",
+            (str(user_id), username or "", display_name or "", (text or "")[:2000], stamp),
+        )
+        row = db.execute("select * from secretary_notes where id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+def list_secretary_notes(limit=50):
+    with conn() as db:
+        rows = db.execute(
+            "select * from secretary_notes order by id desc limit ?",
+            (max(1, min(int(limit or 50), 200)),),
+        ).fetchall()
+    return [dict(row) for row in rows]
+

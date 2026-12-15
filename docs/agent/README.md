@@ -154,8 +154,15 @@ instead of being resent.
 4. Text the bot from an allowed account. Replies go back to the same chat
    through the agent outbox.
 
-No token means WebChat only. Unknown Telegram senders are ignored and logged as
-`channel_blocked`; there is no rate-limited guest path enabled.
+No token means WebChat only. Allowlisted owner senders get the full owner agent.
+Other people who DM the bot privately get restricted secretary mode
+(`DISPATCH_SECRETARY_ENABLED=1` by default): separate history and prompt, no
+owner memory/files/conversation context, rate limits (5/min, 30/day, 1000 chars
+by default), no attachment downloads, and exactly one code-enforced tool,
+`leave_message_for_ahsan`. New messages from that tool go to Ahsan's Telegram
+as clearly labeled untrusted notes without entering the owner conversation.
+Non-private chats, bots, and blocked paths are logged as `channel_blocked`;
+approval buttons remain owner-only.
 
 ## MCP setup
 

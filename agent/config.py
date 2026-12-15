@@ -165,6 +165,30 @@ def telegram_api_base():
     return (os.environ.get("TELEGRAM_API_BASE") or "https://api.telegram.org").rstrip("/")
 
 
+def secretary_enabled():
+    raw = os.environ.get("DISPATCH_SECRETARY_ENABLED", "1").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
+def _env_int(name, default):
+    try:
+        return max(1, int(os.environ.get(name) or default))
+    except ValueError:
+        return default
+
+
+def secretary_rate_per_minute():
+    return _env_int("DISPATCH_SECRETARY_RATE_PER_MINUTE", 5)
+
+
+def secretary_rate_per_day():
+    return _env_int("DISPATCH_SECRETARY_RATE_PER_DAY", 30)
+
+
+def secretary_max_chars():
+    return _env_int("DISPATCH_SECRETARY_MAX_CHARS", 1000)
+
+
 def opencode_bin():
     env = os.environ.get("DISPATCH_OPENCODE_BIN")
     if env:
