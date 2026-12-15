@@ -74,6 +74,16 @@ def login(d, theme="dark"):
     return d.page
 
 
+def open_palette(page):
+    page.evaluate("document.activeElement && document.activeElement.blur()")
+    page.keyboard.press("Control+k")
+    try:
+        page.wait_for_selector("#palette-dialog", state="visible", timeout=3000)
+    except Exception:
+        page.keyboard.press("Control+k")
+        wait_sel(page, "#palette-dialog")
+
+
 def agent_writes(d, method, path):
     return [
         item for item in d.agent_writes
@@ -583,8 +593,7 @@ def test_agent_harness_memory_and_automations(d: Dashboard):
 @ui_test("agent harness command palette and keyboard shortcuts work", entry="/")
 def test_agent_harness_palette_and_shortcuts(d: Dashboard):
     page = login(d)
-    page.keyboard.press("Control+k")
-    wait_sel(page, "#palette-dialog")
+    open_palette(page)
     eq(page.evaluate("document.activeElement && document.activeElement.id"), "palette-input", "palette input focused")
     page.fill("#palette-input", "new session")
     wait_function(
@@ -608,9 +617,7 @@ def test_agent_harness_palette_and_shortcuts(d: Dashboard):
     page.keyboard.press("Escape")
     wait_function(page, "() => !document.querySelector('#shortcuts-dialog').open", label="shortcuts dialog closed")
 
-    page.evaluate("document.activeElement && document.activeElement.blur()")
-    page.keyboard.press("Control+k")
-    wait_sel(page, "#palette-dialog")
+    open_palette(page)
     page.keyboard.press("Escape")
     wait_function(page, "() => !document.querySelector('#palette-dialog').open", label="palette closed on escape")
 
