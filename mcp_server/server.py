@@ -385,9 +385,9 @@ def dispatch_send_dm(thread_id: str = "", recipient: str = "",
 
     Pass thread_id or recipient (thread name, display name, or lane key).
     text must be non-empty and at most 2000 characters. approval_id is required.
-    The harness consumer hard-denies configured lanes, rejects group threads,
-    and requires force=true plus approval_id for a paused thread. Repeated
-    idempotency_key values return the existing queued item without sending twice.
+    The harness consumer rejects group threads and requires force=true plus
+    approval_id for a paused thread. Repeated idempotency_key values return the
+    existing queued item without sending twice.
     """
     text = str(text or "").strip()
     approval = str(approval_id or "").strip()

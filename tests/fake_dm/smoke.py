@@ -786,21 +786,21 @@ def scenario_outbound(ctx, reporter):
     assert any(item["id"] == first["id"] and item["status"] == "sent" for item in listed), listed
 
     piv_before = len(ai_outbox(ctx, "friend2"))
-    denied = api("POST", "/api/outbound", {
+    sensitive = api("POST", "/api/outbound", {
         "thread_id": "fake:friend2",
-        "message": "should not send",
-        "approval_id": "approval-smoke-deny",
-        "idempotency_key": "smoke-outbound-deny",
+        "message": "approved friend2 hello",
+        "approval_id": "approval-smoke-friend2",
+        "idempotency_key": "smoke-outbound-friend2",
+        "force": True,
     })["item"]
     wait_db_match(
         ctx,
         "select * from outbound_messages where id = ?",
-        (denied["id"],),
-        predicate=lambda row: row["status"] == "error" and row["error"] == "hard-denied lane",
-        what="hard-denied outbound",
+        (sensitive["id"],),
+        predicate=lambda row: row["status"] == "sent",
+        what="approved sensitive-lane outbound",
     )
-    time.sleep(1)
-    assert len(ai_outbox(ctx, "friend2")) == piv_before, "hard-denied lane sent"
+    wait_outbox(ctx, "friend2", minimum=piv_before + 1, contains="approved friend2 hello")
 
     fixture_thread(ctx, "pausedout", "Paused Out", [
         ("them", "hello", 180),
@@ -913,7 +913,7 @@ def test_env(ctx, dashboard_port=0):
         )
         for approval_id, thread_id, text in (
             ("approval-smoke-1", "fake:friend5", "approved outbound hello"),
-            ("approval-smoke-deny", "fake:friend2", "should not send"),
+            ("approval-smoke-friend2", "fake:friend2", "approved friend2 hello"),
             ("approval-smoke-paused", "fake:pausedout", "paused should deny"),
         ):
             conn.execute(

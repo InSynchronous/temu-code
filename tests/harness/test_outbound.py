@@ -637,7 +637,7 @@ class OutboundConsumerTests(unittest.TestCase):
         self.old_env = {
             key: os.environ.get(key)
             for key in (
-                "HARNESS_OUTBOUND_QUEUE", "HARNESS_HARD_DENY_LANES",
+                "HARNESS_OUTBOUND_QUEUE",
                 "HARNESS_LOG_DIR", "HARNESS_LOG_LEVEL", "DISPATCH_AGENT_DB",
             )
         }
@@ -647,7 +647,6 @@ class OutboundConsumerTests(unittest.TestCase):
         os.environ["HARNESS_LOG_DIR"] = str(self.logs)
         os.environ["HARNESS_LOG_LEVEL"] = "ERROR"
         os.environ["HARNESS_OUTBOUND_QUEUE"] = "1"
-        os.environ.pop("HARNESS_HARD_DENY_LANES", None)
         self.agent_db = self.temp / "agent.db"
         os.environ["DISPATCH_AGENT_DB"] = str(self.agent_db)
         with sqlite3.connect(self.agent_db) as agent_conn:
@@ -732,29 +731,30 @@ class OutboundConsumerTests(unittest.TestCase):
         store.set_state("control:paused", "0")
         self.assertEqual(source.sent, [])
 
-    def test_hard_denied_lanes(self):
+    def test_sensitive_lanes_require_valid_approval(self):
         source = self.Source()
         for thread_id, name in (
             ("fake:friend2", "friend2"),
             ("fake:friend4", "Friend4"),
             ("fake:suyog", "Suyog"),
-            # A spoofed thread_name in the queue row must not bypass the
+            # A spoofed thread_name in the queue row must still resolve to the
             # canonical thread identity from the store.
             ("fake:friend2", "Friend5"),
             ("fake:friend4", "Friend5"),
         ):
-            item = self.enqueue(thread_id, f"blocked {name}", name)
-            self.assertEqual(run.send_outbound([source], True), 0)
+            item = self.enqueue(thread_id, f"approved {name} {thread_id}", name)
+            self.assertEqual(run.send_outbound([source], True), 1)
             row = store.get_outbound(item["id"])
-            self.assertEqual(row["status"], "error", row)
-            self.assertEqual(row["error"], "hard-denied lane")
-        self.assertEqual(source.sent, [])
+            self.assertEqual(row["status"], "sent", row)
+            self.assertEqual(source.sent[-1][0], thread_id)
+        self.assertEqual(len(source.sent), 5)
 
-        os.environ["HARNESS_HARD_DENY_LANES"] = "kaida"
-        item = self.enqueue("fake:kaida", "blocked kaida", "Kaida")
+        item = self.enqueue("fake:friend2", "no approval", "friend2", approval="", seed_approval=False)
         self.assertEqual(run.send_outbound([source], True), 0)
-        self.assertEqual(store.get_outbound(item["id"])["error"], "hard-denied lane")
-        self.assertEqual(source.sent, [])
+        row = store.get_outbound(item["id"])
+        self.assertEqual(row["status"], "error")
+        self.assertIn("approval", row["error"])
+        self.assertEqual(len(source.sent), 5)
 
     def test_group_thread_and_paused_force_guards(self):
         store.add_message({
@@ -904,21 +904,23 @@ class OutboundConsumerTests(unittest.TestCase):
             self.assertIn(expected, row["error"])
         self.assertEqual(len(source.sent), 1)
 
-        # Spoofed queue row name still fails canonical hard-deny with a valid approval.
+        # A spoofed queue row label still resolves to the canonical thread and
+        # sends only with an approval matching that canonical thread and text.
         conn = sqlite3.connect(agent_db)
         try:
             conn.execute(
                 "insert into approvals (id, status, tool, args) values (?,?,?,?)",
-                ("banned", "approved", "dispatch_send_dm",
+                ("approved-friend2", "approved", "dispatch_send_dm",
                  json.dumps({"thread_id": "fake:friend2", "text": "spoofed"}, separators=(",", ":"))),
             )
             conn.commit()
         finally:
             conn.close()
-        spoof = self.enqueue("fake:friend2", "spoofed", "Friend5", approval="banned")
-        self.assertEqual(run.send_outbound([source], True), 0)
-        self.assertEqual(store.get_outbound(spoof["id"])["error"], "hard-denied lane")
-        self.assertEqual(len(source.sent), 1)
+        spoof = self.enqueue("fake:friend2", "spoofed", "Friend5", approval="approved-friend2")
+        self.assertEqual(run.send_outbound([source], True), 1)
+        self.assertEqual(store.get_outbound(spoof["id"])["status"], "sent")
+        self.assertEqual(source.sent[-1], ("fake:friend2", "spoofed"))
+        self.assertEqual(len(source.sent), 2)
 
     def test_recover_sending_startup_helper(self):
         item = self.enqueue("fake:friend5", "in flight", "Friend5")

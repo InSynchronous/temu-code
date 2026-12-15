@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import config, db
+from . import db
 
 READ_TOOLS = {
     "dispatch_status",
@@ -92,12 +92,9 @@ def evaluate(tool, args, ctx=None):
             return {"action": "approve", "risk": "R1", "reason": "local action after untrusted tool output"}
         return {"action": "allow", "risk": "R1", "reason": "local reversible action"}
     if tool == "dispatch_send_dm":
-        name = (args.get("thread_name") or args.get("recipient") or "").strip().lower()
-        if name and name in config.hard_deny_lanes():
-            return {"action": "deny", "risk": "R2", "reason": "hard-denied lane"}
         if not args.get("thread_id") or not (args.get("text") or "").strip():
             return {"action": "deny", "risk": "R2", "reason": "thread_id and text are required"}
-        return {"action": "approve", "risk": "R2", "reason": "external message"}
+        return {"action": "approve", "risk": "R2", "reason": "external message; exact owner approval required"}
     if tool in APPROVE_TOOLS:
         return {"action": "approve", "risk": "R2", "reason": "changes Dispatch state or external world"}
     if tool.startswith("mcp__"):

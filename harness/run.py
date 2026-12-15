@@ -949,26 +949,6 @@ def outbound_queue_enabled():
     return str(raw).strip().lower() not in ("0", "false", "no", "")
 
 
-def outbound_hard_denied(thread_name):
-    raw = setting("HARNESS_HARD_DENY_LANES", "friend4,friend4,friend2")
-    denied = {
-        part.strip().lower() for part in str(raw).split(",") if part.strip()
-    }
-    if not denied:
-        return False
-    name = (thread_name or "").lower()
-    lane = (replygen.friend_for(thread_name) or "").lower()
-    if lane and lane in denied:
-        return True
-    for token in denied:
-        if token in name:
-            return True
-        resolved = replygen.friend_for(token)
-        if resolved and lane and resolved.lower() == lane:
-            return True
-    return False
-
-
 def fail_outbound(row, error):
     error = str(error or "send failed")[:500]
     store.set_outbound_error(row["id"], error)
@@ -999,9 +979,6 @@ def send_outbound(sources, send):
         thread_name = store.thread_name_for(thread_id)
         if not thread_name:
             fail_outbound(row, "unknown thread")
-            continue
-        if outbound_hard_denied(thread_name):
-            fail_outbound(row, "hard-denied lane")
             continue
         if store.thread_is_group(thread_id, thread_name):
             fail_outbound(row, "group thread")

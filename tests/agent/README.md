@@ -16,7 +16,7 @@ expiry, and interrupted-run recovery.
 covers:
 
 - bearer auth, status, WebChat messages, memory, skills, events
-- approval deny, approve, expiry, hard-denied lanes, exact payload outbound
+- approval deny, approve, expiry, sensitive-lane sends with exact payload approval
 - coding jobs in worktrees, wake-up runs, merge approval, allowed-path checks
 - a combined README + Friend5 request with parallel branches
 - Telegram inbound/outbound with an allowlisted owner

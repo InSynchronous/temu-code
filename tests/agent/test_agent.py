@@ -211,7 +211,7 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
 
-    def test_approval_deny_then_approve_send_dm_and_hard_deny(self):
+    def test_approval_deny_then_approve_send_dm_including_sensitive_lane(self):
         h = AgentHarness()
         try:
             def responder(body):
@@ -227,7 +227,7 @@ class AgentTests(unittest.TestCase):
                     if error or "denied" in result:
                         return {"content": "didn't send it."}
                     if "queued" in result:
-                        return {"content": "sent."}
+                        return {"content": "friend2 sent." if "friend2" in result else "sent."}
                     return {"content": "ok."}
                 user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "").lower()
                 if "friend2" in user:
@@ -291,21 +291,23 @@ class AgentTests(unittest.TestCase):
             )))
             self.assertEqual(len(h.dispatch.outbound), 1)
 
-            # Hard-denied lane never gets an approval or outbound row.
-            before_events = max((event["id"] for event in h.api("GET", "/api/agent/events")["items"]), default=0)
-            before = len(h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"])
+            # Sensitive lanes (friend2/Friend4) can be messaged when the owner
+            # explicitly tells the agent to and approves the exact payload.
             h.api("POST", "/api/agent/message", {"text": "message friend2 saying hi"})
-            self.assertTrue(h.wait(lambda: len(h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]) > before
-                                   and h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"][-1]["role"] == "agent"))
-            self.assertIn("didn't send it.", h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"][-1]["text"])
+            pending = h.wait_approval()
+            self.assertIsNotNone(pending)
+            self.assertIn("friend2", pending["summary"])
             self.assertEqual(len(h.dispatch.outbound), 1)
-            self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
-            self.assertTrue(h.wait(lambda: any(
-                event["id"] > before_events
-                and event["kind"] == "tool_blocked"
-                and "hard-denied" in event["text"]
-                for event in h.api("GET", "/api/agent/events")["items"]
-            )))
+            resolved = h.api("POST", "/api/agent/approvals/resolve", {"id": pending["id"], "decision": "approve"})
+            self.assertEqual(resolved["approval"]["status"], "approved")
+            self.assertTrue(h.wait_message("friend2 sent."))
+            self.assertEqual(len(h.dispatch.outbound), 2)
+            friend2_outbound = next(
+                item for item in h.dispatch.outbound.values()
+                if item["thread_id"] == "discord:friend2"
+            )
+            self.assertEqual(friend2_outbound["message"], "hi")
+            self.assertEqual(friend2_outbound["approval_id"], pending["id"])
         finally:
             h.stop()
 

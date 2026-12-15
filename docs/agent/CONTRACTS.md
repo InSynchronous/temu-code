@@ -306,13 +306,14 @@ Harness consumer in `harness/run.py`:
   `"uncertain: interrupted while sending"` so they are never auto-resent.
 - Global pause (`control:paused=1`) leaves rows queued and returns without
   sending.
-- Hard-deny lanes from `HARNESS_HARD_DENY_LANES` (default
-  `friend4,friend4,friend2`) are marked `error` with
-  `"hard-denied lane"`; never call source.send.
+- Every outbound send, including messages to sensitive contacts such as
+  friend2 or Friend4, requires a matching approved `dispatch_send_dm` payload;
+  there is no separate lane blocklist. Requests still need the owner's exact
+  recipient/text approval before this consumer calls `source.send`.
 - Group threads are marked `error` `"group thread"`.
 - `thread_name` is always resolved from `store.thread_name_for(thread_id)`;
   unknown threads error `"unknown thread"` and caller-supplied row names cannot
-  bypass hard-deny or group checks.
+  bypass canonical thread resolution or group checks.
 - The consumer always re-verifies `approval_id` against the approved
   `dispatch_send_dm` payload (thread + text) in the agent DB (default
   `~/.dispatch/agent/agent.db`) and errors `"approval invalid: ..."` on

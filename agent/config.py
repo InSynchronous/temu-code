@@ -135,11 +135,6 @@ def model_key():
         raise RuntimeError(f"Set OPENCODE_API_KEY or DISPATCH_MODEL_KEY: {exc}") from exc
 
 
-def hard_deny_lanes():
-    raw = os.environ.get("HARNESS_HARD_DENY_LANES", "friend4,friend4,friend2")
-    return {" ".join(part.strip().lower().split()) for part in raw.split(",") if part.strip()}
-
-
 def allowed_roots():
     raw = os.environ.get("DISPATCH_ALLOWED_ROOTS")
     if raw is not None:

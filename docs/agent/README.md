@@ -7,7 +7,7 @@ jobs in isolated git worktrees, and queue approved Discord messages through the
 DM harness.
 
 It does not replace the DM harness or its guards. Friend messages go through the
-same outbound queue, global pause, hard-deny lanes, and per-thread checks.
+same outbound queue, global pause, exact-payload approvals, and per-thread checks.
 
 ## pieces
 
@@ -124,20 +124,20 @@ sends.
 
 ## approved outbound messages
 
-`dispatch_send_dm` resolves the recipient to a Dispatch thread, checks hard-deny
-lanes (`HARNESS_HARD_DENY_LANES`, default `friend4,friend4,friend2`),
-creates an approval, and on approval posts to the dashboard's
-`POST /api/outbound`. The endpoint resolves `thread_name` from the store and
-ignores caller-supplied names. The endpoint and the harness both verify `approval_id` against the agent DB
-(`DISPATCH_AGENT_DB`, default `~/.dispatch/agent/agent.db`; the deployed
-plists set it) as an approved `dispatch_send_dm` approval whose exact thread
-and message match the request. The harness consumes the queue when
-`HARNESS_OUTBOUND_QUEUE=1`. It leaves rows queued while global pause is on,
-refuses unknown threads, hard-denied lanes, and group threads, refuses paused
-threads unless the approval is verified and force is set, sends through the
-normal Discord source once per row, and records the reply and event. Rows
-interrupted while `sending` become `error` (`uncertain`) on restart instead of
-being resent.
+`dispatch_send_dm` resolves the recipient to a Dispatch thread, creates an
+approval, and on approval posts to the dashboard's `POST /api/outbound`.
+Any contact can be messaged when Ahsan asks and approves the exact recipient
+and text, including friend2 and Friend4. The endpoint resolves `thread_name`
+from the store and ignores caller-supplied names. The endpoint and the harness
+both verify `approval_id` against the agent DB (`DISPATCH_AGENT_DB`, default
+`~/.dispatch/agent/agent.db`; the deployed plists set it) as an approved
+`dispatch_send_dm` approval whose exact thread and message match the request.
+The harness consumes the queue when `HARNESS_OUTBOUND_QUEUE=1`. It leaves rows
+queued while global pause is on, refuses unknown threads and group threads,
+refuses paused threads unless the approval is verified and force is set, sends
+through the normal Discord source once per row, and records the reply and
+event. Rows interrupted while `sending` become `error` (`uncertain`) on restart
+instead of being resent.
 
 ## Telegram setup
 
