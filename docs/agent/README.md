@@ -159,8 +159,9 @@ worktree, invokes the configured `opencode-cli run --format json --auto
 commits the branch, and leaves the main checkout untouched until an owner merge.
 A same-instruction comparison on a fixture repo produced identical diffs from a
 direct CLI run and a Dispatch job. Dispatch took slightly less wall time in that
-run and added the worktree, path validation, commit, and approval boundary. The
-wrapper is not a second coding engine; it is the safe harness around the CLI.
+run and added the worktree, path validation, commit, and approval boundary. Job
+results expose `engine: "opencode-cli"`. The wrapper is not a second coding
+engine; it is the safe harness around the CLI.
 
 Allowed roots come from `DISPATCH_ALLOWED_ROOTS` (default
 `~/.dispatch/projects`). The deploy script clones this repo there once on first
