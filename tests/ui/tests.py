@@ -219,7 +219,7 @@ def test_inbox(d: Dashboard):
     threads = box(page, "#threads")
     check(
         needs["y"] < goals["y"] < threads["y"],
-        "inbox order should be Needs, Goals, Threads",
+        "inbox order should be Needs, manipulate mode, Threads",
         f"needs.y={needs['y']:.1f} goals.y={goals['y']:.1f} threads.y={threads['y']:.1f}",
     )
 
@@ -1489,7 +1489,7 @@ def test_empty_no_goals(d: Dashboard):
     texts = page.evaluate(
         "() => [...document.querySelectorAll('.goal-text')].map((n) => n.textContent.trim())"
     )
-    eq(texts, ["No goal"] * 6, "empty goal labels")
+    eq(texts, ["No manipulate mode"] * 6, "empty manipulate mode labels")
 
 
 @ui_test("empty state: no threads shows the row empty message")

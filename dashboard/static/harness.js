@@ -376,7 +376,7 @@ function renderLanes() {
       const goal = goals.some((g) => g.status !== "done") ? "goal" : goals.length ? "done" : "";
       const button = `<button class="lane" type="button" data-lane="${esc(lane.key)}" data-replies="${off ? "off" : "on"}" aria-pressed="${pressed}">
         <span class="lane-name">${esc(lane.name)}</span>
-        ${goal ? `<span class="lane-goal" data-state="${goal}">${goal === "done" ? "done" : "🎭 manipulate"}</span>` : ""}
+        ${goal ? `<span class="lane-goal" data-state="${goal}">${goal === "done" ? "done" : "🎭 manipulate mode"}</span>` : ""}
         ${off ? '<span class="lane-off">off</span>' : ""}
         <span class="lane-count">${lane.count}</span>
       </button>`;
@@ -511,7 +511,7 @@ function threadRow(thread) {
           ? "active"
           : "";
   const goal = (state.standingItems || []).find((g) => g.thread_id === thread.thread_id);
-  const goalLabel = goal ? (goal.status === "done" ? "done" : "🎭 manipulate") : "";
+  const goalLabel = goal ? (goal.status === "done" ? "done" : "🎭 manipulate mode") : "";
   const laneLabel = thread.lane && laneName(thread.lane) && laneName(thread.lane) !== thread.name
     ? laneName(thread.lane)
     : "";
@@ -953,7 +953,7 @@ function renderGoals() {
               ? "active"
               : "none";
     const hasRun = ["draft", "queued", "sent"].includes(stage);
-    const primaryLabel = goal ? (hasRun ? "save goal" : "start goal") : "set goal";
+    const primaryLabel = goal ? (hasRun ? "save manipulate mode" : "start manipulate mode") : "start manipulate mode";
     return { lane, thread, goal, enabled, canSet, isDone, stage, held, statusText, statusKind, primaryLabel };
   });
 
@@ -987,7 +987,7 @@ function renderGoals() {
     return `<div class="goal-row" data-lane="${esc(info.lane.key)}" data-empty="${info.goal ? "false" : "true"}" data-selected="${expanded}">
       <button class="goal-line" type="button" data-edit="${esc(info.lane.key)}" aria-expanded="${expanded}">
         <span class="goal-name">${esc(info.lane.name)}${info.isDone ? ' <span class="goal-done-mark">done</span>' : ""}</span>
-        <span class="goal-text">${info.goal ? esc(info.goal.goal) : "No goal"}</span>
+        <span class="goal-text">${info.goal ? esc(info.goal.goal) : "No manipulate mode"}</span>
         <span class="goal-status" data-state="${info.statusKind}">${info.statusText}</span>
       </button>
     </div>`;
@@ -1013,7 +1013,7 @@ function renderGoals() {
         </div>
         <button class="quiet-link" type="button" data-close-editor>close</button>
       </div>
-      <label class="visually-hidden" for="goal-${esc(editing.lane.key)}">Goal for ${esc(editing.lane.name)}</label>
+      <label class="visually-hidden" for="goal-${esc(editing.lane.key)}">Manipulate mode for ${esc(editing.lane.name)}</label>
       <div class="goal-main">
         <input id="goal-${esc(editing.lane.key)}" type="text" value="${esc(goalValue)}" placeholder="${!editing.thread ? "no thread to plan" : editing.enabled ? "convince him to come over today at 5" : "AI is off for this lane"}" autocomplete="off" required${editing.canSet ? "" : " disabled"}>
       </div>
@@ -2789,7 +2789,7 @@ $("#goal-list").addEventListener("submit", async (event) => {
     goalError(form, error.message);
   } finally {
     button.disabled = false;
-    button.textContent = button.dataset.label || "set goal";
+    button.textContent = button.dataset.label || "start manipulate mode";
   }
 });
 
