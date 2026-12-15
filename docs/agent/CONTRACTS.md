@@ -186,9 +186,14 @@ images carry an `[image attached]` text note without resending the bytes.
 - Pending approvals are sent as one batched owner message per owner channel.
 - Telegram sends `sendMessage` with `reply_markup.inline_keyboard`; each row has
   `Approve <code>` and `Deny <code>` buttons with callback data
-  `a:<approval id>:1` / `a:<approval id>:0`. The same Telegram message is
-  edited as approvals arrive or resolve; when the queue empties it is edited to
-  `No approvals waiting.` with an empty inline keyboard.
+  `a:<approval id>:1` / `a:<approval id>:0`. While a batch is open, the same
+  Telegram message is edited as approvals arrive or resolve. When the queue
+  empties it is edited to `No approvals waiting.` with an empty inline
+  keyboard, and the stored message binding is cleared so the next approval
+  sends a fresh message (editing an old Telegram message does not notify or
+  move it). Batch state includes a `message_at` timestamp; legacy bindings
+  without it are replaced with a fresh message. The scheduler retries pending
+  batch delivery every 5 seconds.
 - Telegram `callback_query` updates are accepted only from the configured
   numeric IDs or usernames. The callback resolves the approval through the same
   daemon resolver as the HTTP API, answers the callback with the resulting

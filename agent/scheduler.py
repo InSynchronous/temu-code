@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from datetime import datetime, timedelta, timezone
 
 from . import channels, db
@@ -153,10 +154,13 @@ def next_run(schedule, after=None):
 
 
 def scheduler_loop(stop_event):
+    last_approval_refresh = 0.0
     while not stop_event.is_set():
         try:
-            if db.expire_approvals():
+            now_mono = time.time()
+            if db.expire_approvals() or now_mono - last_approval_refresh >= 5:
                 channels.refresh_approval_batch()
+                last_approval_refresh = now_mono
             with db.conn() as conn:
                 rows = conn.execute("select id, pending from runs where status = 'waiting_approval'").fetchall()
                 for row in rows:
