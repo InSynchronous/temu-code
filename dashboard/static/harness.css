@@ -2180,6 +2180,45 @@ body.agent-open .foot { display: none; }
   text-underline-offset: 2px;
 }
 
+.agent-msg-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.agent-msg-attachment {
+  margin: 0;
+  max-width: 240px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.agent-msg-attachment img {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  background: var(--surface-2);
+}
+.agent-msg-attachment figcaption {
+  padding: 4px 6px;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-msg-attachment.missing img { display: none; }
+.agent-msg-attachment.missing::before {
+  content: "image unavailable";
+  display: block;
+  padding: 14px 10px;
+  color: var(--faint);
+  font-size: 11px;
+}
+
 .agent-msg-run {
   margin-top: 2px;
   color: var(--faint);

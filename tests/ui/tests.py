@@ -2166,6 +2166,49 @@ def test_agent_chat_send_escape_and_poll(d: Dashboard):
     eq(len(agent_writes(d, "POST", "/api/agent/message")), 1, "empty text does not POST")
 
 
+@ui_test("agent chat renders agent image messages inline")
+def test_agent_chat_inline_image_message(d: Dashboard):
+    page = agent_login(d)
+    agent = d.fixture["agent"]
+    next_id = agent["next"]["message"]
+    agent["messages"].append({
+        "id": next_id,
+        "conversation_id": "webchat:main",
+        "role": "agent",
+        "text": "here it is",
+        "created_at": "2026-12-14T05:00:00Z",
+        "channel": "webchat",
+        "run_id": None,
+        "meta": {
+            "kind": "chat_image",
+            "attachments": [{
+                "id": "b" * 24,
+                "kind": "image",
+                "mime": "image/png",
+                "ext": "png",
+                "size": 68,
+                "name": "shot.png",
+                "file": "bbbbbbbbbbbbbbbbbbbbbbbb.png",
+                "url": "/api/agent/media/" + "b" * 24,
+            }],
+        },
+    })
+    agent["next"]["message"] = next_id + 1
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    try:
+        page.wait_for_function(
+            """() => {
+              const img = document.querySelector('#agent-messages .agent-msg-attachment img');
+              return Boolean(img && img.src.startsWith('blob:'));
+            }""",
+            timeout=7000,
+        )
+    except Exception as exc:
+        raise Failure(f"agent image attachment never rendered: {exc}") from exc
+    contains(text(page, "#agent-messages .agent-msg-attachment"), "shot.png", "image name shown")
+    contains(text(page, '#agent-messages .agent-msg[data-role="agent"]'), "here it is", "image caption shown")
+
+
 @ui_test("agent approvals show readable args and approve or deny via resolve")
 def test_agent_approvals_approve_and_deny(d: Dashboard):
     page = agent_login(d)

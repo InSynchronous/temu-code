@@ -3403,6 +3403,7 @@ document.addEventListener("visibilitychange", () => {
 
 const AGENT_TOKEN_KEY = "dispatch-agent-token";
 const AGENT_CONVERSATION = "webchat:main";
+const agentMediaUrlCache = new Map();
 const AGENT_SECTIONS = [
   "status",
   "messages",
@@ -3474,7 +3475,15 @@ function clearStoredAgentToken() {
   }
 }
 
+function clearAgentMediaCache() {
+  for (const url of agentMediaUrlCache.values()) {
+    if (url) URL.revokeObjectURL(url);
+  }
+  agentMediaUrlCache.clear();
+}
+
 function resetAgentData() {
+  clearAgentMediaCache();
   agentState.status = null;
   agentState.messages = [];
   agentState.lastMessageId = 0;
@@ -4103,17 +4112,74 @@ function renderAgentApprovals() {
   updateApprovalExpiries();
 }
 
+function agentAttachmentsMarkup(msg) {
+  const meta = msg.meta && typeof msg.meta === "object" ? msg.meta : {};
+  const attachments = Array.isArray(meta.attachments)
+    ? meta.attachments.filter((item) => item && item.kind === "image" && item.id)
+    : [];
+  if (!attachments.length) return "";
+  return `<div class="agent-msg-attachments">${attachments.map((item) => {
+    const id = esc(item.id);
+    const name = esc(item.name || "image");
+    return `<figure class="agent-msg-attachment" data-media-id="${id}" title="${name}">
+      <img data-agent-media-id="${id}" alt="${name}" loading="lazy">
+      <figcaption>${name}</figcaption>
+    </figure>`;
+  }).join("")}</div>`;
+}
+
+function hydrateAgentMessageMedia(root) {
+  if (!root) return;
+  root.querySelectorAll("img[data-agent-media-id]").forEach((img) => {
+    const id = img.dataset.agentMediaId;
+    if (!id || img.dataset.loading) return;
+    if (agentMediaUrlCache.has(id)) {
+      const cached = agentMediaUrlCache.get(id);
+      if (cached === null) {
+        img.closest(".agent-msg-attachment")?.classList.add("missing");
+      } else {
+        img.src = cached;
+      }
+      img.dataset.loading = "done";
+      return;
+    }
+    img.dataset.loading = "loading";
+    fetch(`/api/agent/media/${encodeURIComponent(id)}`, {
+      headers: { Authorization: `Bearer ${agentState.token}` },
+    }).then((response) => {
+      if (response.status === 401) {
+        handleAgentUnauthorized();
+        throw new Error("unauthorized");
+      }
+      if (!response.ok) throw new Error(`media ${response.status}`);
+      return response.blob();
+    }).then((blob) => {
+      const url = URL.createObjectURL(blob);
+      agentMediaUrlCache.set(id, url);
+      img.src = url;
+      img.dataset.loading = "done";
+    }).catch(() => {
+      agentMediaUrlCache.set(id, null);
+      img.dataset.loading = "done";
+      img.closest(".agent-msg-attachment")?.classList.add("missing");
+    });
+  });
+}
+
 function agentMessageMarkup(msg) {
   const role = msg.role === "owner" ? "owner" : "agent";
   const author = role === "owner" ? "you" : agentDisplayName();
   const createdAt = msg.created_at || "";
   const runBit = msg.run_id != null ? `<span class="agent-msg-run">run #${esc(msg.run_id)}</span>` : "";
+  const attachments = agentAttachmentsMarkup(msg);
+  const hiddenPlaceholder = attachments && (msg.text || "").trim() === "[image attached]";
+  const bubble = hiddenPlaceholder ? "" : `<div class="agent-bubble">${linkifyAgentText(msg.text || "")}</div>`;
   return `<article class="agent-msg" data-role="${role}" data-message-id="${esc(msg.id)}">
     <div class="agent-msg-head">
       <span class="agent-msg-author">${esc(author)}</span>
       <time datetime="${esc(createdAt)}" title="${esc(agentDateTime(createdAt))}">${esc(clock(createdAt))}</time>
     </div>
-    <div class="agent-bubble">${linkifyAgentText(msg.text || "")}</div>
+    ${attachments}${bubble}
     ${runBit}
   </article>`;
 }
@@ -4123,7 +4189,7 @@ function renderAgentMessages() {
   if (!body) return;
   const messages = agentState.messages || [];
   const signature = JSON.stringify([
-    messages.map((item) => [item.id, item.role, item.text, item.created_at, item.run_id]),
+    messages.map((item) => [item.id, item.role, item.text, item.created_at, item.run_id, item.meta || {}]),
     agentState.errors.messages || "",
     Boolean(agentState.loading.messages),
     Boolean(agentState.loaded.messages),
@@ -4156,6 +4222,7 @@ function renderAgentMessages() {
     html = '<p class="agent-state">Loading messages…</p>';
   }
   body.innerHTML = html;
+  hydrateAgentMessageMedia(body);
   if (agentState.forceScroll || nearBottom) {
     body.scrollTop = body.scrollHeight;
     agentState.forceScroll = false;
