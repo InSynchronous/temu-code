@@ -533,7 +533,7 @@ def recent_messages(limit=20, conversation_id=None):
     return [message_public(row) for row in reversed(rows)]
 
 
-def record_inbound(channel, external_id, conversation_id, sender, text):
+def record_inbound(channel, external_id, conversation_id, sender, text, meta=None):
     """Store an inbound message once; returns (message_id, duplicate)."""
     stamp = iso()
     with conn() as db:
@@ -548,9 +548,12 @@ def record_inbound(channel, external_id, conversation_id, sender, text):
             (channel, str(external_id), conversation_id, sender, (text or "")[:8000], stamp),
         )
         inbound_id = cur.lastrowid
+        message_meta = {"inbound_id": inbound_id}
+        if isinstance(meta, dict):
+            message_meta.update(meta)
         msg = db.execute(
             "insert into messages (conversation_id, role, text, channel, external_id, meta, created_at) values (?,?,?,?,?,?,?)",
-            (conversation_id, "owner", (text or "")[:8000], channel, str(external_id), json_dump({"inbound_id": inbound_id}), stamp),
+            (conversation_id, "owner", (text or "")[:8000], channel, str(external_id), json_dump(message_meta), stamp),
         )
         message_id = msg.lastrowid
         db.execute("update inbound_messages set message_id = ? where id = ?", (message_id, inbound_id))

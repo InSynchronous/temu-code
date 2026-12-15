@@ -8,7 +8,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import coding, config, db, mcp_registry
+from . import coding, config, db, mcp_registry, web
 from .tools_schema import tool_spec
 from .util import parse_when
 
@@ -65,6 +65,10 @@ BUILTIN_SPECS = [
               {}, []),
     tool_spec("dispatch_presence", "Read Discord friend presence: online, idle, dnd, or offline, plus activities and last update. Optional recipient filters by name, username, lane, or thread_id.",
               {"recipient": {"type": "string"}}, []),
+    tool_spec("web_search", "Search the live web for current information. Returns titles, URLs, and snippets.",
+              {"query": {"type": "string"}, "limit": {"type": "integer"}}, ["query"]),
+    tool_spec("web_fetch", "Fetch a public web page and return its title and readable text.",
+              {"url": {"type": "string"}}, ["url"]),
     tool_spec("dispatch_conversation", "Read recent messages in one DM thread.",
               {"thread_id": {"type": "string"}, "limit": {"type": "integer"}},
               ["thread_id"]),
@@ -202,6 +206,16 @@ def normalize_args(name, args):
             "text": text,
             "_thread_paused": bool(thread.get("paused")),
         }
+    if name == "web_search":
+        query = str(args.get("query") or "").strip()
+        if not query:
+            raise ToolError("query is required")
+        args["query"] = query
+    if name == "web_fetch":
+        url = str(args.get("url") or "").strip()
+        if not url:
+            raise ToolError("url is required")
+        args["url"] = url
     if name == "dispatch_presence":
         recipient = str(args.get("recipient") or "").strip()
         if recipient:
@@ -226,6 +240,16 @@ def execute_tool(name, args, ctx=None):
     from .tools_schema import openai_tool  # noqa: F401
     if name.startswith("mcp__"):
         return mcp_registry.call_tool(name, args, timeout=float(ctx.get("tool_timeout", 60)))
+    if name == "web_search":
+        try:
+            return web.search(str(args.get("query") or ""), args.get("limit") or 5)
+        except web.WebError as exc:
+            raise ToolError(str(exc)) from exc
+    if name == "web_fetch":
+        try:
+            return web.fetch(str(args.get("url") or ""))
+        except web.WebError as exc:
+            raise ToolError(str(exc)) from exc
     if name == "dispatch_status":
         return dispatch_request("GET", "/api/status")
     if name == "dispatch_threads":

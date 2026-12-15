@@ -908,6 +908,46 @@ input:hover, textarea:hover, select:hover { border-color: var(--muted); }
 .composer-meta { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .composer-hint { color: var(--faint); font-family: var(--mono); font-size: 9.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer-actions { display: flex; align-items: center; gap: 5px; flex: none; }
+.attachment-preview { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px 0; }
+.attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 210px;
+  padding: 3px 5px 3px 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--canvas);
+}
+.attachment-chip img { width: 26px; height: 26px; flex: none; border-radius: 4px; object-fit: cover; background: var(--panel-2); }
+.attachment-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 10.5px; }
+.attachment-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+}
+.attachment-remove:hover { background: var(--panel-3); color: var(--text); }
+.msg-attachments { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.msg-attachments + .msg-content { margin-top: 7px; }
+.msg-attachment {
+  margin: 0;
+  max-width: 240px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--canvas);
+}
+.msg-attachment img { display: block; max-width: 100%; max-height: 180px; object-fit: contain; background: var(--panel); }
+.msg-attachment figcaption { padding: 4px 6px; color: var(--faint); font-family: var(--mono); font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-attachment.missing img { display: none; }
+.msg-attachment.missing::before { content: "image unavailable"; display: block; padding: 14px 10px; color: var(--faint); font-size: 11px; }
 
 /* panel views */
 

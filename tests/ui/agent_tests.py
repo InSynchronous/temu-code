@@ -240,6 +240,37 @@ def test_agent_harness_session_actions(d: Dashboard):
     eq(d.fixture["agent"]["conversations"][0]["archived"], False, "fixture restored")
 
 
+@ui_test("agent harness attaches an image and sends it in the message payload", entry="/")
+def test_agent_harness_image_attachment(d: Dashboard):
+    page = login(d)
+    tiny_png = b"\x89PNG\r\n\x1a\n" + b"ui-image-test" * 8
+    page.locator("#image-input").set_input_files({
+        "name": "dot.png",
+        "mimeType": "image/png",
+        "buffer": tiny_png,
+    })
+    wait_sel(page, ".attachment-chip")
+    contains(text(page, ".attachment-chip"), "dot.png", "attachment name shown")
+    page.fill("#prompt", "what is in this image?")
+    page.locator("#send-btn").click()
+    wait_function(
+        page,
+        """() => {
+          const rows = [...document.querySelectorAll('.msg-row.owner .msg-attachment img')];
+          return rows.length > 0 && rows.some((img) => img.src.startsWith('blob:'));
+        }""",
+        label="owner image attachment rendered",
+    )
+    writes = agent_writes(d, "POST", "/api/agent/message")
+    eq(len(writes), 1, "one message posted")
+    body = writes[-1]["body"]
+    eq(body["text"], "what is in this image?", "message text")
+    eq(len(body["images"]), 1, "one image sent")
+    eq(body["images"][0]["name"], "dot.png", "image filename sent")
+    check(body["images"][0]["data_url"].startswith("data:image/png;base64,"), "image data URL sent")
+    eq(count(page, ".attachment-chip"), 0, "attachment preview cleared after send")
+
+
 @ui_test("agent harness chat sends, escapes HTML, renders markdown, and handles approvals", entry="/")
 def test_agent_harness_chat_and_approvals(d: Dashboard):
     page = login(d)

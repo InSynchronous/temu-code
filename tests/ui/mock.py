@@ -8,7 +8,9 @@ hard failure. Nothing the suite clicks can reach the live harness.
 
 from __future__ import annotations
 
+import base64
 import copy
+import hashlib
 import json
 import os
 import re
@@ -253,6 +255,13 @@ class Dashboard:
         authorization = request.headers.get("authorization", "")
         if authorization != f"Bearer {agent['token']}":
             self._json(route, {"error": "unauthorized"}, 401)
+            return
+        media_match = re.match(r"^/api/agent/media/([a-f0-9]{24})$", path)
+        if method == "GET" and media_match:
+            tiny_png = base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            )
+            route.fulfill(status=200, content_type="image/png", body=tiny_png)
             return
         if method in ("POST", "PUT", "PATCH", "DELETE"):
             try:
@@ -560,14 +569,46 @@ class Dashboard:
 
         if method == "POST" and path == "/api/agent/message":
             text = str(body.get("text") or "").strip()
-            if not text:
-                self._json(route, {"error": "text required"}, 400)
+            raw_images = body.get("images")
+            if raw_images is not None and not isinstance(raw_images, list):
+                self._json(route, {"error": "images must be a list"}, 400)
+                return
+            run_id = next_id("run")
+            message_id = next_id("message")
+            attachments = []
+            for index, item in enumerate(raw_images or []):
+                if isinstance(item, str):
+                    data_url, name = item, f"image-{index + 1}"
+                elif isinstance(item, dict):
+                    data_url = item.get("data_url") or item.get("url") or ""
+                    name = str(item.get("name") or f"image-{index + 1}")
+                else:
+                    self._json(route, {"error": "bad image attachment"}, 400)
+                    return
+                if not str(data_url).startswith("data:image/"):
+                    self._json(route, {"error": "bad image data"}, 400)
+                    return
+                ident = hashlib.sha256(f"{message_id}:{index}:{data_url[:80]}".encode()).hexdigest()[:24]
+                attachments.append({
+                    "id": ident,
+                    "kind": "image",
+                    "mime": "image/png",
+                    "ext": "png",
+                    "size": int(len(str(data_url)) * 0.75),
+                    "name": name,
+                    "file": f"{ident}.png",
+                })
+                agent.setdefault("media", {})[ident] = data_url
+            if len(attachments) > 4:
+                self._json(route, {"error": "at most 4 images per message"}, 400)
+                return
+            if not text and not attachments:
+                self._json(route, {"error": "text or image is required"}, 400)
                 return
             stamp = now()
             conversation = str(body.get("conversation_id") or "webchat:main")
             channel = str(body.get("channel") or "webchat")
-            run_id = next_id("run")
-            message_id = next_id("message")
+            text = text or "[image attached]"
             message = {
                 "id": message_id,
                 "conversation_id": conversation,
@@ -576,7 +617,7 @@ class Dashboard:
                 "created_at": stamp,
                 "channel": channel,
                 "run_id": run_id,
-                "meta": {},
+                "meta": {"attachments": attachments} if attachments else {},
             }
             agent["messages"].append(message)
             agent["runs"].insert(
@@ -626,6 +667,7 @@ class Dashboard:
                     "run_id": run_id,
                     "approval_resolved": False,
                     "ignored": False,
+                    "attachments": attachments,
                 },
             )
             return

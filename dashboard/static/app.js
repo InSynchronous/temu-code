@@ -67,7 +67,13 @@
     tool: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.2-2.2Z"/>',
     bot: '<rect x="4" y="7" width="16" height="12" rx="2"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-7 8"/>',
   };
+
+  const MAX_IMAGE_ATTACHMENTS = 4;
+  const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+  const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+  const mediaUrlCache = new Map();
 
   function icon(name, size = 16) {
     const body = SVG[name] || SVG.chat;
@@ -402,6 +408,7 @@
     renameConversationId: null,
     sending: false,
     composerError: "",
+    pendingAttachments: [],
     scrollOnRender: false,
   };
 
@@ -420,6 +427,7 @@
       "stop-all", "inspector-toggle", "global-banner", "global-banner-text", "global-banner-retry",
       "offline-banner", "main-content", "view-chat", "chat-banner", "timeline", "jump-latest",
       "composer-shell", "composer-error", "composer", "prompt", "composer-model", "composer-stop",
+      "image-input", "attach-btn", "attachment-preview",
       "send-btn", "view-approvals", "approvals-list", "approvals-count", "approval-filters",
       "view-runs", "runs-list", "runs-count", "run-filters", "run-detail", "view-jobs",
       "jobs-list", "jobs-count", "job-filters", "job-detail", "view-tools", "open-mcp-dialog",
@@ -622,6 +630,8 @@
     state.sidebarOpen = false;
     state.sending = false;
     state.composerError = "";
+    state.pendingAttachments = [];
+    if (els.attachmentPreview) renderAttachmentPreview();
     state.mcpError = "";
     state.toolsError = "";
     state.memoryError = "";
@@ -1473,6 +1483,7 @@
         html += `<div class="activity-row" data-kind="active"><div class="activity-icon">${icon("pulse", 13)}</div><div class="activity-main"><div class="activity-line"><span class="activity-kind">${esc(activeRun.status === "waiting_approval" ? "waiting for approval" : "working")}</span><span class="activity-text">Run #${esc(activeRun.id)} · ${esc(truncate(activeRun.prompt, 100))}</span><span class="activity-time"><span class="status-dot" data-state="running"></span></span></div></div></div>`;
       }
       els.timeline.innerHTML = html;
+      hydrateMessageMedia(els.timeline);
       state.renderedConversation = state.activeConversationId;
       if (nearBottom || changedConversation || state.scrollOnRender) {
         state.scrollOnRender = false;
@@ -1571,11 +1582,14 @@
   function messageMarkup(message) {
     const owner = message.role === "owner";
     const runBit = message.run_id != null ? `<span class="msg-run">run #${esc(message.run_id)}</span>` : "";
+    const attachments = attachmentMarkup(message);
+    const hiddenPlaceholder = attachments && (message.text || "").trim() === "[image attached]";
+    const content = hiddenPlaceholder ? "" : `<div class="msg-content">${renderMarkdown(message.text)}</div>`;
     if (owner) {
       return `<article class="msg-row owner" data-message-id="${esc(message.id)}">
         <div class="msg-body">
           <div class="msg-head"><span class="msg-author">You</span><time class="msg-time" datetime="${esc(message.created_at || "")}" title="${esc(dateTime(message.created_at))}">${esc(clock(message.created_at))}</time>${runBit}</div>
-          <div class="msg-content">${renderMarkdown(message.text)}</div>
+          ${attachments}${content}
         </div>
       </article>`;
     }
@@ -1583,7 +1597,7 @@
       <div class="msg-avatar" aria-hidden="true">D</div>
       <div class="msg-body">
         <div class="msg-head"><span class="msg-author">Dispatch</span><time class="msg-time" datetime="${esc(message.created_at || "")}" title="${esc(dateTime(message.created_at))}">${esc(clock(message.created_at))}</time>${runBit}</div>
-        <div class="msg-content">${renderMarkdown(message.text)}</div>
+        ${attachments}${content}
       </div>
     </article>`;
   }
@@ -1663,14 +1677,128 @@
     els.jumpLatest.hidden = distance < 180;
   }
 
+  function readFileDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Couldn't read that image."));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderAttachmentPreview() {
+    if (!els.attachmentPreview) return;
+    const items = state.pendingAttachments;
+    els.attachmentPreview.hidden = !items.length;
+    els.attachmentPreview.innerHTML = items.map((item) => `<span class="attachment-chip" data-attachment-id="${esc(item.id)}">
+      <img src="${esc(item.data_url)}" alt="">
+      <span class="attachment-name">${esc(item.name)}</span>
+      <button class="attachment-remove" type="button" data-remove-attachment="${esc(item.id)}" aria-label="Remove ${esc(item.name)}">${icon("x", 11)}</button>
+    </span>`).join("");
+    if (els.attachBtn) {
+      els.attachBtn.setAttribute("aria-label", `Attach images (${items.length}/${MAX_IMAGE_ATTACHMENTS})`);
+    }
+  }
+
+  async function addAttachmentFiles(fileList) {
+    const files = [...(fileList || [])];
+    if (!files.length) return;
+    state.composerError = "";
+    const room = MAX_IMAGE_ATTACHMENTS - state.pendingAttachments.length;
+    if (room <= 0) {
+      state.composerError = `At most ${MAX_IMAGE_ATTACHMENTS} images per message.`;
+      updateComposerState();
+      return;
+    }
+    let error = "";
+    if (files.length > room) error = `At most ${MAX_IMAGE_ATTACHMENTS} images per message.`;
+    for (const file of files.slice(0, room)) {
+      if (!IMAGE_TYPES.includes(file.type)) {
+        error = "Only PNG, JPEG, GIF, or WebP images are supported.";
+        continue;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        error = "Image is too large (10 MB max).";
+        continue;
+      }
+      try {
+        const dataUrl = await readFileDataUrl(file);
+        state.pendingAttachments.push({
+          id: `att-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          name: file.name || "image",
+          mime: file.type,
+          size: file.size,
+          data_url: dataUrl,
+        });
+      } catch (err) {
+        error = err.message || "Couldn't read that image.";
+      }
+    }
+    state.composerError = error;
+    renderAttachmentPreview();
+    updateComposerState();
+    if (!error) els.prompt.focus();
+  }
+
+  async function apiBlob(path) {
+    const response = await fetch(path, { headers: { Authorization: `Bearer ${state.token}` } });
+    if (!response.ok) throw new Error(`media ${response.status}`);
+    return URL.createObjectURL(await response.blob());
+  }
+
+  function hydrateMessageMedia(root) {
+    if (!root) return;
+    root.querySelectorAll("img[data-media-id]").forEach((img) => {
+      const id = img.dataset.mediaId;
+      if (!id || img.dataset.loading) return;
+      if (mediaUrlCache.has(id)) {
+        const cached = mediaUrlCache.get(id);
+        if (cached === null) {
+          img.closest(".msg-attachment")?.classList.add("missing");
+        } else {
+          img.src = cached;
+        }
+        img.dataset.loading = "done";
+        return;
+      }
+      img.dataset.loading = "loading";
+      apiBlob(`/api/agent/media/${encodeURIComponent(id)}`).then((url) => {
+        mediaUrlCache.set(id, url);
+        img.src = url;
+        img.dataset.loading = "done";
+      }).catch(() => {
+        mediaUrlCache.set(id, null);
+        img.dataset.loading = "done";
+        img.closest(".msg-attachment")?.classList.add("missing");
+      });
+    });
+  }
+
+  function attachmentMarkup(message) {
+    const meta = message.meta && typeof message.meta === "object" ? message.meta : {};
+    const attachments = Array.isArray(meta.attachments)
+      ? meta.attachments.filter((item) => item && item.kind === "image" && item.id)
+      : [];
+    if (!attachments.length) return "";
+    return `<div class="msg-attachments">${attachments.map((item) => {
+      const id = esc(item.id);
+      const name = esc(item.name || "image");
+      return `<figure class="msg-attachment" data-media-id="${id}" title="${name}">
+        <img data-media-id="${id}" alt="${name}" loading="lazy">
+        <figcaption>${name}</figcaption>
+      </figure>`;
+    }).join("")}</div>`;
+  }
+
   function updateComposerState() {
     els.composerError.hidden = !state.composerError;
     els.composerError.textContent = state.composerError;
     const disabled = state.sending;
     els.sendBtn.disabled = disabled;
     els.sendBtn.innerHTML = state.sending
-      ? '${icon("send", 14)}<span>Sending…</span>'
+      ? `${icon("send", 14)}<span>Sending…</span>`
       : `${icon("send", 14)}<span>Send</span>`;
+    if (els.attachBtn) els.attachBtn.disabled = state.sending;
     els.prompt.placeholder = `Message Dispatch in ${activeConversationTitle()}`;
   }
 
@@ -2307,7 +2435,8 @@
     if (event) event.preventDefault();
     if (state.sending) return;
     const text = els.prompt.value.trim();
-    if (!text) {
+    const pendingImages = state.pendingAttachments.slice();
+    if (!text && !pendingImages.length) {
       state.composerError = "Write a message first.";
       updateComposerState();
       els.prompt.focus();
@@ -2319,13 +2448,17 @@
     const conv = activeConversation();
     const channel = conv && conv.channel === "telegram" ? "telegram" : "webchat";
     try {
+      const body = {
+        text,
+        channel,
+        conversation_id: state.activeConversationId,
+      };
+      if (pendingImages.length) {
+        body.images = pendingImages.map((item) => ({ name: item.name, data_url: item.data_url }));
+      }
       const result = await api("/api/agent/message", {
         method: "POST",
-        body: {
-          text,
-          channel,
-          conversation_id: state.activeConversationId,
-        },
+        body,
       });
       if (result && result.ignored && !result.approval_resolved) {
         toast("Agent is paused or ignored that message. Resume it before sending.", "error");
@@ -2337,17 +2470,19 @@
             id,
             conversation_id: state.activeConversationId,
             role: "owner",
-            text,
+            text: text || "[image attached]",
             created_at: new Date().toISOString(),
             channel,
             run_id: result.run_id == null ? null : result.run_id,
-            meta: {},
+            meta: result.attachments && result.attachments.length ? { attachments: result.attachments } : {},
           });
           state.messages.sort((a, b) => Number(a.id) - Number(b.id));
           state.lastMessageId = Math.max(state.lastMessageId, id);
         }
       }
       els.prompt.value = "";
+      state.pendingAttachments = [];
+      renderAttachmentPreview();
       autoGrowPrompt();
       writeDraft(state.activeConversationId, "");
       state.scrollOnRender = true;
@@ -3333,6 +3468,29 @@
       updateJumpLatest();
     });
     els.composer.addEventListener("submit", sendMessage);
+    els.attachBtn.addEventListener("click", () => {
+      if (!state.sending) els.imageInput.click();
+    });
+    els.imageInput.addEventListener("change", async (event) => {
+      await addAttachmentFiles(event.target.files);
+      event.target.value = "";
+    });
+    els.attachmentPreview.addEventListener("click", (event) => {
+      const remove = event.target.closest("[data-remove-attachment]");
+      if (!remove) return;
+      const id = remove.dataset.removeAttachment;
+      state.pendingAttachments = state.pendingAttachments.filter((item) => item.id !== id);
+      state.composerError = "";
+      renderAttachmentPreview();
+      updateComposerState();
+      els.prompt.focus();
+    });
+    els.prompt.addEventListener("paste", (event) => {
+      const files = [...((event.clipboardData && event.clipboardData.files) || [])];
+      if (!files.length) return;
+      event.preventDefault();
+      addAttachmentFiles(files);
+    });
     els.prompt.addEventListener("input", () => {
       autoGrowPrompt();
       writeDraft(state.activeConversationId, els.prompt.value);

@@ -264,6 +264,7 @@ class FakeTelegram:
         self.sent = []
         self.edits = []
         self.callbacks = []
+        self.files = {}
         self.next_update = 100
         self.lock = threading.Lock()
         parent = self
@@ -281,6 +282,19 @@ class FakeTelegram:
                         result = [u for u in parent.updates if int(u["update_id"]) >= offset]
                     json_reply(self, {"ok": True, "result": result})
                     return
+                prefix = f"/file/bot{parent.token}/"
+                if parsed.path.startswith(prefix):
+                    rel = parsed.path[len(prefix):]
+                    with parent.lock:
+                        entry = next((item for item in parent.files.values() if item["path"] == rel), None)
+                    if entry:
+                        body = entry["bytes"]
+                        self.send_response(200)
+                        self.send_header("Content-Type", "image/jpeg")
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
                 json_reply(self, {"ok": False, "description": "not found"}, 404)
 
             def do_POST(self):
@@ -302,6 +316,19 @@ class FakeTelegram:
                         parent.callbacks.append(body)
                     json_reply(self, {"ok": True, "result": True})
                     return
+                if parsed.path == f"/bot{parent.token}/getFile":
+                    file_id = str(body.get("file_id") or "")
+                    with parent.lock:
+                        entry = parent.files.get(file_id)
+                    if not entry:
+                        json_reply(self, {"ok": False, "description": "file not found"}, 400)
+                        return
+                    json_reply(self, {"ok": True, "result": {
+                        "file_id": file_id,
+                        "file_path": entry["path"],
+                        "file_size": len(entry["bytes"]),
+                    }})
+                    return
                 json_reply(self, {"ok": False, "description": "not found"}, 404)
 
         self.server = BackgroundServer(Handler)
@@ -322,6 +349,35 @@ class FakeTelegram:
                     "from": sender,
                     "text": text,
                 },
+            })
+        return update_id
+
+    def push_photo(self, data, caption="", chat_id=555, user_id=42, username=None, file_id=None):
+        update_id = self.next_update
+        self.next_update += 1
+        file_id = file_id or f"photo-{update_id}"
+        with self.lock:
+            self.files[file_id] = {
+                "path": f"photos/{file_id}.jpg",
+                "bytes": bytes(data),
+            }
+        sender = {"id": user_id}
+        if username:
+            sender["username"] = username
+        message = {
+            "message_id": update_id,
+            "chat": {"id": chat_id},
+            "from": sender,
+            "photo": [
+                {"file_id": file_id, "file_unique_id": file_id, "width": 2, "height": 2, "file_size": len(data)},
+            ],
+        }
+        if caption:
+            message["caption"] = caption
+        with self.lock:
+            self.updates.append({
+                "update_id": update_id,
+                "message": message,
             })
         return update_id
 
@@ -362,6 +418,60 @@ class FakeTelegram:
             time.sleep(0.1)
         with self.lock:
             return list(self.edits)
+
+    def stop(self):
+        self.server.stop()
+
+
+class FakeWeb:
+    """Tiny search RSS and page server for web tool tests."""
+
+    def __init__(self):
+        parent = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                pass
+
+            def do_GET(self):
+                parsed = urlparse(self.path)
+                query = parse_qs(parsed.query)
+                host = self.headers.get("Host") or "127.0.0.1"
+                base = f"http://{host}"
+                if parsed.path == "/search":
+                    term = (query.get("q") or [""])[0]
+                    body = (
+                        '<?xml version="1.0" encoding="utf-8"?>'
+                        '<rss version="2.0"><channel><title>Fake Search</title>'
+                        f'<item><title>Pocket Lab result for {term}</title>'
+                        f'<link>{base}/page</link>'
+                        '<description>Pocket Lab is a tiny desk robot.</description></item>'
+                        f'<item><title>Second result</title><link>{base}/page2</link>'
+                        '<description>Another snippet.</description></item>'
+                        '</channel></rss>'
+                    ).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/rss+xml")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                if parsed.path == "/page":
+                    body = (
+                        "<html><head><title>Pocket Lab Page</title><style>.x{}</style></head>"
+                        "<body><main><h1>Pocket Lab</h1><p>Focus timer details and break nudges.</p></main>"
+                        "<script>ignore me</script></body></html>"
+                    ).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                json_reply(self, {"error": "not found"}, 404)
+
+        self.server = BackgroundServer(Handler)
+        self.base = self.server.base
 
     def stop(self):
         self.server.stop()

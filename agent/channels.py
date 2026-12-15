@@ -12,7 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import config, db
+from . import config, db, media
 
 log = logging.getLogger("agent.channels")
 
@@ -365,6 +365,83 @@ class TelegramChannel:
             log.warning("telegram callback answer failed: %s", str(exc)[:160])
             return False
 
+    def download_image(self, file_id, name="image", max_bytes=None):
+        limit = max_bytes or media.MAX_IMAGE_BYTES
+        result = self._call("getFile", {"file_id": str(file_id)}, timeout=20)
+        if not result.get("ok"):
+            raise RuntimeError(str(result.get("description") or "telegram getFile failed")[:160])
+        file_path = str((result.get("result") or {}).get("file_path") or "").strip()
+        parts = [part for part in file_path.split("/") if part]
+        if not parts or any(part in (".", "..") for part in parts):
+            raise RuntimeError("telegram returned a bad file path")
+        url = f"{self.base}/file/bot{self.token}/{urllib.parse.quote('/'.join(parts), safe='/')}"
+        request = urllib.request.Request(url, headers={"User-Agent": "dispatch-agent/1.0"})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                length = response.headers.get("Content-Length")
+                if length and length.isdigit() and int(length) > limit:
+                    raise RuntimeError("image is too large")
+                chunks = []
+                total = 0
+                while True:
+                    chunk = response.read(64 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > limit:
+                        raise RuntimeError("image is too large")
+                    chunks.append(chunk)
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f"telegram file download failed: http {exc.code}") from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"telegram file download failed: {str(exc)[:120]}") from exc
+        except (TimeoutError, OSError) as exc:
+            raise RuntimeError(f"telegram file download failed: {str(exc)[:120]}") from exc
+        return media.save_bytes(b"".join(chunks), name=name)
+
+    def message_images(self, message):
+        """Download and store supported image attachments from one Telegram message."""
+        candidates = []
+        photos = message.get("photo")
+        if isinstance(photos, list) and photos:
+            best = max(
+                (item for item in photos if isinstance(item, dict) and item.get("file_id")),
+                key=lambda item: (
+                    int(item.get("width") or 0) * int(item.get("height") or 0),
+                    int(item.get("file_size") or 0),
+                ),
+                default=None,
+            )
+            if best:
+                candidates.append((best.get("file_id"), "photo.jpg", best.get("file_size")))
+        document = message.get("document")
+        if isinstance(document, dict) and document.get("file_id"):
+            mime = str(document.get("mime_type") or "").split(";", 1)[0].strip().lower()
+            if mime in media.SUPPORTED_MIME:
+                candidates.append((
+                    document.get("file_id"),
+                    str(document.get("file_name") or "image"),
+                    document.get("file_size"),
+                ))
+        if not candidates:
+            return [], ["unsupported image type"]
+        attachments = []
+        notes = []
+        for file_id, name, declared_size in candidates[:media.MAX_ATTACHMENTS]:
+            try:
+                if declared_size and int(declared_size) > media.MAX_IMAGE_BYTES:
+                    raise ValueError("image is too large")
+                attachments.append(self.download_image(file_id, name=name))
+            except Exception as exc:  # noqa: BLE001
+                note = str(exc)[:180]
+                notes.append(note)
+                db.add_event(
+                    kind="media_rejected",
+                    text=f"telegram image ignored: {note}",
+                    data={"file_id": str(file_id)[:120]},
+                )
+        return attachments, notes
+
     def _sender_allowed(self, user_id, username):
         user_id = str(user_id or "")
         username = str(username or "").strip().lower().lstrip("@")
@@ -427,8 +504,9 @@ class TelegramChannel:
                     db.set_state("telegram:offset", str(int(update_id) + 1))
                 continue
             message = update.get("message") or update.get("edited_message") or {}
-            text = (message.get("text") or "").strip()
-            if not text:
+            text = (message.get("text") or message.get("caption") or "").strip()
+            has_media = bool(message.get("photo") or message.get("document"))
+            if not text and not has_media:
                 if update_id is not None:
                     db.set_state("telegram:offset", str(int(update_id) + 1))
                 continue
@@ -441,6 +519,19 @@ class TelegramChannel:
                 if update_id is not None:
                     db.set_state("telegram:offset", str(int(update_id) + 1))
                 continue
+            attachments = []
+            notes = []
+            if has_media:
+                try:
+                    attachments, notes = self.message_images(message)
+                except Exception as exc:  # noqa: BLE001
+                    notes = [str(exc)[:160]]
+                    db.add_event(kind="media_rejected", text=f"telegram image ignored: {notes[0]}")
+            if notes:
+                note = "[image could not be read: " + "; ".join(notes[:2]) + "]"
+                text = f"{text}\n{note}".strip() if text else note
+            elif not text and attachments:
+                text = "[image attached]"
             # Advance only after the update is durably ingested. A crash before
             # this line replays the update; inbound dedup drops the duplicate.
             ingest(
@@ -449,6 +540,7 @@ class TelegramChannel:
                 sender=user_id,
                 text=text,
                 external_id=f"telegram:{update_id}",
+                attachments=attachments,
             )
             if update_id is not None:
                 db.set_state("telegram:offset", str(int(update_id) + 1))
