@@ -155,7 +155,8 @@ def next_run(schedule, after=None):
 def scheduler_loop(stop_event):
     while not stop_event.is_set():
         try:
-            db.expire_approvals()
+            if db.expire_approvals():
+                channels.refresh_approval_batch()
             with db.conn() as conn:
                 rows = conn.execute("select id, pending from runs where status = 'waiting_approval'").fetchall()
                 for row in rows:

@@ -72,6 +72,14 @@ lanes, voices, advice, and logs. Paste the token on the first harness load; it
 stays in localStorage and goes only in the Authorization header. There is no
 token in the static bundle. The proxy returns 502 if the agent daemon is down.
 
+## voice
+
+The agent's own chat voice follows Ahsan's texting style: short, lowercase-leaning,
+dry, concrete, and allergic to assistant filler. It is a style, not an identity
+swap. Dispatch still says it is Dispatch and never invents personal facts.
+Messages to friends remain Ahsan's voice through the approval path. The style
+rules live in `agent/identity/SOUL.md` and come from `eval/style/chat.md`.
+
 ## tools
 
 Dispatch tools: status, threads, conversation, needs, lanes, goals, advice, log,
@@ -86,10 +94,13 @@ Approval cards show the exact action, for example:
 send Friend5: "yo can u call me?" (thread is paused; this overrides the pause for one message)
 ```
 
-Reply `yes CODE` or `no CODE` in chat, or press Approve/Deny in the harness.
-Multiple pending approvals require the 4-character code. `stop` cancels active
-runs and coding jobs. The pause switch stops new runs, tools, reminders, and
-outbox sends.
+Approvals are batched into one owner message. On Telegram the message carries
+inline Approve/Deny buttons for every pending approval, and the same message is
+edited as approvals are added or resolved. The dashboard shows the same pending
+payloads inline. WebChat still accepts `yes CODE` or `no CODE`, and multiple
+pending approvals require the 4-character code there. `stop` cancels active runs
+and coding jobs. The pause switch stops new runs, tools, reminders, and outbox
+sends.
 
 ## approved outbound messages
 
@@ -140,7 +151,16 @@ server in the Agent tab or call
 it (and to disable a tool manually). MCP server processes get a scrubbed env
 plus the server's configured `env`.
 
-## coding projects
+## coding engine
+
+Coding jobs are OpenCode CLI runs. `agent/coding.py` creates a temporary git
+worktree, invokes the configured `opencode-cli run --format json --auto
+--archived` command there, validates the branch diff against `allowed_paths`,
+commits the branch, and leaves the main checkout untouched until an owner merge.
+A same-instruction comparison on a fixture repo produced identical diffs from a
+direct CLI run and a Dispatch job. Dispatch took slightly less wall time in that
+run and added the worktree, path validation, commit, and approval boundary. The
+wrapper is not a second coding engine; it is the safe harness around the CLI.
 
 Allowed roots come from `DISPATCH_ALLOWED_ROOTS` (default
 `~/.dispatch/projects`). The deploy script clones this repo there once on first

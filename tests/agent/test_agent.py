@@ -652,6 +652,82 @@ class AgentTests(unittest.TestCase):
             h.stop()
             shutil.rmtree(root, ignore_errors=True)
 
+    def test_telegram_approval_batch_edits_one_message_and_buttons_resolve(self):
+        telegram = FakeTelegram()
+        h = AgentHarness(telegram=telegram)
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    return {"content": "queued."}
+                text = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "").lower()
+                if "first" in text:
+                    return {"tool_calls": [{"name": "dispatch_send_dm", "arguments": {
+                        "recipient": "Friend5", "text": "first button message"}}]}
+                if "second" in text:
+                    return {"tool_calls": [{"name": "dispatch_send_dm", "arguments": {
+                        "recipient": "Friend5", "text": "second button message"}}]}
+                return {"content": "ok."}
+
+            h.model.set_responder(responder)
+            h.wait(lambda: h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"])
+            h.api("POST", "/api/agent/message", {
+                "text": "send friend5 first thing",
+                "channel": "telegram",
+                "conversation_id": "telegram:555",
+            })
+            first = h.wait_approval()
+            self.assertIsNotNone(first)
+            self.assertTrue(h.wait(lambda: any(item.get("reply_markup") for item in telegram.sent)))
+            sent = [item for item in telegram.sent if item.get("reply_markup")]
+            self.assertEqual(len(sent), 1)
+            self.assertIn(first["code"], sent[0]["text"])
+            self.assertNotIn("reply yes", sent[0]["text"].lower())
+
+            h.api("POST", "/api/agent/message", {
+                "text": "send friend5 second thing",
+                "channel": "telegram",
+                "conversation_id": "telegram:555",
+            })
+            two = h.wait(lambda: next((
+                items for items in [h.api("GET", "/api/agent/approvals?status=pending")["items"]]
+                if len(items) >= 2
+            ), None), timeout=12)
+            self.assertIsNotNone(two)
+            pending = {item["code"]: item for item in two}
+            first = pending[first["code"]]
+            second = next(item for item in pending.values() if item["id"] != first["id"])
+            edits = h.wait(lambda: telegram.wait_edit(1) if len(telegram.edits) >= 1 else None, timeout=12)
+            self.assertTrue(edits)
+            batch = telegram.edits[-1]
+            self.assertIn(first["code"], batch["text"])
+            self.assertIn(second["code"], batch["text"])
+            rows = batch["reply_markup"]["inline_keyboard"]
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0][0]["callback_data"], f"a:{first['id']}:1")
+            self.assertEqual(rows[0][1]["callback_data"], f"a:{first['id']}:0")
+            self.assertEqual(len([item for item in telegram.sent if item.get("reply_markup")]), 1)
+
+            telegram.push_callback(f"a:{first['id']}:1", user_id=42)
+            self.assertTrue(h.wait(lambda: next((
+                item for item in h.api("GET", "/api/agent/approvals")["items"]
+                if item["id"] == first["id"] and item["status"] == "approved"
+            ), None), timeout=10))
+            self.assertTrue(h.wait(lambda: any("approved" in item.get("text", "") for item in telegram.callbacks)))
+            self.assertTrue(h.wait(lambda: telegram.edits and second["code"] in telegram.edits[-1]["text"] and first["code"] not in telegram.edits[-1]["text"]))
+
+            telegram.push_callback(f"a:{second['id']}:0", user_id=42)
+            self.assertTrue(h.wait(lambda: next((
+                item for item in h.api("GET", "/api/agent/approvals")["items"]
+                if item["id"] == second["id"] and item["status"] == "denied"
+            ), None), timeout=10))
+            self.assertTrue(h.wait(lambda: any("denied" in item.get("text", "") for item in telegram.callbacks)))
+            self.assertTrue(h.wait(lambda: "No approvals waiting." in telegram.edits[-1]["text"]))
+            self.assertEqual(telegram.edits[-1]["reply_markup"], {"inline_keyboard": []})
+        finally:
+            h.stop()
+
     def test_telegram_username_allowlist_blocks_other_senders(self):
         telegram = FakeTelegram()
         h = AgentHarness(

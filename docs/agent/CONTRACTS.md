@@ -144,6 +144,21 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
 - `GET /api/agent/skills` -> `{"items": [{"name": str, "description": str,
   "path": str}]}`
 
+## Telegram approval buttons
+
+- Pending approvals are sent as one batched owner message per owner channel.
+- Telegram sends `sendMessage` with `reply_markup.inline_keyboard`; each row has
+  `Approve <code>` and `Deny <code>` buttons with callback data
+  `a:<approval id>:1` / `a:<approval id>:0`. The same Telegram message is
+  edited as approvals arrive or resolve; when the queue empties it is edited to
+  `No approvals waiting.` with an empty inline keyboard.
+- Telegram `callback_query` updates are accepted only from the configured
+  numeric IDs or usernames. The callback resolves the approval through the same
+  daemon resolver as the HTTP API, answers the callback with the resulting
+  status, and refreshes the batch message.
+- WebChat keeps the text fallback (`yes CODE` / `no CODE`) because it has no
+  editable message surface.
+
 ## Dashboard proxy
 
 - `/` serves the agent-focused harness (`index.html`, `ui.css`, `app.js`).
