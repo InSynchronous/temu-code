@@ -784,6 +784,34 @@ img { max-width: 100%; }
   font-size: 10px;
   color: var(--faint);
 }
+.presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.presence-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.presence[data-status="online"] { background: color-mix(in srgb, var(--green) 14%, var(--surface-3)); color: var(--green); }
+.presence[data-status="online"] .presence-dot { background: var(--green); }
+.presence[data-status="idle"] { background: color-mix(in srgb, var(--amber) 14%, var(--surface-3)); color: var(--amber); }
+.presence[data-status="idle"] .presence-dot { background: var(--amber); }
+.presence[data-status="dnd"] { background: color-mix(in srgb, var(--red) 14%, var(--surface-3)); color: var(--red); }
+.presence[data-status="dnd"] .presence-dot { background: var(--red); }
+.presence[data-status="offline"] { color: var(--faint); }
+.presence[data-status="offline"] .presence-dot { background: var(--faint); }
 .thread-state,
 .thread-goal {
   padding: 1px 5px;

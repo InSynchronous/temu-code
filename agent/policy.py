@@ -8,6 +8,7 @@ READ_TOOLS = {
     "dispatch_status",
     "dispatch_threads",
     "dispatch_conversation",
+    "dispatch_presence",
     "dispatch_needs",
     "dispatch_lanes",
     "dispatch_goals",

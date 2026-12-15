@@ -629,6 +629,9 @@ def test_agent_harness_inspector(d: Dashboard):
     eq(page.locator(".shell.inspector-visible").count(), 1, "inspector visible on desktop")
     contains(text(page, "#inspector-context"), "deepseek-v4.1-flash", "model in context")
     contains(text(page, "#inspector-context"), "CURRENT SESSION", "current session card")
+    contains(text(page, "#inspector-context"), "DISCORD PRESENCE", "presence card")
+    contains(text(page, "#inspector-context .presence-row[data-status='online']"), "Friend5", "online friend listed")
+    contains(text(page, "#inspector-context"), "VS Code", "presence activity listed")
     contains(text(page, "#inspector-context"), "inbox-triage", "skills loaded")
     contains(text(page, "#inspector-context"), "ahsan-clone", "projects listed")
 
@@ -821,6 +824,8 @@ def test_agent_harness_contrast(d: Dashboard):
         ("composer hint", ".composer-hint"),
         ("inspector dt", ".inspector-kv dt"),
         ("inspector dd", ".inspector-kv dd"),
+        ("presence status", ".presence-row .presence-status"),
+        ("presence activity", ".presence-row .presence-activity"),
         ("count label", ".count-cell span"),
         ("status chip", ".status-chip"),
         ("sidebar mini sub", ".agent-mini-sub"),

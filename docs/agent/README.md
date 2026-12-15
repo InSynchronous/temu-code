@@ -68,7 +68,9 @@ safe markdown/code blocks, command palette (`Ctrl/Cmd+K`), shortcuts (`N`, `/`,
 `?`), pause/stop, theme toggle, and responsive drawers down to 390px.
 
 The original DM console remains at `/harness.html` with inbox, threads, goals,
-lanes, voices, advice, and logs. Paste the token on the first harness load; it
+lanes, voices, advice, and logs. DM thread rows show a Discord presence pill
+(online, idle, dnd, offline) when the harness has collected presence, and the
+agent harness inspector has a Discord presence card. Paste the token on the first harness load; it
 stays in localStorage and goes only in the Authorization header. There is no
 token in the static bundle. The proxy returns 502 if the agent daemon is down.
 
@@ -82,9 +84,12 @@ rules live in `agent/identity/SOUL.md` and come from `eval/style/chat.md`.
 
 ## tools
 
-Dispatch tools: status, threads, conversation, needs, lanes, goals, advice, log,
-outbound list, send DM, set/complete goal, chat AI/pause, hyper, advice,
-handle needs, clear pauses. Memory: remember, search, forget. Reminders: add,
+Dispatch tools: status, threads, presence, conversation, needs, lanes, goals,
+advice, log, outbound list, send DM, set/complete goal, chat AI/pause, hyper,
+advice, handle needs, clear pauses. `dispatch_presence` reads Discord online,
+idle, dnd, and offline status plus activities; pass an optional `recipient` to
+filter by friend name, username, lane, or thread. Presence is read-only and
+never changes Discord state. Memory: remember, search, forget. Reminders: add,
 list, cancel. Coding: list projects, start/status/diff/cancel/merge. MCP: every
 enabled tool from configured servers. `tool_search` searches the catalog.
 
@@ -174,6 +179,17 @@ owner Merge branch button in Coding jobs. Both re-validate the full diff and
 branch tip first. The worker still runs as your user
 with a scrubbed environment, so `allowed_paths` is a guardrail, not an OS
 sandbox; only point it at trusted repos and instructions.
+
+## discord presence
+
+The harness collects read-only friend presence from the logged-in Discord page
+using a Gateway v10 WebSocket, refreshes it during polls and sleeps every
+`HARNESS_PRESENCE_INTERVAL` seconds (default 20), and stores it in
+`presence:snapshot` plus channel recipient mappings in `presence:channels`.
+The dashboard exposes `GET /api/presence`, adds presence to `/api/status` and
+`/api/threads`, and the agent calls the read-only `dispatch_presence` tool.
+The fake DM service exposes `/control/presence` for tests. Presence never sends
+Discord messages or changes read state.
 
 ## tests
 

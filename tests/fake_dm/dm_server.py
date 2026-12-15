@@ -10,6 +10,8 @@ Endpoints:
   POST /control/thread      {"id": "friend5", "name": "Friend5"}
   POST /control/incoming    {"thread_id": "friend5", "text": "yo"}
   POST /control/outgoing    {"thread_id": "friend5", "text": "hi", "ai": true}
+  POST /control/presence    {"thread_id": "friend5", "status": "online", "activities": ["VS Code"]}
+  GET  /control/presence
   GET  /control/outbox?thread_id=friend5
   GET  /control/state
   GET  /poll?cursor=0
@@ -27,8 +29,10 @@ from urllib.parse import parse_qs, urlparse
 LOCK = threading.RLock()
 THREADS = {}
 MESSAGES = []
+PRESENCES = {}
 NEXT_SEQ = 1
 ME = {"id": "me", "name": "You"}
+PRESENCE_STATUSES = ("online", "idle", "dnd", "offline")
 
 
 def now_iso(value=None):
@@ -115,11 +119,63 @@ def outbox(thread_id=None):
     ]
 
 
+def presence_item(body):
+    thread_slug = normalize_thread(body.get("thread_id") or body.get("thread") or "")
+    thread_id = f"fake:{thread_slug}" if thread_slug else str(body.get("thread_id") or "")
+    pid = str(
+        body.get("id")
+        or body.get("user_id")
+        or (f"u:{thread_slug}" if thread_slug else "")
+        or body.get("name")
+        or "unknown"
+    )
+    status = str(body.get("status") or "online").strip().lower()
+    if status not in PRESENCE_STATUSES:
+        status = "offline"
+    name = str(body.get("name") or body.get("global_name") or body.get("username") or pid)[:120]
+    activities = body.get("activities") or []
+    if not isinstance(activities, list):
+        activities = []
+    activities = [str(item)[:100] for item in activities[:4] if item]
+    client_status = body.get("client_status")
+    if not isinstance(client_status, dict):
+        client_status = {"desktop": status} if status != "offline" else {}
+    return {
+        "id": pid,
+        "thread_id": thread_id,
+        "username": str(body.get("username") or (thread_slug or pid))[:80],
+        "global_name": str(body.get("global_name") or name)[:120],
+        "name": name,
+        "nickname": str(body.get("nickname") or "")[:120],
+        "status": status,
+        "activities": activities if status != "offline" else [],
+        "client_status": client_status if status != "offline" else {},
+        "updated_at": now_iso(body.get("updated_at")),
+    }
+
+
+def presence_list():
+    items = sorted(
+        PRESENCES.values(),
+        key=lambda item: ({"online": 0, "idle": 1, "dnd": 2, "offline": 3}.get(item["status"], 9), item["name"]),
+    )
+    updated = max((item.get("updated_at") or "" for item in items), default="") or now_iso()
+    return {
+        "ok": True,
+        "status": "ok",
+        "source": "fake",
+        "error": "",
+        "updated_at": updated,
+        "presences": [dict(item) for item in items],
+    }
+
+
 def state():
     return {
         "threads": [public_thread(thread) for thread in THREADS.values()],
         "messages": list(MESSAGES),
         "outbox": outbox(),
+        "presence": [dict(item) for item in PRESENCES.values()],
         "head": NEXT_SEQ - 1,
         "me": ME,
     }
@@ -190,6 +246,10 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 self.send_json(state())
             return
+        if parsed.path == "/control/presence":
+            with LOCK:
+                self.send_json(presence_list())
+            return
         self.send_json({"error": "not found"}, 404)
 
     def do_POST(self):
@@ -205,8 +265,24 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     THREADS.clear()
                     MESSAGES.clear()
+                    PRESENCES.clear()
                     NEXT_SEQ = 1
                 self.send_json({"ok": True})
+                return
+            if parsed.path == "/control/presence":
+                with LOCK:
+                    raw = body.get("presences")
+                    if isinstance(raw, list):
+                        PRESENCES.clear()
+                        for index, entry in enumerate(raw):
+                            if not isinstance(entry, dict):
+                                continue
+                            item = presence_item(entry)
+                            PRESENCES[item["id"] or f"item:{index}"] = item
+                    else:
+                        item = presence_item(body)
+                        PRESENCES[item["id"]] = item
+                    self.send_json(presence_list())
                 return
             if parsed.path == "/control/thread":
                 with LOCK:

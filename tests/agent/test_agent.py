@@ -897,9 +897,13 @@ class AgentTests(unittest.TestCase):
                 if last.get("role") == "tool":
                     if "status check" in text:
                         return {"content": "checked."}
+                    if "presence check" in text:
+                        return {"content": "friend5 is online."}
                     return {"content": "started."}
                 if "status check" in text:
                     return {"tool_calls": [{"name": "dispatch_status", "arguments": {}}]}
+                if "presence check" in text:
+                    return {"tool_calls": [{"name": "dispatch_presence", "arguments": {"recipient": "friend5"}}]}
                 if "improve my readme" in text:
                     return {"tool_calls": [{"name": "coding_start", "arguments": {
                         "repo_path": str(repo), "instruction": "improve readme", "allowed_paths": ["README.md"]}}]}
@@ -940,6 +944,8 @@ class AgentTests(unittest.TestCase):
             by_name = {tool["name"]: tool for tool in tools}
             self.assertEqual(by_name["dispatch_status"]["risk"], "R0")
             self.assertEqual(by_name["dispatch_status"]["source"], "builtin")
+            self.assertEqual(by_name["dispatch_presence"]["risk"], "R0")
+            self.assertEqual(by_name["dispatch_presence"]["source"], "builtin")
             self.assertEqual(by_name["coding_merge"]["risk"], "R2")
             self.assertTrue(any(name.startswith("mcp__") for name in by_name) is False)
 
@@ -959,6 +965,18 @@ class AgentTests(unittest.TestCase):
             self.assertTrue(any(entry.get("role") == "tool" for entry in detail["transcript"]))
             audit = h.api("GET", f"/api/agent/audit?run_id={status_run['id']}")["items"]
             self.assertTrue(any(row["tool"] == "dispatch_status" and row["decision"] == "allow" for row in audit))
+            h.api("POST", "/api/agent/message", {
+                "text": "presence check please", "conversation_id": "webchat:main", "channel": "webchat",
+            })
+            self.assertTrue(h.wait_message("friend5 is online."))
+            presence_run = next(
+                run for run in h.api("GET", "/api/agent/runs?limit=10")["items"]
+                if "presence check" in run["prompt"]
+            )
+            presence_audit = h.api("GET", f"/api/agent/audit?run_id={presence_run['id']}")["items"]
+            presence_row = next(row for row in presence_audit if row["tool"] == "dispatch_presence")
+            self.assertEqual(presence_row["decision"], "allow")
+            self.assertIn("Friend5", presence_row["result"])
             missing_run = h.api("GET", "/api/agent/runs/99999")
             self.assertEqual(missing_run.get("http_error"), 404)
 

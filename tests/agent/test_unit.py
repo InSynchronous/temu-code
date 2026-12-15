@@ -37,6 +37,8 @@ class UnitTests(unittest.TestCase):
 
     def test_policy_tiers(self):
         self.assertEqual(policy.evaluate("dispatch_status", {}, {})["action"], "allow")
+        self.assertEqual(policy.evaluate("dispatch_presence", {}, {})["action"], "allow")
+        self.assertEqual(policy.evaluate("dispatch_presence", {"recipient": "friend5"}, {})["risk"], "R0")
         self.assertEqual(policy.evaluate("remember", {"content": "x"}, {})["action"], "allow")
         self.assertEqual(
             policy.evaluate("remember", {"content": "x"}, {"untrusted_tool_results": True})["action"],

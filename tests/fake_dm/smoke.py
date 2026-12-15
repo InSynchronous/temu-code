@@ -688,6 +688,59 @@ def scenario_voice(ctx, reporter):
     api("POST", "/api/personas/activate", {"key": "ahsan"})
 
 
+def scenario_presence(ctx, reporter):
+    api = Api(ctx)
+    reset_controls(ctx, api)
+    dm_post(ctx, "/control/presence", {
+        "thread_id": "friend5", "user_id": "u:friend5", "name": "Friend5",
+        "username": "friend5", "status": "online", "activities": ["VS Code"],
+    })
+    dm_post(ctx, "/control/presence", {
+        "thread_id": "friend3", "user_id": "u:friend3", "name": "Friend3",
+        "username": "friend3", "status": "dnd", "activities": ["Spotify"],
+    })
+
+    def dashboard_presence():
+        data = http_json("GET", f"{ctx.dashboard_url}/api/presence")
+        friend5 = next((item for item in data.get("items") or [] if item.get("name") == "Friend5"), None)
+        if data.get("ok") and friend5 and friend5.get("status") == "online":
+            return data
+        return None
+
+    data = wait_for(dashboard_presence, timeout=20, what="dashboard presence online", procs=ctx.procs())
+    assert data["stale"] is False, data
+    assert data["counts"]["online"] >= 1, data["counts"]
+    friend5 = next(item for item in data["items"] if item.get("name") == "Friend5")
+    assert friend5["activities"] == ["VS Code"], friend5
+    status = http_json("GET", f"{ctx.dashboard_url}/api/status")
+    assert status["presence"]["counts"]["online"] >= 1, status.get("presence")
+
+    def thread_presence():
+        items = http_json("GET", f"{ctx.dashboard_url}/api/threads")["items"]
+        thread = next((item for item in items if item.get("name") == "Friend5"), None)
+        if thread and (thread.get("presence") or {}).get("status") == "online":
+            return thread
+        return None
+
+    thread = wait_for(thread_presence, timeout=20, what="thread presence online", procs=ctx.procs())
+    assert thread["presence"]["activities"] == ["VS Code"], thread["presence"]
+
+    dm_post(ctx, "/control/presence", {
+        "thread_id": "friend5", "user_id": "u:friend5", "name": "Friend5",
+        "status": "idle", "activities": [],
+    })
+
+    def friend5_idle():
+        items = http_json("GET", f"{ctx.dashboard_url}/api/presence")["items"]
+        friend5 = next((item for item in items if item.get("name") == "Friend5"), None)
+        if friend5 and friend5.get("status") == "idle":
+            return friend5
+        return None
+
+    idle = wait_for(friend5_idle, timeout=20, what="presence status update", procs=ctx.procs())
+    assert idle["activities"] == [], idle
+
+
 def scenario_outbound(ctx, reporter):
     api = Api(ctx)
     thread = "friend5"
@@ -783,6 +836,7 @@ SCENARIOS = [
     ("queued opener holds while active, send now forces", scenario_hold_force),
     ("global pause stops sends and resume works", scenario_global_pause),
     ("voice switch changes the reply prompt", scenario_voice),
+    ("discord presence reaches the dashboard and threads", scenario_presence),
     ("approved outbound sends and guards hold", scenario_outbound),
 ]
 
@@ -841,6 +895,8 @@ def test_env(ctx, dashboard_port=0):
         "HARNESS_PROACTIVE_HOURS_END": "24",
         "HARNESS_GOAL_HYPER": "0",
         "HARNESS_OUTBOUND_QUEUE": "1",
+        "HARNESS_PRESENCE_INTERVAL": "0.2",
+        "HARNESS_PRESENCE_STALE_SECONDS": "60",
         "HARNESS_THREAD_GAP": "90",
         "HARNESS_HYPER_MAX_HOUR": "60",
         "HARNESS_REPLY_MAX_HOUR": "24",

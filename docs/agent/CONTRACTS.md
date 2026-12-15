@@ -171,6 +171,53 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   Origin check, and JSON-body rules still apply to the dashboard request.
 - If agentd is unreachable return 502 `{"error": "agent daemon unreachable"}`.
 
+## Discord presence
+
+The harness publishes read-only friend/DM presence to `harness.db` state keys:
+
+- `presence:snapshot`: JSON `{"ok": bool, "status": "ok"|"error",
+  "source": "discord"|"fake", "error": str, "updated_at": iso,
+  "collected_at": iso, "presences": [{"id": str, "username": str,
+  "global_name": str, "name": str, "nickname": str,
+  "status": "online"|"idle"|"dnd"|"offline", "activities": [str],
+  "client_status": object, "updated_at": iso, "thread_id"?: str}]}`.
+  `harness/run.py` refreshes it every `HARNESS_PRESENCE_INTERVAL` seconds
+  (default 20) during polls, naps, quiet hours, and long breaks, and keeps the
+  last presences while marking a refresh error.
+- `presence:channels`: JSON `{thread_id: [user_id, ...]}` captured from
+  Discord channel recipients so presence maps to `discord:<channel_id>` rows.
+
+`DiscordSource.presence()` opens a read-only Gateway v10 WebSocket inside the
+already logged-in Discord page using the captured user token. `READY`
+supplies relationships and non-offline friend presences; `PRESENCE_UPDATE`
+updates them. It never sends messages, edits read state, or changes presence.
+`FakeSource.presence()` reads the fake server's `/control/presence`.
+
+Dashboard read API:
+
+- `GET /api/presence` -> `{"ok": bool, "status": "ok"|"error"|"unavailable",
+  "source": str, "error": str, "updated_at": iso|null,
+  "collected_at": iso|null, "stale": bool,
+  "counts": {"online": int, "idle": int, "dnd": int, "offline": int},
+  "items": [{"id": str, "name": str, "username": str, "global_name": str,
+  "nickname": str, "status": str, "activities": [str],
+  "client_status": object, "updated_at": iso|null, "thread_id": str,
+  "stale": bool}]}`. `stale` is true when the snapshot is not ok or older than
+  `HARNESS_PRESENCE_STALE_SECONDS` (default 120).
+- `GET /api/status` carries the same summary (without `items`) under
+  `presence`.
+- `GET /api/threads` items carry `presence`: `{"status": str,
+  "activities": [str], "updated_at": iso|null, "stale": bool}` or `null`,
+  matched by channel recipients or thread name.
+- `GET /api/agent/tools` exposes `dispatch_presence` as R0 read-only. Its
+  arguments are optional `{"recipient": str}`; without a recipient it returns
+  the presence snapshot (up to 100 items), with a recipient it filters by
+  name/username/nickname/thread_id and falls back to lane matching via
+  `/api/threads`. `dispatch_threads` includes each thread's `presence`.
+
+The DM console shows a presence pill on DM thread rows and in conversation
+meta. The agent harness inspector shows a Discord presence card.
+
 ## Harness outbound queue
 
 Table in `harness/harness.db`:
