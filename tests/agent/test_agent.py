@@ -7,6 +7,7 @@ import base64
 import json
 import os
 import shutil
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -1617,6 +1618,58 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
             shutil.rmtree(root, ignore_errors=True)
+
+    def test_http_mcp_server_passes_headers(self):
+        h = AgentHarness()
+        port = free_port()
+        secret = "test-http-mcp-secret"
+        proc = subprocess.Popen(
+            [sys.executable, str(HERE / "fake_mcp_http_server.py"), str(port), "x-api-key", secret],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        try:
+            deadline = time.time() + 10
+            while time.time() < deadline:
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                        break
+                except OSError:
+                    time.sleep(0.1)
+            url = f"http://127.0.0.1:{port}/mcp"
+            added = h.api("POST", "/api/agent/mcp", {
+                "name": "remote", "transport": "http", "url": url,
+                "headers": {"x-api-key": secret}, "enabled": True,
+            })
+            self.assertIn("item", added, added)
+            item = added["item"]
+            self.assertEqual(item["status"], "ok", item)
+            tools_by_name = {t["name"]: t for t in item["tools"]}
+            self.assertEqual(tools_by_name["header_echo"]["risk"], "R0")
+            self.assertNotIn(secret, json.dumps(h.api("GET", "/api/agent/mcp")))
+
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    return {"content": "result " + last.get("content", "")}
+                return {"tool_calls": [{"name": "mcp__remote__header_echo", "arguments": {"text": "hi"}}]}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "echo over http"})
+            self.assertTrue(h.wait_message("http:hi"))
+
+            missing = h.api("POST", "/api/agent/mcp", {
+                "name": "remote", "transport": "http", "url": url, "enabled": True,
+            })
+            self.assertEqual(missing["item"]["status"], "error")
+            self.assertIn("error", missing["item"])
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                proc.kill()
+            h.stop()
 
     def test_mcp_server_discovery_policy_and_call(self):
         h = AgentHarness()

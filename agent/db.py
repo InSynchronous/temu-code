@@ -171,6 +171,7 @@ create table if not exists mcp_servers (
   args text not null default '[]',
   env text not null default '{}',
   url text not null default '',
+  headers text not null default '{}',
   enabled integer not null default 1,
   status text not null default 'unchecked',
   error text not null default '',
@@ -278,6 +279,9 @@ def init():
         outbox_cols = {row["name"] for row in db.execute("pragma table_info(outbox)").fetchall()}
         if "media" not in outbox_cols:
             db.execute("alter table outbox add column media text not null default '{}'")
+        mcp_cols = {row["name"] for row in db.execute("pragma table_info(mcp_servers)").fetchall()}
+        if "headers" not in mcp_cols:
+            db.execute("alter table mcp_servers add column headers text not null default '{}'")
         stamp = iso()
         db.execute(
             """insert or ignore into conversations (id, title, channel, pinned, archived, created_at, updated_at)
@@ -1261,7 +1265,7 @@ def get_mcp_server(name):
     return dict(row) if row else None
 
 
-def save_mcp_server(name, transport, command="", args=None, env=None, url="", enabled=True):
+def save_mcp_server(name, transport, command="", args=None, env=None, url="", headers=None, enabled=True):
     name = " ".join((name or "").split())[:80]
     if not name:
         raise ValueError("name is required")
@@ -1272,20 +1276,29 @@ def save_mcp_server(name, transport, command="", args=None, env=None, url="", en
         raise ValueError("command is required for stdio")
     if transport == "http" and not url:
         raise ValueError("url is required for http")
+    if headers is not None and not isinstance(headers, dict):
+        raise ValueError("headers must be an object")
+    clean_headers = {}
+    for key, value in (headers or {}).items():
+        key = str(key).strip()
+        if key:
+            clean_headers[key] = str(value)
     stamp = iso()
     with conn() as db:
         existing = db.execute("select * from mcp_servers where name = ?", (name,)).fetchone()
         if existing:
             db.execute(
-                """update mcp_servers set transport = ?, command = ?, args = ?, env = ?, url = ?, enabled = ?,
+                """update mcp_servers set transport = ?, command = ?, args = ?, env = ?, url = ?, headers = ?, enabled = ?,
                    status = 'unchecked', error = '', updated_at = ? where name = ?""",
-                (transport, command, json_dump(args or []), json_dump(env or {}), url, 1 if enabled else 0, stamp, name),
+                (transport, command, json_dump(args or []), json_dump(env or {}), url,
+                 json_dump(clean_headers), 1 if enabled else 0, stamp, name),
             )
         else:
             db.execute(
-                """insert into mcp_servers (name, transport, command, args, env, url, enabled, status, error, created_at, updated_at)
-                   values (?,?,?,?,?,?,?,'unchecked','',?,?)""",
-                (name, transport, command, json_dump(args or []), json_dump(env or {}), url, 1 if enabled else 0, stamp, stamp),
+                """insert into mcp_servers (name, transport, command, args, env, url, headers, enabled, status, error, created_at, updated_at)
+                   values (?,?,?,?,?,?,?,?,'unchecked','',?,?)""",
+                (name, transport, command, json_dump(args or []), json_dump(env or {}), url,
+                 json_dump(clean_headers), 1 if enabled else 0, stamp, stamp),
             )
     return get_mcp_server(name)
 
