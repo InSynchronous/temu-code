@@ -26,6 +26,7 @@ def _server_config(server):
         "args": json.loads(server.get("args") or "[]"),
         "env": json.loads(server.get("env") or "{}"),
         "url": server.get("url") or "",
+        "headers": json.loads(server.get("headers") or "{}"),
         "enabled": bool(server.get("enabled")),
     }
 
@@ -49,10 +50,13 @@ async def _session(server):
                 yield session
     elif transport == "http":
         from mcp.client.streamable_http import streamable_http_client
-        async with streamable_http_client(server["url"]) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
-                yield session
+        from mcp.shared._httpx_utils import create_mcp_http_client
+        headers = {str(k): str(v) for k, v in (server.get("headers") or {}).items()}
+        async with create_mcp_http_client(headers=headers or None) as client:
+            async with streamable_http_client(server["url"], http_client=client) as (read, write):
+                async with ClientSession(read, write) as session:
+                    await session.initialize()
+                    yield session
     else:
         raise MCPError(f"unsupported MCP transport: {transport}")
 
@@ -132,6 +136,7 @@ def add_server(body):
         args=body.get("args") or [],
         env=body.get("env") or {},
         url=str(body.get("url") or ""),
+        headers=body.get("headers") or {},
         enabled=bool(body.get("enabled", True)),
     )
     return refresh_server(server["name"])

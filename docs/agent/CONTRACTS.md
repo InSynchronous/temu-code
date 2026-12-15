@@ -230,8 +230,10 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   "enabled": bool}]}]}`
 - `POST /api/agent/mcp` body `{"name": str, "transport": "stdio"|"http",
   "command": str optional, "args": [str] optional, "env": {str:str} optional,
-  "url": str optional, "enabled": bool optional}` -> `{"item": object}`.
-  Saves and refreshes the server.
+  "url": str optional, "headers": {str:str} optional, "enabled": bool optional}`
+  -> `{"item": object}`. Saves and refreshes the server. HTTP headers are sent
+  on MCP requests and stored in `mcp_servers.headers`; they are omitted from
+  `GET /api/agent/mcp` and other public server payloads.
 - `DELETE /api/agent/mcp/{name}` -> `{"ok": true}`
 - `POST /api/agent/mcp/{name}/refresh` -> `{"item": object}`
 - `POST /api/agent/mcp/{name}/tools/{tool}` body `{"enabled": bool}` ->

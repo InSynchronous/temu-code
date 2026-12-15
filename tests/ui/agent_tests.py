@@ -529,10 +529,12 @@ def test_agent_harness_tools(d: Dashboard):
     eq(page.locator('[data-mcp-field="stdio"]').first.is_visible(), False, "stdio fields hidden")
     page.fill('#mcp-form input[name="name"]', "remote")
     page.fill('#mcp-form input[name="url"]', "http://127.0.0.1:9000/mcp")
+    page.fill('#mcp-form textarea[name="headers"]', "x-api-key=test-secret\nX-Trace=abc")
     page.click("#mcp-save")
     wait_count(page, "#mcp-list .mcp-card", 4)
     creates = agent_writes(d, "POST", "/api/agent/mcp")
     eq(creates[-1]["body"]["url"], "http://127.0.0.1:9000/mcp", "MCP http url")
+    eq(creates[-1]["body"]["headers"], {"x-api-key": "test-secret", "X-Trace": "abc"}, "MCP http headers")
     check("command" not in creates[-1]["body"], "http server omits command")
 
     page.locator('[data-mcp-refresh="notes"]').click()

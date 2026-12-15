@@ -24,7 +24,7 @@ os.environ["DISPATCH_AGENT_TOKEN"] = "unit-token"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agent import channels, coding, config, context, db, media, policy, scheduler, screenshots, tools, web  # noqa: E402
+from agent import channels, coding, config, context, db, mcp_registry, media, policy, scheduler, screenshots, tools, web  # noqa: E402
 from agent.util import iso, now, parse_when  # noqa: E402
 from fake_services import FakeWeb, make_fake_worker  # noqa: E402
 
@@ -534,6 +534,22 @@ class UnitTests(unittest.TestCase):
         }])
         self.assertFalse(db.get_mcp_tool_row("unitmcp", "tool")["enabled"])
         db.delete_mcp_server("unitmcp")
+
+    def test_mcp_http_headers_config(self):
+        db.save_mcp_server(
+            "remotehdr", "http", url="https://example.test/mcp",
+            headers={"x-api-key": "secret-value", " X-Trace ": " abc "},
+        )
+        row = db.get_mcp_server("remotehdr")
+        self.assertEqual(json.loads(row["headers"]), {"x-api-key": "secret-value", "X-Trace": " abc "})
+        cfg = mcp_registry._server_config(row)
+        self.assertEqual(cfg["headers"], {"x-api-key": "secret-value", "X-Trace": " abc "})
+        public = next(item for item in db.list_mcp_servers() if item["name"] == "remotehdr")
+        self.assertNotIn("secret-value", json.dumps(public))
+        self.assertNotIn("headers", public)
+        with self.assertRaises(ValueError):
+            db.save_mcp_server("badhdr", "http", url="https://example.test/mcp", headers=["nope"])
+        db.delete_mcp_server("remotehdr")
 
     def _init_unit_repo(self, name, files):
         repo = config.workspaces_dir() / name

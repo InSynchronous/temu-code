@@ -25,7 +25,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="/ui.css?v=10">
+  <link rel="stylesheet" href="/ui.css?v=11">
 </head>
 <body>
   <a class="skip" href="#main-content">Skip to main content</a>
@@ -505,9 +505,14 @@
           <textarea name="env" rows="2" placeholder="NOTES_DIR=/tmp" autocomplete="off"></textarea>
         </label>
       </div>
-      <label class="field" data-mcp-field="http" hidden>URL
-        <input name="url" placeholder="http://127.0.0.1:9000/mcp" autocomplete="off">
-      </label>
+      <div data-mcp-field="http" hidden>
+        <label class="field">URL
+          <input name="url" placeholder="http://127.0.0.1:9000/mcp" autocomplete="off">
+        </label>
+        <label class="field">Headers, KEY=value per line
+          <textarea name="headers" rows="2" placeholder="x-api-key=..." autocomplete="off" spellcheck="false"></textarea>
+        </label>
+      </div>
       <p class="form-error" id="mcp-form-error" role="alert" hidden></p>
       <div class="modal-actions">
         <button class="btn btn-quiet" id="mcp-cancel" type="button">Cancel</button>
@@ -546,6 +551,6 @@
 
   <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=8"></script>
+  <script src="/app.js?v=9"></script>
 </body>
 </html>

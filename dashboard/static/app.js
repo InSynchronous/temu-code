@@ -2939,6 +2939,14 @@
         return;
       }
       payload.url = url;
+      const headers = {};
+      for (const line of form.elements.headers.value.split("\n")) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        const index = trimmed.indexOf("=");
+        if (index > 0) headers[trimmed.slice(0, index).trim()] = trimmed.slice(index + 1).trim();
+      }
+      if (Object.keys(headers).length) payload.headers = headers;
     }
     els.mcpSave.disabled = true;
     els.mcpSave.textContent = "Saving…";

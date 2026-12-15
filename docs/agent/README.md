@@ -55,10 +55,11 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
   wakes the parent conversation when the job finishes. Merging re-validates the
   diff and branch tip and is a separate approval. Pausing requeues running jobs
   and stops their workers.
-- `agent/mcp_registry.py` connects stdio and Streamable HTTP MCP servers, stores
-  discovered tools with schema hashes, disables a tool if its schema changes,
-  and calls tools through the same policy. Tools are named
-  `mcp__<server>__<tool>`.
+- `agent/mcp_registry.py` connects stdio and Streamable HTTP MCP servers, sends
+  optional HTTP headers for remote servers, stores discovered tools with schema
+  hashes, disables a tool if its schema changes, and calls tools through the
+  same policy. Tools are named `mcp__<server>__<tool>`. Header values stay out
+  of `GET /api/agent/mcp` responses.
 - `agent/channels.py` owns WebChat message delivery, Telegram polling/sending,
   and the agent outbox. Telegram accepts only allowlisted numeric user IDs or
   usernames, downloads `photo` and image `document` attachments from allowlisted
@@ -237,12 +238,20 @@ curl -X POST http://127.0.0.1:8792/api/agent/mcp \
   -d '{"name":"fetch","transport":"stdio","command":"uvx","args":["mcp-server-fetch"]}'
 ```
 
-HTTP transport: `{"name":"remote","transport":"http","url":"https://..."}`.
-Schema changes disable that tool until refreshed and reviewed; expand the
-server in the Agent tab or call
+HTTP transport: `{"name":"remote","transport":"http","url":"https://...","headers":{"x-api-key":"..."}}`.
+The Add MCP server form takes `KEY=value` headers one per line for HTTP
+servers. Header values are stored in `agent.db` and never returned by
+`GET /api/agent/mcp`. Schema changes disable that tool until refreshed and
+reviewed; expand the server in the Agent tab or call
 `POST /api/agent/mcp/<server>/tools/<tool>` with `{"enabled": true}` to re-enable
 it (and to disable a tool manually). MCP server processes get a scrubbed env
 plus the server's configured `env`.
+
+For Composio, create a tool-router session MCP endpoint for the owner's
+Composio user and pass its URL plus the session's auth headers (with a user API
+key: `x-user-api-key`, `x-org-id`, `x-project-id`) as an HTTP MCP server.
+`COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_GET_TOOL_SCHEMAS` are read-only and run
+directly; connection management and execution meta-tools stay approval-gated.
 
 ## coding engine
 
