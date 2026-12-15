@@ -24,6 +24,7 @@
     "run_started",
     "run_done",
     "approval_requested",
+    "approval_resolved",
   ]);
 
   const SVG = {
@@ -1112,7 +1113,7 @@
     els.agentStatusDot.dataset.state = statusKey;
     els.agentMiniName.textContent = (status && status.name) || "Dispatch";
     els.agentMiniSub.textContent = status
-      ? `${status.model || "model"} · ${paused ? "paused" : "running"}${status.version ? ` · v${status.version}` : ""}`
+      ? `${status.model || "model"} · ${paused ? "paused" : "running"}`
       : state.offline ? "offline" : "connecting";
     els.syncTime.textContent = state.lastSync ? clock(new Date(state.lastSync).toISOString()) : "";
     els.syncTime.title = state.lastSync ? `Last sync ${dateTime(new Date(state.lastSync).toISOString())}` : "Not synced yet";
@@ -1234,7 +1235,7 @@
         : presence.error
           ? `Presence error: ${presence.error}`
           : "Presence not collected yet.";
-    const presenceRows = presenceItems.slice(0, 12).map((item) => {
+    const presenceRows = presenceItems.slice(0, 6).map((item) => {
       const status = ["online", "idle", "dnd", "offline"].includes(item.status) ? item.status : "offline";
       const activity = (item.activities || []).filter(Boolean).join(", ");
       return `<div class="presence-row" data-status="${esc(status)}">
@@ -1412,7 +1413,6 @@
       if (activeRun.status === "waiting_approval") {
         bannerBits.push(`<button class="btn btn-warn" type="button" data-goto-view="approvals">Review approval</button>`);
       }
-      bannerBits.push(`<span class="mono">${esc(truncate(activeRun.prompt, 100))}</span>`);
     }
     const bannerSig = bannerBits.join("|");
     if (state.signatures.chatBanner !== bannerSig) {
@@ -1799,7 +1799,7 @@
       ? `${icon("send", 14)}<span>Sending…</span>`
       : `${icon("send", 14)}<span>Send</span>`;
     if (els.attachBtn) els.attachBtn.disabled = state.sending;
-    els.prompt.placeholder = `Message Dispatch in ${activeConversationTitle()}`;
+    els.prompt.placeholder = "Message Dispatch…";
   }
 
   function autoGrowPrompt() {
@@ -3296,7 +3296,7 @@
     const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
     document.documentElement.dataset.theme = next;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", next === "light" ? "#f3f4f0" : "#0b0c0e");
+    if (meta) meta.setAttribute("content", next === "light" ? "#f5f5f2" : "#0e0f11");
     try {
       localStorage.setItem(THEME_KEY, next);
     } catch (error) {
@@ -3314,7 +3314,7 @@
     }
     document.documentElement.dataset.theme = saved;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", saved === "light" ? "#f3f4f0" : "#0b0c0e");
+    if (meta) meta.setAttribute("content", saved === "light" ? "#f5f5f2" : "#0e0f11");
   }
 
   // ---- event wiring --------------------------------------------------------

@@ -4,14 +4,16 @@
   <!--
   direction: dark tool
   who:     Ahsan, daily on Mac desktop plus phone over LAN
-  job:     run and supervise Dispatch: chat, approvals, runs, coding jobs, tools, memory, automations
-  surface: three-pane app shell: sessions and view nav, conversation timeline, context inspector
+  job:     talk to Dispatch, approve actions, and check work without UI noise
+  surface: workspace: quiet session rail, readable conversation, optional context sheet
   limits:  vanilla HTML/CSS/JS, no build step, LAN, 390 to 1440, live polling
+  principles: OpenCode/Cursor dense tool calm, Claude readable thread, T3 Code low chrome,
+              Herdr clear working/blocked/done states. One accent, hairlines over cards.
   -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0b0c0e">
+  <meta name="theme-color" content="#0e0f11">
   <title>Dispatch · Agent harness</title>
   <script>
     (() => {
@@ -23,7 +25,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="/ui.css?v=9">
+  <link rel="stylesheet" href="/ui.css?v=10">
 </head>
 <body>
   <a class="skip" href="#main-content">Skip to main content</a>
@@ -38,7 +40,6 @@
       <div class="auth-brand">
         <span class="brand-mark" aria-hidden="true">D</span>
         <span class="wordmark">Dispatch</span>
-        <span class="tag">agent harness</span>
       </div>
       <h1 id="auth-title">Connect to your agent</h1>
       <p class="auth-copy">Paste the local token to open sessions, runs, approvals, coding jobs, tools, and memory.</p>
@@ -68,7 +69,6 @@
           <span class="brand-mark" aria-hidden="true">D</span>
           <span class="brand-text">
             <span class="wordmark">Dispatch</span>
-            <span class="tag">agent harness</span>
           </span>
         </div>
         <button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Close navigation">
@@ -171,8 +171,6 @@
           <span data-icon="menu"></span>
         </button>
         <div class="topbar-title">
-          <span class="crumb-root">Dispatch</span>
-          <span class="crumb-sep" aria-hidden="true">/</span>
           <button class="crumb-current" id="topbar-title" type="button" title="Rename session">Agent</button>
           <span class="topbar-sub" id="topbar-sub"></span>
         </div>
@@ -221,7 +219,7 @@
             <form id="composer" class="composer">
               <div id="attachment-preview" class="attachment-preview" hidden></div>
               <label class="visually-hidden" for="prompt">Message Dispatch</label>
-              <textarea id="prompt" name="text" rows="1" placeholder="Ask Dispatch to check DMs, write code, run a job…" autocomplete="off" spellcheck="false"></textarea>
+              <textarea id="prompt" name="text" rows="1" placeholder="Message Dispatch…" autocomplete="off" spellcheck="false"></textarea>
               <div class="composer-bar">
                 <div class="composer-meta">
                   <span class="meta-chip" id="composer-model">model</span>
@@ -232,7 +230,7 @@
                   <button class="icon-btn" id="attach-btn" type="button" aria-label="Attach images" title="Attach images">
                     <span data-icon="image"></span>
                   </button>
-                  <button class="btn btn-quiet" id="composer-stop" type="button" hidden>
+                  <button class="btn btn-quiet" id="composer-stop" type="button" aria-label="Cancel all active runs and jobs" title="Cancel all active runs and jobs" hidden>
                     <span data-icon="stop"></span>
                     <span>Stop all</span>
                   </button>
@@ -249,9 +247,8 @@
         <section id="view-approvals" class="view view-panel" aria-labelledby="approvals-title" hidden>
           <header class="view-head">
             <div>
-              <p class="eyebrow">Gatekeeper</p>
               <h2 id="approvals-title">Approvals</h2>
-              <p class="view-sub">Exact payloads wait here until you approve or deny them. Nothing runs first.</p>
+              <p class="view-sub">Exact payloads wait here until you approve or deny.</p>
             </div>
             <div class="view-head-actions">
               <div class="segmented" id="approval-filters" role="group" aria-label="Filter approvals">
@@ -270,9 +267,8 @@
         <section id="view-runs" class="view view-panel" aria-labelledby="runs-title" hidden>
           <header class="view-head">
             <div>
-              <p class="eyebrow">Execution log</p>
               <h2 id="runs-title">Runs</h2>
-              <p class="view-sub">Every prompt, tool call, approval, and result in order.</p>
+              <p class="view-sub">Prompt, tool calls, and result for every run.</p>
             </div>
             <div class="view-head-actions">
               <div class="segmented" id="run-filters" role="group" aria-label="Filter runs">
@@ -293,9 +289,8 @@
         <section id="view-jobs" class="view view-panel" aria-labelledby="jobs-title" hidden>
           <header class="view-head">
             <div>
-              <p class="eyebrow">Worktrees</p>
               <h2 id="jobs-title">Coding jobs</h2>
-              <p class="view-sub">Isolated branches with full diffs. Merge is a separate owner action.</p>
+              <p class="view-sub">Isolated branches with full diffs. Merge when ready.</p>
             </div>
             <div class="view-head-actions">
               <div class="segmented" id="job-filters" role="group" aria-label="Filter jobs">
@@ -316,9 +311,8 @@
         <section id="view-tools" class="view view-panel" aria-labelledby="tools-title" hidden>
           <header class="view-head">
             <div>
-              <p class="eyebrow">Capabilities</p>
               <h2 id="tools-title">Tools &amp; MCP</h2>
-              <p class="view-sub">Built-in tools, MCP servers, and what Dispatch is allowed to call.</p>
+              <p class="view-sub">Built-in tools and MCP servers.</p>
             </div>
             <div class="view-head-actions">
               <button class="btn btn-primary" id="open-mcp-dialog" type="button">
@@ -358,7 +352,6 @@
         <section id="view-memory" class="view view-panel" aria-labelledby="memory-title" hidden>
           <header class="view-head">
             <div>
-              <p class="eyebrow">Long-term context</p>
               <h2 id="memory-title">Memory</h2>
               <p class="view-sub">Facts Dispatch keeps between runs.</p>
             </div>
@@ -390,9 +383,8 @@
         <section id="view-automations" class="view view-panel" aria-labelledby="automations-title" hidden>
           <header class="view-head">
             <div>
-              <p class="eyebrow">Background loops</p>
               <h2 id="automations-title">Automations</h2>
-              <p class="view-sub">One-shot reminders and scheduled routine runs.</p>
+              <p class="view-sub">Reminders and scheduled routines.</p>
             </div>
           </header>
           <div class="panel-scroll automations-grid">
@@ -554,6 +546,6 @@
 
   <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=7"></script>
+  <script src="/app.js?v=8"></script>
 </body>
 </html>
