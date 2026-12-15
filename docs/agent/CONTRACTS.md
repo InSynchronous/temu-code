@@ -134,6 +134,15 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   MCP tools still require exact-payload approval.
 - `GET /api/agent/projects` -> `{"allowed_roots": [str], "projects":
   [{"name": str, "path": str}]}` from the coding workspace scanner.
+- Message-read tools `dispatch_threads`, `dispatch_conversation`, and
+  `dispatch_needs` first call the dashboard `POST /api/poll` with
+  `{"wait": true, "timeout": 20}` and read after that poll completes (the
+  conversation GET uses `?touch=0` so it does not queue a second poll). The
+  dashboard endpoint sets `state["dashboard:poll"]`, returns quickly when the
+  harness is stopped or paused, and otherwise waits until
+  `harness:heartbeat.last_poll_ok_at` is newer than the request. The harness
+  treats `dashboard:poll` as an immediate poll request: sleeps wake, and one
+  poll bypasses quiet hours/backoff before the state is cleared.
 - `GET /api/agent/events?after=0&limit=100&tail=0` -> `{"items": [{"id": int,
   "run_id": int|null, "job_id": int|null, "kind": str, "text": str,
   "data": object, "created_at": iso}]}` ascending ids after `after`. With

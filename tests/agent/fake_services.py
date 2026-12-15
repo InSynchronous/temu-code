@@ -266,6 +266,18 @@ class FakeDispatch:
                 body = read_json(self)
                 with parent.lock:
                     parent.posts.append({"path": path, "body": body})
+                if path == "/api/poll":
+                    now = "2026-12-14T20:00:01+00:00"
+                    json_reply(self, {
+                        "ok": True,
+                        "requested_at": now,
+                        "polled": True,
+                        "waited": bool(body.get("wait", True)),
+                        "running": True,
+                        "paused": False,
+                        "last_poll_ok_at": now,
+                    })
+                    return
                 if path == "/api/outbound":
                     key = body.get("idempotency_key") or f"auto-{len(parent.outbound_order)}"
                     existing = parent.outbound.get(key)

@@ -683,6 +683,10 @@ class AgentTests(unittest.TestCase):
             ]
             self.assertTrue(tool_contents)
             self.assertIn("shot.png", tool_contents[-1])
+            self.assertTrue(any(
+                post["path"] == "/api/poll" and post["body"].get("wait") is True
+                for post in h.dispatch.posts
+            ))
             audit = h.api("GET", "/api/agent/audit")["items"]
             self.assertTrue(any(row["tool"] == "dispatch_conversation" and row["decision"] == "allow" for row in audit))
 

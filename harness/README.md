@@ -99,6 +99,12 @@ thread, or a hyper session), polling switches from 75-210 seconds to 3-6
 seconds for normal active threads and 2-4 seconds in hyper. Long breaks are
 skipped while the conversation is active.
 
+Explicit message checks always request a fresh poll through `POST /api/poll`.
+The request wakes any sleep, bypasses quiet hours and backoff for one immediate
+poll, and the endpoint can wait until `harness:heartbeat.last_poll_ok_at`
+advances past the request. `dispatch_threads`, `dispatch_conversation`,
+`dispatch_needs`, and the MCP `poll_now`/message-read tools use this path.
+
 ## Auto-reply
 
 Auto-reply is off unless you start the daemon with `--send`. Without it, every

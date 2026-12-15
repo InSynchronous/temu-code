@@ -140,6 +140,11 @@ Approval cards show the exact action, for example:
 send Friend5: "yo can u call me?" (thread is paused; this overrides the pause for one message)
 ```
 
+`dispatch_threads`, `dispatch_conversation`, and `dispatch_needs` call
+`POST /api/poll` with `wait: true` before reading, so message checks always ask
+the DM harness for a fresh poll and wait for it to finish instead of relying on
+the normal background cadence.
+
 Approvals are batched into one owner message. On Telegram the message carries
 inline Approve/Deny buttons for every pending approval, and the same message is
 edited as approvals are added or resolved. The dashboard shows the same pending

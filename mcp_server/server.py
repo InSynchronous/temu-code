@@ -71,8 +71,24 @@ def _quote(value: str) -> str:
 
 
 def _conversation(thread_id: str, at: str = ""):
-    suffix = f"?at={_quote(at)}" if at else ""
+    suffix = f"?at={_quote(at)}&touch=0" if at else "?touch=0"
     return _get(f"/api/thread/{_quote(thread_id)}{suffix}")
+
+
+def _poll_messages(timeout: float = 20.0):
+    """Request an immediate harness poll and wait for it when possible."""
+    try:
+        return _post("/api/poll", {"wait": True, "timeout": float(timeout)})
+    except ToolError:
+        return {"ok": False, "polled": False}
+
+
+@mcp.tool()
+def poll_now(timeout: float = 20.0) -> dict:
+    """Request an immediate DM poll and wait for fresh messages."""
+    result = _poll_messages(timeout)
+    result["threads"] = _get("/api/threads").get("items", [])
+    return result
 
 
 @mcp.tool()
@@ -190,6 +206,7 @@ def list_threads(lane: str = "", include_old: bool = False) -> dict:
     lane: optional lane key (friend5, friend1, friend2, friend3, friend4).
     include_old: include threads with no message in 72 hours.
     """
+    _poll_messages()
     items = _get("/api/threads").get("items", [])
     if lane:
         items = [item for item in items if item.get("lane") == lane]
@@ -206,6 +223,7 @@ def get_conversation(thread_id: str, at: str = "") -> dict:
     at: optional ISO timestamp. Use the ts of a held message to open the
     episode that contains it instead of the current episode.
     """
+    _poll_messages()
     conv = _conversation(thread_id, at)
     conv["goal"] = conv.get("standing")
     return conv
@@ -218,6 +236,7 @@ def list_needs(limit: int = 10) -> dict:
     Each item carries thread_id and ts. Open it with
     get_conversation(thread_id=..., at=ts).
     """
+    _poll_messages()
     items = _get("/api/activity?kind=held&limit=200").get("items", [])
     needs = [
         item

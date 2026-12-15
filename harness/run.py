@@ -331,13 +331,12 @@ def poll_requested():
 
 
 def nap(seconds, interrupt=True):
-    """Sleep in short steps so a dashboard pause takes effect quickly."""
+    """Sleep in short steps so pause and explicit poll requests take effect quickly."""
     end = time.time() + seconds
     while time.time() < end:
         if paused():
             return True
-        if interrupt and seconds <= 1200 and poll_requested():
-            store.set_state("dashboard:poll", "")
+        if poll_requested():
             return False
         presence_tick()
         time.sleep(min(5, max(0.0, end - time.time())))
@@ -1115,17 +1114,20 @@ def run_sources(sources, args):
             logsetup.event("resumed", source="dashboard")
             publish_heartbeat(state="polling")
             was_paused = False
-        if time.time() < backoff_until:
+        poll_now = poll_requested()
+        if time.time() < backoff_until and not poll_now:
             publish_heartbeat(state="backoff", retry_at=utc_at(backoff_until))
             nap(30)
             continue
-        if quiet_now() and not store.hyper_thread():
+        if quiet_now() and not store.hyper_thread() and not poll_now:
             publish_heartbeat(state="quiet", retry_at=utc_at(time.time() + 240))
             nap(240, interrupt=False)
             continue
         source = random.choice(sources)
         try:
             publish_heartbeat(state="polling", source=source.name, retry_at="")
+            if poll_now:
+                store.set_state("dashboard:poll", "")
             result = source.poll()
             if not result.get("login"):
                 streak = int(HEARTBEAT.get("error_streak") or 0) + 1
