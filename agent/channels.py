@@ -129,48 +129,109 @@ def approval_batch_keyboard(approvals):
 
 
 def _approval_signature(approvals):
-    payload = [(str(item.get("id") or ""), str(item.get("status") or "")) for item in approvals or []]
+    payload = [
+        (
+            str(item.get("id") or ""),
+            str(item.get("status") or ""),
+            str(item.get("code") or ""),
+            str(item.get("summary") or ""),
+        )
+        for item in approvals or []
+    ]
     return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
 
 
+def _batch_prefix(channel, conversation_id):
+    return f"approval_batch:{channel}:{conversation_id}"
+
+
+def _approval_targets():
+    raw = db.get_state("approval_batch:targets")
+    targets = []
+    if raw:
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                for item in parsed:
+                    if not isinstance(item, dict):
+                        continue
+                    channel = str(item.get("channel") or "").strip()
+                    conversation = str(item.get("conversation") or "").strip()
+                    if channel and conversation:
+                        targets.append({"channel": channel, "conversation": conversation})
+        except (TypeError, ValueError):
+            targets = []
+    if targets:
+        return targets
+    # Migrate the single-surface state used by earlier builds.
+    channel = db.get_state("approval_batch:channel")
+    conversation = db.get_state("approval_batch:conversation")
+    if channel and conversation:
+        targets = [{"channel": channel, "conversation": conversation}]
+        prefix = _batch_prefix(channel, conversation)
+        old_message = db.get_state("approval_batch:message_id")
+        old_signature = db.get_state("approval_batch:signature")
+        if old_message:
+            db.set_state(f"{prefix}:message_id", old_message)
+        if old_signature:
+            db.set_state(f"{prefix}:signature", old_signature)
+        _save_approval_targets(targets)
+    return targets
+
+
+def _save_approval_targets(targets):
+    deduped = []
+    seen = set()
+    for item in targets:
+        key = (item["channel"], item["conversation"])
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(item)
+    db.set_state("approval_batch:targets", json.dumps(deduped, separators=(",", ":")))
+
+
+def _register_approval_target(channel, conversation_id):
+    targets = _approval_targets()
+    key = (channel, conversation_id)
+    if not any((item["channel"], item["conversation"]) == key for item in targets):
+        targets.append({"channel": channel, "conversation": conversation_id})
+        _save_approval_targets(targets)
+
+
 def send_approval_batch(approvals=None, run_id=None, channel=None, conversation_id=None):
-    """Send one approval prompt, editing the Telegram message when possible."""
+    """Send one approval prompt per target surface, editing Telegram in place."""
     items = sorted(
         list(approvals if approvals is not None else db.pending_approvals()),
         key=lambda item: str(item.get("created_at") or ""),
     )
     target_channel, target_conv = owner_target(channel, conversation_id)
+    prefix = _batch_prefix(target_channel, target_conv)
     signature = _approval_signature(items)
-    last_signature = db.get_state("approval_batch:signature")
-    last_channel = db.get_state("approval_batch:channel")
-    last_conv = db.get_state("approval_batch:conversation")
-    if signature == last_signature and target_channel == last_channel and target_conv == last_conv:
+    last_signature = db.get_state(f"{prefix}:signature")
+    if signature == last_signature:
         return
+    _register_approval_target(target_channel, target_conv)
 
     telegram = TelegramChannel()
     if target_channel == "telegram" and telegram.enabled:
         text = approval_batch_text(items, telegram=True)
         markup = approval_batch_keyboard(items)
-        message_id = db.get_state("approval_batch:message_id")
-        stored_conv = db.get_state("approval_batch:conversation")
-        if message_id and stored_conv == target_conv:
+        message_id = db.get_state(f"{prefix}:message_id")
+        if message_id:
             try:
                 telegram.edit_message(target_conv, message_id, text, markup)
-                db.set_state("approval_batch:signature", signature)
-                db.set_state("approval_batch:channel", target_channel)
-                db.set_state("approval_batch:conversation", target_conv)
+                db.set_state(f"{prefix}:signature", signature)
                 return
             except Exception as exc:  # noqa: BLE001
                 if "not modified" in str(exc).lower():
-                    db.set_state("approval_batch:signature", signature)
+                    db.set_state(f"{prefix}:signature", signature)
                     return
                 log.warning("approval batch edit failed: %s", str(exc)[:200])
         try:
             sent_id = telegram.send(target_conv, text, reply_markup=markup)
-            db.set_state("approval_batch:message_id", sent_id)
-            db.set_state("approval_batch:signature", signature)
-            db.set_state("approval_batch:channel", target_channel)
-            db.set_state("approval_batch:conversation", target_conv)
+            db.set_state(f"{prefix}:message_id", sent_id)
+            db.set_state(f"{prefix}:signature", signature)
             db.add_message(
                 target_conv, "agent", text, channel="telegram", run_id=run_id,
                 meta={"kind": "approval_batch", "delivery": "sent"},
@@ -188,19 +249,21 @@ def send_approval_batch(approvals=None, run_id=None, channel=None, conversation_
             target_conv, target_channel, approval_batch_text(items, telegram=False),
             run_id=run_id, meta={"kind": "approval_batch"},
         )
-    db.set_state("approval_batch:signature", signature)
-    db.set_state("approval_batch:channel", target_channel)
-    db.set_state("approval_batch:conversation", target_conv)
+    db.set_state(f"{prefix}:signature", signature)
 
 
 def refresh_approval_batch():
-    """Update the existing Telegram batch, or send a WebChat batch if pending."""
-    channel = db.get_state("approval_batch:channel")
-    conversation = db.get_state("approval_batch:conversation")
-    if channel and conversation:
-        send_approval_batch(db.pending_approvals(), channel=channel, conversation_id=conversation)
-    else:
-        send_approval_batch(db.pending_approvals())
+    """Update every known approval surface, not just the last one used."""
+    targets = _approval_targets()
+    if not targets and db.pending_approvals():
+        channel, conversation = owner_target()
+        targets = [{"channel": channel, "conversation": conversation}]
+    for target in targets:
+        send_approval_batch(
+            db.pending_approvals(),
+            channel=target["channel"],
+            conversation_id=target["conversation"],
+        )
 
 
 # ---- Telegram --------------------------------------------------------------

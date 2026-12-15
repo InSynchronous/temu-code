@@ -170,6 +170,7 @@ def _process_calls(run_row, transcript, calls, start_index=0, preset_args=None, 
                 channel=run_row.get("source_channel"),
                 conversation_id=run_row.get("source_conversation_id"),
             )
+            channels.refresh_approval_batch()
             return "waiting"
         # allow
         latest = db.get_run_row(run_id)
