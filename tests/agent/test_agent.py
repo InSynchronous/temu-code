@@ -710,6 +710,12 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(rows[0][1]["callback_data"], f"a:{first['id']}:0")
             self.assertEqual(len([item for item in telegram.sent if item.get("reply_markup")]), 1)
 
+            # Callback buttons are admin-only; an unknown sender cannot resolve.
+            telegram.push_callback(f"a:{first['id']}:1", user_id=999, username="intruder")
+            self.assertTrue(h.wait(lambda: any("not allowed" in item.get("text", "") for item in telegram.callbacks)))
+            still_pending = h.api("GET", "/api/agent/approvals?status=pending")["items"]
+            self.assertTrue(any(item["id"] == first["id"] for item in still_pending))
+
             telegram.push_callback(f"a:{first['id']}:1", user_id=42)
             self.assertTrue(h.wait(lambda: next((
                 item for item in h.api("GET", "/api/agent/approvals")["items"]
