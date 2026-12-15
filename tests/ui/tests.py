@@ -553,7 +553,7 @@ def test_thread_view(d: Dashboard):
 
     goal = "#conv-goal"
     eq(page.locator(goal).is_visible(), True, "goal line visible for an existing goal")
-    contains(text(page, goal), "goal: get him to the lake Saturday", "goal text")
+    contains(text(page, goal), "🎭 manipulate mode: get him to the lake Saturday", "goal text")
     contains(text(page, goal), "step 2/3", "goal step context")
     contains(text(page, goal), "edit", "goal line offers edit")
 
@@ -591,7 +591,7 @@ def test_thread_view(d: Dashboard):
     d.goto("/?thread=t-egg")
     d.wait_thread("t-egg")
     eq(page.locator("#conv-goal").is_visible(), True, "set-a-goal line visible when current with no goal")
-    eq(text(page, "#conv-goal"), "set a goal", "set-a-goal label")
+    eq(text(page, "#conv-goal"), "start manipulate mode 🎭", "manipulate mode label")
 
     d.goto("/?thread=t-kaida")
     d.wait_thread("t-kaida")

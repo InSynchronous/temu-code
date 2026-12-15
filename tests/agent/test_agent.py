@@ -47,8 +47,9 @@ class AgentHarness:
         self.fixture_root.mkdir(parents=True, exist_ok=True)
         self.log_path = self.temp / "daemon.log"
         env = os.environ.copy()
+        # Keep tests independent of a developer's repo .env Telegram config.
         for key in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_USER_IDS", "TELEGRAM_ALLOWED_USERNAMES", "TELEGRAM_API_BASE"):
-            env.pop(key, None)
+            env[key] = ""
         env.update({
             "DISPATCH_HOME": str(self.home),
             "AGENT_PORT": str(self.port),

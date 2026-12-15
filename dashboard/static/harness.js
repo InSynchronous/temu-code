@@ -376,7 +376,7 @@ function renderLanes() {
       const goal = goals.some((g) => g.status !== "done") ? "goal" : goals.length ? "done" : "";
       const button = `<button class="lane" type="button" data-lane="${esc(lane.key)}" data-replies="${off ? "off" : "on"}" aria-pressed="${pressed}">
         <span class="lane-name">${esc(lane.name)}</span>
-        ${goal ? `<span class="lane-goal" data-state="${goal}">${goal}</span>` : ""}
+        ${goal ? `<span class="lane-goal" data-state="${goal}">${goal === "done" ? "done" : "🎭 manipulate"}</span>` : ""}
         ${off ? '<span class="lane-off">off</span>' : ""}
         <span class="lane-count">${lane.count}</span>
       </button>`;
@@ -511,7 +511,7 @@ function threadRow(thread) {
           ? "active"
           : "";
   const goal = (state.standingItems || []).find((g) => g.thread_id === thread.thread_id);
-  const goalLabel = goal ? (goal.status === "done" ? "done" : "goal") : "";
+  const goalLabel = goal ? (goal.status === "done" ? "done" : "🎭 manipulate") : "";
   const laneLabel = thread.lane && laneName(thread.lane) && laneName(thread.lane) !== thread.name
     ? laneName(thread.lane)
     : "";
@@ -893,9 +893,9 @@ function renderConvGoal(conv) {
     const plan = ctx && ctx.steps && ctx.steps.length
       ? ` · step ${Math.min(ctx.step + 1, ctx.steps.length)}/${ctx.steps.length}`
       : "";
-    button.textContent = `goal: ${goal.goal}${plan}${goal.status === "done" ? " · done" : " · edit"}`;
+    button.textContent = `🎭 manipulate mode: ${goal.goal}${plan}${goal.status === "done" ? " · done" : " · edit"}`;
   } else if (canSet) {
-    button.textContent = "set a goal";
+    button.textContent = "start manipulate mode 🎭";
   }
 }
 
