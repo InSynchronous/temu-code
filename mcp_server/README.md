@@ -1,6 +1,6 @@
-# Dispatch MCP server
+# TemuBot MCP server
 
-A local MCP server for the Dispatch dashboard. Any MCP-capable coding agent can
+A local MCP server for the TemuBot dashboard. Any MCP-capable coding agent can
 read the harness, open conversations, manage lane goals, and queue openers. It
 uses the same HTTP API as the UI, so the dashboard and the agent always see one
 state.

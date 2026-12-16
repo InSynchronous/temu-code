@@ -1,4 +1,4 @@
-"""Deterministic API fixture for the Dispatch UI smoke suite.
+"""Deterministic API fixture for the TemuBot UI smoke suite.
 
 Every response the dashboard asks for is built here. Nothing in this module
 talks to the dashboard database, the harness, or the network.
@@ -831,7 +831,7 @@ def build_fixture(now: datetime | None = None) -> dict:
 
     agent = {
         "token": AGENT_TOKEN,
-        "name": "Dispatch",
+        "name": "TemuBot",
         "version": "1",
         "paused": False,
         "pid": 4243,
@@ -1428,7 +1428,7 @@ def build_agent_fixture(now: datetime | None = None) -> dict:
         "--- a/README.md",
         "+++ b/README.md",
         "@@ -1,4 +1,4 @@",
-        " # Dispatch",
+        " # TemuBot",
         "-Old setup line",
         "+New setup line with the agent daemon port.",
         "diff --git a/docs/agent/CONTRACTS.md b/docs/agent/CONTRACTS.md",

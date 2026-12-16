@@ -1,4 +1,4 @@
-"""The Dispatch UI smoke cases.
+"""The TemuBot UI smoke cases.
 
 Run with:
 
@@ -2030,7 +2030,7 @@ def test_agent_tab_and_auth_gate(d: Dashboard):
     eq(page.locator("#agent-app").is_visible(), True, "agent app visible after save")
     eq(page.evaluate("localStorage.getItem('dispatch-agent-token')"), token, "token stored in localStorage")
     eq(page.evaluate("document.querySelector('.statusbar').innerText.includes('ui-agent-token')"), False, "token not rendered")
-    eq(text(page, "#agent-name"), "Dispatch", "agent name")
+    eq(text(page, "#agent-name"), "TemuBot", "agent name")
     contains(text(page, "#agent-sub"), "muse-ember-1.1-free", "model shown")
     eq(text(page, "#agent-state-text").lower(), "live", "live state")
     contains(text(page, "#agent-meta"), "webchat on", "enabled channel shown")
@@ -2043,7 +2043,7 @@ def test_agent_tab_and_auth_gate(d: Dashboard):
     contains(text(page, "#agent-typing"), "working · run #2", "pending indicator names run")
     eq(page.locator("#agent-input").get_attribute("aria-label"), None, "input labelled by label element")
     eq(page.locator('label[for="agent-input"]').count(), 1, "composer label")
-    eq(page.locator("#agent-messages").get_attribute("aria-label"), "Conversation with Dispatch", "chat log label")
+    eq(page.locator("#agent-messages").get_attribute("aria-label"), "Conversation with TemuBot", "chat log label")
 
     page.go_back()
     d.wait_view("board")

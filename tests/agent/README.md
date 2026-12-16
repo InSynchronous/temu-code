@@ -1,7 +1,7 @@
 # Agent tests
 
-Two suites run without touching live Dispatch state. They use temp homes,
-temp ports, fake model/Dispatch/Telegram services, a fixture git repo, a fake
+Two suites run without touching live TemuBot state. They use temp homes,
+temp ports, fake model/TemuBot/Telegram services, a fixture git repo, a fake
 coding worker, and a real stdio MCP test server.
 
 ```
@@ -26,12 +26,12 @@ covers:
 - message checks force a fresh harness poll before reading threads/conversations
 - Telegram /clear, /context, and /yolo commands, 100k context trimming, secretary peer cap/cheap model
 - YOLO mode auto-approval with real approved approval rows, audit/event logging, pending approval auto-resolve, and toggling back off
-- self-deploy scheduling for the Dispatch project clone
+- self-deploy scheduling for the TemuBot project clone
 - reminders, routines, pause kill switch, stop
 - stdio MCP discovery, read-only auto-allow, and tool calls
 - job heartbeat, allowed_paths normalization, graceful shutdown requeue, and connection-reset LLM retries
 - memory writes after tool output requiring approval
 
-`fake_services.py` holds the fake model, fake Dispatch dashboard, fake Telegram
+`fake_services.py` holds the fake model, fake TemuBot dashboard, fake Telegram
 Bot API, git fixture, and fake OpenCode worker. `fake_mcp_server.py` is a tiny
 stdio MCP server with one read-only tool and one mutating tool.

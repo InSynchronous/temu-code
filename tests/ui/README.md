@@ -1,4 +1,4 @@
-# Dispatch UI smoke suite
+# TemuBot UI smoke suite
 
 Playwright tests for `dashboard/static`. There are two suites that share one
 runner and one mocked API layer: the 60 DM console cases load `/harness.html`,

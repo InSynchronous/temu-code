@@ -1,4 +1,4 @@
-# Dispatch agent contracts
+# TemuBot agent contracts
 
 This file freezes the interfaces between the agent runtime (`agent/`), the
 dashboard proxy/agent harness (`/` and `/harness.html`), and the DM harness
@@ -24,16 +24,16 @@ updating every consumer and test.
   0.2-15). Main model calls retry once after 1.2s for HTTP 5xx/429 and transient
   transport errors including `ConnectionResetError`, `RemoteDisconnected`,
   TLS/SSL and timeout errors (default timeout 60s per attempt).
-- Dispatch dashboard API base: `DISPATCH_URL` default `http://127.0.0.1:8789`.
+- TemuBot dashboard API base: `DISPATCH_URL` default `http://127.0.0.1:8789`.
 
 ## Agent daemon HTTP API
 
 All JSON. Errors are `{"error": "..."}` with 400/401/404/405/409/502.
 Unsupported methods return JSON 405 instead of the stdlib HTML 501.
 
-- `GET /health` -> `{"ok": true, "name": "Dispatch"}`
+- `GET /health` -> `{"ok": true, "name": "TemuBot"}`
 - `GET /api/agent/status` ->
-  `{"ok": true, "name": "Dispatch", "version": "1", "paused": bool,
+  `{"ok": true, "name": "TemuBot", "version": "1", "paused": bool,
     "yolo": bool, "pid": int, "started_at": iso, "model": str, "session": "main",
     "channels": {"webchat": {"enabled": true},
                  "telegram": {"enabled": bool}},
@@ -43,7 +43,7 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
                "approvals_pending": int, "jobs_active": int,
                "memories": int, "reminders": int, "routines": int,
                "mcp_servers": int},
-    "identity": {"name": "Dispatch"}, "last_message_at": iso|null}`
+    "identity": {"name": "TemuBot"}, "last_message_at": iso|null}`
 - `POST /api/agent/message` body `{"text": str, "channel": "webchat"|"telegram" optional,
   "conversation_id": str optional, "images": [{"name": str optional,
   "data_url": "data:image/...;base64,..."} or "data:image/...;base64,..."] optional}` ->
@@ -542,6 +542,6 @@ Harness consumer in `harness/run.py`:
 ## MCP tool naming
 
 External MCP tools are exposed to the model as `mcp__<server>__<tool>`. Built-in
-Dispatch tools use `dispatch_*`; coding tools `coding_*`; memory
+TemuBot tools use `dispatch_*`; coding tools `coding_*`; memory
 `remember`/`search_memory`/`forget_memory`; reminders `add_reminder`/
 `list_reminders`/`cancel_reminder`; `tool_search`.

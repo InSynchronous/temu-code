@@ -523,7 +523,7 @@ class TelegramChannel:
             data=body,
             headers={
                 "Content-Type": f"multipart/form-data; boundary={boundary}",
-                "User-Agent": "dispatch-agent/1.0",
+                "User-Agent": "temubot/1.0",
             },
             method="POST",
         )
@@ -605,7 +605,7 @@ class TelegramChannel:
         if not parts or any(part in (".", "..") for part in parts):
             raise RuntimeError("telegram returned a bad file path")
         url = f"{self.base}/file/bot{self.token}/{urllib.parse.quote('/'.join(parts), safe='/')}"
-        request = urllib.request.Request(url, headers={"User-Agent": "dispatch-agent/1.0"})
+        request = urllib.request.Request(url, headers={"User-Agent": "temubot/1.0"})
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
                 length = response.headers.get("Content-Length")

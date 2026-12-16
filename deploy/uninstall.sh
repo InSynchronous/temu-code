@@ -1,5 +1,5 @@
 #!/bin/sh
-# Stop and remove the Dispatch LaunchAgents. Data, logs, and the database stay.
+# Stop and remove the TemuBot LaunchAgents. Data, logs, and the database stay.
 set -eu
 
 UID_NUM=$(id -u)

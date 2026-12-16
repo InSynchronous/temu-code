@@ -19,7 +19,7 @@ def _system_prompt(run_row):
     return (
         f"{prompt}\n\n"
         f"Current time: {iso()}.\n"
-        "You are Dispatch, an agent with tools. Answer the owner's latest message.\n"
+        "You are TemuBot, an agent with tools. Answer the owner's latest message.\n"
         "- Use tool calls for real actions and lookups. Never invent results from a tool you did not call.\n"
         "- Tools that need approval are paused by the runtime: you'll receive their result after the owner decides. "
         "Before approval, you may tell the owner what you're about to do, but do not claim it happened yet.\n"
@@ -37,7 +37,7 @@ def _system_prompt(run_row):
         "allowed_paths unless the owner explicitly asked to restrict edits; when passed, it must be relative paths "
         "from the repo root, and a wrong/absolute path makes the job fail the guard.\n"
         "- Use coding_merge with push=true when the owner asks to merge and push a finished job, or coding_push for a clean "
-        "branch. Both require approval. To improve Dispatch itself when asked (fix yourself), use the list_projects entry "
+        "branch. Both require approval. To improve TemuBot itself when asked (fix yourself), use the list_projects entry "
         "with self=true as repo_path, then call coding_merge with deploy=true (or deploy_self after merging) so the live "
         "app updates and restarts. Merge+deploy is one approval card.\n"
         "- dispatch_threads, dispatch_conversation, and dispatch_needs force a fresh DM poll before reading, so message "
@@ -141,7 +141,7 @@ def _trim_transcript(transcript, system_prompt):
 
 
 PROGRESS_DRAFT_PROMPT = (
-    "You write the one-line working-on-it message Dispatch sends to Ahsan before it starts tool work.\n"
+    "You write the one-line working-on-it message TemuBot sends to Ahsan before it starts tool work.\n"
     "Look at Ahsan's latest message and recent chat. If answering needs tools, lookups, checking messages or status, "
     "running commands, or doing an action, reply with ONE short natural line, lowercase, max 8 words, no punctuation, "
     "like \"on it\", \"looking at that now\", or \"taking a look\".\n"

@@ -17,7 +17,7 @@ def read_file(path, fallback=""):
 
 def load_identity():
     return {
-        "name": "Dispatch",
+        "name": "TemuBot",
         "soul": read_file(config.IDENTITY_DIR / "SOUL.md"),
         "identity": read_file(config.IDENTITY_DIR / "IDENTITY.md"),
         "user": read_file(config.IDENTITY_DIR / "USER.md"),

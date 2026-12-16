@@ -1,5 +1,5 @@
 #!/bin/sh
-# Deploy Dispatch to ~/.dispatch and run dashboard + harness as LaunchAgents.
+# Deploy TemuBot to ~/.dispatch and run dashboard + harness as LaunchAgents.
 # launchd cannot read ~/Documents on macOS without Full Disk Access, so the
 # deployed copy and its runtime state live under ~/.dispatch.
 set -eu

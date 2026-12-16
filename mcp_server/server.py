@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Dispatch MCP server.
+"""TemuBot MCP server.
 
-A thin, typed MCP surface over the local Dispatch dashboard. It never touches
+A thin, typed MCP surface over the local TemuBot dashboard. It never touches
 Discord and never sends directly: every write goes through the same HTTP API
 the UI uses, so the dashboard and any coding agent see one state.
 

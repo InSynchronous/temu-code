@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Backend tests for the Dispatch outbound queue, consumer, and agent proxy.
+"""Backend tests for the TemuBot outbound queue, consumer, and agent proxy.
 
 Uses only temp databases, log/media dirs, and ports. Never touches live
 harness files, processes, or the network.

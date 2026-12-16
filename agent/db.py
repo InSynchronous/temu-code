@@ -1,4 +1,4 @@
-"""SQLite store for the Dispatch agent runtime."""
+"""SQLite store for the TemuBot agent runtime."""
 
 from __future__ import annotations
 

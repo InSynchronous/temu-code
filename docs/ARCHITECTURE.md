@@ -1,4 +1,4 @@
-# Dispatch system architecture
+# TemuBot system architecture
 
 Read this before drawing. It describes the live DM harness, the dashboard, and
 the offline clone evaluation as three connected systems that share one corpus
@@ -704,7 +704,7 @@ Flow from an owner text:
    local `agent/skills/*.md`, recent messages, and memory FTS results, then calls
    the OpenAI-compatible model with built-in and MCP tool schemas.
 3. Tool calls pass policy in code. Read tools run directly; local actions run
-   directly only before any tool result in that run. External sends, Dispatch
+   directly only before any tool result in that run. External sends, TemuBot
    mutations, merges, and any local side effect after tool output create an
    approval with canonical JSON, a SHA-256 payload hash, a 4-character code, and
    a 30-minute expiry. The run suspends with its transcript and pending call
@@ -741,6 +741,6 @@ Flow from an owner text:
    routines, MCP refresh, and approval expiry run in the scheduler thread;
    schema-changed MCP tools are disabled until re-enabled through the API/UI.
 
-Testing uses fake model, Dispatch, Telegram, MCP, and coding-worker services in
+Testing uses fake model, TemuBot, Telegram, MCP, and coding-worker services in
 `tests/agent/`; the harness outbound path is covered in
 `tests/harness/test_outbound.py` and the fake DM smoke suite.

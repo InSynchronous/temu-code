@@ -3523,7 +3523,7 @@ function agentDisplayName() {
   const status = agentState.status;
   if (status && status.name) return status.name;
   if (status && status.identity && status.identity.name) return status.identity.name;
-  return "Dispatch";
+  return "TemuBot";
 }
 
 function agentUntil(iso) {
@@ -4104,7 +4104,7 @@ function renderAgentApprovals() {
   if (items.length) {
     html += items.map(approvalCardMarkup).join("");
   } else if (agentState.loaded.approvals && !agentState.errors.approvals) {
-    html += '<p class="agent-empty">No approvals waiting. Dispatch asks here before it runs anything that needs a yes.</p>';
+    html += '<p class="agent-empty">No approvals waiting. TemuBot asks here before it runs anything that needs a yes.</p>';
   } else if (!agentState.loading.approvals && !agentState.errors.approvals) {
     html = '<p class="agent-state">Loading approvals…</p>';
   }
@@ -4217,7 +4217,7 @@ function renderAgentMessages() {
       html += agentMessageMarkup(msg);
     }
   } else if (agentState.loaded.messages && !agentState.errors.messages) {
-    html += '<p class="agent-empty">No messages yet. Ask Dispatch for a status check or send a task.</p>';
+    html += '<p class="agent-empty">No messages yet. Ask TemuBot for a status check or send a task.</p>';
   } else if (!agentState.loading.messages && !agentState.errors.messages) {
     html = '<p class="agent-state">Loading messages…</p>';
   }

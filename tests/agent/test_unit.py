@@ -57,7 +57,7 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(policy.evaluate("coding_merge", {"job_id": 1}, {})["action"], "approve")
         self.assertEqual(policy.evaluate("coding_push", {"repo_path": "/tmp/x"}, {})["action"], "approve")
         self.assertEqual(policy.evaluate("deploy_self", {"repo_path": "/tmp/x"}, {})["action"], "approve")
-        self.assertIn("deploy the live Dispatch app", policy.summarize("coding_merge", {"job_id": 1, "deploy": True}))
+        self.assertIn("deploy the live TemuBot app", policy.summarize("coding_merge", {"job_id": 1, "deploy": True}))
         self.assertIn("restart services", policy.summarize("deploy_self", {"repo_path": "/tmp/x"}))
         self.assertEqual(policy.evaluate("coding_start", {}, {})["action"], "allow")
         self.assertEqual(policy.evaluate("dispatch_media", {"url": "/media/x.png"}, {})["action"], "allow")
@@ -111,7 +111,7 @@ class UnitTests(unittest.TestCase):
             decision = policy.evaluate(tool, args, {"untrusted_tool_results": True})
             self.assertEqual(decision["action"], "approve", tool)
         # Safe local controls stay direct: isolated coding jobs, screenshots, and
-        # reversible Dispatch chat switches no longer spam approval cards.
+        # reversible TemuBot chat switches no longer spam approval cards.
         for tool, args in (
             ("coding_start", {}),
             ("coding_cancel", {"job_id": 1}),

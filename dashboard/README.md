@@ -1,4 +1,4 @@
-# Dispatch dashboard
+# TemuBot dashboard
 
 A local console for the DM harness. It reads `harness/harness.db` and the log
 files. It can pause the harness, stop or hand over one conversation, manage
@@ -41,7 +41,7 @@ harness start command, then exits. Start the harness (or run a dry pass) first.
   thread AI/hyper/pause controls. Only the message pane scrolls.
 - URL state: `?lane`, `?view`, `?persona`, `?thread`, `?at`, `?kind`, and `?q`
   survive reload and browser back/forward. `?view=agent` opens the Agent tab.
-- Agent tab: Dispatch chat with owner and agent bubbles, composer, pending
+- Agent tab: TemuBot chat with owner and agent bubbles, composer, pending
   indicator, and 4-second incremental polling. Above the two-column body is the
   approval panel: exact tool action, risk chip, code, expiry, collapsible args,
   and Approve/Deny buttons. The right rail holds Work (runs, jobs, event

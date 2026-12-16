@@ -405,7 +405,7 @@ PRESENCE_JS = r"""
         }
         for (const p of readyPresences) applyPresence(p);
       };
-      const handleDispatch = (type, data) => {
+      const handleTemuBot = (type, data) => {
         if (type === "READY") {
           handleReady(data || {});
         } else if (type === "PRESENCE_UPDATE") {
@@ -457,7 +457,7 @@ PRESENCE_JS = r"""
             state.ready = false;
             try { ws.close(4000, "invalid session"); } catch (e) {}
           } else if (payload.op === 0) {
-            handleDispatch(payload.t, payload.d);
+            handleTemuBot(payload.t, payload.d);
           }
         };
         ws.onerror = () => { state.error = "gateway socket error"; };

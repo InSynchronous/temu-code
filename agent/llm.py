@@ -96,7 +96,7 @@ def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=60,
     headers = {
         "Authorization": "Bearer " + key,
         "Content-Type": "application/json",
-        "User-Agent": "dispatch-agent/1.0",
+        "User-Agent": "temubot/1.0",
         "x-opencode-session": str(uuid.uuid4()),
     }
     request = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
