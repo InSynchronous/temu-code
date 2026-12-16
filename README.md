@@ -4,11 +4,11 @@
 
 # TemuBot
 
-![License: MIT](https://img.shields.io/badge/license-MIT-FB7701?style=for-the-badge)
-![Python 3](https://img.shields.io/badge/python-3.x-FB7701?style=for-the-badge)
-![Platform: macOS](https://img.shields.io/badge/platform-macOS-FB7701?style=for-the-badge)
-![Chat: Telegram](https://img.shields.io/badge/chat-Telegram-FB7701?style=for-the-badge)
-![Storage: SQLite](https://img.shields.io/badge/storage-SQLite-FB7701?style=for-the-badge)
+![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.x-3776AB?style=flat-square&logo=python&logoColor=white)
+![Telegram](https://img.shields.io/badge/Telegram-bot-229ED9?style=flat-square&logo=telegram&logoColor=white)
+![Discord](https://img.shields.io/badge/Discord-DM_harness-5865F2?style=flat-square&logo=discord&logoColor=white)
+![OpenCode](https://img.shields.io/badge/coding_jobs-OpenCode_CLI-000000?style=flat-square&logo=opencode&logoColor=white)
 
 TemuBot is my personal agent. It currently lives on my Mac (can run on anything), running a web dashboard and a telegram bot which I can use to prompt it from anywhere in the world. I can task it with fixing bugs, making new websites, and doing research for me.
 
@@ -29,7 +29,7 @@ TemuBot is my personal agent. It currently lives on my Mac (can run on anything)
 
 I DM it on Telegram to do my daily tasks:
 
-<img src="docs/images/telegram.png" alt="TemuBot answering a chat on Telegram" width="320">
+<img src="docs/images/telegram.png" alt="TemuBot answering a chat on Telegram" width="720">
 
 The dashboard shows chat, approvals, jobs, memory, and routines in one window:
 
