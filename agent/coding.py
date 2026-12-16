@@ -460,7 +460,7 @@ def _extract_session_id(output):
 def _run_worker(job, worktree, repo, input_data, session_id=""):
     binary = config.opencode_bin()
     instruction = input_data.get("instruction") or ""
-    cmd = [binary, "run", "--format", "json", "--auto", "--archived"]
+    cmd = [binary, "run", "--format", "json", "--auto", "--archived", "--model", config.coding_model()]
     if session_id:
         cmd += ["--session", session_id]
     cmd.append(instruction)
