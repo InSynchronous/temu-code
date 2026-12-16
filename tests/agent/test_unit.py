@@ -24,7 +24,7 @@ os.environ["DISPATCH_AGENT_TOKEN"] = "unit-token"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agent import channels, coding, config, context, db, mcp_registry, media, policy, scheduler, screenshots, tools, web  # noqa: E402
+from agent import channels, coding, config, context, db, llm, mcp_registry, media, policy, scheduler, screenshots, tools, web  # noqa: E402
 from agent.util import iso, now, parse_when  # noqa: E402
 from fake_services import FakeWeb, make_fake_worker  # noqa: E402
 
@@ -156,7 +156,8 @@ class UnitTests(unittest.TestCase):
             self.assertEqual(line, "looking at that now")
             kwargs = comp.call_args.kwargs
             self.assertEqual(kwargs["model"], "hy4-flash")
-            self.assertEqual(kwargs["timeout"], 3.0)
+            self.assertEqual(kwargs["timeout"], 6.0)
+            self.assertEqual(kwargs["max_tokens"], 512)
             self.assertEqual(kwargs["attempts"], 1)
             self.assertNotIn("tools", kwargs)
             self.assertIn("max 8 words", comp.call_args.args[0][0]["content"])
@@ -193,9 +194,69 @@ class UnitTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_TIMEOUT_SECONDS": "0.5"}):
             self.assertEqual(config.progress_timeout_seconds(), 0.5)
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_TIMEOUT_SECONDS": "bogus"}):
-            self.assertEqual(config.progress_timeout_seconds(), 3.0)
+            self.assertEqual(config.progress_timeout_seconds(), 6.0)
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_TIMEOUT_SECONDS": "99"}):
-            self.assertEqual(config.progress_timeout_seconds(), 10.0)
+            self.assertEqual(config.progress_timeout_seconds(), 15.0)
+        with mock.patch.dict(os.environ, {"DISPATCH_JOB_HEARTBEAT_SECONDS": "0.5"}):
+            self.assertEqual(config.job_heartbeat_seconds(), 0.5)
+        with mock.patch.dict(os.environ, {"DISPATCH_JOB_HEARTBEAT_SECONDS": "bogus"}):
+            self.assertEqual(config.job_heartbeat_seconds(), 5.0)
+
+    def test_llm_retries_connection_reset_and_http_disconnect(self):
+        class FakeResponse:
+            def __init__(self, payload):
+                self.payload = payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self):
+                return json.dumps(self.payload).encode()
+
+        payload = {"choices": [{"message": {"role": "assistant", "content": "recovered"}}]}
+        with mock.patch.object(llm.urllib.request, "urlopen", side_effect=[ConnectionResetError("reset"), FakeResponse(payload)]) as opened, \
+                mock.patch.object(llm.time, "sleep", return_value=None) as slept:
+            result = llm.complete([{"role": "user", "content": "hi"}], attempts=2)
+            self.assertEqual(result["content"], "recovered")
+            self.assertEqual(opened.call_count, 2)
+            slept.assert_called_once()
+        with mock.patch.object(llm.urllib.request, "urlopen", side_effect=ConnectionResetError("reset")) as opened, \
+                mock.patch.object(llm.time, "sleep", return_value=None):
+            with self.assertRaises(llm.LLMError) as ctx:
+                llm.complete([{"role": "user", "content": "hi"}], attempts=2)
+            self.assertIn("reset", str(ctx.exception))
+            self.assertEqual(opened.call_count, 2)
+        with mock.patch.object(llm.urllib.request, "urlopen", side_effect=llm.http.client.RemoteDisconnected("closed")), \
+                mock.patch.object(llm.time, "sleep", return_value=None):
+            with self.assertRaises(llm.LLMError):
+                llm.complete([{"role": "user", "content": "hi"}], attempts=1)
+        with mock.patch.object(llm.urllib.request, "urlopen", side_effect=ConnectionResetError("single")) as opened, \
+                mock.patch.object(llm.time, "sleep", return_value=None):
+            with self.assertRaises(llm.LLMError):
+                llm.complete([{"role": "user", "content": "hi"}], attempts=1)
+            self.assertEqual(opened.call_count, 1)
+
+    def test_coding_allowed_paths_normalization(self):
+        repo = config.workspaces_dir() / "allowed-paths-repo"
+        repo.mkdir(parents=True, exist_ok=True)
+        try:
+            self.assertEqual(coding._normalize_allowed_paths(repo, [str(repo)]), [])
+            self.assertEqual(coding._normalize_allowed_paths(repo, [str(repo).lstrip("/")]), [])
+            self.assertEqual(coding._normalize_allowed_paths(repo, ["."]), [])
+            self.assertEqual(coding._normalize_allowed_paths(repo, ["agent", "tests/test_agent.py"]),
+                             ["agent", "tests/test_agent.py"])
+            self.assertEqual(coding._normalize_allowed_paths(repo, [str(repo / "agent" / "config.py")]),
+                             ["agent/config.py"])
+            self.assertEqual(coding._normalize_allowed_paths(repo, ["./agent/"]), ["agent"])
+            with self.assertRaises(coding.CodingError):
+                coding._normalize_allowed_paths(repo, ["../outside"])
+            with self.assertRaises(coding.CodingError):
+                coding._normalize_allowed_paths(repo, ["/tmp/outside"])
+        finally:
+            shutil.rmtree(repo, ignore_errors=True)
 
     def test_schedule_parser(self):
         base = now()

@@ -549,7 +549,7 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(agent_items[0]["meta"].get("kind"), "progress")
             draft_request = next(req for req in h.model.requests if not req.get("tools"))
             self.assertEqual(draft_request["model"], "hy4-flash")
-            self.assertEqual(draft_request["max_tokens"], 32)
+            self.assertEqual(draft_request["max_tokens"], 512)
             self.assertIsNone(draft_request.get("tools"))
             main_request = next(req for req in h.model.requests if req.get("tools"))
             self.assertEqual(main_request["model"], "fake-model")
@@ -607,6 +607,30 @@ class AgentTests(unittest.TestCase):
             agent_items = [item for item in messages if item["role"] == "agent"]
             self.assertEqual([item["text"] for item in agent_items], ["on it", "friend5's good."])
             self.assertEqual(agent_items[0]["meta"].get("kind"), "progress")
+        finally:
+            h.stop()
+
+    def test_progress_draft_empty_response_is_non_fatal(self):
+        h = AgentHarness()
+        try:
+            def responder(body):
+                if not body.get("tools"):
+                    return {"content": ""}
+                return {"content": "still answered."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "check something"})
+            self.assertTrue(posted["ok"])
+            self.assertTrue(h.wait_message("still answered.", role="agent"))
+            items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            agent_texts = [
+                item["text"] for item in items
+                if item.get("run_id") == posted["run_id"] and item["role"] == "agent"
+            ]
+            self.assertEqual(agent_texts, ["still answered."])
+            draft = next(req for req in h.model.requests if not req.get("tools"))
+            self.assertEqual(draft["model"], "hy4-flash")
+            self.assertEqual(draft["max_tokens"], 512)
         finally:
             h.stop()
 
@@ -707,19 +731,25 @@ class AgentTests(unittest.TestCase):
         root = Path(tempfile.mkdtemp(prefix="agent-cancel-"))
         repo = make_fixture_repo(root)
         worker = make_fake_worker(root / "slow-opencode", "sleep")
-        h = AgentHarness(fixture_root=root, worker=worker)
+        h = AgentHarness(fixture_root=root, worker=worker, extra_env={"DISPATCH_JOB_HEARTBEAT_SECONDS": "0.2"})
         try:
             def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
                 messages = body.get("messages") or []
                 if messages[-1].get("role") == "tool":
                     return {"content": "job started."}
                 return {"tool_calls": [{"name": "coding_start", "arguments": {
-                    "repo_path": str(repo), "instruction": "sleep", "allowed_paths": ["README.md"]}}]}
+                    "repo_path": str(repo), "instruction": "sleep", "allowed_paths": [str(repo)]}}]}
 
             h.model.set_responder(responder)
             h.api("POST", "/api/agent/message", {"text": "start a slow job"})
             running = h.wait(lambda: next((j for j in h.api("GET", "/api/agent/jobs")["items"] if j["status"] == "running"), None), timeout=10)
             self.assertIsNotNone(running)
+            self.assertEqual(running["input"]["allowed_paths"], [], "absolute repo path allows whole repo")
+            self.assertTrue(h.wait(lambda: next((
+                j for j in h.api("GET", "/api/agent/jobs")["items"] if j["id"] == running["id"]
+            ), {}).get("updated_at") != running["updated_at"], timeout=4), "job heartbeat updates updated_at")
             cancelled = h.api("POST", f"/api/agent/jobs/{running['id']}/cancel")
             self.assertTrue(cancelled["ok"])
             final = h.wait(lambda: next((j for j in h.api("GET", "/api/agent/jobs")["items"] if j["id"] == running["id"] and j["status"] == "cancelled"), None), timeout=8)

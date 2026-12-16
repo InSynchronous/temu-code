@@ -18,9 +18,13 @@ updating every consumer and test.
   OpenCode Go URL from `harness/triage.py`; key
   `DISPATCH_MODEL_KEY` / `HARNESS_MODEL_KEY` else `triage.api_key()`; model
   `DISPATCH_MODEL` default `deepseek-v4.1-flash`. The pre-turn progress draft
-  uses `DISPATCH_PROGRESS_MODEL` (default `hy4-flash`, a fast flash model on the
-  same Go endpoint; single attempt, timeout
-  `DISPATCH_PROGRESS_TIMEOUT_SECONDS` default 3.0, clamped 0.2-10).
+  uses `DISPATCH_PROGRESS_MODEL` (default `hy4-flash`, a cheap flash model on the
+  same Go endpoint; single attempt, `max_tokens=512` so its reasoning tokens do
+  not starve the visible line, timeout `DISPATCH_PROGRESS_TIMEOUT_SECONDS`
+  default 6.0, clamped 0.2-15). Main model calls retry once after 1.2s for HTTP
+  5xx/429 and transient transport errors including `ConnectionResetError`,
+  `RemoteDisconnected`, TLS/SSL and timeout errors (default timeout 60s per
+  attempt).
 - Dispatch dashboard API base: `DISPATCH_URL` default `http://127.0.0.1:8789`.
 
 ## Agent daemon HTTP API
@@ -193,8 +197,9 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   `tail=1` and `after=0`, returns the newest `limit` events in ascending order.
 - Run progress: for a fresh owner-message run (`trigger_message_id` set and no
   earlier agent message), the orchestrator first makes one cheap draft call to
-  `DISPATCH_PROGRESS_MODEL` (default `hy4-flash`) with no tools, one attempt, and
-  the short `DISPATCH_PROGRESS_TIMEOUT_SECONDS` timeout. The draft model returns
+  `DISPATCH_PROGRESS_MODEL` (default `hy4-flash`) with no tools, one attempt,
+  `max_tokens=512`, and the short `DISPATCH_PROGRESS_TIMEOUT_SECONDS` timeout.
+  The draft model returns
   either one natural working-on-it line when tool work or checking is needed
   (lowercase, max 8 words, no punctuation, e.g. `on it`, `looking at that now`)
   or `none` for direct answers. Invalid, empty, `none`, failed, or timed-out
@@ -516,9 +521,17 @@ Harness consumer in `harness/run.py`:
   state is missing, the worker tries to match the latest finished coding job's
   worktree to an OpenCode session in `opencode-cli session list --format json`.
   Branches from previous jobs remain valid for `merge_job`.
-- `allowed_paths` is enforced over the full branch diff from `base_commit` to
-  the tip plus any uncommitted/untracked files. Both sides of renames count, and
+- `allowed_paths` is optional. Entries are normalized to relative paths from
+  the repo root; `.` or an absolute/repo-root path (even missing its leading
+  slash) means whole repo, and outside/escaping entries are rejected before the
+  job starts. It is enforced over the full branch diff from `base_commit` to the
+  tip plus any uncommitted/untracked files. Both sides of renames count, and
   worker-created commits are validated the same way as working-tree edits.
+- While a worker process runs, `jobs.updated_at` is touched every
+  `DISPATCH_JOB_HEARTBEAT_SECONDS` (default 5) so status checks see a live
+  heartbeat. On daemon SIGTERM/SIGINT shutdown, active coding workers are
+  requeued and terminated cleanly instead of being orphaned; the next start
+  claims the queued job.
 - `merge_job` re-validates the branch diff against `allowed_paths` and refuses
   if the branch tip moved after the job finished.
 - While paused, the job worker does not claim jobs, and pausing requeues and

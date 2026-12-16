@@ -137,7 +137,7 @@ BUILTIN_SPECS = [
     tool_spec("list_jobs", "List background jobs and statuses.", {"limit": {"type": "integer"}}, []),
     tool_spec("list_mcp", "List configured MCP servers and their tools.", {}, []),
     tool_spec("list_projects", "List allowed project roots and git repositories.", {}, []),
-    tool_spec("coding_start", "Start a background coding job in an isolated git worktree for an allowed repo. By default it reuses the repo's active OpenCode session and worktree so follow-up tasks keep context; pass fresh_session=true to start a new session. Use repo_path for an existing clone (list_projects shows name, path, and remote), or repo_url to clone a missing GitHub repo under the allowed root first. Returns a job id immediately.",
+    tool_spec("coding_start", "Start a background coding job in an isolated git worktree for an allowed repo. By default it reuses the repo's active OpenCode session and worktree so follow-up tasks keep context; pass fresh_session=true to start a new session. Use repo_path for an existing clone (list_projects shows name, path, and remote), or repo_url to clone a missing GitHub repo under the allowed root first. Omit allowed_paths to allow the whole repo; only pass relative paths from the repo root when restricting edits. Returns a job id immediately.",
               {"repo_path": {"type": "string"}, "repo_url": {"type": "string"},
                "instruction": {"type": "string"},
                "allowed_paths": {"type": "array", "items": {"type": "string"}},
