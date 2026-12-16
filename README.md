@@ -10,11 +10,24 @@
 ![Chat: Telegram](https://img.shields.io/badge/chat-Telegram-FB7701?style=for-the-badge)
 ![Storage: SQLite](https://img.shields.io/badge/storage-SQLite-FB7701?style=for-the-badge)
 
-TemuBot is my personal agent. It lives on my Mac, talks over Telegram and a local web dashboard, and handles the middle of my projects: reading threads, running coding jobs, sending approved messages, keeping notes. A Discord DM harness rounds it out: it watches my DMs and can talk to my friends for me, drafting replies in my voice with sends held for approval.
+TemuBot is my personal agent. It currently lives on my Mac (can run on anything), running a web dashboard and a telegram bot which I can use to prompt it from anywhere in the world. I can task it with fixing bugs, making new websites, and doing research for me.
+
+
+**TemuBot can also talk to your friends for you. It features a custom Discord selfbot harness that acts on your behalf and replies back to the useless reels your friends send you.**
+
+## what it does
+
+- chats on Telegram and in web chat at `http://127.0.0.1:8789`; the agent API listens on `127.0.0.1:8792`
+- runs coding jobs in git worktrees through the OpenCode CLI, then waits for your approval before merge or push
+- sends messages, writes memory, and changes state only after an approval bound to the exact payload
+- stores memory, reminders, and routines in SQLite under `~/.dispatch/agent/`
+- calls MCP servers from the dashboard, including Composio backed Gmail, Docs, and Sheets tools if you connect them
+- runs a guest secretary on Telegram for other people, with rate limits and no access to owner tools
+- keeps a Discord DM harness that can draft replies in my voice, with outbound sends held for approval
 
 ## Screenshots
 
-Telegram is where I actually talk to it:
+I DM it on Telegram to do my daily tasks:
 
 <img src="docs/images/telegram.png" alt="TemuBot answering a chat on Telegram" width="320">
 
@@ -29,16 +42,6 @@ Coding jobs run in the background and report back when the branch is ready:
 The Discord DM harness triages DMs into lanes, drafts replies, and holds sends for approval (names redacted):
 
 <img src="docs/images/dm-harness.png" alt="TemuBot Discord DM harness inbox and threads, with names redacted" width="720">
-
-## what it does
-
-- chats on Telegram and in web chat at `http://127.0.0.1:8789`; the agent API listens on `127.0.0.1:8792`
-- runs coding jobs in git worktrees through the OpenCode CLI, then waits for your approval before merge or push
-- sends messages, writes memory, and changes state only after an approval bound to the exact payload
-- stores memory, reminders, and routines in SQLite under `~/.dispatch/agent/`
-- calls MCP servers from the dashboard, including Composio backed Gmail, Docs, and Sheets tools if you connect them
-- runs a guest secretary on Telegram for other people, with rate limits and no access to owner tools
-- keeps a Discord DM harness that can draft replies in my voice, with outbound sends held for approval
 
 ## setup
 
