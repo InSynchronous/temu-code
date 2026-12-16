@@ -16,17 +16,16 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
 - `agent/orchestrator.py` builds the system prompt from `agent/identity/` and
   `agent/skills/`, calls the model with tool schemas, expands attached prompt
   images into vision content for the model, runs policy, suspends for
-  approvals, and sends short text messages back to the owner's channel. For
-  tool work or an actual check, the model can include one short progress line
-  in the same turn as its first tool calls that names what it's checking (for
-  example "checking the threads" or "looking at the diff"); it never sends the
-  bare word "checking" as filler and skips the line for direct answers. Direct
-  commands get a short varied acknowledgment such as "on it" before execution,
-  without re-asking for confirmation already given. If the first model response
-  takes longer than `DISPATCH_PROGRESS_DELAY_SECONDS` (default 3s) and nothing
-  has been sent, one contextual fallback ("checking <topic>" for lookups, "on
-  it" for action commands) goes out first, so the owner isn't left waiting on
-  tool calls.
+  approvals, and sends short text messages back to the owner's channel. For a
+  fresh owner message, before the tool-capable turn starts, one cheap model call
+  to `DISPATCH_PROGRESS_MODEL` (default `hy4-flash`, single attempt with a 3s
+  timeout) drafts a short natural working-on-it line such as "on it" or "looking
+  at that now" when tool work is needed; direct answers get no line. The line is
+  sent immediately on WebChat and Telegram, and a draft failure or timeout falls
+  back to no line instead of delaying the main turn. There is no hardcoded
+  "checking <topic>" fallback and the system prompt no longer asks the main
+  model to write progress lines. Direct commands execute without re-asking for
+  confirmation already given.
 - `agent/media.py` validates raster image attachments (PNG/JPEG/GIF/WebP by
   magic bytes, 10 MB max, 4 per message), stores them under
   `$DISPATCH_HOME/agent/uploads/`, and serves authenticated media.

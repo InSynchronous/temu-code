@@ -17,7 +17,10 @@ updating every consumer and test.
 - Model endpoint: `DISPATCH_MODEL_URL` / `HARNESS_MODEL_URL` else the existing
   OpenCode Go URL from `harness/triage.py`; key
   `DISPATCH_MODEL_KEY` / `HARNESS_MODEL_KEY` else `triage.api_key()`; model
-  `DISPATCH_MODEL` default `deepseek-v4.1-flash`.
+  `DISPATCH_MODEL` default `deepseek-v4.1-flash`. The pre-turn progress draft
+  uses `DISPATCH_PROGRESS_MODEL` (default `hy4-flash`, a fast flash model on the
+  same Go endpoint; single attempt, timeout
+  `DISPATCH_PROGRESS_TIMEOUT_SECONDS` default 3.0, clamped 0.2-10).
 - Dispatch dashboard API base: `DISPATCH_URL` default `http://127.0.0.1:8789`.
 
 ## Agent daemon HTTP API
@@ -188,17 +191,22 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   "run_id": int|null, "job_id": int|null, "kind": str, "text": str,
   "data": object, "created_at": iso}]}` ascending ids after `after`. With
   `tail=1` and `after=0`, returns the newest `limit` events in ascending order.
-- Run progress: a tool-using assistant turn may include a short progress line
-  in `content` alongside its first `tool_calls`; it is stored as an agent
-  message before tool results run. The line names what is being checked (for
-  example `checking the threads`), is never the bare word `checking`, and is
-  skipped for direct answers or when nothing needs checking. Direct commands get
-  a short varied acknowledgment such as `on it` before execution. If no message
-  has been sent after `DISPATCH_PROGRESS_DELAY_SECONDS` (default 3.0), the
-  orchestrator sends one fallback progress message (`checking <topic>` for
-  lookup requests, `on it` for action requests) with `meta.kind="progress"`.
-  Resumed runs do not resend progress when an earlier agent message exists for
-  that run.
+- Run progress: for a fresh owner-message run (`trigger_message_id` set and no
+  earlier agent message), the orchestrator first makes one cheap draft call to
+  `DISPATCH_PROGRESS_MODEL` (default `hy4-flash`) with no tools, one attempt, and
+  the short `DISPATCH_PROGRESS_TIMEOUT_SECONDS` timeout. The draft model returns
+  either one natural working-on-it line when tool work or checking is needed
+  (lowercase, max 8 words, no punctuation, e.g. `on it`, `looking at that now`)
+  or `none` for direct answers. Invalid, empty, `none`, failed, or timed-out
+  drafts send no line and never block the main turn beyond the draft timeout.
+  Valid lines are emitted immediately through `channels.send_to_owner` (WebChat
+  and Telegram alike) before the tool-capable turn starts, stored as an agent
+  message, logged as an `agent_message` event, and tagged
+  `meta.kind="progress"`. There is no hardcoded fallback progress message and no
+  timer fallback. Resumed runs, approval continuations, routines, and background
+  job wake-up runs do not draft progress; a short assistant `content` line
+  alongside the first tool calls is still delivered unless a draft already went
+  out for that run.
 - `GET /api/agent/approvals?status=pending` -> `{"items": [{"id": str,
   "code": str, "status": "pending"|"approved"|"denied"|"expired",
   "tool": str, "summary": str, "args": object, "risk": str,
