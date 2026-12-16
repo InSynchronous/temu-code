@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import signal
 import sys
 import threading
 import uuid
@@ -340,6 +341,10 @@ class Service:
 
     def stop(self):
         self.stop_event.set()
+        try:
+            coding.requeue_running_jobs("agent shutdown")
+        except Exception:  # noqa: BLE001
+            log.exception("failed to requeue running jobs on shutdown")
 
     def status(self):
         telegram = channels.TelegramChannel()
@@ -815,6 +820,15 @@ def main():
     service.start()
     Handler.service = service
     server = ThreadingHTTPServer(("127.0.0.1", config.port()), Handler)
+
+    def _handle_stop(_signum, _frame):
+        raise KeyboardInterrupt
+
+    try:
+        signal.signal(signal.SIGTERM, _handle_stop)
+        signal.signal(signal.SIGINT, _handle_stop)
+    except Exception:  # noqa: BLE001
+        pass
     log.info("Dispatch agent listening on http://127.0.0.1:%s", config.port())
     try:
         server.serve_forever()

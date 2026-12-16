@@ -33,7 +33,9 @@ def _system_prompt(run_row):
         "is not cloned yet, pass repo_url for a GitHub repo and coding_start will clone it under the allowed root. It returns "
         "a job id immediately and runs in the background; a new run wakes when it finishes. Do not wait in a loop for it. "
         "By default coding_start continues the repo's active OpenCode session and worktree for follow-up work; pass "
-        "fresh_session=true only when starting a genuinely new task that should not inherit context.\n"
+        "fresh_session=true only when starting a genuinely new task that should not inherit context. Omit "
+        "allowed_paths unless the owner explicitly asked to restrict edits; when passed, it must be relative paths "
+        "from the repo root, and a wrong/absolute path makes the job fail the guard.\n"
         "- Use coding_merge with push=true when the owner asks to merge and push a finished job, or coding_push for a clean "
         "branch. Both require approval. To improve Dispatch itself when asked (fix yourself), use the list_projects entry "
         "with self=true as repo_path, then call coding_merge with deploy=true (or deploy_self after merging) so the live "
@@ -175,20 +177,20 @@ def _draft_progress_line(prompt, transcript=None):
     if not text:
         return None
     context_lines = []
-    for item in (transcript or [])[-6:]:
+    for item in (transcript or [])[-4:]:
         role = "ahsan" if item.get("role") == "user" else "dispatch"
         content = _content_text(item.get("content")).strip()
         if content:
-            context_lines.append(f"{role}: {content[:300]}")
-    body = "Recent chat:\n" + ("\n".join(context_lines) or "(none)") + "\n\nAhsan: " + text[:1000]
+            context_lines.append(f"{role}: {content[:240]}")
+    body = "Recent chat:\n" + ("\n".join(context_lines) or "(none)") + "\n\nAhsan: " + text[:800]
     try:
         response = llm.complete(
             [
                 {"role": "system", "content": PROGRESS_DRAFT_PROMPT},
                 {"role": "user", "content": body},
             ],
-            temperature=0.7,
-            max_tokens=32,
+            temperature=0.4,
+            max_tokens=512,
             timeout=config.progress_timeout_seconds(),
             model=config.progress_model(),
             attempts=1,

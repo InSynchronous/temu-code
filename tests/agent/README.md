@@ -29,6 +29,7 @@ covers:
 - self-deploy scheduling for the Dispatch project clone
 - reminders, routines, pause kill switch, stop
 - stdio MCP discovery, read-only auto-allow, and tool calls
+- job heartbeat, allowed_paths normalization, and connection-reset LLM retries
 - memory writes after tool output requiring approval
 
 `fake_services.py` holds the fake model, fake Dispatch dashboard, fake Telegram

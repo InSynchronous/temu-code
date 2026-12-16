@@ -167,12 +167,62 @@ def ensure_repo(repo_path, repo_url=""):
     return validate_repo(path)
 
 
+def _normalize_allowed_paths(repo, allowed_paths):
+    """Normalize optional path restrictions; absolute repo root or '.' means whole repo."""
+    root = Path(repo).resolve()
+    root_posix = root.as_posix().rstrip("/")
+    root_no_lead = root_posix.lstrip("/")
+    out = []
+    for item in allowed_paths or []:
+        raw = str(item or "").strip().replace("\\", "/")
+        if not raw:
+            continue
+        if raw in (".", "./", "*"):
+            return []
+        candidate = Path(raw).expanduser()
+        if candidate.is_absolute():
+            try:
+                resolved = candidate.resolve()
+            except OSError as exc:
+                raise CodingError(f"invalid allowed_paths entry: {raw}") from exc
+            if resolved == root:
+                return []
+            if root not in resolved.parents:
+                raise CodingError(f"allowed_paths entry is outside repo: {raw}")
+            text = resolved.relative_to(root).as_posix()
+        else:
+            # Accept a repo path mistakenly passed without its leading slash.
+            try:
+                root_like = Path("/" + raw).resolve()
+            except OSError:
+                root_like = None
+            if root_like == root:
+                return []
+            if root_like is not None and root in root_like.parents:
+                text = root_like.relative_to(root).as_posix()
+            else:
+                text = raw.lstrip("/")
+        if text == root_no_lead:
+            return []
+        if text.startswith(root_no_lead + "/"):
+            text = text[len(root_no_lead) + 1:]
+        if text.startswith("./"):
+            text = text[2:]
+        text = text.strip("/")
+        if text in ("", "."):
+            return []
+        if ".." in Path(text).parts:
+            raise CodingError(f"allowed_paths entry escapes repo: {raw}")
+        out.append(text)
+    return _unique_paths(out)
+
+
 def start_job(run_id, repo_path, instruction, allowed_paths=None, idempotency_key=None, repo_url="", fresh_session=False):
     repo = ensure_repo(repo_path, repo_url) if repo_url else validate_repo(repo_path)
     instruction = (instruction or "").strip()
     if not instruction:
         raise CodingError("instruction is required")
-    paths = [str(p).strip().strip("/") for p in (allowed_paths or []) if str(p).strip()]
+    paths = _normalize_allowed_paths(repo, allowed_paths)
     input_data = {
         "repo": str(repo), "instruction": instruction[:4000],
         "allowed_paths": paths, **({"repo_url": str(repo_url)} if repo_url else {}),
@@ -427,6 +477,18 @@ def _run_worker(job, worktree, repo, input_data, session_id=""):
     )
     with _ACTIVE_LOCK:
         ACTIVE[int(job["id"])] = process
+    heartbeat_stop = threading.Event()
+    heartbeat = threading.Thread(
+        target=_job_heartbeat,
+        args=(int(job["id"]), heartbeat_stop),
+        name=f"job-heartbeat-{job['id']}",
+        daemon=True,
+    )
+    try:
+        db.update_job(int(job["id"]))
+    except Exception:  # noqa: BLE001
+        pass
+    heartbeat.start()
     try:
         try:
             stdout, stderr = process.communicate(timeout=timeout)
@@ -435,8 +497,21 @@ def _run_worker(job, worktree, repo, input_data, session_id=""):
             raise CodingError(f"coding worker timed out after {int(timeout)}s")
         return process.returncode, stdout or "", stderr or ""
     finally:
+        heartbeat_stop.set()
+        heartbeat.join(timeout=1.0)
         with _ACTIVE_LOCK:
             ACTIVE.pop(int(job["id"]), None)
+
+
+def _job_heartbeat(job_id, stop_event):
+    while not stop_event.wait(config.job_heartbeat_seconds()):
+        try:
+            row = db.get_job_row(job_id)
+            if not row or row.get("status") != "running":
+                return
+            db.update_job(job_id)
+        except Exception:  # noqa: BLE001
+            log.debug("job heartbeat failed for %s", job_id, exc_info=True)
 
 
 def _terminate_process(process):
@@ -582,7 +657,9 @@ def _wake_run(parent_run_id, job, result):
         f"Result: {json.dumps(result)[:3000]}\n"
         "Tell the owner what happened in one short text. If the job succeeded and needs merging, "
         "call coding_merge with this job_id so the owner gets an approval card. "
-        "Do not start another coding job for this same request unless the owner asks."
+        "If the job failed only because allowed_paths was too narrow or malformed, retry it once with "
+        "coding_start and allowed_paths omitted (whole repo) instead of asking the owner. "
+        "Do not start another coding job for this same request otherwise unless the owner asks."
     )
     try:
         db.create_run(
@@ -616,8 +693,8 @@ def terminate_all():
         _terminate_process(process)
 
 
-def pause_running_jobs():
-    """Requeue running jobs and stop their workers when the kill switch flips."""
+def requeue_running_jobs(reason="paused by owner"):
+    """Requeue running jobs and stop their workers without marking them failed."""
     with _ACTIVE_LOCK:
         active_ids = list(ACTIVE.keys())
     requeued = 0
@@ -625,10 +702,15 @@ def pause_running_jobs():
         job = db.get_job(job_id)
         if job and job["status"] == "running":
             db.update_job(job_id, status="queued", error="")
-            db.add_event(job.get("run_id"), job_id, "job_paused", f"coding job {job_id} paused by owner")
+            db.add_event(job.get("run_id"), job_id, "job_paused", f"coding job {job_id} requeued: {reason}")
             requeued += 1
     terminate_all()
     return requeued
+
+
+def pause_running_jobs():
+    """Requeue running jobs and stop their workers when the kill switch flips."""
+    return requeue_running_jobs("paused by owner")
 
 
 def push_repo(repo_path, branch=""):

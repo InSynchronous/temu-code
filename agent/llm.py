@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import re
@@ -75,7 +76,7 @@ def _parse_content_tool(content):
     return out or None
 
 
-def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=90, model=None, attempts=2):
+def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=60, model=None, attempts=2):
     """Call the configured model and normalize content/tool calls."""
     body = {
         "model": model or config.model_name(),
@@ -117,7 +118,7 @@ def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=90,
             if attempt < total - 1:
                 time.sleep(1.2)
                 continue
-        except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as exc:
             last_error = f"model error: {str(exc)[:300]}"
             if attempt < total - 1:
                 time.sleep(1.2)

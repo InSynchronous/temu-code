@@ -18,14 +18,17 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
   images into vision content for the model, runs policy, suspends for
   approvals, and sends short text messages back to the owner's channel. For a
   fresh owner message, before the tool-capable turn starts, one cheap model call
-  to `DISPATCH_PROGRESS_MODEL` (default `hy4-flash`, single attempt with a 3s
-  timeout) drafts a short natural working-on-it line such as "on it" or "looking
+  to `DISPATCH_PROGRESS_MODEL` (default `hy4-flash`, single attempt with a 6s
+  timeout and `max_tokens=512` so reasoning tokens don't consume the whole
+  budget) drafts a short natural working-on-it line such as "on it" or "looking
   at that now" when tool work is needed; direct answers get no line. The line is
   sent immediately on WebChat and Telegram, and a draft failure or timeout falls
   back to no line instead of delaying the main turn. There is no hardcoded
   "checking <topic>" fallback and the system prompt no longer asks the main
   model to write progress lines. Direct commands execute without re-asking for
-  confirmation already given.
+  confirmation already given. Main model HTTP calls retry transient transport
+  resets, HTTPException/RemoteDisconnected, TLS/timeout and 5xx/429 errors once
+  before surfacing an error.
 - `agent/media.py` validates raster image attachments (PNG/JPEG/GIF/WebP by
   magic bytes, 10 MB max, 4 per message), stores them under
   `$DISPATCH_HOME/agent/uploads/`, and serves authenticated media.
@@ -295,8 +298,12 @@ pins a session to its creation directory; reusing the worktree directory keeps
 the session valid while each job still gets its own isolated branch. A repo
 with no saved state tries to inherit the session from its latest finished job's
 worktree. `fresh_session=true` clears the saved session and starts a new
-session/worktree. It validates the branch diff against `allowed_paths`,
-commits the branch, and leaves the main checkout untouched until an owner merge.
+session/worktree. It validates the branch diff against `allowed_paths` (omitted
+or normalized to whole repo when `.`/repo root; relative paths only), commits
+the branch, and leaves the main checkout untouched until an owner merge. While
+the OpenCode worker runs, the job row gets a heartbeat (`updated_at` every
+`DISPATCH_JOB_HEARTBEAT_SECONDS`, default 5); daemon shutdown requeues and
+terminates active workers instead of orphaning them.
 Job results expose `engine: "opencode-cli"`, `session_id`, and
 `session_reused`. The wrapper is not a second coding engine; it is the safe
 harness around the CLI.

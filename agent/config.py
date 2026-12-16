@@ -211,11 +211,21 @@ def progress_model():
 def progress_timeout_seconds():
     raw = os.environ.get("DISPATCH_PROGRESS_TIMEOUT_SECONDS")
     if raw is None or not str(raw).strip():
-        return 3.0
+        return 6.0
     try:
-        return max(0.2, min(10.0, float(raw)))
+        return max(0.2, min(15.0, float(raw)))
     except ValueError:
-        return 3.0
+        return 6.0
+
+
+def job_heartbeat_seconds():
+    raw = os.environ.get("DISPATCH_JOB_HEARTBEAT_SECONDS")
+    if raw is None or not str(raw).strip():
+        return 5.0
+    try:
+        return max(0.1, min(60.0, float(raw)))
+    except ValueError:
+        return 5.0
 
 
 def self_repo_path():
