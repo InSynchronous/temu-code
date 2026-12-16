@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="TemuBot: free model but it works" width="720">
+  <img src="docs/images/banner.png" alt="TemuBot: grokbot for the poors" width="720">
 </p>
 
 # TemuBot
