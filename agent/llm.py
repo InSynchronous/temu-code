@@ -75,7 +75,7 @@ def _parse_content_tool(content):
     return out or None
 
 
-def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=90, model=None):
+def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=90, model=None, attempts=2):
     """Call the configured model and normalize content/tool calls."""
     body = {
         "model": model or config.model_name(),
@@ -99,7 +99,8 @@ def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=90,
     }
     request = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
     last_error = None
-    for attempt in range(2):
+    total = max(1, int(attempts))
+    for attempt in range(total):
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 payload = json.load(response)
@@ -113,12 +114,12 @@ def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=90,
             last_error = f"model http {exc.code}: {detail}"
             if exc.code in (400, 401, 403, 404):
                 raise LLMError(last_error) from exc
-            if attempt == 0:
+            if attempt < total - 1:
                 time.sleep(1.2)
                 continue
         except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
             last_error = f"model error: {str(exc)[:300]}"
-            if attempt == 0:
+            if attempt < total - 1:
                 time.sleep(1.2)
                 continue
     raise LLMError(last_error or "model request failed")
