@@ -18,7 +18,7 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
   images into vision content for the model, runs policy, suspends for
   approvals, and sends short text messages back to the owner's channel. For a
   fresh owner message, before the tool-capable turn starts, one cheap model call
-  to `DISPATCH_PROGRESS_MODEL` (default `deepseek-v4.1-flash-free`, the free
+  to `DISPATCH_PROGRESS_MODEL` (default `muse-ember-1.1-free`, the free
   flash slug exposed by `opencode models`, single attempt with a 6s timeout and
   `max_tokens=512` so reasoning tokens don't consume the whole budget) drafts a
   short natural working-on-it line such as "on it" or "looking at that now"
@@ -254,7 +254,7 @@ privately get restricted secretary mode (`DISPATCH_SECRETARY_ENABLED=1` by
 default): separate history and prompt, no owner memory/files/conversation
 context, rate limits (5/min, 30/day, 1000 chars by default), at most 5 new
 guest peers per local day (`DISPATCH_SECRETARY_NEW_PEERS_PER_DAY`), no
-attachment downloads, a 100k-token context cap, and the free `deepseek-v4.1-flash-free` model
+attachment downloads, a 100k-token context cap, and the free `muse-ember-1.1-free` model
 (`DISPATCH_SECRETARY_MODEL`). Only one code-enforced tool is exposed,
 `leave_message_for_ahsan`. New messages from that tool go to Ahsan's Telegram
 as clearly labeled untrusted notes without entering the owner conversation.
