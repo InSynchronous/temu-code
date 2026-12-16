@@ -17,8 +17,8 @@ updating every consumer and test.
 - Model endpoint: `DISPATCH_MODEL_URL` / `HARNESS_MODEL_URL` else the existing
   OpenCode Go URL from `harness/triage.py`; key
   `DISPATCH_MODEL_KEY` / `HARNESS_MODEL_KEY` else `triage.api_key()`; model
-  `DISPATCH_MODEL` default `deepseek-v4.1-flash-free`. The pre-turn progress draft
-  uses `DISPATCH_PROGRESS_MODEL` (default `deepseek-v4.1-flash-free`, single
+  `DISPATCH_MODEL` default `muse-ember-1.1-free`. The pre-turn progress draft
+  uses `DISPATCH_PROGRESS_MODEL` (default `muse-ember-1.1-free`, single
   attempt, `max_tokens=512` so its reasoning tokens do not starve the visible
   line, timeout `DISPATCH_PROGRESS_TIMEOUT_SECONDS` default 6.0, clamped
   0.2-15). Main model calls retry once after 1.2s for HTTP 5xx/429 and transient
@@ -196,7 +196,7 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   `tail=1` and `after=0`, returns the newest `limit` events in ascending order.
 - Run progress: for a fresh owner-message run (`trigger_message_id` set and no
   earlier agent message), the orchestrator first makes one cheap draft call to
-  `DISPATCH_PROGRESS_MODEL` (default `deepseek-v4.1-flash-free`) with no tools,
+  `DISPATCH_PROGRESS_MODEL` (default `muse-ember-1.1-free`) with no tools,
   one attempt, `max_tokens=512`, and the short
   `DISPATCH_PROGRESS_TIMEOUT_SECONDS` timeout. Any exception, rejected model,
   malformed response, empty/`none` content, or timeout is caught by the draft
@@ -342,7 +342,7 @@ owner-only.
   dropped and logged as `secretary_peer_limit`, existing peers stay allowed).
   Guest attachments are not downloaded; text-with-media gets an
   attachment-omitted note. Secretary model calls use
-  `DISPATCH_SECRETARY_MODEL` (default `deepseek-v4.1-flash-free`) and trim history to the
+  `DISPATCH_SECRETARY_MODEL` (default `muse-ember-1.1-free`) and trim history to the
   `DISPATCH_CONTEXT_LIMIT_TOKENS` (default 100000) token cap.
 - The secretary worker uses a separate system prompt with no identity files,
   owner memory, or owner conversation history. Guest text is wrapped as

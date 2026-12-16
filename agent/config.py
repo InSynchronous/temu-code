@@ -14,10 +14,10 @@ IDENTITY_DIR = AGENT_DIR / "identity"
 SKILLS_DIR = AGENT_DIR / "skills"
 DEFAULT_MODEL_API = "https://opencode.ai/inference/go/openai/v1/chat/completions"
 FREE_MODEL_API = "https://opencode.ai/inference/openai/v1/chat/completions"
-DEFAULT_MODEL = "deepseek-v4.1-flash-free"
-DEFAULT_PROGRESS_MODEL = "deepseek-v4.1-flash-free"
-DEFAULT_CODING_MODEL = "opencode/deepseek-v4.1-flash-free"
-DEFAULT_SECRETARY_MODEL = "deepseek-v4.1-flash-free"
+DEFAULT_MODEL = "muse-ember-1.1-free"
+DEFAULT_PROGRESS_MODEL = "muse-ember-1.1-free"
+DEFAULT_CODING_MODEL = "opencode/muse-ember-1.1-free"
+DEFAULT_SECRETARY_MODEL = "muse-ember-1.1-free"
 
 
 def load_env():

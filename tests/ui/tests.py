@@ -2031,7 +2031,7 @@ def test_agent_tab_and_auth_gate(d: Dashboard):
     eq(page.evaluate("localStorage.getItem('dispatch-agent-token')"), token, "token stored in localStorage")
     eq(page.evaluate("document.querySelector('.statusbar').innerText.includes('ui-agent-token')"), False, "token not rendered")
     eq(text(page, "#agent-name"), "Dispatch", "agent name")
-    contains(text(page, "#agent-sub"), "deepseek-v4.1-flash", "model shown")
+    contains(text(page, "#agent-sub"), "muse-ember-1.1-free", "model shown")
     eq(text(page, "#agent-state-text").lower(), "live", "live state")
     contains(text(page, "#agent-meta"), "webchat on", "enabled channel shown")
     contains(text(page, "#agent-meta"), "telegram off", "disabled channel shown")
