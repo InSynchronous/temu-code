@@ -1,3 +1,3 @@
-"""Dispatch personal agent runtime."""
+"""TemuBot personal agent runtime."""
 
 __version__ = "1.0"

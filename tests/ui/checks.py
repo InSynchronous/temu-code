@@ -1,4 +1,4 @@
-"""Assertion and DOM helpers for the Dispatch UI smoke suite."""
+"""Assertion and DOM helpers for the TemuBot UI smoke suite."""
 
 from __future__ import annotations
 

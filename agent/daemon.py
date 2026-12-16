@@ -1,4 +1,4 @@
-"""Dispatch agent daemon: HTTP API plus coordinator, jobs, scheduler, channels."""
+"""TemuBot agent daemon: HTTP API plus coordinator, jobs, scheduler, channels."""
 
 from __future__ import annotations
 
@@ -350,7 +350,7 @@ class Service:
         telegram = channels.TelegramChannel()
         return {
             "ok": True,
-            "name": "Dispatch",
+            "name": "TemuBot",
             "version": __version__,
             "paused": db.get_state("paused") == "1",
             "yolo": db.get_state("yolo") == "1",
@@ -369,7 +369,7 @@ class Service:
                 "context_limit": config.context_limit_tokens(),
             },
             "counts": db.count_state(),
-            "identity": {"name": "Dispatch"},
+            "identity": {"name": "TemuBot"},
             "last_message_at": (db.list_messages(conversation_id=None, session_limit=1) or [{}])[-1].get("created_at"),
         }
 
@@ -386,7 +386,7 @@ def ingest_owner_message_telegram(**kwargs):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "DispatchAgent/1.0"
+    server_version = "TemuBot/1.0"
     service = None
 
     def log_message(self, fmt, *args):
@@ -429,7 +429,7 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         query = parse_qs(parsed.query)
         if method == "GET" and path == "/health":
-            self.send_json({"ok": True, "name": "Dispatch"})
+            self.send_json({"ok": True, "name": "TemuBot"})
             return
         if not path.startswith("/api/agent"):
             self.send_json({"error": "not found"}, 404)
@@ -829,7 +829,7 @@ def main():
         signal.signal(signal.SIGINT, _handle_stop)
     except Exception:  # noqa: BLE001
         pass
-    log.info("Dispatch agent listening on http://127.0.0.1:%s", config.port())
+    log.info("TemuBot agent listening on http://127.0.0.1:%s", config.port())
     try:
         server.serve_forever()
     except KeyboardInterrupt:

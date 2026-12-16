@@ -1,4 +1,4 @@
-"""Configuration and paths for the Dispatch agent."""
+"""Configuration and paths for the TemuBot agent."""
 
 from __future__ import annotations
 

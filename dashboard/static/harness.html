@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0f1013">
-  <title>Dispatch · DM harness</title>
+  <title>TemuBot · DM harness</title>
   <script>
     (() => {
       try {
@@ -19,14 +19,14 @@
   <link rel="stylesheet" href="/harness.css?v=7">
 </head>
 <body>
-  <h1 class="visually-hidden">Dispatch</h1>
+  <h1 class="visually-hidden">TemuBot</h1>
   <a class="skip" href="#thread-list-start">Skip to threads</a>
 
   <header class="statusbar">
     <div class="bar-inner">
-      <button class="brand" id="home" type="button" aria-label="Dispatch, all lanes">
+      <button class="brand" id="home" type="button" aria-label="TemuBot, all lanes">
         <span class="brand-mark" aria-hidden="true">D</span>
-        <span class="wordmark">Dispatch</span>
+        <span class="wordmark">TemuBot</span>
         <span class="brand-sub">DM harness</span>
       </button>
       <div class="statusline">
@@ -432,11 +432,11 @@
         </div>
       </section>
 
-      <section class="agent-view" id="agent-view" hidden aria-label="Dispatch agent">
+      <section class="agent-view" id="agent-view" hidden aria-label="TemuBot agent">
         <div class="agent-auth" id="agent-auth" hidden>
           <div class="agent-auth-card">
             <p class="label">Agent access</p>
-            <h2>Connect to Dispatch</h2>
+            <h2>Connect to TemuBot</h2>
             <p class="agent-auth-copy">The agent API checks a local token. Read it from <code>~/.dispatch/agent/agent.token</code> on this Mac, then paste it here.</p>
             <form class="agent-auth-form" id="agent-auth-form">
               <label for="agent-token">Agent token
@@ -456,7 +456,7 @@
               <span class="agent-avatar" aria-hidden="true">D</span>
               <div class="agent-title-block">
                 <div class="agent-name-row">
-                  <h2 id="agent-name">Dispatch</h2>
+                  <h2 id="agent-name">TemuBot</h2>
                   <span class="agent-state" id="agent-state" data-state="loading">
                     <span class="mark" aria-hidden="true"></span>
                     <span id="agent-state-text">connecting</span>
@@ -479,7 +479,7 @@
             <div class="agent-panel-head">
               <div>
                 <h3 id="agent-approvals-title" tabindex="-1">Approvals</h3>
-                <p class="agent-panel-sub">Actions that wait for your yes before Dispatch runs them.</p>
+                <p class="agent-panel-sub">Actions that wait for your yes before TemuBot runs them.</p>
               </div>
               <span class="count" id="agent-approvals-count"></span>
             </div>
@@ -495,12 +495,12 @@
                 </div>
                 <span class="agent-sync" id="agent-chat-sync"></span>
               </div>
-              <div class="agent-messages" id="agent-messages" tabindex="0" role="log" aria-label="Conversation with Dispatch"></div>
+              <div class="agent-messages" id="agent-messages" tabindex="0" role="log" aria-label="Conversation with TemuBot"></div>
               <p class="agent-typing" id="agent-typing" role="status" hidden></p>
               <p class="agent-inline-error" id="agent-chat-error" role="alert" hidden></p>
               <form class="agent-composer" id="agent-composer">
-                <label class="visually-hidden" for="agent-input">Message Dispatch</label>
-                <textarea id="agent-input" name="text" rows="2" placeholder="Message Dispatch" autocomplete="off"></textarea>
+                <label class="visually-hidden" for="agent-input">Message TemuBot</label>
+                <textarea id="agent-input" name="text" rows="2" placeholder="Message TemuBot" autocomplete="off"></textarea>
                 <button class="button" id="agent-send" type="submit">Send</button>
               </form>
               <p class="agent-hint">Enter sends. Shift+Enter adds a line.</p>
@@ -533,7 +533,7 @@
                 <div class="agent-panel-head">
                   <div>
                     <h3 id="agent-memory-title">Memory</h3>
-                    <p class="agent-panel-sub">Facts Dispatch keeps between runs.</p>
+                    <p class="agent-panel-sub">Facts TemuBot keeps between runs.</p>
                   </div>
                   <span class="count" id="agent-memory-count"></span>
                 </div>
@@ -557,7 +557,7 @@
                 <div class="agent-panel-head">
                   <div>
                     <h3 id="agent-reminders-title">Reminders</h3>
-                    <p class="agent-panel-sub">One-shot pings Dispatch will send.</p>
+                    <p class="agent-panel-sub">One-shot pings TemuBot will send.</p>
                   </div>
                   <span class="count" id="agent-reminders-count"></span>
                 </div>
@@ -608,7 +608,7 @@
                 <div class="agent-panel-head">
                   <div>
                     <h3 id="agent-mcp-title">MCP servers</h3>
-                    <p class="agent-panel-sub">Extra tools Dispatch can call.</p>
+                    <p class="agent-panel-sub">Extra tools TemuBot can call.</p>
                   </div>
                   <span class="count" id="agent-mcp-count"></span>
                 </div>

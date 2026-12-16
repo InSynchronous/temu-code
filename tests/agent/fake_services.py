@@ -147,7 +147,7 @@ class FakeModel:
         self.server.stop()
 
 
-class FakeDispatch:
+class FakeTemuBot:
     def __init__(self, threads=None):
         self.threads = threads if threads is not None else [
             {

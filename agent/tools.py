@@ -1,4 +1,4 @@
-"""Built-in tools exposed to the Dispatch coordinator."""
+"""Built-in tools exposed to the TemuBot coordinator."""
 
 from __future__ import annotations
 
@@ -146,11 +146,11 @@ BUILTIN_SPECS = [
     tool_spec("coding_status", "Read a coding job status and result.", {"job_id": {"type": "integer"}}, ["job_id"]),
     tool_spec("coding_diff", "Read the diff and changed files for a finished coding job.", {"job_id": {"type": "integer"}}, ["job_id"]),
     tool_spec("coding_cancel", "Cancel a queued or running coding job.", {"job_id": {"type": "integer"}}, ["job_id"]),
-    tool_spec("coding_merge", "Merge a finished coding job branch into its repo. Set push=true to also push the repo's current branch to origin. Set deploy=true when the repo is this Dispatch project (list_projects self=true) to merge, deploy the live app, and restart dashboard/harness/agent after one approval. Requires approval.",
+    tool_spec("coding_merge", "Merge a finished coding job branch into its repo. Set push=true to also push the repo's current branch to origin. Set deploy=true when the repo is this TemuBot project (list_projects self=true) to merge, deploy the live app, and restart dashboard/harness/agent after one approval. Requires approval.",
               {"job_id": {"type": "integer"}, "push": {"type": "boolean"}, "deploy": {"type": "boolean"}}, ["job_id"]),
     tool_spec("coding_push", "Push a repo's current branch (or a specific branch) to origin. Requires approval.",
               {"repo_path": {"type": "string"}, "branch": {"type": "string"}}, ["repo_path"]),
-    tool_spec("deploy_self", "Deploy the Dispatch self project clone to the live app and restart dashboard, harness, and agent. Requires approval. Only works for the project marked self=true by list_projects after changes are merged and the repo is clean.",
+    tool_spec("deploy_self", "Deploy the TemuBot self project clone to the live app and restart dashboard, harness, and agent. Requires approval. Only works for the project marked self=true by list_projects after changes are merged and the repo is clean.",
               {"repo_path": {"type": "string"}}, []),
     tool_spec("tool_search", "Search available tools (built-in and MCP) by name or description.",
               {"query": {"type": "string"}, "limit": {"type": "integer"}}, ["query"]),
@@ -206,7 +206,7 @@ def _resolve_thread(args):
         if not exact:
             exact = [item for item in threads if target in (item.get("name") or "").lower()]
         if not exact:
-            raise ToolError(f"no Dispatch thread matches recipient: {recipient}")
+            raise ToolError(f"no TemuBot thread matches recipient: {recipient}")
         match = exact[0]
     else:
         raise ToolError("thread_id or recipient is required")
@@ -366,7 +366,7 @@ def _dashboard_media(local_url):
     parsed = urllib.parse.urlparse(raw)
     if parsed.scheme in ("http", "https"):
         if f"{parsed.scheme}://{parsed.netloc}" != config.dispatch_url():
-            raise ToolError("media url must be from the Dispatch dashboard")
+            raise ToolError("media url must be from the TemuBot dashboard")
         path = parsed.path
     elif parsed.scheme == "":
         path = parsed.path
@@ -378,7 +378,7 @@ def _dashboard_media(local_url):
     if not name:
         raise ToolError("media filename missing")
     url = config.dispatch_url() + "/media/" + urllib.parse.quote(name)
-    request = urllib.request.Request(url, headers={"User-Agent": "dispatch-agent/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "temubot/1.0"})
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
             data = response.read(media.MAX_IMAGE_BYTES + 1)

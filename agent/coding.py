@@ -595,7 +595,7 @@ def run_job(job):
         if working_paths:
             _git(worktree, ["add", "-A"])
             _git(worktree, [
-                "-c", "user.name=Dispatch", "-c", "user.email=dispatch@local",
+                "-c", "user.name=TemuBot", "-c", "user.email=temubot@local",
                 "commit", "-m", f"dispatch: {(input_data.get('instruction') or 'coding job')[:72]}",
             ])
         # Validate the complete branch diff against the base commit, including
@@ -754,7 +754,7 @@ def push_repo(repo_path, branch=""):
 
 
 def deploy_self(repo_path="", delay_seconds=None):
-    """Schedule a detached deploy of the Dispatch self repo to the live app."""
+    """Schedule a detached deploy of the TemuBot self repo to the live app."""
     self_repo = config.self_repo_path().expanduser()
     try:
         self_repo = self_repo.resolve()
@@ -762,7 +762,7 @@ def deploy_self(repo_path="", delay_seconds=None):
         pass
     repo = validate_repo(repo_path or self_repo)
     if repo != self_repo:
-        raise CodingError("deploy_self only deploys the Dispatch self repo")
+        raise CodingError("deploy_self only deploys the TemuBot self repo")
     script = repo / "deploy" / "install.sh"
     if not script.is_file():
         raise CodingError("deploy/install.sh not found in self repo")
@@ -827,7 +827,7 @@ def merge_job(job_id, push=False, deploy=False):
         except OSError:
             pass
         if repo_path != self_repo:
-            raise CodingError("deploy is only supported for the Dispatch self repo")
+            raise CodingError("deploy is only supported for the TemuBot self repo")
     branch_head = _git(repo_path, ["rev-parse", branch]).stdout.strip()
     expected_commit = str(result.get("commit") or "")
     base = str(result.get("base_commit") or "")

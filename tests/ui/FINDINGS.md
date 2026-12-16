@@ -99,14 +99,14 @@ Built the agent console view and verified it with the mocked agent API on
 - Token gate uses `dispatch-agent-token` in localStorage, sends
   `Authorization: Bearer <token>` on every agent request, clears the token and
   all agent data on 401 or logout, and never renders or logs the token.
-- Chat renders owner and Dispatch bubbles with times, supports Enter and
+- Chat renders owner and TemuBot bubbles with times, supports Enter and
   Shift+Enter, escapes HTML, links only http(s) URLs with safe rel/target,
   polls messages with `after=<lastId>`, and preserves scroll position away
   from the bottom.
 - Approvals show tool, risk, code, summary, expiry, and collapsible JSON args;
   Approve and Deny call `/api/agent/approvals/resolve` and update the pending
   list and header status. Empty and error states stay inline.
-- Header shows Dispatch identity, paused/live state, model, channels, pause
+- Header shows TemuBot identity, paused/live state, model, channels, pause
   kill switch, Stop work, and token logout; thread meta names an active cloned
   voice.
 - Work lists runs, jobs with cancel, and an expandable event timeline.

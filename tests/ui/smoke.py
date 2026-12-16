@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dispatch dashboard UI smoke suite.
+"""TemuBot dashboard UI smoke suite.
 
 Usage (from the repo root):
 
@@ -131,7 +131,7 @@ def main(argv=None):
         print("Start it first:  python3 dashboard/server.py")
         return 2
 
-    print(f"Dispatch UI smoke suite: {len(cases)} case(s) against {args.base_url}")
+    print(f"TemuBot UI smoke suite: {len(cases)} case(s) against {args.base_url}")
     print(f"Browser: Chromium {'headed' if args.headed else 'headless'}, viewport {viewport['width']}x{viewport['height']}")
     print()
 

@@ -1,6 +1,6 @@
 # Deploy
 
-Dispatch runs as three per-user macOS LaunchAgents from a self-contained copy at
+TemuBot runs as three per-user macOS LaunchAgents from a self-contained copy at
 `~/.dispatch/app` (override the root with `DISPATCH_HOME`):
 
 - `ai.dispatch.dashboard`: the HTTP dashboard on `0.0.0.0:8789`, LAN reachable.

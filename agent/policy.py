@@ -35,7 +35,7 @@ LOCAL_TOOLS = {
 }
 # Local actions that stay available after untrusted tool output and do not need
 # an approval card: isolated coding worktrees, Chrome screenshots, and
-# reversible Dispatch chat controls.
+# reversible TemuBot chat controls.
 SAFE_LOCAL_TOOLS = {
     "coding_start",
     "coding_cancel",
@@ -95,12 +95,12 @@ def summarize(tool, args):
     if tool == "coding_merge":
         suffix = " and push to origin" if args.get("push") else ""
         if args.get("deploy"):
-            suffix += " and deploy the live Dispatch app"
+            suffix += " and deploy the live TemuBot app"
         return f"merge coding job {args.get('job_id')} branch into its project{suffix}"
     if tool == "coding_push":
         return f"push {args.get('repo_path')} {args.get('branch') or 'current branch'} to origin"
     if tool == "deploy_self":
-        return f"deploy Dispatch self repo {args.get('repo_path') or ''} to the live app and restart services"
+        return f"deploy TemuBot self repo {args.get('repo_path') or ''} to the live app and restart services"
     if tool.startswith("dispatch_"):
         short = ", ".join(f"{k}={v}" for k, v in args.items() if k not in ("text", "message"))
         if "text" in args or "message" in args:
@@ -136,7 +136,7 @@ def evaluate(tool, args, ctx=None):
             return {"action": "deny", "risk": "R2", "reason": "media_id and chat_id are required"}
         return {"action": "approve", "risk": "R2", "reason": "external Telegram photo; exact owner approval required"}
     if tool in APPROVE_TOOLS:
-        return {"action": "approve", "risk": "R2", "reason": "changes Dispatch state or external world"}
+        return {"action": "approve", "risk": "R2", "reason": "changes TemuBot state or external world"}
     if tool.startswith("mcp__"):
         parts = tool.split("__", 2)
         server = parts[1] if len(parts) == 3 else ""

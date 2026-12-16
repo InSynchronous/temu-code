@@ -1,4 +1,4 @@
-"""UI smoke cases for the agent-focused Dispatch harness at /.
+"""UI smoke cases for the agent-focused TemuBot harness at /.
 
 Every case uses the mocked API fixture; no live state is touched.
 """

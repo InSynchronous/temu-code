@@ -1,6 +1,6 @@
-# Dispatch agent
+# TemuBot agent
 
-Dispatch is a local personal agent that runs alongside the DM harness. You text
+TemuBot is a local personal agent that runs alongside the DM harness. You text
 it from the agent harness at `/` or from Telegram, and it can answer, remember
 things, set reminders, run routines, call MCP tools, start background coding
 jobs in isolated git worktrees, and queue approved Discord messages through the
@@ -44,7 +44,7 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
   tool has already returned untrusted content in that run (then they need
   approval too). Safe local controls run directly even after untrusted output:
   isolated `coding_start`/`coding_cancel` worktrees, Chrome `take_screenshot`,
-  and reversible Dispatch chat switches (`dispatch_set_chat_paused`,
+  and reversible TemuBot chat switches (`dispatch_set_chat_paused`,
   `dispatch_set_chat_ai`, `dispatch_set_hyper`, `dispatch_clear_pauses`,
   `dispatch_mark_handled`). External sends, message-queueing changes, and
   `coding_merge`/`coding_push` still need an exact-payload approval. Unknown
@@ -114,13 +114,13 @@ token in the static bundle. The proxy returns 502 if the agent daemon is down.
 
 The agent's own chat voice follows Ahsan's texting style: short, lowercase-leaning,
 dry, concrete, and allergic to assistant filler. It is a style, not an identity
-swap. Dispatch still says it is Dispatch and never invents personal facts.
+swap. TemuBot still says it is TemuBot and never invents personal facts.
 Messages to friends remain Ahsan's voice through the approval path. The style
 rules live in `agent/identity/SOUL.md` and come from `eval/style/chat.md`.
 
 ## tools
 
-Dispatch tools: status, threads, presence, conversation, needs, lanes, goals,
+TemuBot tools: status, threads, presence, conversation, needs, lanes, goals,
 advice, log, outbound list, send DM, set/complete goal, chat AI/pause, hyper,
 advice, handle needs, clear pauses. `dispatch_presence` reads Discord online,
 idle, dnd, and offline status plus activities; pass an optional `recipient` to
@@ -146,7 +146,7 @@ Reminders: add, list, cancel. Coding: list projects, start/status/diff/cancel/
 merge/merge+push/push. `coding_start` accepts an existing `repo_path` or a
 GitHub `repo_url` to clone into the allowed root first, and continues the repo's
 active OpenCode session/worktree by default (`fresh_session=true` starts new).
-Coding starts, screenshots, and reversible Dispatch chat controls skip approval
+Coding starts, screenshots, and reversible TemuBot chat controls skip approval
 cards; sends, memory/reminder mutations after untrusted output, and
 merge/push still need exact approval. MCP: every enabled tool from configured
 servers. `tool_search` searches the catalog.
@@ -179,7 +179,7 @@ as fallback) at a 1440x900 viewport and stores a PNG under
 Pass `full_page=true` for the whole page. Private/local URLs are blocked by the
 same rule as `web_fetch` unless `DISPATCH_WEB_ALLOW_PRIVATE=1`. It is an R1
 safe local action and runs directly, including after untrusted tool output. The
-returned attachment is injected into the next model turn so Dispatch can
+returned attachment is injected into the next model turn so TemuBot can
 inspect it. No macOS Screen Recording permission is required because capture
 happens inside Chrome.
 
@@ -205,7 +205,7 @@ inline, fetching the image from the authenticated
 
 ## approved outbound messages
 
-`dispatch_send_dm` resolves the recipient to a Dispatch thread, creates an
+`dispatch_send_dm` resolves the recipient to a TemuBot thread, creates an
 approval, and on approval posts to the dashboard's `POST /api/outbound`.
 Any contact can be messaged when Ahsan asks and approves the exact recipient
 and text, including friend2 and Friend4. The endpoint resolves `thread_name`
@@ -352,7 +352,7 @@ harness/.venv/bin/python tests/ui/smoke.py --grep "agent harness"
 ```
 
 The end-to-end suite starts the real daemon as a subprocess against fake model,
-Dispatch, Telegram, MCP, and coding-worker services using temp homes and ports.
+TemuBot, Telegram, MCP, and coding-worker services using temp homes and ports.
 The UI smoke suite mocks every API call and covers the agent harness at `/` plus
 the DM console at `/harness.html`. It never touches the live database, profiles,
 processes, or Discord.

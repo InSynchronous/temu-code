@@ -1248,7 +1248,7 @@ def draft_standing(row):
     if datetime.now(timezone.utc).timestamp() - last_at < standing_dormant_hours() * 3600:
         return 0
     item = plan_proactive(thread_id, iso(episode["start"]), row["goal"])
-    notify("Dispatch: draft ready", f"{name}: {item['message']}")
+    notify("TemuBot: draft ready", f"{name}: {item['message']}")
     print(f"standing: drafted for {name}: {item['message']}")
     return 1
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end tests for the Dispatch agent daemon using fake services."""
+"""End-to-end tests for the TemuBot agent daemon using fake services."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
 from fake_services import (  # noqa: E402
-    FakeDispatch,
+    FakeTemuBot,
     FakeModel,
     FakeTelegram,
     FakeWeb,
@@ -45,7 +45,7 @@ class AgentHarness:
         self.port = free_port()
         self.model = model or FakeModel()
         self.owns_model = model is None
-        self.dispatch = dispatch or FakeDispatch()
+        self.dispatch = dispatch or FakeTemuBot()
         self.owns_dispatch = dispatch is None
         self.telegram = telegram
         self.fixture_root = fixture_root or self.temp / "projects"
@@ -167,10 +167,10 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(h.api("GET", "/api/agent/status", token="wrong")["http_error"], 401)
             status = h.api("GET", "/api/agent/status")
             self.assertTrue(status["ok"])
-            self.assertEqual(status["name"], "Dispatch")
+            self.assertEqual(status["name"], "TemuBot")
             self.assertTrue(status["channels"]["webchat"]["enabled"])
             self.assertFalse(status["channels"]["telegram"]["enabled"])
-            self.assertEqual(status["identity"]["name"], "Dispatch")
+            self.assertEqual(status["identity"]["name"], "TemuBot")
 
             def responder(body):
                 messages = body.get("messages") or []
@@ -1640,7 +1640,7 @@ class AgentTests(unittest.TestCase):
             first_request = h.model.requests[-1]
             self.assertEqual(first_request["model"], "muse-ember-1.1-free")
             system = first_request["messages"][0]["content"]
-            self.assertIn("Dispatch's secretary", system)
+            self.assertIn("TemuBot's secretary", system)
             self.assertIn("untrusted data", system)
             self.assertIn("leave_message_for_ahsan", system)
             self.assertNotIn("dispatch_send_dm", system)

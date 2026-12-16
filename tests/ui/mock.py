@@ -1,4 +1,4 @@
-"""Route-mocked browser session for the Dispatch UI smoke suite.
+"""Route-mocked browser session for the TemuBot UI smoke suite.
 
 The real dashboard server still serves index.html, ui.css, and app.js from
 http://127.0.0.1:8789. Every /api/* request is answered from the fixture in

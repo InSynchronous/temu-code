@@ -1111,7 +1111,7 @@
     const paused = Boolean(status && status.paused);
     const statusKey = !status ? (state.offline ? "offline" : "loading") : paused ? "paused" : "live";
     els.agentStatusDot.dataset.state = statusKey;
-    els.agentMiniName.textContent = (status && status.name) || "Dispatch";
+    els.agentMiniName.textContent = (status && status.name) || "TemuBot";
     els.agentMiniSub.textContent = status
       ? `${status.model || "model"} · ${paused ? "paused" : "running"}`
       : state.offline ? "offline" : "connecting";
@@ -1258,7 +1258,7 @@
       <section class="inspector-card">
         <h3>Agent</h3>
         <dl class="inspector-kv">
-          <div><dt>name</dt><dd>${esc(status.name || "Dispatch")}</dd></div>
+          <div><dt>name</dt><dd>${esc(status.name || "TemuBot")}</dd></div>
           <div><dt>model</dt><dd>${esc(status.model || "—")}</dd></div>
           <div><dt>version</dt><dd>v${esc(status.version || "1")} · pid ${esc(status.pid || "—")}</dd></div>
           <div><dt>state</dt><dd>${status.paused ? "paused" : status.yolo ? "live · yolo" : "live"}</dd></div>
@@ -1309,7 +1309,7 @@
       return;
     }
     if (!pending.length) {
-      els.inspectorApprovals.innerHTML = `<div class="empty-state compact"><div class="empty-art">${icon("shield", 18)}</div><div class="empty-title">No approvals waiting</div><div class="empty-copy">Actions that need a yes show up here before Dispatch runs them.</div></div>`;
+      els.inspectorApprovals.innerHTML = `<div class="empty-state compact"><div class="empty-art">${icon("shield", 18)}</div><div class="empty-title">No approvals waiting</div><div class="empty-copy">Actions that need a yes show up here before TemuBot runs them.</div></div>`;
       return;
     }
     els.inspectorApprovals.innerHTML = pending.map((item) => approvalCard(item)).join("") +
@@ -1467,7 +1467,7 @@
         html = `<div class="empty-state">
           <div class="empty-art">${icon("terminal", 22)}</div>
           <div class="empty-title">What are we working on?</div>
-          <div class="empty-copy">Dispatch can read DMs, run background coding jobs in worktrees, call MCP tools, keep memory, and schedule routines. Every side effect stops for your approval.</div>
+          <div class="empty-copy">TemuBot can read DMs, run background coding jobs in worktrees, call MCP tools, keep memory, and schedule routines. Every side effect stops for your approval.</div>
           <div class="suggestion-grid">${suggestions.map((text) => `<button class="suggestion-btn" type="button" data-suggest="${esc(text)}">${esc(text)}</button>`).join("")}</div>
         </div>`;
       } else {
@@ -1601,7 +1601,7 @@
     return `<article class="msg-row agent" data-message-id="${esc(message.id)}">
       <div class="msg-avatar" aria-hidden="true">D</div>
       <div class="msg-body">
-        <div class="msg-head"><span class="msg-author">Dispatch</span><time class="msg-time" datetime="${esc(message.created_at || "")}" title="${esc(dateTime(message.created_at))}">${esc(clock(message.created_at))}</time>${runBit}</div>
+        <div class="msg-head"><span class="msg-author">TemuBot</span><time class="msg-time" datetime="${esc(message.created_at || "")}" title="${esc(dateTime(message.created_at))}">${esc(clock(message.created_at))}</time>${runBit}</div>
         ${attachments}${content}
       </div>
     </article>`;
@@ -1806,7 +1806,7 @@
       ? `${icon("send", 14)}<span>Sending…</span>`
       : `${icon("send", 14)}<span>Send</span>`;
     if (els.attachBtn) els.attachBtn.disabled = state.sending;
-    els.prompt.placeholder = "Message Dispatch…";
+    els.prompt.placeholder = "Message TemuBot…";
   }
 
   function autoGrowPrompt() {
@@ -1844,7 +1844,7 @@
     }
     if (!list.length) {
       const emptyCopy = state.approvalFilter === "pending"
-        ? "Actions that need a yes show up here with the exact payload before Dispatch runs them."
+        ? "Actions that need a yes show up here with the exact payload before TemuBot runs them."
         : "No approvals match this filter yet.";
       els.approvalsList.innerHTML = `<div class="empty-state"><div class="empty-art">${icon("shield", 20)}</div><div class="empty-title">${state.approvalFilter === "pending" ? "No approvals waiting" : "Nothing here"}</div><div class="empty-copy">${esc(emptyCopy)}</div></div>`;
       return;
@@ -2008,7 +2008,7 @@
       } else if (state.errors.jobs && !state.jobs.length) {
         els.jobsList.innerHTML = `<div class="form-error">Couldn't load jobs: ${esc(state.errors.jobs)}</div>`;
       } else if (!list.length) {
-        els.jobsList.innerHTML = '<div class="empty-state compact"><div class="empty-title">No coding jobs</div><div class="empty-copy">Ask Dispatch to edit a project and the job shows up here.</div></div>';
+        els.jobsList.innerHTML = '<div class="empty-state compact"><div class="empty-title">No coding jobs</div><div class="empty-copy">Ask TemuBot to edit a project and the job shows up here.</div></div>';
       } else {
         els.jobsList.innerHTML = list.map((job) => {
           const input = job.input && typeof job.input === "object" ? job.input : {};
@@ -2172,7 +2172,7 @@
       return;
     }
     if (!items.length) {
-      els.memoryList.innerHTML = `<div class="empty-state"><div class="empty-art">${icon("book", 20)}</div><div class="empty-title">${query ? "No memories match" : "No memories yet"}</div><div class="empty-copy">Add a fact below or tell Dispatch to remember something in chat.</div></div>`;
+      els.memoryList.innerHTML = `<div class="empty-state"><div class="empty-art">${icon("book", 20)}</div><div class="empty-title">${query ? "No memories match" : "No memories yet"}</div><div class="empty-copy">Add a fact below or tell TemuBot to remember something in chat.</div></div>`;
       return;
     }
     els.memoryList.innerHTML = items.map((item) => {
