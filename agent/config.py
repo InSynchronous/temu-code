@@ -13,8 +13,11 @@ AGENT_DIR = Path(__file__).resolve().parent
 IDENTITY_DIR = AGENT_DIR / "identity"
 SKILLS_DIR = AGENT_DIR / "skills"
 DEFAULT_MODEL_API = "https://opencode.ai/inference/go/openai/v1/chat/completions"
-DEFAULT_MODEL = "deepseek-v4.1-flash"
-DEFAULT_PROGRESS_MODEL = "opencode/hy4-flash-free"
+FREE_MODEL_API = "https://opencode.ai/inference/openai/v1/chat/completions"
+DEFAULT_MODEL = "deepseek-v4.1-flash-free"
+DEFAULT_PROGRESS_MODEL = "deepseek-v4.1-flash-free"
+DEFAULT_CODING_MODEL = "opencode/deepseek-v4.1-flash-free"
+DEFAULT_SECRETARY_MODEL = "deepseek-v4.1-flash-free"
 
 
 def load_env():
@@ -110,21 +113,33 @@ def normalize_model_url(raw):
     return trimmed + "/v1/chat/completions"
 
 
-def model_url():
-    raw = os.environ.get("DISPATCH_MODEL_URL") or os.environ.get("HARNESS_MODEL_URL")
-    return normalize_model_url(raw or DEFAULT_MODEL_API)
+def is_free_model(name):
+    return str(name or "").strip().lower().endswith("-free")
 
 
 def model_name():
     return os.environ.get("DISPATCH_MODEL") or DEFAULT_MODEL
 
 
-def model_key():
+def model_url(model=None):
+    raw = os.environ.get("DISPATCH_MODEL_URL") or os.environ.get("HARNESS_MODEL_URL")
+    if raw:
+        return normalize_model_url(raw)
+    name = model or model_name()
+    if is_free_model(name):
+        return FREE_MODEL_API
+    return normalize_model_url(DEFAULT_MODEL_API)
+
+
+def model_key(model=None):
     direct = os.environ.get("DISPATCH_MODEL_KEY") or os.environ.get("HARNESS_MODEL_KEY")
     if direct:
         return direct
     if os.environ.get("DISPATCH_MODEL_URL") or os.environ.get("HARNESS_MODEL_URL"):
         return os.environ.get("HARNESS_MODEL_KEY") or "local"
+    name = model or model_name()
+    if is_free_model(name):
+        return "public"
     try:
         harness_dir = str(ROOT / "harness")
         if harness_dir not in sys.path:
@@ -195,8 +210,13 @@ def secretary_new_peers_per_day():
 
 
 def secretary_model():
-    raw = os.environ.get("DISPATCH_SECRETARY_MODEL", "hy4").strip()
-    return raw or "hy4"
+    raw = (os.environ.get("DISPATCH_SECRETARY_MODEL") or DEFAULT_SECRETARY_MODEL).strip()
+    return raw or DEFAULT_SECRETARY_MODEL
+
+
+def coding_model():
+    raw = (os.environ.get("DISPATCH_CODING_MODEL") or DEFAULT_CODING_MODEL).strip()
+    return raw or DEFAULT_CODING_MODEL
 
 
 def context_limit_tokens():

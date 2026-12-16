@@ -78,8 +78,9 @@ def _parse_content_tool(content):
 
 def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=60, model=None, attempts=2):
     """Call the configured model and normalize content/tool calls."""
+    model_id = model or config.model_name()
     body = {
-        "model": model or config.model_name(),
+        "model": model_id,
         "messages": messages,
         "temperature": temperature,
         "max_tokens": max_tokens,
@@ -87,9 +88,9 @@ def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=60,
     if tools:
         body["tools"] = tools
         body["tool_choice"] = "auto"
-    url = config.model_url()
+    url = config.model_url(model_id)
     try:
-        key = config.model_key()
+        key = config.model_key(model_id)
     except Exception as exc:  # noqa: BLE001
         raise LLMError(str(exc)) from exc
     headers = {
