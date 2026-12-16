@@ -206,7 +206,10 @@ class UnitTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DISPATCH_JOB_HEARTBEAT_SECONDS": "bogus"}):
             self.assertEqual(config.job_heartbeat_seconds(), 5.0)
         self.assertEqual(config.coding_model(), "opencode/muse-ember-1.1-free")
-        with mock.patch.dict(os.environ, {"DISPATCH_MODEL": "muse-ember-1.1-free"}):
+        with mock.patch.dict(os.environ, {"DISPATCH_MODEL": "muse-ember-1.1-free", "OPENCODE_API_KEY": "test-go-key"}):
+            self.assertEqual(config.model_url(), "https://opencode.ai/inference/go/openai/v1/chat/completions")
+            self.assertEqual(config.model_key(), "test-go-key")
+        with mock.patch.dict(os.environ, {"DISPATCH_MODEL": "deepseek-v4.1-flash-free"}):
             self.assertEqual(config.model_url(), "https://opencode.ai/inference/openai/v1/chat/completions")
             self.assertEqual(config.model_key(), "public")
         with mock.patch.dict(os.environ, {"DISPATCH_MODEL": "hy4"}):

@@ -18,6 +18,9 @@ DEFAULT_MODEL = "muse-ember-1.1-free"
 DEFAULT_PROGRESS_MODEL = "muse-ember-1.1-free"
 DEFAULT_CODING_MODEL = "opencode/muse-ember-1.1-free"
 DEFAULT_SECRETARY_MODEL = "muse-ember-1.1-free"
+# Free slugs also listed under the opencode-go provider: serve these via the
+# Go endpoint with the account key instead of the public free endpoint.
+GO_FREE_MODELS = {"muse-ember-1.1-free"}
 
 
 def load_env():
@@ -117,6 +120,11 @@ def is_free_model(name):
     return str(name or "").strip().lower().endswith("-free")
 
 
+def is_go_model(name):
+    slug = str(name or "").strip().lower().rsplit("/", 1)[-1]
+    return slug in GO_FREE_MODELS
+
+
 def model_name():
     return os.environ.get("DISPATCH_MODEL") or DEFAULT_MODEL
 
@@ -126,6 +134,8 @@ def model_url(model=None):
     if raw:
         return normalize_model_url(raw)
     name = model or model_name()
+    if is_go_model(name):
+        return normalize_model_url(DEFAULT_MODEL_API)
     if is_free_model(name):
         return FREE_MODEL_API
     return normalize_model_url(DEFAULT_MODEL_API)
@@ -138,7 +148,7 @@ def model_key(model=None):
     if os.environ.get("DISPATCH_MODEL_URL") or os.environ.get("HARNESS_MODEL_URL"):
         return os.environ.get("HARNESS_MODEL_KEY") or "local"
     name = model or model_name()
-    if is_free_model(name):
+    if is_free_model(name) and not is_go_model(name):
         return "public"
     try:
         harness_dir = str(ROOT / "harness")

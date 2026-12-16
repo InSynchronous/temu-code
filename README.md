@@ -55,7 +55,7 @@ cp .env.example .env
 
 Fill in `.env`: `OPENCODE_API_KEY`, `TELEGRAM_BOT_TOKEN`, and your numeric id in `TELEGRAM_ALLOWED_USER_IDS`. Everything agent related is prefixed `DISPATCH_` in that file, including `DISPATCH_MODEL`.
 
-Default model is `muse-ember-1.1-free`. Set `DISPATCH_MODEL` and `DISPATCH_MODEL_KEY` if you would rather pay for a hosted model. Honestly that split matters: the free tier can refuse direct API calls that come from outside OpenCode, so chat can error while CLI coding jobs keep working.
+Default model is `muse-ember-1.1-free`. Set `DISPATCH_MODEL` and `DISPATCH_MODEL_KEY` if you would rather pay for a hosted model. `muse-ember-1.1-free` runs through the Go endpoint with your account key, so a Go subscription is what serves chat; other `-free` slugs use the public free endpoint instead.
 
 Deploy:
 
