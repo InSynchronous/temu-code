@@ -14,6 +14,7 @@ IDENTITY_DIR = AGENT_DIR / "identity"
 SKILLS_DIR = AGENT_DIR / "skills"
 DEFAULT_MODEL_API = "https://opencode.ai/inference/go/openai/v1/chat/completions"
 DEFAULT_MODEL = "deepseek-v4.1-flash"
+DEFAULT_PROGRESS_MODEL = "hy4-flash"
 
 
 def load_env():
@@ -202,12 +203,17 @@ def context_limit_tokens():
     return _env_int("DISPATCH_CONTEXT_LIMIT_TOKENS", 100000)
 
 
-def progress_delay_seconds():
-    raw = os.environ.get("DISPATCH_PROGRESS_DELAY_SECONDS")
+def progress_model():
+    raw = (os.environ.get("DISPATCH_PROGRESS_MODEL") or DEFAULT_PROGRESS_MODEL).strip()
+    return raw or DEFAULT_PROGRESS_MODEL
+
+
+def progress_timeout_seconds():
+    raw = os.environ.get("DISPATCH_PROGRESS_TIMEOUT_SECONDS")
     if raw is None or not str(raw).strip():
         return 3.0
     try:
-        return max(0.1, float(raw))
+        return max(0.2, min(10.0, float(raw)))
     except ValueError:
         return 3.0
 

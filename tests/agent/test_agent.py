@@ -516,46 +516,50 @@ class AgentTests(unittest.TestCase):
             h.stop()
             shutil.rmtree(root, ignore_errors=True)
 
-    def test_progress_updates_before_tools_and_fallback(self):
-        h = AgentHarness(extra_env={"DISPATCH_PROGRESS_DELAY_SECONDS": "0.25"})
+    def test_progress_draft_before_tools_and_direct_answer_guard(self):
+        h = AgentHarness()
         try:
             def responder(body):
                 messages = body.get("messages") or []
                 last = messages[-1]
                 user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if not body.get("tools"):
+                    latest = user.rsplit("Ahsan:", 1)[-1]
+                    if "any blockers" in latest:
+                        return {"content": "Looking at that now."}
+                    return {"content": "none"}
                 if "any blockers" in user:
                     if last.get("role") == "tool":
                         return {"content": "nothing blocked."}
                     return {
-                        "content": "checking any blockers",
+                        "content": "looking at that now",
                         "tool_calls": [{"name": "dispatch_status", "arguments": {}}],
                     }
-                if "slow check" in user:
-                    if last.get("role") == "tool":
-                        return {"content": "slow check done."}
-                    time.sleep(0.8)
-                    return {
-                        "content": "checking every detail",
-                        "tool_calls": [{"name": "dispatch_status", "arguments": {}}],
-                    }
-                return {"content": "ok."}
+                return {"content": "hi."}
 
             h.model.set_responder(responder)
             started = h.api("POST", "/api/agent/message", {"text": "any blockers"})
             self.assertTrue(h.wait_message("nothing blocked.", role="agent"))
             items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
-            agent_texts = [
-                item["text"] for item in items
+            agent_items = [
+                item for item in items
                 if item.get("run_id") == started["run_id"] and item["role"] == "agent"
             ]
-            self.assertEqual(agent_texts, ["checking any blockers", "nothing blocked."])
+            self.assertEqual([item["text"] for item in agent_items], ["looking at that now", "nothing blocked."])
+            self.assertEqual(agent_items[0]["meta"].get("kind"), "progress")
+            draft_request = next(req for req in h.model.requests if not req.get("tools"))
+            self.assertEqual(draft_request["model"], "hy4-flash")
+            self.assertEqual(draft_request["max_tokens"], 32)
+            self.assertIsNone(draft_request.get("tools"))
+            main_request = next(req for req in h.model.requests if req.get("tools"))
+            self.assertEqual(main_request["model"], "fake-model")
             events = [
                 event for event in h.api("GET", "/api/agent/events?limit=200")["items"]
                 if event.get("run_id") == started["run_id"]
             ]
             progress_at = next(
                 index for index, event in enumerate(events)
-                if event["kind"] == "agent_message" and event["text"] == "checking any blockers"
+                if event["kind"] == "agent_message" and event["text"] == "looking at that now"
             )
             tool_at = next(
                 index for index, event in enumerate(events)
@@ -563,15 +567,46 @@ class AgentTests(unittest.TestCase):
             )
             self.assertLess(progress_at, tool_at)
 
-            slow = h.api("POST", "/api/agent/message", {"text": "slow check"})
-            self.assertTrue(h.wait_message("slow check done.", role="agent"))
+            direct = h.api("POST", "/api/agent/message", {"text": "just say hi"})
+            self.assertTrue(h.wait_message("hi.", role="agent"))
             items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
-            slow_texts = [
+            direct_texts = [
                 item["text"] for item in items
-                if item.get("run_id") == slow["run_id"] and item["role"] == "agent"
+                if item.get("run_id") == direct["run_id"] and item["role"] == "agent"
             ]
-            self.assertEqual(slow_texts, ["checking slow check", "slow check done."])
-            self.assertFalse(any(text == "on it." for text in slow_texts))
+            self.assertEqual(direct_texts, ["hi."])
+        finally:
+            h.stop()
+
+    def test_progress_draft_flows_to_telegram(self):
+        telegram = FakeTelegram()
+        h = AgentHarness(telegram=telegram)
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if not body.get("tools"):
+                    return {"content": "on it" if "check threads" in user else "none"}
+                if last.get("role") == "tool":
+                    return {"content": "friend5's good."}
+                return {"tool_calls": [{"name": "dispatch_status", "arguments": {}}]}
+
+            h.model.set_responder(responder)
+            self.assertTrue(h.wait(lambda: h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"]))
+            telegram.push_message("check threads", chat_id=555, user_id=42)
+            self.assertTrue(h.wait(lambda: any(
+                item.get("chat_id") == "555" and item.get("text") == "friend5's good."
+                for item in list(telegram.sent)
+            ), timeout=12))
+            sent_texts = [item.get("text") for item in telegram.sent if item.get("chat_id") == "555"]
+            self.assertEqual(sent_texts, ["on it", "friend5's good."])
+            draft_request = next(req for req in h.model.requests if not req.get("tools"))
+            self.assertEqual(draft_request["model"], "hy4-flash")
+            messages = h.api("GET", "/api/agent/messages?conversation_id=telegram:555")["items"]
+            agent_items = [item for item in messages if item["role"] == "agent"]
+            self.assertEqual([item["text"] for item in agent_items], ["on it", "friend5's good."])
+            self.assertEqual(agent_items[0]["meta"].get("kind"), "progress")
         finally:
             h.stop()
 
@@ -700,6 +735,8 @@ class AgentTests(unittest.TestCase):
             long_reply = ("chunk line with enough words to wrap " * 220).strip() + " TAIL_MARKER"
 
             def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
                 messages = body.get("messages") or []
                 text = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
                 if "long reply" in text:
@@ -931,7 +968,7 @@ class AgentTests(unittest.TestCase):
         telegram = FakeTelegram()
         h = AgentHarness(telegram=telegram)
         try:
-            h.model.set_responder(lambda body: {"content": "noted."})
+            h.model.set_responder(lambda body: {"content": "none"} if not body.get("tools") else {"content": "noted."})
             self.assertTrue(h.wait(lambda: h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"]))
 
             telegram.push_message("alpha remember this", chat_id=555, user_id=42)
@@ -1004,6 +1041,8 @@ class AgentTests(unittest.TestCase):
             seen = []
 
             def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
                 messages = body.get("messages") or []
                 user = next((m for m in reversed(messages) if m.get("role") == "user"), {})
                 seen.append(user.get("content"))
@@ -1055,6 +1094,8 @@ class AgentTests(unittest.TestCase):
             }
 
             def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
                 messages = body.get("messages") or []
                 tool_msgs = [m for m in messages if m.get("role") == "tool"]
                 last_tool = tool_msgs[-1] if tool_msgs else None
@@ -1199,7 +1240,7 @@ class AgentTests(unittest.TestCase):
     def test_conversation_transcripts_are_isolated(self):
         h = AgentHarness()
         try:
-            h.model.set_responder(lambda body: {"content": "noted."})
+            h.model.set_responder(lambda body: {"content": "none"} if not body.get("tools") else {"content": "noted."})
             h.api("POST", "/api/agent/message", {"text": "webchat secret topic alpha", "channel": "webchat"})
             self.assertTrue(h.wait_message("noted."))
             self.assertTrue(h.wait(lambda: any(
@@ -1463,7 +1504,7 @@ class AgentTests(unittest.TestCase):
             },
         )
         try:
-            h.model.set_responder(lambda body: {"content": "admin reply"})
+            h.model.set_responder(lambda body: {"content": "none"} if not body.get("tools") else {"content": "admin reply"})
             h.wait(lambda: h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"])
             telegram.push_message("hello from the admin", chat_id=900, user_id=9001, username="JoeMamanonymous")
             self.assertTrue(telegram.wait_sent(1, timeout=10))

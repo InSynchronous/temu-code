@@ -138,26 +138,64 @@ class UnitTests(unittest.TestCase):
         self.assertIn("Don't invent personal facts", prompt)
         self.assertNotIn("Don't pretend to be a person or borrow Ahsan's identity", prompt)
 
-    def test_progress_helpers_and_prompt(self):
-        from agent import orchestrator
+    def test_progress_draft_helpers_and_prompt(self):
+        from agent import identity, orchestrator
 
-        self.assertEqual(orchestrator._fallback_progress("any blockers"), "checking any blockers")
-        self.assertEqual(orchestrator._fallback_progress("who is online rn"), "checking who is online rn")
-        self.assertEqual(orchestrator._fallback_progress("fix the sidebar"), "on it")
-        self.assertEqual(orchestrator._fallback_progress("send friend5 a message"), "on it")
-        self.assertEqual(orchestrator._fallback_progress(""), "one sec")
+        self.assertEqual(orchestrator._clean_progress_line("On it."), "on it")
+        self.assertEqual(orchestrator._clean_progress_line("  \"Looking at that now\"  "), "looking at that now")
+        self.assertEqual(orchestrator._clean_progress_line("taking a look\nignored second line"), "taking a look")
+        for bad in ("", "none", "None.", "checking", "skip", "this line has way too many words to send now",
+                    "on it, then more", "<b>on it</b>", "x" * 81):
+            self.assertIsNone(orchestrator._clean_progress_line(bad), bad)
+
+        with mock.patch.object(orchestrator.llm, "complete", return_value={"content": "looking at that now"}) as comp:
+            line = orchestrator._draft_progress_line(
+                "check the threads",
+                [{"role": "user", "content": "check the threads"}],
+            )
+            self.assertEqual(line, "looking at that now")
+            kwargs = comp.call_args.kwargs
+            self.assertEqual(kwargs["model"], "hy4-flash")
+            self.assertEqual(kwargs["timeout"], 3.0)
+            self.assertEqual(kwargs["attempts"], 1)
+            self.assertNotIn("tools", kwargs)
+            self.assertIn("max 8 words", comp.call_args.args[0][0]["content"])
+            self.assertIn("none", comp.call_args.args[0][0]["content"])
+            self.assertIn("check the threads", comp.call_args.args[0][1]["content"])
+        with mock.patch.object(orchestrator.llm, "complete", return_value={"content": "none"}):
+            self.assertIsNone(orchestrator._draft_progress_line("hi"))
+        with mock.patch.object(orchestrator.llm, "complete", return_value={"content": ""}):
+            self.assertIsNone(orchestrator._draft_progress_line("hi"))
+        with mock.patch.object(orchestrator.llm, "complete", side_effect=orchestrator.llm.LLMError("down")):
+            self.assertIsNone(orchestrator._draft_progress_line("check threads"))
+        with mock.patch.object(orchestrator.llm, "complete", side_effect=TimeoutError("slow")):
+            self.assertIsNone(orchestrator._draft_progress_line("check threads"))
+        self.assertIsNone(orchestrator._draft_progress_line("   "))
+
         prompt = orchestrator._system_prompt({"prompt": "any blockers"})
-        self.assertIn("one short progress line", prompt)
-        self.assertIn("same turn as your first tool calls", prompt)
-        self.assertIn('Never send the bare word "checking" as filler', prompt)
-        self.assertIn("make X happen", prompt)
-        self.assertIn('reply with a short acknowledgment like "on it"', prompt)
-        self.assertIn("don't re-ask or stall", prompt)
-        self.assertNotIn('Never use a canned "on it"', prompt)
-        with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_DELAY_SECONDS": "0.5"}):
-            self.assertEqual(config.progress_delay_seconds(), 0.5)
-        with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_DELAY_SECONDS": "bogus"}):
-            self.assertEqual(config.progress_delay_seconds(), 3.0)
+        self.assertNotIn("one short progress line", prompt)
+        self.assertNotIn("same turn as your first tool calls", prompt)
+        self.assertNotIn('Never send the bare word "checking" as filler', prompt)
+        self.assertNotIn("make X happen", prompt)
+        self.assertNotIn('reply with a short acknowledgment like "on it"', prompt)
+        self.assertIn("don't repeat it", prompt)
+        self.assertIn("without re-asking or stalling", prompt)
+        soul = identity.full_context()
+        self.assertNotIn("Text first:", soul)
+        self.assertNotIn("bare word \"checking\"", soul)
+        self.assertNotIn("short acknowledgment like", soul)
+        self.assertIn("working-on-it line", soul)
+
+        with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_MODEL": "fast-custom"}):
+            self.assertEqual(config.progress_model(), "fast-custom")
+        with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_MODEL": ""}):
+            self.assertEqual(config.progress_model(), "hy4-flash")
+        with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_TIMEOUT_SECONDS": "0.5"}):
+            self.assertEqual(config.progress_timeout_seconds(), 0.5)
+        with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_TIMEOUT_SECONDS": "bogus"}):
+            self.assertEqual(config.progress_timeout_seconds(), 3.0)
+        with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_TIMEOUT_SECONDS": "99"}):
+            self.assertEqual(config.progress_timeout_seconds(), 10.0)
 
     def test_schedule_parser(self):
         base = now()
