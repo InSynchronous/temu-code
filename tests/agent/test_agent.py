@@ -758,6 +758,36 @@ class AgentTests(unittest.TestCase):
             h.stop()
             shutil.rmtree(root, ignore_errors=True)
 
+    def test_daemon_shutdown_requeues_running_job(self):
+        root = Path(tempfile.mkdtemp(prefix="agent-shutdown-"))
+        repo = make_fixture_repo(root)
+        worker = make_fake_worker(root / "slow-opencode", "sleep")
+        h = AgentHarness(fixture_root=root, worker=worker)
+        try:
+            def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
+                messages = body.get("messages") or []
+                if messages[-1].get("role") == "tool":
+                    return {"content": "job started."}
+                return {"tool_calls": [{"name": "coding_start", "arguments": {
+                    "repo_path": str(repo), "instruction": "sleep", "allowed_paths": [str(repo)]}}]}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "start a slow job"})
+            running = h.wait(lambda: next((j for j in h.api("GET", "/api/agent/jobs")["items"] if j["status"] == "running"), None), timeout=10)
+            self.assertIsNotNone(running)
+            time.sleep(0.4)
+            h.proc.terminate()
+            self.assertEqual(h.proc.wait(timeout=6), 0)
+            with sqlite3.connect(h.home / "agent" / "agent.db") as conn:
+                row = conn.execute("select status, error from jobs where id = ?", (running["id"],)).fetchone()
+            self.assertEqual(row[0], "queued")
+            self.assertEqual(row[1], "")
+        finally:
+            h.stop()
+            shutil.rmtree(root, ignore_errors=True)
+
     def test_telegram_inbound_outbound(self):
         telegram = FakeTelegram()
         h = AgentHarness(telegram=telegram)

@@ -696,9 +696,15 @@ def terminate_all():
 def requeue_running_jobs(reason="paused by owner"):
     """Requeue running jobs and stop their workers without marking them failed."""
     with _ACTIVE_LOCK:
-        active_ids = list(ACTIVE.keys())
+        candidate_ids = set(ACTIVE.keys())
+    try:
+        for job in db.list_jobs(limit=200):
+            if job.get("status") == "running":
+                candidate_ids.add(int(job["id"]))
+    except Exception:  # noqa: BLE001
+        pass
     requeued = 0
-    for job_id in active_ids:
+    for job_id in sorted(candidate_ids):
         job = db.get_job(job_id)
         if job and job["status"] == "running":
             db.update_job(job_id, status="queued", error="")
