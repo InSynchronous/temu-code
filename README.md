@@ -10,9 +10,9 @@
 ![Chat: Telegram](https://img.shields.io/badge/chat-Telegram-FB7701?style=for-the-badge)
 ![Storage: SQLite](https://img.shields.io/badge/storage-SQLite-FB7701?style=for-the-badge)
 
-TemuBot is my personal agent. It lives on my Mac, talks over Telegram and a local web dashboard, and handles the middle of my projects: reading threads, running coding jobs, sending approved messages, keeping notes.
+TemuBot is my personal agent. It lives on my Mac, talks over Telegram and a local web dashboard, and handles the middle of my projects: reading threads, running coding jobs, sending approved messages, keeping notes. A Discord DM harness rounds it out: it watches my DMs and can talk to my friends for me, drafting replies in my voice with sends held for approval.
 
-## screenshots
+## Screenshots
 
 Telegram is where I actually talk to it:
 
