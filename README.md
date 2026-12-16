@@ -1,4 +1,14 @@
+<p align="center">
+  <img src="docs/images/banner.png" alt="TemuBot — free model, still finds the failing test at 2am" width="720">
+</p>
+
 # TemuBot
+
+![License: MIT](https://img.shields.io/badge/license-MIT-FB7701?style=for-the-badge)
+![Python 3](https://img.shields.io/badge/python-3.x-FB7701?style=for-the-badge)
+![Platform: macOS](https://img.shields.io/badge/platform-macOS-FB7701?style=for-the-badge)
+![Chat: Telegram](https://img.shields.io/badge/chat-Telegram-FB7701?style=for-the-badge)
+![Storage: SQLite](https://img.shields.io/badge/storage-SQLite-FB7701?style=for-the-badge)
 
 TemuBot is my personal agent. It lives on my Mac, talks over Telegram and a local web dashboard, and handles the middle of my projects: reading threads, running coding jobs, sending approved messages, keeping notes.
 
@@ -17,6 +27,10 @@ The dashboard shows chat, approvals, jobs, memory, and routines in one window:
 Coding jobs run in the background and report back when the branch is ready:
 
 <img src="docs/images/coding-job.png" alt="A finished TemuBot coding job in the dashboard" width="720">
+
+The Discord DM harness triages DMs into lanes, drafts replies, and holds sends for approval — names redacted:
+
+<img src="docs/images/dm-harness.png" alt="TemuBot Discord DM harness inbox and threads, with names redacted" width="720">
 
 ## what it does
 
