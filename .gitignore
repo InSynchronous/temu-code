@@ -18,3 +18,10 @@ harness/media/
 
 # Design review screenshots (generated)
 .impeccable/review/
+
+# Secrets and local runtime state. Never commit these.
+*.token
+*.db
+*.db-*
+data/
+logs/
