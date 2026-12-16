@@ -18,13 +18,13 @@ updating every consumer and test.
   OpenCode Go URL from `harness/triage.py`; key
   `DISPATCH_MODEL_KEY` / `HARNESS_MODEL_KEY` else `triage.api_key()`; model
   `DISPATCH_MODEL` default `deepseek-v4.1-flash`. The pre-turn progress draft
-  uses `DISPATCH_PROGRESS_MODEL` (default `hy4-flash`, a cheap flash model on the
-  same Go endpoint; single attempt, `max_tokens=512` so its reasoning tokens do
-  not starve the visible line, timeout `DISPATCH_PROGRESS_TIMEOUT_SECONDS`
-  default 6.0, clamped 0.2-15). Main model calls retry once after 1.2s for HTTP
-  5xx/429 and transient transport errors including `ConnectionResetError`,
-  `RemoteDisconnected`, TLS/SSL and timeout errors (default timeout 60s per
-  attempt).
+  uses `DISPATCH_PROGRESS_MODEL` (default `opencode/hy4-flash-free`, the free
+  flash slug exposed by `opencode models`; there is no `hy4-free` slug; single
+  attempt, `max_tokens=512` so its reasoning tokens do not starve the visible
+  line, timeout `DISPATCH_PROGRESS_TIMEOUT_SECONDS` default 6.0, clamped
+  0.2-15). Main model calls retry once after 1.2s for HTTP 5xx/429 and transient
+  transport errors including `ConnectionResetError`, `RemoteDisconnected`,
+  TLS/SSL and timeout errors (default timeout 60s per attempt).
 - Dispatch dashboard API base: `DISPATCH_URL` default `http://127.0.0.1:8789`.
 
 ## Agent daemon HTTP API
@@ -197,8 +197,11 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   `tail=1` and `after=0`, returns the newest `limit` events in ascending order.
 - Run progress: for a fresh owner-message run (`trigger_message_id` set and no
   earlier agent message), the orchestrator first makes one cheap draft call to
-  `DISPATCH_PROGRESS_MODEL` (default `hy4-flash`) with no tools, one attempt,
-  `max_tokens=512`, and the short `DISPATCH_PROGRESS_TIMEOUT_SECONDS` timeout.
+  `DISPATCH_PROGRESS_MODEL` (default `opencode/hy4-flash-free`) with no tools,
+  one attempt, `max_tokens=512`, and the short
+  `DISPATCH_PROGRESS_TIMEOUT_SECONDS` timeout. Any exception, rejected model,
+  malformed response, empty/`none` content, or timeout is caught by the draft
+  step and main run; the turn continues with no progress line.
   The draft model returns
   either one natural working-on-it line when tool work or checking is needed
   (lowercase, max 8 words, no punctuation, e.g. `on it`, `looking at that now`)

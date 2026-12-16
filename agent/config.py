@@ -14,7 +14,7 @@ IDENTITY_DIR = AGENT_DIR / "identity"
 SKILLS_DIR = AGENT_DIR / "skills"
 DEFAULT_MODEL_API = "https://opencode.ai/inference/go/openai/v1/chat/completions"
 DEFAULT_MODEL = "deepseek-v4.1-flash"
-DEFAULT_PROGRESS_MODEL = "hy4-flash"
+DEFAULT_PROGRESS_MODEL = "opencode/hy4-flash-free"
 
 
 def load_env():
