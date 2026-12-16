@@ -18,12 +18,14 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
   images into vision content for the model, runs policy, suspends for
   approvals, and sends short text messages back to the owner's channel. For a
   fresh owner message, before the tool-capable turn starts, one cheap model call
-  to `DISPATCH_PROGRESS_MODEL` (default `hy4-flash`, single attempt with a 6s
-  timeout and `max_tokens=512` so reasoning tokens don't consume the whole
-  budget) drafts a short natural working-on-it line such as "on it" or "looking
-  at that now" when tool work is needed; direct answers get no line. The line is
-  sent immediately on WebChat and Telegram, and a draft failure or timeout falls
-  back to no line instead of delaying the main turn. There is no hardcoded
+  to `DISPATCH_PROGRESS_MODEL` (default `opencode/hy4-flash-free`, the free
+  flash slug exposed by `opencode models`, single attempt with a 6s timeout and
+  `max_tokens=512` so reasoning tokens don't consume the whole budget) drafts a
+  short natural working-on-it line such as "on it" or "looking at that now"
+  when tool work is needed; direct answers get no line. The line is sent
+  immediately on WebChat and Telegram, and a draft model error, malformed
+  response, or timeout falls back to no line instead of failing or delaying the
+  main turn. There is no hardcoded
   "checking <topic>" fallback and the system prompt no longer asks the main
   model to write progress lines. Direct commands execute without re-asking for
   confirmation already given. Main model HTTP calls retry transient transport

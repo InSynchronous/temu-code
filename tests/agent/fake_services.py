@@ -108,6 +108,10 @@ class FakeModel:
                         response = {"content": "ok"}
                 if callable(response):
                     response = response(body)
+                status = int(response.get("_status") or 200)
+                if status >= 400:
+                    json_reply(self, {"error": {"message": str(response.get("error") or "fake model error")}}, status=status)
+                    return
                 content = response.get("content", "")
                 tool_calls = []
                 for index, call in enumerate(response.get("tool_calls") or []):

@@ -195,10 +195,12 @@ def _draft_progress_line(prompt, transcript=None):
             model=config.progress_model(),
             attempts=1,
         )
+        if not isinstance(response, dict):
+            return None
+        return _clean_progress_line(response.get("content"))
     except Exception as exc:  # noqa: BLE001
         log.info("progress draft skipped: %s", str(exc)[:160])
         return None
-    return _clean_progress_line(response.get("content"))
 
 
 def context_report(conversation_id):
@@ -587,7 +589,11 @@ def execute_run(run_id):
 
     try:
         if fresh_run and not sent["any"]:
-            draft_line = _draft_progress_line(run_row.get("prompt"), transcript)
+            try:
+                draft_line = _draft_progress_line(run_row.get("prompt"), transcript)
+            except Exception as exc:  # noqa: BLE001
+                log.info("progress draft skipped: %s", str(exc)[:160])
+                draft_line = None
             latest = db.get_run_row(run_id)
             if (
                 draft_line

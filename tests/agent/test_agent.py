@@ -548,7 +548,7 @@ class AgentTests(unittest.TestCase):
             self.assertEqual([item["text"] for item in agent_items], ["looking at that now", "nothing blocked."])
             self.assertEqual(agent_items[0]["meta"].get("kind"), "progress")
             draft_request = next(req for req in h.model.requests if not req.get("tools"))
-            self.assertEqual(draft_request["model"], "hy4-flash")
+            self.assertEqual(draft_request["model"], "opencode/hy4-flash-free")
             self.assertEqual(draft_request["max_tokens"], 512)
             self.assertIsNone(draft_request.get("tools"))
             main_request = next(req for req in h.model.requests if req.get("tools"))
@@ -602,7 +602,7 @@ class AgentTests(unittest.TestCase):
             sent_texts = [item.get("text") for item in telegram.sent if item.get("chat_id") == "555"]
             self.assertEqual(sent_texts, ["on it", "friend5's good."])
             draft_request = next(req for req in h.model.requests if not req.get("tools"))
-            self.assertEqual(draft_request["model"], "hy4-flash")
+            self.assertEqual(draft_request["model"], "opencode/hy4-flash-free")
             messages = h.api("GET", "/api/agent/messages?conversation_id=telegram:555")["items"]
             agent_items = [item for item in messages if item["role"] == "agent"]
             self.assertEqual([item["text"] for item in agent_items], ["on it", "friend5's good."])
@@ -629,8 +629,31 @@ class AgentTests(unittest.TestCase):
             ]
             self.assertEqual(agent_texts, ["still answered."])
             draft = next(req for req in h.model.requests if not req.get("tools"))
-            self.assertEqual(draft["model"], "hy4-flash")
+            self.assertEqual(draft["model"], "opencode/hy4-flash-free")
             self.assertEqual(draft["max_tokens"], 512)
+        finally:
+            h.stop()
+
+    def test_progress_draft_model_error_is_non_fatal(self):
+        h = AgentHarness()
+        try:
+            def responder(body):
+                if not body.get("tools"):
+                    return {"_status": 503, "error": "draft model down"}
+                return {"content": "still answered."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "check something"})
+            self.assertTrue(posted["ok"])
+            self.assertTrue(h.wait_message("still answered.", role="agent"))
+            items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            agent_texts = [
+                item["text"] for item in items
+                if item.get("run_id") == posted["run_id"] and item["role"] == "agent"
+            ]
+            self.assertEqual(agent_texts, ["still answered."])
+            draft = next(req for req in h.model.requests if not req.get("tools"))
+            self.assertEqual(draft["model"], "opencode/hy4-flash-free")
         finally:
             h.stop()
 
