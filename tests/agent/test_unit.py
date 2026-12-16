@@ -155,7 +155,7 @@ class UnitTests(unittest.TestCase):
             )
             self.assertEqual(line, "looking at that now")
             kwargs = comp.call_args.kwargs
-            self.assertEqual(kwargs["model"], "hy4-flash")
+            self.assertEqual(kwargs["model"], "opencode/hy4-flash-free")
             self.assertEqual(kwargs["timeout"], 6.0)
             self.assertEqual(kwargs["max_tokens"], 512)
             self.assertEqual(kwargs["attempts"], 1)
@@ -170,6 +170,10 @@ class UnitTests(unittest.TestCase):
         with mock.patch.object(orchestrator.llm, "complete", side_effect=orchestrator.llm.LLMError("down")):
             self.assertIsNone(orchestrator._draft_progress_line("check threads"))
         with mock.patch.object(orchestrator.llm, "complete", side_effect=TimeoutError("slow")):
+            self.assertIsNone(orchestrator._draft_progress_line("check threads"))
+        with mock.patch.object(orchestrator.llm, "complete", side_effect=RuntimeError("boom")):
+            self.assertIsNone(orchestrator._draft_progress_line("check threads"))
+        with mock.patch.object(orchestrator.llm, "complete", return_value=None):
             self.assertIsNone(orchestrator._draft_progress_line("check threads"))
         self.assertIsNone(orchestrator._draft_progress_line("   "))
 
@@ -190,7 +194,7 @@ class UnitTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_MODEL": "fast-custom"}):
             self.assertEqual(config.progress_model(), "fast-custom")
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_MODEL": ""}):
-            self.assertEqual(config.progress_model(), "hy4-flash")
+            self.assertEqual(config.progress_model(), "opencode/hy4-flash-free")
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_TIMEOUT_SECONDS": "0.5"}):
             self.assertEqual(config.progress_timeout_seconds(), 0.5)
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_TIMEOUT_SECONDS": "bogus"}):
