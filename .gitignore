@@ -25,3 +25,5 @@ harness/media/
 *.db-*
 data/
 logs/
+
+deploy/menubar/build/
