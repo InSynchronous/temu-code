@@ -38,10 +38,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
             button.title = "TemuBot"
-            let image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "TemuBot status")
-            image?.isTemplate = false
-            button.image = image
             button.imagePosition = .imageLeading
+            let shadow = NSShadow()
+            shadow.shadowColor = NSColor.black.withAlphaComponent(0.45)
+            shadow.shadowBlurRadius = 2
+            shadow.shadowOffset = NSSize(width: 0, height: -1)
+            button.attributedTitle = NSAttributedString(string: "TemuBot", attributes: [
+                .foregroundColor: NSColor.white,
+                .font: NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .medium),
+                .shadow: shadow,
+            ])
         }
         statusItem.menu = menu
         refresh()
@@ -190,18 +196,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func applyState() {
         let button = statusItem?.button
+        let color: NSColor
         switch state {
         case .stopped:
-            button?.contentTintColor = .systemGray
+            color = .systemGray
             button?.toolTip = "TemuBot: stopped"
             headerItem.title = "Status: Stopped"
         case .running(let paused, let model):
             if paused {
-                button?.contentTintColor = .systemOrange
+                color = .systemOrange
                 button?.toolTip = "TemuBot: paused"
                 headerItem.title = "Status: Paused (services running)"
             } else {
-                button?.contentTintColor = .systemGreen
+                color = .systemGreen
                 button?.toolTip = "TemuBot: running"
                 if let model = model {
                     headerItem.title = "Status: Running (\(model))"
@@ -210,7 +217,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
         }
+        button?.contentTintColor = color
+        button?.image = symbolImage(color: color)
         updateItems()
+    }
+
+    private func symbolImage(color: NSColor) -> NSImage? {
+        guard let base = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "TemuBot status") else { return nil }
+        let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+        return base.withSymbolConfiguration(config)
     }
 
     // MARK: - Helpers
