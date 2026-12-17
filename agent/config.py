@@ -14,13 +14,13 @@ IDENTITY_DIR = AGENT_DIR / "identity"
 SKILLS_DIR = AGENT_DIR / "skills"
 DEFAULT_MODEL_API = "https://opencode.ai/inference/go/openai/v1/chat/completions"
 FREE_MODEL_API = "https://opencode.ai/inference/openai/v1/chat/completions"
-DEFAULT_MODEL = "muse-ember-1.1-free"
-DEFAULT_PROGRESS_MODEL = "muse-ember-1.1-free"
-DEFAULT_CODING_MODEL = "opencode/muse-ember-1.1-free"
-DEFAULT_SECRETARY_MODEL = "muse-ember-1.1-free"
-# Free slugs also listed under the opencode-go provider: serve these via the
-# Go endpoint with the account key instead of the public free endpoint.
-GO_FREE_MODELS = {"muse-ember-1.1-free"}
+DEFAULT_MODEL = "muse-ember-1.1"
+DEFAULT_PROGRESS_MODEL = "muse-ember-1.1"
+DEFAULT_CODING_MODEL = "opencode-go/muse-ember-1.1"
+DEFAULT_SECRETARY_MODEL = "muse-ember-1.1"
+# Served via the Go endpoint with the account key, not the public free
+# endpoint. The old -free slug here was deprecated by the gateway.
+GO_FREE_MODELS = {"muse-ember-1.1"}
 
 
 def load_env():
