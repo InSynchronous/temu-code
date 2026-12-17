@@ -717,7 +717,7 @@ def test_agent_harness_inspector(d: Dashboard):
     page = login(d)
     wait_sel(page, "#inspector")
     eq(page.locator(".shell.inspector-visible").count(), 1, "inspector visible on desktop")
-    contains(text(page, "#inspector-context"), "muse-ember-1.1-free", "model in context")
+    contains(text(page, "#inspector-context"), "muse-ember-1.1", "model in context")
     contains(text(page, "#inspector-context"), "CURRENT SESSION", "current session card")
     contains(text(page, "#inspector-context"), "DISCORD PRESENCE", "presence card")
     contains(text(page, "#inspector-context .presence-row[data-status='online']"), "Friend5", "online friend listed")

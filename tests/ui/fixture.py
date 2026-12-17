@@ -836,7 +836,7 @@ def build_fixture(now: datetime | None = None) -> dict:
         "paused": False,
         "pid": 4243,
         "started_at": iso(now - timedelta(hours=2)),
-        "model": "muse-ember-1.1-free",
+        "model": "muse-ember-1.1",
         "session": "main",
         "channels": {"webchat": {"enabled": True}, "telegram": {"enabled": False}},
         "last_message_at": iso(now - timedelta(minutes=9)),
