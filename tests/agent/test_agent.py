@@ -657,6 +657,66 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
 
+    def test_empty_model_reply_retries_then_answers(self):
+        h = AgentHarness()
+        try:
+            state = {"main_calls": 0}
+
+            def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
+                state["main_calls"] += 1
+                if state["main_calls"] == 1:
+                    return {"content": ""}
+                return {"content": "all quiet \u2014 nothing running."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "status rn?"})
+            self.assertTrue(h.wait_message("all quiet, nothing running.", role="agent"))
+            items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            agent_texts = [
+                item["text"] for item in items
+                if item.get("run_id") == posted["run_id"] and item["role"] == "agent"
+            ]
+            self.assertEqual(agent_texts, ["all quiet, nothing running."])
+            self.assertEqual(state["main_calls"], 2)
+            runs = h.api("GET", "/api/agent/runs")["items"]
+            run = next(item for item in runs if item["id"] == posted["run_id"])
+            self.assertEqual(run["status"], "done")
+        finally:
+            h.stop()
+
+    def test_filler_final_after_tools_continues_and_preamble_not_sent(self):
+        h = AgentHarness()
+        try:
+            state = {"main_calls": 0}
+
+            def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
+                state["main_calls"] += 1
+                if state["main_calls"] == 1:
+                    return {
+                        "content": "checking jobs now",
+                        "tool_calls": [{"name": "list_jobs", "arguments": {"limit": 2}}],
+                    }
+                if state["main_calls"] == 2:
+                    return {"content": "on it"}
+                return {"content": "job 49 is done and merged."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "status rn? check the jobs"})
+            self.assertTrue(h.wait_message("job 49 is done and merged.", role="agent"))
+            items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            agent_texts = [
+                item["text"] for item in items
+                if item.get("run_id") == posted["run_id"] and item["role"] == "agent"
+            ]
+            self.assertEqual(agent_texts, ["job 49 is done and merged."])
+            self.assertEqual(state["main_calls"], 3)
+        finally:
+            h.stop()
+
     def test_yolo_command_auto_approves_and_toggles(self):
         h = AgentHarness()
         try:

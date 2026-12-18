@@ -215,6 +215,30 @@ class UnitTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DISPATCH_MODEL": "hy4"}):
             self.assertIn("/inference/go/", config.model_url())
 
+    def test_parse_response_finish_reason_and_text_helpers(self):
+        from agent import orchestrator
+
+        parsed = llm.parse_response({
+            "choices": [{"finish_reason": "length", "message": {"content": ""}}]
+        })
+        self.assertEqual(parsed["finish_reason"], "length")
+        self.assertEqual(parsed["content"], "")
+        self.assertEqual(parsed["tool_calls"], [])
+        self.assertEqual(
+            orchestrator._strip_em_dashes("on it \u2014 rebuilding now"),
+            "on it, rebuilding now",
+        )
+        self.assertEqual(orchestrator._strip_em_dashes("a\u2014b"), "a, b")
+        self.assertTrue(orchestrator._is_filler_final("checking jobs now"))
+        self.assertTrue(orchestrator._is_filler_final("on it, rebuilding soccer properly this time"))
+        self.assertFalse(orchestrator._is_filler_final("job 49 queued"))
+        self.assertFalse(orchestrator._is_filler_final("nothing blocked."))
+        self.assertFalse(orchestrator._is_filler_final("got it."))
+        slim = tools._slim_job_item({"id": 1, "input": {"instruction": "x" * 500}, "result": "y" * 900})
+        self.assertEqual(len(slim["input"]["instruction"]), 303)
+        self.assertTrue(slim["input"]["instruction"].endswith("..."))
+        self.assertEqual(len(slim["result"]), 603)
+
     def test_llm_retries_connection_reset_and_http_disconnect(self):
         class FakeResponse:
             def __init__(self, payload):
