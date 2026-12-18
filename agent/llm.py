@@ -166,7 +166,11 @@ def parse_response(payload):
         if parsed_calls:
             tool_calls = parsed_calls
             content = ""
-    return {"content": content, "tool_calls": tool_calls}
+    return {
+        "content": content,
+        "tool_calls": tool_calls,
+        "finish_reason": choices[0].get("finish_reason"),
+    }
 
 
 def assistant_message(content, tool_calls):

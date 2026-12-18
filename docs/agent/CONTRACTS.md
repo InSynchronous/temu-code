@@ -211,9 +211,13 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   message, logged as an `agent_message` event, and tagged
   `meta.kind="progress"`. There is no hardcoded fallback progress message and no
   timer fallback. Resumed runs, approval continuations, routines, and background
-  job wake-up runs do not draft progress; a short assistant `content` line
-  alongside the first tool calls is still delivered unless a draft already went
-  out for that run.
+  job wake-up runs do not draft progress. Assistant `content` that accompanies
+  tool calls stays in the transcript only and is not sent to the owner; owners
+  see the draft line (when valid) and the final answer. Main-turn model calls
+  use `max_tokens=4096`. An empty model reply, or a filler-only reply after
+  tools already ran, is retried with a continuation nudge (max 2); after that
+  the run fails visibly instead of completing silently. Em dashes are stripped
+  from model text before it is stored or sent.
 - `GET /api/agent/approvals?status=pending` -> `{"items": [{"id": str,
   "code": str, "status": "pending"|"approved"|"denied"|"expired",
   "tool": str, "summary": str, "args": object, "risk": str,

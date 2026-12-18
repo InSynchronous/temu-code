@@ -159,6 +159,21 @@ BUILTIN_SPECS = [
 BUILTIN_NAMES = {spec["name"] for spec in BUILTIN_SPECS}
 
 
+def _slim_job_item(item):
+    item = dict(item)
+    payload = item.get("input")
+    if isinstance(payload, dict):
+        payload = dict(payload)
+        instruction = payload.get("instruction")
+        if isinstance(instruction, str) and len(instruction) > 300:
+            payload["instruction"] = instruction[:300] + "..."
+        item["input"] = payload
+    result = item.get("result")
+    if isinstance(result, str) and len(result) > 600:
+        item["result"] = result[:600] + "..."
+    return item
+
+
 def tool_specs():
     return list(BUILTIN_SPECS) + mcp_registry.tool_specs()
 
@@ -662,7 +677,7 @@ def execute_tool(name, args, ctx=None):
         ok = db.cancel_reminder(int(args.get("id")))
         return {"ok": ok}
     if name == "list_jobs":
-        return {"items": db.list_jobs(limit=int(args.get("limit") or 30))}
+        return {"items": [_slim_job_item(item) for item in db.list_jobs(limit=int(args.get("limit") or 30))]}
     if name == "list_mcp":
         return {"items": db.list_mcp_servers()}
     if name == "list_projects":

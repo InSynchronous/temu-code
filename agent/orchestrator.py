@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import time
 
 from . import channels, config, context, db, identity, llm, media, policy, tools
@@ -21,6 +22,8 @@ def _system_prompt(run_row):
         f"Current time: {iso()}.\n"
         "You are TemuBot, an agent with tools. Answer the owner's latest message.\n"
         "- Use tool calls for real actions and lookups. Never invent results from a tool you did not call.\n"
+        "- A final answer must contain the actual answer, result, job id, or concrete blocker. A short progress line by itself ('on it', 'checking X') is never a final answer when you used tools or the owner asked for work: keep going with the next tool call or give the real result.\n"
+        "- Never use em dashes in replies. Use commas or separate short sentences.\n"
         "- Tools that need approval are paused by the runtime: you'll receive their result after the owner decides. "
         "Before approval, you may tell the owner what you're about to do, but do not claim it happened yet.\n"
         "- Use dispatch_send_dm for messages to friends, including friend2 and Friend4 when the owner asks. The exact text "
@@ -150,6 +153,26 @@ PROGRESS_DRAFT_PROMPT = (
 )
 
 
+_FILLER_FINAL_RE = re.compile(r"^(on it|checking|looking|still here|working on it)\b", re.I)
+_FILLER_FINAL_TOKENS = ("job ", "done", "merged", "pushed", "queued", "live", "failed", "error")
+
+
+def _strip_em_dashes(text):
+    cleaned = (text or "").replace(" \u2014 ", ", ").replace("\u2014", ", ")
+    cleaned = re.sub(r"\s+,", ",", cleaned)
+    cleaned = re.sub(r"(,\s*){2,}", ", ", cleaned)
+    return cleaned.strip()
+
+
+def _is_filler_final(text):
+    cleaned = (text or "").strip().lower().rstrip(".! ")
+    if not cleaned or len(cleaned) > 80:
+        return False
+    if any(token in cleaned for token in _FILLER_FINAL_TOKENS):
+        return False
+    return bool(_FILLER_FINAL_RE.match(cleaned))
+
+
 def _clean_progress_line(raw):
     """Validate a cheap-model draft and return a sendable line, or None."""
     lines = [line.strip() for line in str(raw or "").splitlines() if line.strip()]
@@ -164,7 +187,7 @@ def _clean_progress_line(raw):
         return None
     if len(text) > 80:
         return None
-    if any(ch in text for ch in ".,!?;:\n\r`\"<>"):
+    if any(ch in text for ch in ".,!?;:\n\r`\u2014\"<>"):
         return None
     if len(text.split()) > 8:
         return None
@@ -564,6 +587,8 @@ def execute_run(run_id):
         "draft_progress": False,
         "model_progress": False,
     }
+    used_tools = False
+    continuations = 0
 
     def emit(text, key_suffix="msg", progress=False, draft=False):
         text = (text or "").strip()
@@ -638,6 +663,7 @@ def execute_run(run_id):
                         *_hydrate_messages(transcript),
                     ],
                     tools=tools.openai_tools(),
+                    max_tokens=4096,
                 )
             except llm.LLMError as exc:
                 message = f"i hit a model error: {str(exc)[:200]}"
@@ -654,19 +680,43 @@ def execute_run(run_id):
                 db.update_run(run_id, status="queued")
                 db.add_event(run_id, kind="paused", text="agent paused mid-run; queued")
                 return
-            content = (response.get("content") or "").strip()
+            content = _strip_em_dashes((response.get("content") or "").strip())
             calls = response.get("tool_calls") or []
             if not calls:
-                if content:
-                    emit(content, key_suffix=f"final:{len(transcript)}")
-                    transcript.append({"role": "assistant", "content": content})
+                if not content:
+                    if continuations < 2:
+                        continuations += 1
+                        transcript.append({
+                            "role": "user",
+                            "content": "(system: your last reply was empty, with no answer and no tool call. "
+                                       "Continue now: answer the owner from what you already have, or make the "
+                                       "next tool call the task needs.)",
+                        })
+                        db.update_run(run_id, transcript=transcript)
+                        continue
+                    db.update_run(run_id, status="failed", transcript=transcript, pending="", finished_at=iso(),
+                                  error="model returned an empty response")
+                    db.add_event(run_id, kind="run_failed", text="model returned an empty response")
+                    emit("i hit a model error: the model returned an empty response", key_suffix="error")
+                    return
+                if used_tools and _is_filler_final(content) and continuations < 2:
+                    continuations += 1
+                    transcript.append({
+                        "role": "user",
+                        "content": "(system: that reply was only a progress line, not a finished answer. "
+                                   "Continue now: give the owner the actual result from your tool calls, or "
+                                   "make the next tool call the task needs. Do not repeat the progress line.)",
+                    })
+                    db.update_run(run_id, transcript=transcript)
+                    continue
+                emit(content, key_suffix=f"final:{len(transcript)}")
+                transcript.append({"role": "assistant", "content": content})
                 db.update_run(run_id, status="done", transcript=transcript, pending="", finished_at=iso(), error="")
                 db.add_event(run_id, kind="run_done", text="run completed")
                 return
+            used_tools = True
             transcript.append(llm.assistant_message(content, calls))
             db.update_run(run_id, transcript=transcript)
-            if content:
-                emit(content, key_suffix=f"progress:{len(transcript)}", progress=True)
             outcome = _process_calls(run_row, transcript, calls)
             if outcome == "waiting":
                 return
