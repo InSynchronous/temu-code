@@ -238,6 +238,20 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(len(slim["input"]["instruction"]), 303)
         self.assertTrue(slim["input"]["instruction"].endswith("..."))
         self.assertEqual(len(slim["result"]), 603)
+        compacted = orchestrator._compact_tool_results([
+            {"role": "tool", "tool_call_id": "call_1", "content": "x" * 5000},
+            {"role": "assistant", "content": "short"},
+        ])
+        self.assertTrue(compacted[0]["content"].startswith("x" * 1200))
+        self.assertIn("truncated 5000 chars", compacted[0]["content"])
+        self.assertEqual(compacted[0]["tool_call_id"], "call_1")
+        self.assertEqual(compacted[1]["content"], "short")
+        capped = llm.tool_result_message("call_1", "y" * 9000)
+        self.assertEqual(len(capped["content"]), 8000)
+        with mock.patch.dict(os.environ, {"DISPATCH_HEARTBEAT_SECONDS": "bogus"}):
+            self.assertEqual(config.heartbeat_seconds(), 75.0)
+        with mock.patch.dict(os.environ, {"DISPATCH_HEARTBEAT_SECONDS": "0.5"}):
+            self.assertEqual(config.heartbeat_seconds(), 0.5)
         self.assertEqual(config.resolve_model_alias("deepseek"), "deepseek-v4.1-flash")
         self.assertEqual(config.resolve_model_alias("deepseek-4.1-flash"), "deepseek-v4.1-flash")
         self.assertEqual(config.resolve_model_alias("opencode-go/deepseek-v4.1-flash"), "deepseek-v4.1-flash")

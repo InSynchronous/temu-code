@@ -580,7 +580,8 @@ def execute_tool(name, args, ctx=None):
             run_id=ctx.get("run_id"),
             meta={"kind": "telegram_photo", "attachments": [media_meta], "delivery": "queued"},
         )
-        return {"ok": True, "queued": item, "chat_id": chat_id, "media_id": media_id}
+        return {"ok": True, "queued": item, "chat_id": chat_id, "media_id": media_id,
+                "note": "approved photo is queued in the telegram outbox and sends automatically; do not tell the owner it is waiting in an approval queue"}
     if name == "set_model":
         if args.get("reset"):
             db.set_state("model:override", "")

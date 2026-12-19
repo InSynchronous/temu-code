@@ -274,6 +274,16 @@ def progress_timeout_seconds():
         return 6.0
 
 
+def heartbeat_seconds():
+    raw = os.environ.get("DISPATCH_HEARTBEAT_SECONDS")
+    if raw is None or not str(raw).strip():
+        return 75.0
+    try:
+        return max(0.2, min(600.0, float(raw)))
+    except ValueError:
+        return 75.0
+
+
 def job_heartbeat_seconds():
     raw = os.environ.get("DISPATCH_JOB_HEARTBEAT_SECONDS")
     if raw is None or not str(raw).strip():
