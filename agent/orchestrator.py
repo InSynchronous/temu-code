@@ -44,6 +44,7 @@ def _system_prompt(run_row):
         "with self=true as repo_path, then call coding_merge with deploy=true (or deploy_self after merging) so the live "
         "app updates and restarts. Merge+deploy is one approval card.\n"
         "- When the owner asks you to use or switch to a named model (for example deepseek 4.1 flash), call set_model with that name in the same turn. It applies from your next model reply onward and stays as the default until reset; never just say you switched without calling it.\n"
+        "- For repo questions, use coding_status/coding_diff for job changes and web_fetch for one specific file. Do not crawl a whole repo or a large file through repeated bash or web reads; if the owner wants a code change, start a coding job with their description instead of reading everything first.\n"
         "- dispatch_threads, dispatch_conversation, and dispatch_needs force a fresh DM poll before reading, so message "
         "checks always see current messages. dispatch_conversation returns attachment metadata and attaches recent cached "
         "images; inspect attached images before answering. Use dispatch_media for any other message attachment local URL.\n"
@@ -144,6 +145,17 @@ def _trim_transcript(transcript, system_prompt):
     return context.fit_messages(transcript, limit, reserve_tokens=reserve)
 
 
+def _compact_tool_results(transcript):
+    compacted = []
+    for item in transcript:
+        if item.get("role") == "tool" and isinstance(item.get("content"), str) and len(item["content"]) > 2500:
+            item = dict(item)
+            original = item["content"]
+            item["content"] = original[:1200] + f"\n[...truncated {len(original)} chars to save context...]"
+        compacted.append(item)
+    return compacted
+
+
 def effective_model():
     override = (db.get_state("model:override") or "").strip()
     if override:
@@ -161,6 +173,9 @@ PROGRESS_DRAFT_PROMPT = (
     "If it is a direct answer or needs no tools or checking, reply exactly: none\n"
     "Output only the line or none. No quotes, no explanation."
 )
+
+
+MAX_TOOL_CALLS_PER_TURN = 10
 
 
 _FILLER_FINAL_RE = re.compile(r"^(on it|checking|looking|still here|working on it)\b", re.I)
@@ -599,8 +614,12 @@ def execute_run(run_id):
     }
     used_tools = False
     continuations = 0
+    tool_calls_made = 0
+    last_visible = time.monotonic()
+    heartbeats = 0
 
     def emit(text, key_suffix="msg", progress=False, draft=False):
+        nonlocal last_visible
         text = (text or "").strip()
         if not text:
             return
@@ -612,6 +631,7 @@ def execute_run(run_id):
             if duplicate and len(text) <= 100 and "\n" not in text:
                 return
         sent["any"] = True
+        last_visible = time.monotonic()
         channels.send_to_owner(
             text,
             run_id=run_id,
@@ -652,6 +672,9 @@ def execute_run(run_id):
                 return
             if current.get("status") == "waiting_approval":
                 return
+            if time.monotonic() - last_visible >= config.heartbeat_seconds():
+                heartbeats += 1
+                emit("still working on that", key_suffix=f"heartbeat:{heartbeats}", progress=True)
             outcome = _handle_pending(current, transcript)
             if outcome == "waiting":
                 return
@@ -672,7 +695,7 @@ def execute_run(run_id):
                         {"role": "system", "content": system_prompt},
                         *_hydrate_messages(transcript),
                     ],
-                    tools=tools.openai_tools(),
+                    tools=None if tool_calls_made >= MAX_TOOL_CALLS_PER_TURN else tools.openai_tools(),
                     max_tokens=4096,
                     model=effective_model(),
                 )
@@ -693,10 +716,13 @@ def execute_run(run_id):
                 return
             content = _strip_em_dashes((response.get("content") or "").strip())
             calls = response.get("tool_calls") or []
+            if tool_calls_made >= MAX_TOOL_CALLS_PER_TURN:
+                calls = []
             if not calls:
                 if not content:
                     if continuations < 2:
                         continuations += 1
+                        transcript = _compact_tool_results(transcript)
                         transcript.append({
                             "role": "user",
                             "content": "(system: your last reply was empty, with no answer and no tool call. "
@@ -712,6 +738,7 @@ def execute_run(run_id):
                     return
                 if used_tools and _is_filler_final(content) and continuations < 2:
                     continuations += 1
+                    transcript = _compact_tool_results(transcript)
                     transcript.append({
                         "role": "user",
                         "content": "(system: that reply was only a progress line, not a finished answer. "
@@ -731,6 +758,7 @@ def execute_run(run_id):
             outcome = _process_calls(run_row, transcript, calls)
             if outcome == "waiting":
                 return
+            tool_calls_made += len(calls)
     except Exception as exc:  # noqa: BLE001
         log.exception("run %s crashed: %s", run_id, exc)
         db.update_run(run_id, status="failed", transcript=transcript, pending="", finished_at=iso(), error=str(exc)[:600])

@@ -196,5 +196,5 @@ def tool_result_message(call_id, result, name=None):
         "role": "tool",
         "tool_call_id": call_id,
         "name": name or "",
-        "content": text[:12000],
+        "content": text[:8000],
     }

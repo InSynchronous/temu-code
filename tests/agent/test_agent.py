@@ -826,6 +826,55 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
 
+    def test_long_run_sends_heartbeat(self):
+        h = AgentHarness(extra_env={"DISPATCH_HEARTBEAT_SECONDS": "0.3"})
+        try:
+            state = {"calls": 0}
+
+            def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
+                state["calls"] += 1
+                if state["calls"] == 1:
+                    time.sleep(0.6)
+                    return {"tool_calls": [{"name": "list_jobs", "arguments": {"limit": 2}}]}
+                return {"content": "all checked."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "check the jobs please"})
+            self.assertTrue(h.wait_message("all checked.", role="agent"))
+            items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            agent_texts = [
+                item["text"] for item in items
+                if item.get("run_id") == posted["run_id"] and item["role"] == "agent"
+            ]
+            self.assertEqual(agent_texts, ["still working on that", "all checked."])
+        finally:
+            h.stop()
+
+    def test_tool_budget_forces_final_answer(self):
+        h = AgentHarness()
+        try:
+            state = {"calls": 0}
+
+            def responder(body):
+                if not body.get("tools"):
+                    if body.get("model") == "fake-model":
+                        return {"content": "wrapped up with what i found."}
+                    return {"content": "none"}
+                state["calls"] += 1
+                return {"tool_calls": [{"name": "list_jobs", "arguments": {"limit": 2}}]}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "keep checking the jobs"})
+            self.assertTrue(h.wait_message("wrapped up with what i found.", role="agent"))
+            self.assertEqual(state["calls"], 10)
+            runs = h.api("GET", "/api/agent/runs")["items"]
+            run = next(item for item in runs if item["id"] == posted["run_id"])
+            self.assertEqual(run["status"], "done")
+        finally:
+            h.stop()
+
     def test_yolo_command_auto_approves_and_toggles(self):
         h = AgentHarness()
         try:

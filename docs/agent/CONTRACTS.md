@@ -221,8 +221,12 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   tool calls stays in the transcript only and is not sent to the owner; owners
   see the draft line (when valid) and the final answer. Main-turn model calls
   use `max_tokens=4096`. An empty model reply, or a filler-only reply after
-  tools already ran, is retried with a continuation nudge (max 2); after that
-  the run fails visibly instead of completing silently. Em dashes are stripped
+  tools already ran, is retried with a continuation nudge (max 2) after large
+  tool results are compacted; after that the run fails visibly instead of
+  completing silently. At most 10 tool calls run in one turn segment; the next
+  model call then runs without tools and must produce the final answer. Long
+  runs with no owner-visible message emit a `still working on that` heartbeat
+  every `DISPATCH_HEARTBEAT_SECONDS` (default 75). Em dashes are stripped
   from model text before it is stored or sent.
 - `GET /api/agent/approvals?status=pending` -> `{"items": [{"id": str,
   "code": str, "status": "pending"|"approved"|"denied"|"expired",
