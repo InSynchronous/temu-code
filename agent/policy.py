@@ -46,6 +46,7 @@ SAFE_LOCAL_TOOLS = {
     "dispatch_clear_pauses",
     "dispatch_mark_handled",
     "chat_send_image",
+    "set_model",
 }
 APPROVE_TOOLS = {
     "dispatch_send_dm",
@@ -92,6 +93,10 @@ def summarize(tool, args):
         if caption:
             label += f" caption \"{caption[:200]}\""
         return label
+    if tool == "set_model":
+        if args.get("reset"):
+            return "reset main model to the configured default"
+        return f"switch main model to {args.get('model') or 'named model'}"
     if tool == "coding_merge":
         suffix = " and push to origin" if args.get("push") else ""
         if args.get("deploy"):

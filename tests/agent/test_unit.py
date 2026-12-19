@@ -238,6 +238,28 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(len(slim["input"]["instruction"]), 303)
         self.assertTrue(slim["input"]["instruction"].endswith("..."))
         self.assertEqual(len(slim["result"]), 603)
+        self.assertEqual(config.resolve_model_alias("deepseek"), "deepseek-v4.1-flash")
+        self.assertEqual(config.resolve_model_alias("deepseek-4.1-flash"), "deepseek-v4.1-flash")
+        self.assertEqual(config.resolve_model_alias("opencode-go/deepseek-v4.1-flash"), "deepseek-v4.1-flash")
+        self.assertEqual(config.resolve_model_alias("opencode/muse-ember-1.1"), "muse-ember-1.1")
+        self.assertEqual(config.resolve_model_alias("muse"), "muse-ember-1.1")
+        self.assertIsNone(config.resolve_model_alias("not a model!!"))
+        self.assertEqual(tools.normalize_args("set_model", {"model": "deepseek"}), {"model": "deepseek-v4.1-flash"})
+        self.assertEqual(tools.normalize_args("set_model", {"reset": True}), {"reset": True})
+        saved = media.save_bytes(
+            base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII="),
+            name="shot.png",
+        )
+        with self.assertRaises(tools.ToolError):
+            tools.normalize_args(
+                "chat_send_image", {"media_id": saved["id"]},
+                ctx={"channel": "telegram", "conversation_id": "telegram:555"},
+            )
+        normalized = tools.normalize_args(
+            "chat_send_image", {"media_id": saved["id"]},
+            ctx={"channel": "webchat", "conversation_id": "webchat:main"},
+        )
+        self.assertEqual(normalized["conversation_id"], "webchat:main")
 
     def test_llm_retries_connection_reset_and_http_disconnect(self):
         class FakeResponse:

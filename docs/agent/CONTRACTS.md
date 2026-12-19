@@ -17,7 +17,7 @@ updating every consumer and test.
 - Model endpoint: `DISPATCH_MODEL_URL` / `HARNESS_MODEL_URL` else the existing
   OpenCode Go URL from `harness/triage.py`; key
   `DISPATCH_MODEL_KEY` / `HARNESS_MODEL_KEY` else `triage.api_key()`; model
-  `DISPATCH_MODEL` default `muse-ember-1.1`. The pre-turn progress draft
+  `DISPATCH_MODEL` default `muse-ember-1.1`; an owner override (`state["model:override"]`, set by `/model <name>` or the `set_model` tool, cleared by `/model reset`) takes precedence for main-turn calls. The pre-turn progress draft
   uses `DISPATCH_PROGRESS_MODEL` (default `muse-ember-1.1`, single
   attempt, `max_tokens=512` so its reasoning tokens do not starve the visible
   line, timeout `DISPATCH_PROGRESS_TIMEOUT_SECONDS` default 6.0, clamped
@@ -53,15 +53,21 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   `images` also accepts `{"data": base64, "mime": str}` objects and max 4
   raster images (PNG, JPEG, GIF, WebP; max 10 MB each). SVG and other types are
   rejected with 400. A message with images and empty text stores
-  `[image attached]`. Owner messages starting with `/clear`, `/context`, or
-  `/yolo` are handled synchronously as commands and do not create runs:
+  `[image attached]`. Owner messages starting with `/clear`, `/context`,
+  `/yolo`, or `/model` are handled synchronously as commands and do not create runs:
   `/clear` replies `context cleared.` and stores
   `state["context:clear:<conv>"]` as the latest message id so older messages
   leave model context; `/context` replies with
   `context: N msgs, ~T / 100k tokens (P%)`; `/yolo` toggles YOLO mode
   (`state["yolo"]`), `/yolo on` / `/yolo off` set it, and `/yolo status`
-  reports it. Command responses include `"command": "clear"|"context"|"yolo"`
-  (and `yolo`, `changed`, `auto_approved` for `/yolo`). Commands and replies
+  reports it. `/model` reports the effective main model;
+  `/model <name>` (alias `deepseek` for `deepseek-v4.1-flash`, `muse` for
+  `muse-ember-1.1`, or a bare slug) sets `state["model:override"]` for
+  main-turn calls until `/model reset` clears it; the `set_model` tool does
+  the same from plain-language requests. Command responses include
+  `"command": "clear"|"context"|"yolo"|"model"` (and `yolo`, `changed`,
+  `auto_approved` for `/yolo`; `model` and `changed` for `/model`).
+  Commands and replies
   carry `meta.command` / `meta.kind="command_reply"` and are excluded from
   model context. Other owner messages enqueue a run asynchronously; the call
   returns immediately. Message `meta.attachments` stores safe metadata:

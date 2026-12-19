@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import shutil
 import sys
@@ -127,6 +128,31 @@ def is_go_model(name):
 
 def model_name():
     return os.environ.get("DISPATCH_MODEL") or DEFAULT_MODEL
+
+
+MODEL_ALIASES = {
+    "deepseek": "deepseek-v4.1-flash",
+    "deepseek-flash": "deepseek-v4.1-flash",
+    "deepseek-4.1-flash": "deepseek-v4.1-flash",
+    "deepseek-v4.1": "deepseek-v4.1-flash",
+    "deepseek-v4.1-flash": "deepseek-v4.1-flash",
+    "muse": "muse-ember-1.1",
+    "muse-ember": "muse-ember-1.1",
+    "muse-ember-1.1": "muse-ember-1.1",
+}
+
+
+def resolve_model_alias(raw):
+    slug = str(raw or "").strip().lower()
+    for prefix in ("opencode-go/", "opencode/"):
+        if slug.startswith(prefix):
+            slug = slug[len(prefix):]
+            break
+    if slug in MODEL_ALIASES:
+        return MODEL_ALIASES[slug]
+    if re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,80}", slug):
+        return slug
+    return None
 
 
 def model_url(model=None):
