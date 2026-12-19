@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import channels, coding, config, db, mcp_registry, media, screenshots, web
+from . import browser, channels, coding, config, db, mcp_registry, media, screenshots, web
 from .tools_schema import tool_spec
 from .util import parse_when
 
@@ -86,6 +86,7 @@ BUILTIN_SPECS = [
               ["thread_id"]),
     tool_spec("dispatch_media", "Download a cached Discord attachment from a conversation message so you can view it. Pass the media local URL returned by dispatch_conversation.",
               {"url": {"type": "string"}}, ["url"]),
+    tool_spec("browser_task", "Run a multi-step interactive browser task in headless Chrome with saved login state: open a url, click, fill, type, press keys, scroll, and wait, then return the final page text and a screenshot. Use for websites with no API, form filling, and logged-in tools. Requires approval.", {"url": {"type": "string"}, "steps": {"type": "array", "items": {"type": "object"}}}, ["steps"]),
     tool_spec("take_screenshot", "Open a public web page in headless Chrome and capture a screenshot as a stored image attachment you can inspect and send. Requires a url; set full_page=true for the whole page. No system screen recording permission is needed.",
               {"url": {"type": "string"}, "full_page": {"type": "boolean"}}, ["url"]),
     tool_spec("telegram_send_photo", "Send a stored PNG or JPEG image (for example a media_id from take_screenshot, dispatch_media, or dispatch_conversation) to an owner Telegram chat with an optional caption. Requires owner approval. Defaults to the current Telegram chat, or the owner's Telegram chat when the request came from WebChat.",
@@ -231,6 +232,12 @@ def _resolve_thread(args):
 
 def normalize_args(name, args, ctx=None):
     args = dict(args or {})
+    if name == "browser_task":
+        try:
+            clean_url, clean_steps = browser.normalize_steps(args.get("steps"), args.get("url") or "")
+        except browser.BrowserError as exc:
+            raise ToolError(str(exc)) from exc
+        return {"url": clean_url, "steps": clean_steps}
     if name == "take_screenshot":
         url = str(args.get("url") or "").strip()
         if not url:
@@ -536,6 +543,11 @@ def execute_tool(name, args, ctx=None):
     if name == "dispatch_media":
         url = str(args.get("url") or "").strip()
         return {"attachments": [_dashboard_media(url)]}
+    if name == "browser_task":
+        try:
+            return browser.run_task(args.get("steps") or [], url=args.get("url") or "")
+        except browser.BrowserError as exc:
+            raise ToolError(str(exc)) from exc
     if name == "take_screenshot":
         try:
             captured = screenshots.capture(args.get("url"), full_page=bool(args.get("full_page")))

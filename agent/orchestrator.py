@@ -45,6 +45,7 @@ def _system_prompt(run_row):
         "app updates and restarts. Merge+deploy is one approval card.\n"
         "- When the owner asks you to use or switch to a named model (for example deepseek 4.1 flash), call set_model with that name in the same turn. It applies from your next model reply onward and stays as the default until reset; never just say you switched without calling it.\n"
         "- For repo questions, use coding_status/coding_diff for job changes and web_fetch for one specific file. Do not crawl a whole repo or a large file through repeated bash or web reads; if the owner wants a code change, start a coding job with their description instead of reading everything first.\n"
+        "- Use browser_task for interactive website work, especially sites with no API: pass a url and steps (click, fill, type, press, wait, scroll) and it returns the final page text plus a screenshot from a persistent logged-in Chrome profile. Check the returned text before claiming success.\n"
         "- dispatch_threads, dispatch_conversation, and dispatch_needs force a fresh DM poll before reading, so message "
         "checks always see current messages. dispatch_conversation returns attachment metadata and attaches recent cached "
         "images; inspect attached images before answering. Use dispatch_media for any other message attachment local URL.\n"
