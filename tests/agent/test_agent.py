@@ -717,6 +717,115 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
 
+    def test_set_model_tool_switches_main_model(self):
+        h = AgentHarness()
+        try:
+            def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
+                messages = body.get("messages") or []
+                last = messages[-1] if messages else {}
+                if last.get("role") == "tool":
+                    return {"content": "switched to deepseek-v4.1-flash."}
+                user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if "deepseek" in str(user).lower():
+                    return {"tool_calls": [{"name": "set_model", "arguments": {"model": "deepseek"}}]}
+                return {"content": "still answering."}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "use deepseek 4.1 flash for this chat"})
+            self.assertTrue(h.wait_message("switched to deepseek-v4.1-flash.", role="agent"))
+            self.assertEqual(h.api("GET", "/api/agent/status")["model"], "deepseek-v4.1-flash")
+            h.api("POST", "/api/agent/message", {"text": "hi again"})
+            self.assertTrue(h.wait_message("still answering.", role="agent"))
+            main_models = [req.get("model") for req in h.model.requests if req.get("tools")]
+            self.assertEqual(main_models[0], "fake-model")
+            self.assertEqual(main_models[-1], "deepseek-v4.1-flash")
+        finally:
+            h.stop()
+
+    def test_model_command_switches_and_resets(self):
+        h = AgentHarness()
+        try:
+            h.model.set_responder(
+                lambda body: {"content": "none"} if not body.get("tools") else {"content": "ok."}
+            )
+            before_requests = len(h.model.requests)
+            resp = h.api("POST", "/api/agent/message", {"text": "/model deepseek"})
+            self.assertTrue(resp["ignored"])
+            self.assertEqual(resp["command"], "model")
+            self.assertEqual(resp["model"], "deepseek-v4.1-flash")
+            self.assertTrue(resp["changed"])
+            self.assertTrue(h.wait_message(
+                "model set to deepseek-v4.1-flash. applies from the next reply on.", role="agent"
+            ))
+            self.assertEqual(h.api("GET", "/api/agent/status")["model"], "deepseek-v4.1-flash")
+
+            resp = h.api("POST", "/api/agent/message", {"text": "/model"})
+            self.assertEqual(resp["model"], "deepseek-v4.1-flash")
+            self.assertTrue(h.wait_message(
+                "model: deepseek-v4.1-flash (override, default fake-model)", role="agent"
+            ))
+
+            resp = h.api("POST", "/api/agent/message", {"text": "/model reset"})
+            self.assertTrue(resp["changed"])
+            self.assertTrue(h.wait_message("model reset to fake-model.", role="agent"))
+            self.assertEqual(h.api("GET", "/api/agent/status")["model"], "fake-model")
+            self.assertEqual(len(h.model.requests), before_requests)
+        finally:
+            h.stop()
+
+    def test_telegram_chat_image_tool_reroutes_to_telegram_photo(self):
+        telegram = FakeTelegram()
+        h = AgentHarness(telegram=telegram)
+        try:
+            h.api("POST", "/api/agent/message", {"text": "/yolo on"})
+
+            def simple_responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
+                return {"content": "got it."}
+
+            h.model.set_responder(simple_responder)
+            self.assertTrue(h.wait(lambda: h.api("GET", "/api/agent/status")["channels"]["telegram"]["enabled"]))
+            telegram.push_photo(TINY_PNG, caption="send this back to me")
+            sent = telegram.wait_sent(1, timeout=10)
+            self.assertEqual(sent[0]["text"], "got it.")
+            messages = h.api("GET", "/api/agent/messages?conversation_id=telegram:555")["items"]
+            owner = next(item for item in messages if item["role"] == "owner")
+            state = {"media_id": owner["meta"]["attachments"][0]["id"]}
+
+            def photo_responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
+                msgs = body.get("messages") or []
+                tool_msgs = [item for item in msgs if item.get("role") == "tool"]
+                last_tool = tool_msgs[-1] if tool_msgs else None
+                if last_tool and last_tool.get("name") == "telegram_send_photo":
+                    if '"ok": true' in (last_tool.get("content") or ""):
+                        return {"content": "photo sent."}
+                    return {"content": "photo failed."}
+                if last_tool and last_tool.get("name") == "chat_send_image":
+                    return {"tool_calls": [{"name": "telegram_send_photo", "arguments": {
+                        "media_id": state["media_id"], "caption": "here you go"}}]}
+                return {"tool_calls": [{"name": "chat_send_image", "arguments": {
+                    "media_id": state["media_id"], "caption": "here you go"}}]}
+
+            h.model.set_responder(photo_responder)
+            telegram.push_message("send that pic back to me")
+            self.assertTrue(h.wait(lambda: len(telegram.photos) >= 1, timeout=15))
+            self.assertEqual(telegram.photos[0]["chat_id"], "555")
+            self.assertEqual(telegram.photos[0]["caption"], "here you go")
+            self.assertEqual(telegram.photos[0]["bytes"], TINY_PNG)
+            sent = telegram.wait_sent(2, timeout=10)
+            self.assertEqual(sent[-1]["text"], "photo sent.")
+            webchat = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            self.assertFalse(any(
+                (item.get("meta") or {}).get("kind") == "chat_image" for item in webchat
+            ))
+        finally:
+            h.stop()
+
     def test_yolo_command_auto_approves_and_toggles(self):
         h = AgentHarness()
         try:

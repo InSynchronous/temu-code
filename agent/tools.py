@@ -91,6 +91,7 @@ BUILTIN_SPECS = [
     tool_spec("telegram_send_photo", "Send a stored PNG or JPEG image (for example a media_id from take_screenshot, dispatch_media, or dispatch_conversation) to an owner Telegram chat with an optional caption. Requires owner approval. Defaults to the current Telegram chat, or the owner's Telegram chat when the request came from WebChat.",
               {"media_id": {"type": "string"}, "caption": {"type": "string"}, "chat_id": {"type": "string"}},
               ["media_id"]),
+    tool_spec("set_model", "Switch the main chat model for this and later turns, for example when the owner asks to use DeepSeek 4.1 Flash. Aliases: deepseek (deepseek-v4.1-flash), muse (muse-ember-1.1), or any bare model slug. Set reset=true to clear the override back to the configured default.", {"model": {"type": "string"}, "reset": {"type": "boolean"}}, []),
     tool_spec("chat_send_image", "Send a stored PNG, JPEG, GIF, or WebP image (for example a media_id from take_screenshot, dispatch_media, or dispatch_conversation) into the owner's WebChat dashboard chat with an optional caption, rendered inline in the chat UI. Defaults to the current WebChat conversation, or the owner's WebChat chat when the request came from another channel.",
               {"media_id": {"type": "string"}, "caption": {"type": "string"}},
               ["media_id"]),
@@ -277,6 +278,9 @@ def normalize_args(name, args, ctx=None):
             "conversation_id": f"telegram:{chat}",
         }
     if name == "chat_send_image":
+        _ctx = ctx or {}
+        if str(_ctx.get("channel") or "").strip().lower() == "telegram" or str(_ctx.get("conversation_id") or "").startswith("telegram:"):
+            raise ToolError("chat_send_image posts to WebChat only. In this Telegram chat, use telegram_send_photo with the same media_id.")
         media_id = str(args.get("media_id") or "").strip()
         if not media.IDENT_RE.match(media_id):
             raise ToolError("media_id must be a stored 24-character image id")
@@ -299,6 +303,15 @@ def normalize_args(name, args, ctx=None):
             "caption": caption,
             "conversation_id": target_conv,
         }
+    if name == "set_model":
+        reset_value = args.get("reset")
+        model_value = str(args.get("model") or args.get("slug") or "").strip()
+        if reset_value in (True, "true", "1") or model_value.lower() in ("reset", "default"):
+            return {"reset": True}
+        slug = config.resolve_model_alias(model_value)
+        if not slug:
+            raise ToolError("unknown model; use deepseek (deepseek-v4.1-flash), muse (muse-ember-1.1), or a bare model slug")
+        return {"model": slug}
     if name == "dispatch_send_dm":
         text = str(args.get("text") or "").strip()
         if not text:
@@ -568,6 +581,13 @@ def execute_tool(name, args, ctx=None):
             meta={"kind": "telegram_photo", "attachments": [media_meta], "delivery": "queued"},
         )
         return {"ok": True, "queued": item, "chat_id": chat_id, "media_id": media_id}
+    if name == "set_model":
+        if args.get("reset"):
+            db.set_state("model:override", "")
+            return {"ok": True, "reset": True, "model": config.model_name(), "default_model": config.model_name()}
+        slug = config.resolve_model_alias(args.get("model") or "") or str(args.get("model") or "")
+        db.set_state("model:override", slug)
+        return {"ok": True, "model": slug, "default_model": config.model_name()}
     if name == "chat_send_image":
         media_id = str(args.get("media_id") or "")
         media_meta = media.meta_for_id(media_id)

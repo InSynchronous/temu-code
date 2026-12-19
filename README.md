@@ -71,6 +71,8 @@ Pause is a hard stop: messages that arrive while paused get ignored instead of q
 
 From owner chat you can type `/yolo on` or `/yolo off` to switch auto-approval. Leave it off unless you enjoy finding out what the bot did by reading git log.
 
+Type `/model deepseek` to run main chat replies on DeepSeek V4.1 Flash, `/model muse` to go back to the free Muse Ember default, `/model reset` to clear the override, and `/model` alone to see which model is active. Asking in plain language works too, since the bot has a `set_model` tool for it.
+
 ## tests
 
 ```

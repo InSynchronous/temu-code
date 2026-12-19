@@ -45,7 +45,7 @@ def _command_name(text):
     if not raw.startswith("/"):
         return ""
     token = raw.split(None, 1)[0].lower().split("@", 1)[0]
-    if token in ("/clear", "/context", "/yolo"):
+    if token in ("/clear", "/context", "/yolo", "/model"):
         return token[1:]
     return ""
 
@@ -78,6 +78,17 @@ def _yolo_request(text):
     if arg in ("", "toggle"):
         return db.get_state("yolo") != "1"
     return "invalid"
+
+
+def _model_request(text):
+    parts = (text or "").strip().split()
+    if len(parts) < 2:
+        return None
+    arg = parts[1].lower()
+    if arg in ("reset", "default", "off"):
+        return "reset"
+    slug = config.resolve_model_alias("-".join(parts[1:]))
+    return slug or "invalid"
 
 
 def _set_yolo(enabled):
@@ -243,6 +254,44 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
             "changed": changed,
             "auto_approved": auto_approved,
         }
+    if command == "model":
+        action = _model_request(text)
+        if action == "invalid":
+            reply = "usage: /model [deepseek|muse|<slug>|reset]"
+            slug = orchestrator.effective_model()
+            changed = False
+        elif action is None:
+            slug = orchestrator.effective_model()
+            changed = False
+            override = (db.get_state("model:override") or "").strip()
+            reply = f"model: {slug}" + (f" (override, default {config.model_name()})" if override else f" (default {config.model_name()})")
+        elif action == "reset":
+            db.set_state("model:override", "")
+            slug = config.model_name()
+            changed = True
+            reply = f"model reset to {slug}."
+        else:
+            db.set_state("model:override", action)
+            slug = action
+            changed = True
+            reply = f"model set to {slug}. applies from the next reply on."
+        channels.send_to_owner(
+            reply,
+            run_id=None,
+            channel=channel,
+            conversation_id=conversation_id,
+            idempotency_key=f"command:{message_id}:model",
+            meta={"kind": "command_reply", "command": "model"},
+        )
+        return {
+            "message_id": message_id,
+            "run_id": None,
+            "approval_resolved": False,
+            "ignored": True,
+            "command": "model",
+            "model": slug,
+            "changed": changed,
+        }
     if db.get_state("paused") == "1":
         db.add_event(kind="message_ignored", text="message received while agent is paused")
         return {"message_id": message_id, "run_id": None, "approval_resolved": False, "ignored": True}
@@ -356,7 +405,7 @@ class Service:
             "yolo": db.get_state("yolo") == "1",
             "pid": os.getpid(),
             "started_at": self.started_at,
-            "model": config.model_name(),
+            "model": orchestrator.effective_model(),
             "session": "main",
             "channels": {
                 "webchat": {"enabled": True},

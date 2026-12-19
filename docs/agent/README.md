@@ -232,7 +232,9 @@ instead of being resent.
    through the agent outbox. Owner commands `/clear` (reset the conversation
    context buffer), `/context` (show estimated context tokens vs the 100k
    limit, message count, and percent), and `/yolo` (toggle YOLO mode; also
-   `/yolo on`, `/yolo off`, `/yolo status`) reply without calling the model.
+   `/yolo on`, `/yolo off`, `/yolo status`), and `/model` (show, switch, or
+   reset the main model; `deepseek` selects `deepseek-v4.1-flash`) reply
+   without calling the model.
 
 ## YOLO mode
 
