@@ -875,6 +875,46 @@ class AgentTests(unittest.TestCase):
         finally:
             h.stop()
 
+    def test_browser_task_clicks_and_reports_page_text(self):
+        fake = FakeWeb()
+        h = AgentHarness(extra_env={"DISPATCH_WEB_ALLOW_PRIVATE": "1"})
+        try:
+            h.api("POST", "/api/agent/message", {"text": "/yolo on"})
+
+            def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
+                messages = body.get("messages") or []
+                tool_msgs = [m for m in messages if m.get("role") == "tool"]
+                last_tool = tool_msgs[-1] if tool_msgs else None
+                if last_tool and last_tool.get("name") == "browser_task":
+                    content = last_tool.get("content") or ""
+                    if "clicked-ok done" in content:
+                        return {"content": "clicked it, page says clicked-ok done."}
+                    return {"content": "browser task failed: " + content[:120]}
+                return {"tool_calls": [{"name": "browser_task", "arguments": {
+                    "url": fake.base + "/clickpage",
+                    "steps": [
+                        {"action": "fill", "selector": "#name", "text": "Ahsan"},
+                        {"action": "click", "selector": "#go"},
+                        {"action": "wait", "ms": 200},
+                    ],
+                }}]}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "open the click page, type my name and press go"})
+            self.assertTrue(h.wait_message("clicked it, page says clicked-ok done.", timeout=30, role="agent"))
+            self.assertTrue(any(
+                isinstance(m.get("content"), list) and any(
+                    isinstance(part, dict) and part.get("type") == "image_url"
+                    for part in m["content"]
+                )
+                for request in h.model.requests for m in request.get("messages", [])
+            ))
+        finally:
+            h.stop()
+            fake.stop()
+
     def test_yolo_command_auto_approves_and_toggles(self):
         h = AgentHarness()
         try:

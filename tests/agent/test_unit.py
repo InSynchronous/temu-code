@@ -24,7 +24,7 @@ os.environ["DISPATCH_AGENT_TOKEN"] = "unit-token"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agent import channels, coding, config, context, db, llm, mcp_registry, media, policy, scheduler, screenshots, tools, web  # noqa: E402
+from agent import browser, channels, coding, config, context, db, llm, mcp_registry, media, policy, scheduler, screenshots, tools, web  # noqa: E402
 from agent.util import iso, now, parse_when  # noqa: E402
 from fake_services import FakeWeb, make_fake_worker  # noqa: E402
 
@@ -252,6 +252,23 @@ class UnitTests(unittest.TestCase):
             self.assertEqual(config.heartbeat_seconds(), 75.0)
         with mock.patch.dict(os.environ, {"DISPATCH_HEARTBEAT_SECONDS": "0.5"}):
             self.assertEqual(config.heartbeat_seconds(), 0.5)
+        b_url, b_steps = browser.normalize_steps(
+            [{"action": "fill", "selector": "#name", "text": "Ahsan"}, {"action": "wait", "ms": 99999}],
+            url="https://example.com/form",
+        )
+        self.assertEqual(b_url, "https://example.com/form")
+        self.assertEqual(b_steps[0], {"action": "fill", "selector": "#name", "text": "Ahsan"})
+        self.assertEqual(b_steps[1]["ms"], 5000)
+        with self.assertRaises(browser.BrowserError):
+            browser.normalize_steps([{"action": "explode"}])
+        with self.assertRaises(browser.BrowserError):
+            browser.normalize_steps([{"action": "click", "selector": "#x"}] * 13, url="https://example.com")
+        with self.assertRaises(browser.BrowserError):
+            browser.normalize_steps([{"action": "goto", "url": "http://127.0.0.1/secret"}])
+        self.assertEqual(
+            tools.normalize_args("browser_task", {"url": "https://example.com", "steps": [{"action": "click", "selector": "#go"}]}),
+            {"url": "https://example.com", "steps": [{"action": "click", "selector": "#go"}]},
+        )
         self.assertEqual(config.resolve_model_alias("deepseek"), "deepseek-v4.1-flash")
         self.assertEqual(config.resolve_model_alias("deepseek-4.1-flash"), "deepseek-v4.1-flash")
         self.assertEqual(config.resolve_model_alias("opencode-go/deepseek-v4.1-flash"), "deepseek-v4.1-flash")

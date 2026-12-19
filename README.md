@@ -22,6 +22,7 @@ Coding jobs run in the background and report back when the branch is ready:
 
 - chats on Telegram and in web chat at `http://127.0.0.1:8789`; the agent API listens on `127.0.0.1:8792`
 - runs coding jobs in git worktrees through the OpenCode CLI, then waits for your approval before merge or push
+- drives websites interactively in a persistent logged-in Chrome profile (open, click, fill, press, scroll) for sites with no API, returning page text and a screenshot receipt; actions stop for approval unless yolo mode is on
 - sends messages, writes memory, and changes state only after an approval bound to the exact payload
 - stores memory, reminders, and routines in SQLite under `~/.dispatch/agent/`
 - calls MCP servers from the dashboard, including Composio backed Gmail, Docs, and Sheets tools if you connect them

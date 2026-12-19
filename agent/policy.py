@@ -51,6 +51,7 @@ SAFE_LOCAL_TOOLS = {
 APPROVE_TOOLS = {
     "dispatch_send_dm",
     "telegram_send_photo",
+    "browser_task",
     "dispatch_set_goal",
     "dispatch_queue_opener",
     "dispatch_complete_goal",
@@ -97,6 +98,9 @@ def summarize(tool, args):
         if args.get("reset"):
             return "reset main model to the configured default"
         return f"switch main model to {args.get('model') or 'named model'}"
+    if tool == "browser_task":
+        steps = args.get("steps") or []
+        return f"run browser task on {args.get('url') or 'site'} ({len(steps)} steps)"
     if tool == "coding_merge":
         suffix = " and push to origin" if args.get("push") else ""
         if args.get("deploy"):

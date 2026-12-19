@@ -553,6 +553,19 @@ class FakeWeb:
                     self.end_headers()
                     self.wfile.write(body)
                     return
+                if parsed.path == "/clickpage":
+                    body = (
+                        "<html><head><title>Click Page</title></head><body><main>"
+                        "<h1>Click Page</h1><input id=\"name\" placeholder=\"name\">"
+                        "<button id=\"go\" onclick=\"document.getElementById('out').textContent='clicked-ok done'\">Go</button>"
+                        "<p id=\"out\">waiting</p></main></body></html>"
+                    ).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
                 json_reply(self, {"error": "not found"}, 404)
 
         self.server = BackgroundServer(Handler)
