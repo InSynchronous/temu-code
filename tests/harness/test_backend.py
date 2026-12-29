@@ -409,6 +409,73 @@ class DashboardBackendTests(unittest.TestCase):
             self.assertFalse(item.get("reply"))
             self.assertFalse(item.get("skip"))
 
+    def test_needs_skips_replied_and_active_human_threads(self):
+        now = datetime.now(timezone.utc)
+        item_active = "discord:need-active"
+        item_replied = "discord:need-replied"
+        thread_active = "discord:thread-active"
+        thread_replied = "discord:thread-replied"
+        try:
+            for mid, thread_id, stamp in (
+                (item_active, thread_active, iso(now)),
+                (item_replied, thread_replied, iso(now - timedelta(minutes=10))),
+            ):
+                store.add_message({
+                    "id": mid,
+                    "platform": "discord",
+                    "thread_id": thread_id,
+                    "thread_name": "Roger",
+                    "sender": "Roger",
+                    "sender_id": "u1",
+                    "text": f"message {mid}",
+                    "ts": stamp,
+                    "recent": [],
+                })
+                store.save_decision(mid, {
+                    "priority": "important",
+                    "notify": True,
+                    "leave_unread": False,
+                    "reason": "fixture",
+                    "confidence": 0.9,
+                }, "test")
+            store.save_thread_messages([
+                {
+                    "id": "human-active",
+                    "thread_id": thread_active,
+                    "thread_name": "Roger",
+                    "author_id": "me",
+                    "author": "You",
+                    "text": "yo",
+                    "ts": iso(now - timedelta(seconds=30)),
+                    "is_me": True,
+                    "is_ai": False,
+                },
+                {
+                    "id": "human-replied",
+                    "thread_id": thread_replied,
+                    "thread_name": "Roger",
+                    "author_id": "me",
+                    "author": "You",
+                    "text": "on it",
+                    "ts": iso(now - timedelta(minutes=5)),
+                    "is_me": True,
+                    "is_ai": False,
+                },
+            ])
+            status, _headers, data = request(self.port, "GET", "/api/needs")
+            self.assertEqual(status, 200)
+            ids = [item["id"] for item in json_body(data)["items"]]
+            self.assertNotIn(item_active, ids)
+            self.assertNotIn(item_replied, ids)
+        finally:
+            with store.conn() as db:
+                db.execute("delete from messages where id in (?, ?)", (item_active, item_replied))
+                db.execute("delete from decisions where message_id in (?, ?)", (item_active, item_replied))
+                db.execute(
+                    "delete from thread_messages where thread_id in (?, ?)",
+                    (thread_active, thread_replied),
+                )
+
     def test_backfill_does_not_overwrite_existing_skip_reason(self):
         with store.conn() as db:
             first = db.execute(

@@ -2043,6 +2043,14 @@
     const result = job.result && typeof job.result === "object" ? job.result : {};
     const files = Array.isArray(result.changed_files) ? result.changed_files : [];
     const allowed = Array.isArray(input.allowed_paths) ? input.allowed_paths : [];
+    const supervisor = result.supervisor && typeof result.supervisor === "object" ? result.supervisor : null;
+    const supervisorMessages = supervisor && Array.isArray(supervisor.messages) ? supervisor.messages : [];
+    const supervisorHtml = supervisorMessages.length
+      ? `<section class="detail-section"><h4>Review · ${esc(supervisor.turns != null ? supervisor.turns : supervisorMessages.length)} turn${Number(supervisor.turns) === 1 ? "" : "s"}${supervisor.interrupts ? ` · ${esc(supervisor.interrupts)} interrupt${Number(supervisor.interrupts) === 1 ? "" : "s"}` : ""}</h4><div class="transcript">${supervisorMessages.map((item) => {
+          const role = item.role === "director" ? "engineer" : "coding engine";
+          return `<div class="transcript-item"><div class="transcript-role">${esc(role)}${item.kind ? ` · ${esc(item.kind)}` : ""}</div><div class="transcript-content">${esc(item.text || "")}</div></div>`;
+        }).join("")}</div></section>`
+      : "";
     const merged = Boolean(result.merged);
     const busy = state.busy.job || "";
     const actions = [];
@@ -2063,6 +2071,7 @@
       </div>
       ${job.error ? `<p class="form-error" style="margin-top:10px">${esc(job.error)}</p>` : ""}
       <section class="detail-section"><h4>Instruction</h4><div class="detail-prompt">${esc(input.instruction || "No instruction recorded.")}</div></section>
+      ${supervisorHtml}
       <section class="detail-section"><h4>Worktree</h4><div class="kv-grid">${data}</div></section>
       ${allowed.length ? `<section class="detail-section"><h4>Allowed paths</h4><div class="file-chips">${allowed.map((item) => `<span class="file-chip">${esc(item)}</span>`).join("")}</div></section>` : ""}
       ${files.length ? `<section class="detail-section"><h4>Changed files · ${files.length}</h4><div class="file-chips">${files.map((file) => `<span class="file-chip">${esc(file)}</span>`).join("")}</div></section>` : ""}

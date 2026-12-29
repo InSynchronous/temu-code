@@ -181,7 +181,10 @@ and closer. Reply-only gates for lane off, pause, questions, direct replies,
 hands-off, stale, gap, and caps still run in `maybe_reply`.
 
 The smoke test asserts the fixed behavior with three checks: an important
-question, a direct reply in a paused thread, and an important message in a
-lane-off thread all produce a real triage decision and a notification, and none
-produce an outgoing message. If `preflight()` starts returning one of the
-reply-only reasons again, scenarios 3-5 fail.
+question, an important message in a lane-off thread, and an important message
+while a human is inactive in the thread all produce a real triage decision and
+a notification, and none produce an outgoing message. An important message
+inside the hands-off window after Ahsan's own human message in that thread is
+preflight-skipped (`you're in the thread`) with no notification, because he is
+already in that conversation. If `preflight()` starts returning a reply-only
+reason for the inactive-thread cases again, scenarios 3-5 fail.

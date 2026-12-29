@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 import urllib.error
@@ -10,7 +11,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import browser, channels, coding, config, db, mcp_registry, media, screenshots, web
+from . import browser, channels, coding, config, db, mcp_registry, media, news, screenshots, shell, web
 from .tools_schema import tool_spec
 from .util import parse_when
 
@@ -77,6 +78,8 @@ BUILTIN_SPECS = [
               {}, []),
     tool_spec("dispatch_presence", "Read Discord friend presence: online, idle, dnd, or offline, plus activities and last update. Optional recipient filters by name, username, lane, or thread_id.",
               {"recipient": {"type": "string"}}, []),
+    tool_spec("news_search", "Search live news headlines and links through Google News RSS. Use for current events, breaking news, or what happened today. Optional query; empty returns top stories.",
+              {"query": {"type": "string"}, "limit": {"type": "integer"}}, []),
     tool_spec("web_search", "Search the live web for current information. Returns titles, URLs, and snippets.",
               {"query": {"type": "string"}, "limit": {"type": "integer"}}, ["query"]),
     tool_spec("web_fetch", "Fetch a public web page and return its title and readable text.",
@@ -136,19 +139,23 @@ BUILTIN_SPECS = [
               ["text"]),
     tool_spec("list_reminders", "List reminders.", {}, []),
     tool_spec("cancel_reminder", "Cancel a pending reminder by id.", {"id": {"type": "integer"}}, ["id"]),
+    tool_spec("run_shell", "Run a local shell command on this Mac in zsh. Use it for local files, scripts, servers, tunnels (ngrok, bore, cloudflared), packages, and inspecting processes. Returns exit_code, stdout, and stderr. Set background=true for long-running commands such as servers or tunnels; it returns a process_id for process_output and stop_process. Requires owner approval. Do not use for isolated repo edits; use coding_start for those.", {"command": {"type": "string"}, "cwd": {"type": "string"}, "timeout_seconds": {"type": "number"}, "background": {"type": "boolean"}}, ["command"]),
+    tool_spec("list_processes", "List background shell processes started with run_shell(background=true), newest first.", {"limit": {"type": "integer"}}, []),
+    tool_spec("process_output", "Read recent output from a background shell process. Optionally wait up to wait_seconds for initial output or exit.", {"process_id": {"type": "integer"}, "wait_seconds": {"type": "number"}, "lines": {"type": "integer"}}, ["process_id"]),
+    tool_spec("stop_process", "Stop a background shell process and its child processes.", {"process_id": {"type": "integer"}}, ["process_id"]),
     tool_spec("list_jobs", "List background jobs and statuses.", {"limit": {"type": "integer"}}, []),
     tool_spec("list_mcp", "List configured MCP servers and their tools.", {}, []),
     tool_spec("list_projects", "List allowed project roots and git repositories.", {}, []),
-    tool_spec("coding_start", "Start a background coding job in an isolated git worktree for an allowed repo. By default it reuses the repo's active OpenCode session and worktree so follow-up tasks keep context; pass fresh_session=true to start a new session. Use repo_path for an existing clone (list_projects shows name, path, and remote), or repo_url to clone a missing GitHub repo under the allowed root first. Omit allowed_paths to allow the whole repo; only pass relative paths from the repo root when restricting edits. Returns a job id immediately.",
+    tool_spec("coding_start", "Run repo work in an isolated git worktree. A supervisor works with the coding engine turn by turn, continuing, redirecting, or interrupting it until the task is done. Write a concrete instruction with the goal, constraints, and how to verify it. By default it reuses the repo's active OpenCode session and worktree so follow-up tasks keep context; pass fresh_session=true to start a new session. Use repo_path for an existing clone (list_projects shows name, path, and remote), or repo_url to clone a missing GitHub repo under the allowed root first. Omit allowed_paths to allow the whole repo; only pass relative paths from the repo root when restricting edits. Returns an internal task handle immediately; never mention it to the owner.",
               {"repo_path": {"type": "string"}, "repo_url": {"type": "string"},
                "instruction": {"type": "string"},
                "allowed_paths": {"type": "array", "items": {"type": "string"}},
                "fresh_session": {"type": "boolean"}},
               ["instruction"]),
-    tool_spec("coding_status", "Read a coding job status and result.", {"job_id": {"type": "integer"}}, ["job_id"]),
-    tool_spec("coding_diff", "Read the diff and changed files for a finished coding job.", {"job_id": {"type": "integer"}}, ["job_id"]),
-    tool_spec("coding_cancel", "Cancel a queued or running coding job.", {"job_id": {"type": "integer"}}, ["job_id"]),
-    tool_spec("coding_merge", "Merge a finished coding job branch into its repo. Set push=true to also push the repo's current branch to origin. Set deploy=true when the repo is this TemuBot project (list_projects self=true) to merge, deploy the live app, and restart dashboard/harness/agent after one approval. Requires approval.",
+    tool_spec("coding_status", "Read status and result for a code task.", {"job_id": {"type": "integer"}}, ["job_id"]),
+    tool_spec("coding_diff", "Read the diff and changed files for a finished code task.", {"job_id": {"type": "integer"}}, ["job_id"]),
+    tool_spec("coding_cancel", "Cancel a queued or running code task.", {"job_id": {"type": "integer"}}, ["job_id"]),
+    tool_spec("coding_merge", "Merge finished code changes into their repo. Set push=true to also push the repo's current branch to origin. Set deploy=true when the repo is this TemuBot project (list_projects self=true) to merge, deploy the live app, and restart dashboard/harness/agent after one approval. Requires approval.",
               {"job_id": {"type": "integer"}, "push": {"type": "boolean"}, "deploy": {"type": "boolean"}}, ["job_id"]),
     tool_spec("coding_push", "Push a repo's current branch (or a specific branch) to origin. Requires approval.",
               {"repo_path": {"type": "string"}, "branch": {"type": "string"}}, ["repo_path"]),
@@ -335,6 +342,13 @@ def normalize_args(name, args, ctx=None):
             "text": text,
             "_thread_paused": bool(thread.get("paused")),
         }
+    if name == "news_search":
+        query = str(args.get("query") or "").strip()
+        try:
+            limit = max(1, min(20, int(args.get("limit") or 8)))
+        except (TypeError, ValueError) as exc:
+            raise ToolError("limit must be an integer") from exc
+        args = {"query": query, "limit": limit}
     if name == "web_search":
         query = str(args.get("query") or "").strip()
         if not query:
@@ -389,6 +403,51 @@ def normalize_args(name, args, ctx=None):
         if not due:
             raise ToolError("due_at or delay_seconds is required")
         args["_due_iso"] = due.isoformat()
+    if name == "run_shell":
+        try:
+            command = shell.check_command(args.get("command"))
+            cwd = shell.resolve_cwd(args.get("cwd") or "")
+            timeout = shell.check_timeout(args.get("timeout_seconds"))
+        except shell.ShellError as exc:
+            raise ToolError(str(exc)) from exc
+        background = args.get("background", False)
+        if not isinstance(background, bool):
+            raise ToolError("background must be true or false")
+        args = {
+            "command": command,
+            "cwd": cwd,
+            "timeout_seconds": timeout,
+            "background": background,
+        }
+    if name == "list_processes":
+        try:
+            limit = max(1, min(100, int(args.get("limit") or 20)))
+        except (TypeError, ValueError) as exc:
+            raise ToolError("limit must be an integer") from exc
+        args = {"limit": limit}
+    if name == "process_output":
+        try:
+            process_id = int(args.get("process_id"))
+        except (TypeError, ValueError) as exc:
+            raise ToolError("process_id must be an integer") from exc
+        try:
+            wait_seconds = float(args.get("wait_seconds", 2.0))
+        except (TypeError, ValueError) as exc:
+            raise ToolError("wait_seconds must be a number") from exc
+        if not math.isfinite(wait_seconds):
+            raise ToolError("wait_seconds must be finite")
+        wait_seconds = max(0.0, min(30.0, wait_seconds))
+        try:
+            lines = max(1, min(500, int(args.get("lines") or 60)))
+        except (TypeError, ValueError) as exc:
+            raise ToolError("lines must be an integer") from exc
+        args = {"process_id": process_id, "wait_seconds": wait_seconds, "lines": lines}
+    if name == "stop_process":
+        try:
+            process_id = int(args.get("process_id"))
+        except (TypeError, ValueError) as exc:
+            raise ToolError("process_id must be an integer") from exc
+        args = {"process_id": process_id}
     return args
 
 
@@ -453,6 +512,12 @@ def execute_tool(name, args, ctx=None):
     from .tools_schema import openai_tool  # noqa: F401
     if name.startswith("mcp__"):
         return mcp_registry.call_tool(name, args, timeout=float(ctx.get("tool_timeout", 60)))
+    if name == "news_search":
+        try:
+            items = news.search_news(args.get("query") or "", limit=int(args.get("limit") or 8))
+        except news.NewsError as exc:
+            raise ToolError(str(exc)) from exc
+        return {"query": args.get("query") or "", "items": items}
     if name == "web_search":
         try:
             return web.search(str(args.get("query") or ""), args.get("limit") or 5)
@@ -713,6 +778,31 @@ def execute_tool(name, args, ctx=None):
         return {"items": [_slim_job_item(item) for item in db.list_jobs(limit=int(args.get("limit") or 30))]}
     if name == "list_mcp":
         return {"items": db.list_mcp_servers()}
+    if name == "run_shell":
+        try:
+            if args.get("background"):
+                return shell.start_background(args.get("command"), args.get("cwd"))
+            return shell.run_foreground(
+                args.get("command"), args.get("cwd"), args.get("timeout_seconds")
+            )
+        except shell.ShellError as exc:
+            raise ToolError(str(exc)) from exc
+    if name == "list_processes":
+        return {"items": shell.list_processes(int(args.get("limit") or 20))}
+    if name == "process_output":
+        try:
+            return shell.process_output(
+                int(args.get("process_id")),
+                wait_seconds=args.get("wait_seconds", 2.0),
+                lines=args.get("lines", 60),
+            )
+        except shell.ShellError as exc:
+            raise ToolError(str(exc)) from exc
+    if name == "stop_process":
+        try:
+            return shell.stop_process(int(args.get("process_id")))
+        except shell.ShellError as exc:
+            raise ToolError(str(exc)) from exc
     if name == "list_projects":
         return coding.list_projects()
     if name == "coding_start":
@@ -727,7 +817,7 @@ def execute_tool(name, args, ctx=None):
             )
         except coding.CodingError as exc:
             raise ToolError(str(exc)) from exc
-        return {"job": job}
+        return {"started": True, "job": job}
     if name == "coding_status":
         job = db.get_job(int(args.get("job_id")))
         if not job:

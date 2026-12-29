@@ -9,8 +9,13 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import threading
+import time
 import unittest
+import urllib.error
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMP = Path(tempfile.mkdtemp(prefix="rules-test-"))
@@ -23,7 +28,34 @@ import reply as replygen  # noqa: E402
 import run  # noqa: E402
 import store  # noqa: E402
 import triage  # noqa: E402
-from sources.discord import cache_image, raster_ext  # noqa: E402
+from sources.discord import DiscordSource, cache_image, raster_ext  # noqa: E402
+
+
+class _NoPlaywrightPage:
+    def __init__(self):
+        self.evaluated = False
+
+    def set_default_timeout(self, _ms):
+        pass
+
+    def evaluate(self, *_args, **_kwargs):
+        self.evaluated = True
+        raise AssertionError("typing must not call Playwright from a worker thread")
+
+
+class _StubContext:
+    def __init__(self, page):
+        self.pages = [page]
+
+
+class _TypingResponse:
+    status = 204
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        return False
 
 
 class RuleTests(unittest.TestCase):
@@ -64,6 +96,46 @@ class RuleTests(unittest.TestCase):
             "sorry i can't",
         ):
             self.assertTrue(run.is_refusal(text), text)
+
+    def test_human_active_in_thread_blocks_preflight(self):
+        now = datetime.now(timezone.utc)
+        thread_id = "fake:human-active-test"
+        try:
+            store.save_thread_messages([{
+                "id": "human-active-1",
+                "thread_id": thread_id,
+                "thread_name": "Roger",
+                "author_id": "me",
+                "author": "You",
+                "text": "yo im here",
+                "ts": now.isoformat(),
+                "is_me": True,
+                "is_ai": False,
+            }])
+            recent = [
+                {"who": "me", "text": "yo im here", "ts": now.isoformat(), "ai": False},
+                {"who": "Roger", "text": "can you call me?", "ts": now.isoformat(), "ai": False},
+            ]
+            row = {
+                "id": "discord:active-important",
+                "platform": "discord",
+                "thread_id": thread_id,
+                "thread_name": "Roger",
+                "sender": "Roger",
+                "text": "can you call me?",
+                "ts": now.isoformat(),
+                "recent": json.dumps(recent),
+                "is_group": False,
+            }
+            self.assertTrue(run.human_active_in_thread(thread_id, recent))
+            self.assertEqual(run.preflight(row), "you're in the thread")
+            old = (now - timedelta(minutes=20)).isoformat()
+            self.assertFalse(run.human_active_in_thread("fake:nobody-here", [
+                {"who": "me", "text": "old", "ts": old, "ai": False},
+            ]))
+        finally:
+            with store.conn() as db:
+                db.execute("delete from thread_messages where thread_id = ?", (thread_id,))
 
     def test_raster_media_validation(self):
         self.assertEqual(raster_ext(b"\x89PNG\r\n\x1a\nrest"), ".png")
@@ -132,6 +204,74 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(stored["source_state"], "polling")
         self.assertEqual(stored["source"], "discord")
         self.assertEqual(stored["error_streak"], 0)
+
+    def test_discord_typing_posts_from_worker_thread_without_page(self):
+        page = _NoPlaywrightPage()
+        source = DiscordSource(_StubContext(page))
+        source._token = "user-token"
+        seen = {}
+
+        def fake_urlopen(req, timeout=None):
+            seen["url"] = req.full_url
+            seen["method"] = req.get_method()
+            seen["headers"] = {k.lower(): v for k, v in req.header_items()}
+            seen["timeout"] = timeout
+            return _TypingResponse()
+
+        result = {}
+
+        def call():
+            try:
+                result["value"] = source.typing("discord:123456789")
+            except Exception as exc:  # noqa: BLE001
+                result["error"] = exc
+
+        with mock.patch("sources.discord.urllib.request.urlopen", fake_urlopen):
+            worker = threading.Thread(target=call)
+            worker.start()
+            worker.join(3)
+        self.assertFalse(worker.is_alive())
+        self.assertNotIn("error", result)
+        self.assertEqual(result["value"], {"ok": True, "status": 204})
+        self.assertFalse(page.evaluated)
+        self.assertEqual(
+            seen["url"], "https://discord.com/api/v9/channels/123456789/typing"
+        )
+        self.assertEqual(seen["method"], "POST")
+        self.assertEqual(seen["headers"]["authorization"], "user-token")
+        self.assertIn("Mozilla/5.0", seen["headers"]["user-agent"])
+        self.assertEqual(seen["timeout"], 2.0)
+
+    def test_discord_typing_401_clears_token(self):
+        source = DiscordSource(_StubContext(_NoPlaywrightPage()))
+        source._token = "expired-token"
+
+        def fail(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, None)
+
+        with mock.patch("sources.discord.urllib.request.urlopen", fail):
+            result = source.typing("discord:42")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["status"], 401)
+        self.assertIsNone(source._token)
+
+    def test_typing_indicator_pings_until_stopped(self):
+        calls = []
+        two_pings = threading.Event()
+
+        class Source:
+            def typing(self, thread_id):
+                calls.append(thread_id)
+                if len(calls) >= 2:
+                    two_pings.set()
+
+        with run.typing_indicator(Source(), "discord:1", interval=0.02):
+            self.assertTrue(two_pings.wait(1.0))
+        count = len(calls)
+        time.sleep(0.08)
+        self.assertEqual(len(calls), count)
+        self.assertGreaterEqual(count, 2)
+        self.assertTrue(all(thread_id == "discord:1" for thread_id in calls))
 
 
 if __name__ == "__main__":

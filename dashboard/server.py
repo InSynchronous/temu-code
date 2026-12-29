@@ -1477,13 +1477,30 @@ class Handler(SimpleHTTPRequestHandler):
                     limit = int((query.get("limit") or ["400"])[0])
                     self.send_json({"items": filtered(activity(), query)[:max(1, min(limit, 1000))]})
                 elif parsed.path == "/api/needs":
-                    items = [
-                        item for item in activity()
-                        if item["priority"] == "important"
-                        and not item.get("reply")
-                        and not item.get("reply_status")
-                        and not item.get("skip")
-                    ]
+                    active_window = float(os.environ.get("HARNESS_REPLY_HANDS_OFF", "600"))
+                    now_epoch = datetime.now(timezone.utc).timestamp()
+                    human_ts = {}
+                    items = []
+                    for item in activity():
+                        if not (
+                            item["priority"] == "important"
+                            and not item.get("reply")
+                            and not item.get("reply_status")
+                            and not item.get("skip")
+                        ):
+                            continue
+                        thread_id = item.get("thread_id") or ""
+                        if thread_id not in human_ts:
+                            raw = store.latest_human_message_ts(thread_id)
+                            human_ts[thread_id] = _presence_ts(raw) if raw else 0.0
+                        human_at = human_ts[thread_id]
+                        if human_at:
+                            item_at = _presence_ts(item.get("ts"))
+                            if item_at and human_at > item_at:
+                                continue
+                            if now_epoch - human_at < active_window:
+                                continue
+                        items.append(item)
                     self.send_json({"items": items})
                 elif parsed.path == "/api/outbound":
                     raw_limit = (query.get("limit") or ["20"])[0]

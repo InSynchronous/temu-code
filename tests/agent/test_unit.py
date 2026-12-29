@@ -4,16 +4,19 @@
 from __future__ import annotations
 
 import base64
+import contextlib
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 from pathlib import Path
 
@@ -21,10 +24,11 @@ ROOT = Path(__file__).resolve().parents[2]
 TEMP = Path(tempfile.mkdtemp(prefix="agent-unit-"))
 os.environ["DISPATCH_HOME"] = str(TEMP / "dispatch")
 os.environ["DISPATCH_AGENT_TOKEN"] = "unit-token"
+os.environ["DISPATCH_SUPERVISOR"] = "0"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agent import browser, channels, coding, config, context, db, llm, mcp_registry, media, policy, scheduler, screenshots, tools, web  # noqa: E402
+from agent import browser, channels, coding, config, context, db, llm, mcp_registry, media, news, policy, proactive, scheduler, screenshots, shell, tools, watches, web  # noqa: E402
 from agent.util import iso, now, parse_when  # noqa: E402
 from fake_services import FakeWeb, make_fake_worker  # noqa: E402
 
@@ -37,6 +41,408 @@ class UnitTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(TEMP, ignore_errors=True)
+
+    def test_proactive_clean_message_and_gates(self):
+        self.assertEqual(
+            proactive.clean_message('"forgot to mention the build passed"'),
+            "forgot to mention the build passed",
+        )
+        self.assertEqual(proactive.clean_message("```text\nyo the site is up\n```"), "yo the site is up")
+        self.assertEqual(proactive.clean_message("line one\nline two"), "line one\nline two")
+        self.assertEqual(proactive.clean_message("ok\n\nSKIP"), "")
+        for bad in ("", "SKIP", "skip.", " SKIP \nmore", "x" * 281, "```\nSKIP\n```"):
+            self.assertEqual(proactive.clean_message(bad), "", bad)
+
+        state = {}
+        current = datetime(2026, 12, 27, 18, 0, tzinfo=timezone.utc)
+        recent = [
+            {"role": "owner", "text": "check the build later", "created_at": iso(current - timedelta(hours=4))},
+            {"role": "agent", "text": "ok", "created_at": iso(current - timedelta(hours=4))},
+        ]
+        counts = {
+            "runs_active": 0, "runs_waiting_approval": 0, "approvals_pending": 0,
+            "jobs_active": 0,
+        }
+
+        def get_state(key, default=None):
+            return state.get(key, default)
+
+        def set_state(key, value):
+            state[str(key)] = str(value)
+
+        with contextlib.ExitStack() as stack:
+            enter = stack.enter_context
+            enter(mock.patch.object(proactive, "now", return_value=current))
+            enter(mock.patch.object(proactive.config, "proactive_enabled", return_value=True))
+            enter(mock.patch.object(proactive.config, "proactive_hours_start", return_value=0))
+            enter(mock.patch.object(proactive.config, "proactive_hours_end", return_value=24))
+            enter(mock.patch.object(proactive.config, "proactive_min_idle_minutes", return_value=180))
+            enter(mock.patch.object(proactive.config, "proactive_min_gap_hours", return_value=12))
+            enter(mock.patch.object(proactive.config, "proactive_max_per_day", return_value=1))
+            enter(mock.patch.object(proactive.config, "proactive_check_interval_minutes", return_value=60))
+            enter(mock.patch.object(proactive.config, "proactive_timeout_seconds", return_value=5))
+            enter(mock.patch.object(proactive.config, "proactive_model", return_value="fake-model"))
+            enter(mock.patch.object(proactive.db, "get_state", side_effect=get_state))
+            enter(mock.patch.object(proactive.db, "set_state", side_effect=set_state))
+            add_event = enter(mock.patch.object(proactive.db, "add_event"))
+            recent_mock = enter(mock.patch.object(proactive.db, "recent_messages", return_value=recent))
+            enter(mock.patch.object(proactive.db, "list_memories", return_value=[]))
+            enter(mock.patch.object(proactive.db, "list_reminders", return_value=[]))
+            enter(mock.patch.object(proactive.db, "pending_approvals", return_value=[]))
+            enter(mock.patch.object(proactive.db, "count_state", side_effect=lambda: dict(counts)))
+            enter(mock.patch.object(proactive.channels, "owner_target", return_value=("webchat", "webchat:main")))
+            send = enter(mock.patch.object(proactive.channels, "send_to_owner", return_value=[42]))
+            enter(mock.patch.object(proactive, "_held_needs", return_value=[]))
+            complete = enter(mock.patch.object(proactive.llm, "complete", return_value={"content": "SKIP"}))
+            recent_mock.return_value = [
+                {"role": "owner", "text": "just now", "created_at": iso(current - timedelta(minutes=5))}
+            ]
+            self.assertEqual(proactive.maybe_check_in()["reason"], "chat active")
+            recent_mock.return_value = recent
+            counts["runs_active"] = 1
+            self.assertEqual(proactive.maybe_check_in()["reason"], "work active")
+            counts["runs_active"] = 0
+            self.assertEqual(proactive.maybe_check_in()["reason"], "model skipped")
+            complete.assert_called_once()
+            self.assertEqual(state.get("proactive:last_check_at"), iso(current))
+
+            proactive.now.return_value = current + timedelta(hours=2)
+            complete.return_value = {"content": '"forgot to mention the build passed"'}
+            result = proactive.maybe_check_in()
+            self.assertEqual(result["action"], "sent")
+            self.assertEqual(result["message"], "forgot to mention the build passed")
+            self.assertEqual(send.call_args.kwargs["meta"], {"kind": "proactive"})
+            self.assertEqual(state["proactive:last_sent_at"], iso(current + timedelta(hours=2)))
+            self.assertEqual(state[f"proactive:sent:{(current + timedelta(hours=2)).astimezone().strftime('%Y-%m-%d')}"], "1")
+            self.assertTrue(add_event.called)
+
+            again = proactive.maybe_check_in()
+            self.assertEqual(again["action"], "skip")
+            self.assertEqual(again["reason"], "cooldown")
+            self.assertEqual(send.call_count, 1)
+
+    def test_shell_foreground_background_processes(self):
+        work = Path(tempfile.mkdtemp(prefix="shell-test-"))
+        try:
+            with mock.patch.dict(os.environ, {"DISPATCH_SHELL": "/bin/sh"}):
+                ok = shell.run_foreground("printf hello", cwd=str(work), timeout_seconds=5)
+                self.assertTrue(ok["ok"])
+                self.assertEqual(ok["exit_code"], 0)
+                self.assertEqual(ok["stdout"], "hello")
+                self.assertEqual(ok["cwd"], str(work.resolve()))
+
+                bad = shell.run_foreground("printf oops >&2; exit 7", cwd=str(work), timeout_seconds=5)
+                self.assertFalse(bad["ok"])
+                self.assertEqual(bad["exit_code"], 7)
+                self.assertIn("oops", bad["stderr"])
+
+                timed = shell.run_foreground("sleep 5", cwd=str(work), timeout_seconds=0.5)
+                self.assertTrue(timed["timed_out"])
+                self.assertLess(timed["duration_ms"], 3000)
+
+                started = shell.start_background("printf ready; sleep 30", cwd=str(work))
+                self.assertTrue(started["ok"])
+                self.assertEqual(started["status"], "running")
+                output = shell.process_output(started["id"], wait_seconds=3, lines=20)
+                self.assertIn("ready", output["output"])
+                stopped = shell.stop_process(started["id"])
+                self.assertNotEqual(stopped["status"], "running")
+                listed = shell.list_processes(limit=10)
+                self.assertTrue(any(item["id"] == started["id"] for item in listed))
+
+                normalized = tools.normalize_args("run_shell", {"command": " echo hi ", "cwd": str(work)})
+                self.assertEqual(normalized["command"], "echo hi")
+                self.assertEqual(normalized["cwd"], str(work.resolve()))
+                self.assertFalse(normalized["background"])
+                with self.assertRaises(tools.ToolError):
+                    tools.normalize_args("run_shell", {"command": "   "})
+                with self.assertRaises(tools.ToolError):
+                    tools.normalize_args("run_shell", {"command": "echo hi", "cwd": str(work / "nope")})
+                with self.assertRaises(tools.ToolError):
+                    tools.normalize_args("run_shell", {"command": "echo hi", "background": "yes"})
+
+                ran = tools.execute_tool("run_shell", {
+                    "command": "printf tool-ok",
+                    "cwd": str(work),
+                    "timeout_seconds": 5,
+                    "background": False,
+                })
+                self.assertIn("tool-ok", ran["stdout"])
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+    def test_shell_timeout_and_negative_timeout_validation(self):
+        self.assertEqual(shell.check_timeout(None), shell.DEFAULT_TIMEOUT)
+        self.assertEqual(shell.check_timeout(0.01), 0.5)
+        self.assertEqual(shell.check_timeout(99999), shell.MAX_TIMEOUT)
+        with self.assertRaises(shell.ShellError):
+            shell.check_timeout("nope")
+        with self.assertRaises(shell.ShellError):
+            shell.check_command("")
+
+    def test_watches_dispatch_needs_alerts_new_items_only(self):
+        state = {}
+        current = datetime(2026, 12, 27, 18, 0, tzinfo=timezone.utc)
+        first = {
+            "id": "needs-1", "thread": "Roger", "sender": "Roger",
+            "text": "yo u want to do AP physics later", "ts": iso(current),
+        }
+        second = {
+            "id": "needs-2", "thread": "Dhiaan Dave", "sender": "Dhiaan Dave",
+            "text": "Vortexium??", "ts": iso(current + timedelta(minutes=5)),
+        }
+
+        def get_state(key, default=None):
+            return state.get(key, default)
+
+        def set_state(key, value):
+            state[str(key)] = str(value)
+
+        with contextlib.ExitStack() as stack:
+            enter = stack.enter_context
+            enter(mock.patch.object(watches, "now", return_value=current))
+            enter(mock.patch.object(watches.config, "needs_alerts_enabled", return_value=True))
+            enter(mock.patch.object(watches.config, "needs_max_alerts_per_poll", return_value=5))
+            enter(mock.patch.object(watches.db, "get_state", side_effect=get_state))
+            enter(mock.patch.object(watches.db, "set_state", side_effect=set_state))
+            enter(mock.patch.object(watches.db, "add_event"))
+            enter(mock.patch.object(watches.channels, "owner_target", return_value=("telegram", "telegram:42")))
+            send = enter(mock.patch.object(watches.channels, "send_to_owner", return_value=[71]))
+            fetch = enter(mock.patch.object(watches, "_fetch_needs", return_value=[first]))
+
+            baseline = watches.poll_needs()
+            self.assertEqual(baseline["sent"], 0)
+            self.assertEqual(baseline["baseline"], 1)
+            self.assertEqual(state.get("needs:initialized"), "1")
+            self.assertEqual(send.call_count, 0)
+
+            fetch.return_value = [first, second]
+            result = watches.poll_needs()
+            self.assertEqual(result["sent"], 1)
+            self.assertEqual(send.call_count, 1)
+            kwargs = send.call_args.kwargs
+            self.assertEqual(kwargs["idempotency_key"], "needs:needs-2")
+            self.assertEqual(kwargs["meta"]["kind"], "needs_alert")
+            self.assertIn("Dhiaan Dave", send.call_args.args[0])
+            self.assertIn("Vortexium??", send.call_args.args[0])
+            self.assertIn("needs-2", state["needs:alerted_ids"])
+
+            again = watches.poll_needs()
+            self.assertEqual(again["sent"], 0)
+            self.assertEqual(send.call_count, 1)
+
+    def test_watches_email_alerts_only_new_important_mail(self):
+        state = {}
+        current = datetime(2026, 12, 27, 18, 0, tzinfo=timezone.utc)
+        old = {
+            "id": "mail-old", "thread_id": "t-old", "sender": "News",
+            "subject": "Weekly digest", "snippet": "old news",
+            "timestamp": iso(current - timedelta(hours=2)),
+            "labels": ["INBOX", "UNREAD"], "url": "",
+        }
+        fresh = {
+            "id": "mail-new", "thread_id": "t-new",
+            "sender": "Joeri Brons <joeri@agensi.io>",
+            "subject": "Agensi follow-up", "snippet": "please share your CV",
+            "timestamp": iso(current + timedelta(minutes=5)),
+            "labels": ["INBOX", "UNREAD", "IMPORTANT"],
+            "url": "https://mail.google.com/mail/u/0/#inbox/abc",
+        }
+        alerts_json = json.dumps({
+            "alerts": [{"id": "mail-new", "summary": "asks for your CV and LinkedIn."}],
+        })
+
+        def get_state(key, default=None):
+            return state.get(key, default)
+
+        def set_state(key, value):
+            state[str(key)] = str(value)
+
+        with contextlib.ExitStack() as stack:
+            enter = stack.enter_context
+            enter(mock.patch.object(watches, "now", return_value=current))
+            enter(mock.patch.object(watches.config, "email_alerts_enabled", return_value=True))
+            enter(mock.patch.object(watches.config, "email_max_alerts_per_poll", return_value=3))
+            enter(mock.patch.object(watches.config, "email_timeout_seconds", return_value=10))
+            enter(mock.patch.object(watches.config, "email_model", return_value="fake-model"))
+            enter(mock.patch.object(watches.db, "get_state", side_effect=get_state))
+            enter(mock.patch.object(watches.db, "set_state", side_effect=set_state))
+            enter(mock.patch.object(watches.db, "add_event"))
+            enter(mock.patch.object(watches.channels, "owner_target", return_value=("telegram", "telegram:42")))
+            send = enter(mock.patch.object(watches.channels, "send_to_owner", return_value=[72]))
+            fetch = enter(mock.patch.object(watches, "_fetch_gmail_messages", return_value=[old]))
+            complete = enter(mock.patch.object(watches.llm, "complete", return_value={"content": alerts_json}))
+
+            baseline = watches.poll_email()
+            self.assertEqual(baseline["sent"], 0)
+            self.assertEqual(baseline["baseline"], 1)
+            self.assertEqual(send.call_count, 0)
+
+            fetch.return_value = [old, fresh]
+            result = watches.poll_email()
+            self.assertEqual(result, {"sent": 1, "checked": 1})
+            self.assertEqual(send.call_count, 1)
+            text = send.call_args.args[0]
+            self.assertIn("Joeri Brons", text)
+            self.assertIn("Agensi follow-up", text)
+            self.assertIn("asks for your CV and LinkedIn.", text)
+            self.assertIn("mail.google.com", text)
+            kwargs = send.call_args.kwargs
+            self.assertEqual(kwargs["idempotency_key"], "email:mail-new")
+            self.assertEqual(kwargs["meta"]["kind"], "email_alert")
+            complete.assert_called_once()
+
+            again = watches.poll_email()
+            self.assertEqual(again["sent"], 0)
+            self.assertEqual(complete.call_count, 1)
+            self.assertEqual(send.call_count, 1)
+
+            parsed = watches._parse_email_alerts(
+                '{"alerts":[{"id":"missing","summary":"nope"},{"id":"mail-new","summary":"ok"}]}',
+                [fresh],
+            )
+            self.assertEqual(parsed, [{"id": "mail-new", "summary": "ok"}])
+
+    def test_watches_composio_gmail_payload_parsing(self):
+        stdout = json.dumps({
+            "successful": True,
+            "data": {
+                "messages": [{
+                    "messageId": "abc123",
+                    "threadId": "thread9",
+                    "sender": "Teacher <teacher@school.org>",
+                    "subject": "Form due Friday",
+                    "messageTimestamp": "2026-12-27T17:00:00Z",
+                    "labelIds": ["INBOX", "UNREAD", "IMPORTANT"],
+                    "preview": {"body": "Please fill the  &amp; form"},
+                    "display_url": "https://mail.google.com/x",
+                }],
+            },
+        })
+        completed = subprocess.CompletedProcess(args=[], returncode=0, stdout=stdout, stderr="")
+        with mock.patch.object(watches, "_composio_bin", return_value="/fake/composio"), \
+             mock.patch.object(watches.config, "email_query", return_value="is:unread"), \
+             mock.patch.object(watches.config, "email_max_results", return_value=5), \
+             mock.patch.object(watches.config, "email_timeout_seconds", return_value=10), \
+             mock.patch.object(watches.subprocess, "run", return_value=completed) as run:
+            messages = watches._fetch_gmail_messages()
+            self.assertEqual(run.call_count, 1)
+        self.assertEqual(len(messages), 1)
+        self.assertEqual(messages[0]["id"], "abc123")
+        self.assertEqual(messages[0]["subject"], "Form due Friday")
+        self.assertEqual(messages[0]["snippet"], "Please fill the & form")
+        self.assertIn("IMPORTANT", messages[0]["labels"])
+
+    def test_news_parse_search_and_policy(self):
+        rss = (
+            '<rss version="2.0"><channel><title>Top</title>'
+            '<item><title>US launches strikes on Cuba - BBC</title>'
+            '<link>https://example.com/cuba</link>'
+            '<pubDate>Mon, 28 Dec 2026 01:00:00 GMT</pubDate>'
+            '<description><![CDATA[<p>US military launched strikes.</p>]]></description>'
+            '<source url="https://bbc.com">BBC</source></item>'
+            '</channel></rss>'
+        )
+        items = news.parse_feed(rss, "test-feed")
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["title"], "US launches strikes on Cuba - BBC")
+        self.assertEqual(items[0]["source"], "BBC")
+        self.assertEqual(items[0]["snippet"], "US military launched strikes.")
+        self.assertTrue(items[0]["published"].startswith("2026-12-28T01:00:00"))
+        with mock.patch.object(news, "fetch_feed", return_value=items) as fetch:
+            found = news.search_news("Cuba strikes", limit=3)
+            self.assertEqual(len(found), 1)
+            self.assertIn("q=Cuba+strikes", fetch.call_args.args[0])
+        self.assertEqual(policy.evaluate("news_search", {"query": "x"}, {})["action"], "allow")
+        normalized = tools.normalize_args("news_search", {"query": "  Cuba  ", "limit": "4"})
+        self.assertEqual(normalized, {"query": "Cuba", "limit": 4})
+        with mock.patch.object(tools.news, "search_news", return_value=[{"title": "x"}]) as search:
+            result = tools.execute_tool("news_search", {"query": "Cuba", "limit": 2})
+            self.assertEqual(result["query"], "Cuba")
+            self.assertEqual(len(result["items"]), 1)
+            search.assert_called_once_with("Cuba", limit=2)
+
+    def test_watches_news_baseline_then_alerts_huge_event(self):
+        state = {}
+        current = datetime(2026, 12, 28, 2, 0, tzinfo=timezone.utc)
+        old = {
+            "id": "n1", "title": "Stock futures slip", "link": "https://example.com/market",
+            "source": "CNBC", "feed": "google-us",
+            "published": iso(current), "snippet": "Markets drift lower.",
+        }
+        huge = {
+            "id": "n2", "title": "US launches strikes on Cuba", "link": "https://example.com/cuba",
+            "source": "BBC", "feed": "google-world",
+            "published": iso(current + timedelta(minutes=5)),
+            "snippet": "US military launched precision strikes on Cuba.",
+        }
+        alerts_json = json.dumps({"alerts": [{
+            "ids": ["n2"],
+            "title": "US launches strikes on Cuba",
+            "summary": "The US military launched precision strikes on Cuba, escalating tensions.",
+            "severity": "world_stopping",
+        }]})
+
+        def get_state(key, default=None):
+            return state.get(key, default)
+
+        def set_state(key, value):
+            state[str(key)] = str(value)
+
+        with contextlib.ExitStack() as stack:
+            enter = stack.enter_context
+            enter(mock.patch.object(watches, "now", return_value=current))
+            enter(mock.patch.object(watches.config, "news_alerts_enabled", return_value=True))
+            enter(mock.patch.object(watches.config, "news_poll_seconds", return_value=60))
+            enter(mock.patch.object(watches.config, "news_max_age_minutes", return_value=360))
+            enter(mock.patch.object(watches.config, "news_max_per_poll", return_value=1))
+            enter(mock.patch.object(watches.config, "news_max_per_day", return_value=3))
+            enter(mock.patch.object(watches.config, "news_timeout_seconds", return_value=10))
+            enter(mock.patch.object(watches.config, "news_model", return_value="fake-model"))
+            enter(mock.patch.object(watches.config, "news_interests", return_value=""))
+            enter(mock.patch.object(watches.config, "news_queries", return_value=[]))
+            enter(mock.patch.object(watches.config, "news_feeds", return_value=[]))
+            enter(mock.patch.object(watches.db, "get_state", side_effect=get_state))
+            enter(mock.patch.object(watches.db, "set_state", side_effect=set_state))
+            enter(mock.patch.object(watches.db, "add_event"))
+            enter(mock.patch.object(watches.channels, "owner_target", return_value=("telegram", "telegram:42")))
+            send = enter(mock.patch.object(watches.channels, "send_to_owner", return_value=[90]))
+            fetch = enter(mock.patch.object(watches.news, "fetch_all", return_value=([old], [])))
+            complete = enter(mock.patch.object(
+                watches.llm, "complete", return_value={"content": alerts_json},
+            ))
+
+            baseline = watches.poll_news()
+            self.assertEqual(baseline, {"sent": 0, "baseline": 1})
+            self.assertEqual(send.call_count, 0)
+
+            watches.now.return_value = current + timedelta(minutes=5)
+            fetch.return_value = ([old, huge], [])
+            result = watches.poll_news()
+            self.assertEqual(result, {"sent": 1, "checked": 1})
+            self.assertEqual(send.call_count, 1)
+            text = send.call_args.args[0]
+            self.assertIn("breaking: US launches strikes on Cuba", text)
+            self.assertIn("precision strikes on Cuba", text)
+            self.assertIn("https://example.com/cuba", text)
+            kwargs = send.call_args.kwargs
+            self.assertEqual(kwargs["meta"]["kind"], "news_alert")
+            self.assertTrue(kwargs["idempotency_key"].startswith("news:"))
+            self.assertIn("US launches strikes on Cuba", state["news:recent_alerts"])
+            complete.assert_called_once()
+
+            again = watches.poll_news()
+            self.assertEqual(again["sent"], 0)
+            self.assertEqual(complete.call_count, 1)
+            self.assertEqual(send.call_count, 1)
+
+            parsed = watches._parse_news_alerts(
+                '{"alerts":[{"ids":["n2"],"title":"US launches strikes on Cuba","summary":"x","severity":"minor"}]}',
+                [huge], [], 2,
+            )
+            self.assertEqual(parsed, [])
+            dup = watches._parse_news_alerts(alerts_json, [huge], [{"title": "US launches strikes on Cuba"}], 2)
+            self.assertEqual(dup, [])
 
     def test_policy_tiers(self):
         self.assertEqual(policy.evaluate("dispatch_status", {}, {})["action"], "allow")
@@ -60,6 +466,14 @@ class UnitTests(unittest.TestCase):
         self.assertIn("deploy the live TemuBot app", policy.summarize("coding_merge", {"job_id": 1, "deploy": True}))
         self.assertIn("restart services", policy.summarize("deploy_self", {"repo_path": "/tmp/x"}))
         self.assertEqual(policy.evaluate("coding_start", {}, {})["action"], "allow")
+        self.assertEqual(policy.evaluate("list_processes", {}, {})["action"], "allow")
+        self.assertEqual(policy.evaluate("process_output", {"process_id": 1}, {})["action"], "allow")
+        self.assertEqual(policy.evaluate("stop_process", {"process_id": 1}, {})["action"], "allow")
+        shell_args = {"command": "printf hi", "cwd": "/tmp", "timeout_seconds": 30, "background": False}
+        self.assertEqual(policy.evaluate("run_shell", shell_args, {})["action"], "approve")
+        self.assertEqual(policy.evaluate("run_shell", shell_args, {})["risk"], "R2")
+        self.assertIn("printf hi", policy.summarize("run_shell", shell_args))
+        self.assertIn("background", policy.summarize("run_shell", {**shell_args, "background": True}))
         self.assertEqual(policy.evaluate("dispatch_media", {"url": "/media/x.png"}, {})["action"], "allow")
         screenshot_args = {"url": "https://example.com", "full_page": False}
         self.assertEqual(policy.evaluate("take_screenshot", screenshot_args, {})["action"], "allow")
@@ -137,6 +551,37 @@ class UnitTests(unittest.TestCase):
         self.assertIn("No greeting, sign-off", prompt)
         self.assertIn("Don't invent personal facts", prompt)
         self.assertNotIn("Don't pretend to be a person or borrow Ahsan's identity", prompt)
+        self.assertIn("run_shell", prompt)
+        self.assertIn("process_output", prompt)
+
+    def test_llm_parse_dsml_tool_calls(self):
+        raw = (
+            '<\uff5cDSML\uff5c calls>\n'
+            '<\uff5cDSML\uff5c invoke name="run_shell">\n'
+            '<\uff5cDSML\uff5c parameter name="command" string="true">printf hi</\uff5cDSML\uff5c parameter>\n'
+            '<\uff5cDSML\uff5c parameter name="background" string="false">false</\uff5cDSML\uff5c parameter>\n'
+            '</\uff5cDSML\uff5c invoke>\n'
+            '</\uff5cDSML\uff5c calls>'
+        )
+        calls = llm._parse_dsml_tool_calls(raw)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["name"], "run_shell")
+        self.assertEqual(calls[0]["arguments"], {"command": "printf hi", "background": False})
+        payload = {"choices": [{"message": {"role": "assistant", "content": raw}}]}
+        parsed = llm.parse_response(payload)
+        self.assertEqual(parsed["content"], "")
+        self.assertEqual(parsed["tool_calls"][0]["name"], "run_shell")
+        self.assertEqual(parsed["tool_calls"][0]["arguments"]["command"], "printf hi")
+        self.assertIsNone(llm._parse_dsml_tool_calls("normal text, not markup"))
+
+    def test_orchestrator_raw_tool_markup_guard(self):
+        from agent import orchestrator
+
+        self.assertTrue(orchestrator._looks_like_raw_tool_calls("<\uff5cDSML\uff5c calls>"))
+        self.assertTrue(orchestrator._looks_like_raw_tool_calls('<tool_calls><invoke name="x">'))
+        self.assertTrue(orchestrator._looks_like_raw_tool_calls("<parameter name='x'>"))
+        self.assertFalse(orchestrator._looks_like_raw_tool_calls("normal answer"))
+        self.assertFalse(orchestrator._looks_like_raw_tool_calls("use `run_shell` to run it"))
 
     def test_progress_draft_helpers_and_prompt(self):
         from agent import identity, orchestrator
@@ -828,6 +1273,351 @@ class UnitTests(unittest.TestCase):
                 os.environ.pop("DISPATCH_OPENCODE_BIN", None)
             else:
                 os.environ["DISPATCH_OPENCODE_BIN"] = old_bin
+
+    def test_supervised_coding_talks_back_and_forth(self):
+        repo = self._init_unit_repo("unit-supervisor-turn", {"README.md": "# sample\n\nold\n"})
+        worker = make_fake_worker(TEMP / "w-supervisor-turn", "two_turn_readme")
+        env = {
+            "DISPATCH_SUPERVISOR": "1",
+            "DISPATCH_OPENCODE_BIN": str(worker),
+            "DISPATCH_SUPERVISOR_CHECK_SECONDS": "600",
+            "DISPATCH_SUPERVISOR_SCOPE_SECONDS": "600",
+            "DISPATCH_JOB_TIMEOUT": "15",
+        }
+        replies = [
+            {"content": json.dumps({"action": "continue", "message": "run checks and finish"})},
+            {"content": json.dumps({"action": "done"})},
+        ]
+        with mock.patch.dict(os.environ, env), mock.patch.object(
+            coding.llm, "complete", side_effect=replies
+        ) as complete:
+            job = coding.start_job(None, repo, "fix README clearly", allowed_paths=["README.md"])
+            db.update_job(job["id"], status="running")
+            coding.run_job(db.get_job(job["id"]))
+        done = db.get_job(job["id"])
+        self.assertEqual(done["status"], "done", done)
+        self.assertEqual(done["result"]["session_id"], "ses_two_turn_1")
+        self.assertEqual(done["result"]["changed_files"], ["README.md"])
+        self.assertIn("final readme after followup", (Path(done["result"]["worktree"]) / "README.md").read_text())
+        self.assertIn("old", (repo / "README.md").read_text())
+        sup = done["result"]["supervisor"]
+        self.assertTrue(sup["enabled"])
+        self.assertEqual(sup["turns"], 2)
+        self.assertEqual(sup["interrupts"], 0)
+        texts = [(item["role"], item["kind"], item["text"]) for item in sup["messages"]]
+        self.assertEqual(texts, [
+            ("director", "prompt", "fix README clearly"),
+            ("worker", "reply", "first pass done"),
+            ("director", "followup", "run checks and finish"),
+            ("worker", "reply", "finished after follow-up"),
+        ])
+        self.assertEqual(complete.call_count, 2)
+        first_prompt = complete.call_args_list[0].args[0][-1]["content"]
+        self.assertIn("fix README clearly", first_prompt)
+        self.assertIn("turn review after the engine exited", first_prompt)
+        calls = [json.loads(line) for line in worker.with_suffix(".log").read_text().splitlines()]
+        self.assertEqual(len(calls), 2)
+        self.assertNotIn("--session", calls[0])
+        self.assertEqual(calls[1][calls[1].index("--session") + 1], "ses_two_turn_1")
+        self.assertEqual(calls[1][-1], "run checks and finish")
+
+    def test_supervised_coding_interrupts_live_off_task(self):
+        repo = self._init_unit_repo("unit-supervisor-live", {"README.md": "# sample\n\nold\n"})
+        worker = make_fake_worker(TEMP / "w-supervisor-live", "live_interrupt")
+        env = {
+            "DISPATCH_SUPERVISOR": "1",
+            "DISPATCH_OPENCODE_BIN": str(worker),
+            "DISPATCH_SUPERVISOR_CHECK_SECONDS": "0.5",
+            "DISPATCH_SUPERVISOR_POLL_SECONDS": "0.02",
+            "DISPATCH_SUPERVISOR_SCOPE_SECONDS": "0.5",
+            "DISPATCH_SUPERVISOR_TIMEOUT_SECONDS": "2",
+            "DISPATCH_JOB_TIMEOUT": "10",
+        }
+        replies = [
+            {"content": json.dumps({
+                "action": "interrupt",
+                "message": "stop rewriting everything, just fix the README",
+            })},
+            {"content": json.dumps({"action": "done"})},
+        ]
+        started = time.time()
+        with mock.patch.dict(os.environ, env), mock.patch.object(
+            coding.llm, "complete", side_effect=replies
+        ) as complete:
+            job = coding.start_job(None, repo, "fix README", allowed_paths=["README.md"])
+            db.update_job(job["id"], status="running")
+            coding.run_job(db.get_job(job["id"]))
+        elapsed = time.time() - started
+        done = db.get_job(job["id"])
+        self.assertEqual(done["status"], "done", done)
+        self.assertLess(elapsed, 5.0)
+        self.assertEqual(done["result"]["session_id"], "ses_live_interrupt_1")
+        self.assertIn("fixed after redirect", (Path(done["result"]["worktree"]) / "README.md").read_text())
+        sup = done["result"]["supervisor"]
+        self.assertEqual(sup["turns"], 2)
+        self.assertEqual(sup["interrupts"], 1)
+        self.assertEqual(sup["messages"][0], {
+            "role": "director", "kind": "prompt", "text": "fix README",
+            "turn": 1, "created_at": sup["messages"][0]["created_at"],
+        })
+        self.assertTrue(any(
+            item["role"] == "director" and item["kind"] == "interrupt"
+            and "stop rewriting everything" in item["text"]
+            for item in sup["messages"]
+        ))
+        self.assertEqual(complete.call_count, 2)
+        live_prompt = complete.call_args_list[0].args[0][-1]["content"]
+        self.assertIn("live check while the engine is still running", live_prompt)
+        calls = [json.loads(line) for line in worker.with_suffix(".log").read_text().splitlines()]
+        self.assertEqual(len(calls), 2)
+        self.assertNotIn("--session", calls[0])
+        self.assertEqual(calls[1][calls[1].index("--session") + 1], "ses_live_interrupt_1")
+        self.assertEqual(calls[1][-1], "stop rewriting everything, just fix the README")
+
+    def test_supervised_coding_redirects_scope_mistake(self):
+        repo = self._init_unit_repo("unit-supervisor-scope", {"README.md": "# sample\n\nold\n"})
+        worker = make_fake_worker(TEMP / "w-supervisor-scope", "scope_retry")
+        env = {
+            "DISPATCH_SUPERVISOR": "1",
+            "DISPATCH_OPENCODE_BIN": str(worker),
+            "DISPATCH_SUPERVISOR_CHECK_SECONDS": "600",
+            "DISPATCH_SUPERVISOR_SCOPE_SECONDS": "0.05",
+            "DISPATCH_SUPERVISOR_POLL_SECONDS": "0.02",
+            "DISPATCH_JOB_TIMEOUT": "15",
+        }
+        replies = [{"content": json.dumps({"action": "done"})}]
+        with mock.patch.dict(os.environ, env), mock.patch.object(
+            coding.llm, "complete", side_effect=replies
+        ) as complete:
+            job = coding.start_job(None, repo, "fix README", allowed_paths=["README.md"])
+            db.update_job(job["id"], status="running")
+            coding.run_job(db.get_job(job["id"]))
+        done = db.get_job(job["id"])
+        self.assertEqual(done["status"], "done", done)
+        self.assertEqual(done["result"]["changed_files"], ["README.md"])
+        self.assertIn("fixed inside scope", (Path(done["result"]["worktree"]) / "README.md").read_text())
+        self.assertFalse((Path(done["result"]["worktree"]) / "outside.txt").exists())
+        self.assertIn("old", (repo / "README.md").read_text())
+        sup = done["result"]["supervisor"]
+        self.assertEqual(sup["turns"], 2)
+        self.assertEqual(sup["interrupts"], 1)
+        fixes = [item for item in sup["messages"] if item["kind"] == "fix"]
+        self.assertEqual(len(fixes), 1)
+        self.assertIn("outside the allowed scope", fixes[0]["text"])
+        self.assertIn("outside.txt", fixes[0]["text"])
+        self.assertEqual(complete.call_count, 1)
+        calls = [json.loads(line) for line in worker.with_suffix(".log").read_text().splitlines()]
+        self.assertEqual(len(calls), 2)
+        self.assertNotIn("--session", calls[0])
+        self.assertEqual(calls[1][calls[1].index("--session") + 1], "ses_scope_retry_1")
+        self.assertEqual(calls[1][-1], fixes[0]["text"])
+
+    def test_supervisor_config_bounds_and_bad_values(self):
+        with mock.patch.dict(os.environ, {
+            "DISPATCH_SUPERVISOR_CHECK_SECONDS": "nan",
+            "DISPATCH_SUPERVISOR_POLL_SECONDS": "inf",
+            "DISPATCH_SUPERVISOR_SCOPE_SECONDS": "-4",
+            "DISPATCH_SUPERVISOR_TIMEOUT_SECONDS": "nope",
+            "DISPATCH_JOB_TIMEOUT": "bogus",
+        }):
+            self.assertEqual(config.supervisor_check_seconds(), 20.0)
+            self.assertEqual(config.supervisor_poll_seconds(), 0.25)
+            self.assertEqual(config.supervisor_scope_seconds(), 0.02)
+            self.assertEqual(config.supervisor_timeout_seconds(), 20.0)
+            self.assertEqual(config.job_timeout_seconds(), 900.0)
+        with mock.patch.dict(os.environ, {
+            "DISPATCH_SUPERVISOR_CHECK_SECONDS": "0.5",
+            "DISPATCH_SUPERVISOR_TIMEOUT_SECONDS": "3",
+            "DISPATCH_JOB_TIMEOUT": "15",
+            "DISPATCH_MODEL_ATTEMPTS": "6",
+            "DISPATCH_MODEL_RETRY_BASE_SECONDS": "0.5",
+            "DISPATCH_MODEL_RETRY_MAX_SECONDS": "12",
+            "DISPATCH_MODEL_RUN_RETRIES": "3",
+            "DISPATCH_MODEL_RUN_RETRY_SECONDS": "20",
+        }):
+            self.assertEqual(config.supervisor_check_seconds(), 0.5)
+            self.assertEqual(config.supervisor_timeout_seconds(), 3.0)
+            self.assertEqual(config.job_timeout_seconds(), 15.0)
+            self.assertEqual(config.model_attempts(), 6)
+            self.assertEqual(config.model_retry_base_seconds(), 0.5)
+            self.assertEqual(config.model_retry_max_seconds(), 12.0)
+            self.assertEqual(config.model_run_retries(), 3)
+            self.assertEqual(config.model_run_retry_seconds(), 20.0)
+        with mock.patch.dict(os.environ, {
+            "DISPATCH_MODEL_ATTEMPTS": "nan",
+            "DISPATCH_MODEL_RETRY_BASE_SECONDS": "inf",
+            "DISPATCH_MODEL_RETRY_MAX_SECONDS": "nope",
+            "DISPATCH_MODEL_RUN_RETRIES": "bad",
+            "DISPATCH_MODEL_RUN_RETRY_SECONDS": "-3",
+        }):
+            self.assertEqual(config.model_attempts(), 4)
+            self.assertEqual(config.model_retry_base_seconds(), 1.0)
+            self.assertEqual(config.model_retry_max_seconds(), 30.0)
+            self.assertEqual(config.model_run_retries(), 2)
+            self.assertEqual(config.model_run_retry_seconds(), 1.0)
+
+    def test_llm_429_retry_after_backoff_and_quota(self):
+        class FakeResponse:
+            def __init__(self, payload):
+                self.payload = payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self):
+                return json.dumps(self.payload).encode()
+
+        payload = {"choices": [{"message": {"role": "assistant", "content": "recovered"}}]}
+
+        def http_error(code, body=b"", headers=None):
+            return urllib.error.HTTPError(
+                "https://example.test/v1/chat/completions", code, "error",
+                headers or {}, io.BytesIO(body),
+            )
+
+        # Retry-After header is honored exactly.
+        with mock.patch.object(
+            llm.urllib.request, "urlopen",
+            side_effect=[http_error(429, b'{"error":{"message":"slow down"}}', {"Retry-After": "3"}), FakeResponse(payload)],
+        ) as opened, mock.patch.object(llm.time, "sleep") as slept:
+            result = llm.complete([{"role": "user", "content": "hi"}], attempts=2)
+            self.assertEqual(result["content"], "recovered")
+            self.assertEqual(opened.call_count, 2)
+            slept.assert_called_once_with(3.0)
+
+        # Body retry_after is parsed when no header exists.
+        with mock.patch.object(
+            llm.urllib.request, "urlopen",
+            side_effect=[
+                http_error(429, b'{"error":{"message":"slow down","retry_after":2}}'),
+                FakeResponse(payload),
+            ],
+        ), mock.patch.object(llm.time, "sleep") as slept:
+            result = llm.complete([{"role": "user", "content": "hi"}], attempts=2)
+            self.assertEqual(result["content"], "recovered")
+            slept.assert_called_once_with(2.0)
+
+        # No Retry-After uses exponential backoff with zero test jitter.
+        with mock.patch.dict(os.environ, {
+            "DISPATCH_MODEL_RETRY_BASE_SECONDS": "0.5",
+            "DISPATCH_MODEL_RETRY_MAX_SECONDS": "5",
+        }), mock.patch.object(
+            llm.urllib.request, "urlopen",
+            side_effect=[
+                http_error(429, b'{"error":{"message":"slow down"}}'),
+                http_error(429, b'{"error":{"message":"slow down"}}'),
+                FakeResponse(payload),
+            ],
+        ), mock.patch.object(llm.time, "sleep") as slept, mock.patch.object(llm.random, "uniform", return_value=0.0):
+            result = llm.complete([{"role": "user", "content": "hi"}], attempts=3)
+            self.assertEqual(result["content"], "recovered")
+            self.assertEqual([call.args[0] for call in slept.call_args_list], [0.5, 1.0])
+
+        # Free usage limit / quota 429 is terminal, not retried, and clean to show.
+        quota_body = json.dumps({
+            "type": "error",
+            "error": {
+                "type": "FreeUsageLimitError",
+                "message": "Free usage limit reached. Free models work in OpenCode; subscribe to OpenCode Go.",
+            },
+        }).encode()
+        with mock.patch.object(
+            llm.urllib.request, "urlopen", side_effect=http_error(429, quota_body)
+        ) as opened, mock.patch.object(llm.time, "sleep") as slept:
+            with self.assertRaises(llm.LLMError) as caught:
+                llm.complete([{"role": "user", "content": "hi"}], attempts=4)
+            self.assertEqual(opened.call_count, 1)
+            slept.assert_not_called()
+            err = caught.exception
+            self.assertEqual(err.status, 429)
+            self.assertTrue(err.rate_limited)
+            self.assertTrue(err.quota)
+            self.assertIn("quota", err.user_message())
+            self.assertNotIn("{", err.user_message())
+
+        # Exhausted transient 429 carries status and retry metadata for the orchestrator.
+        def raise_rate_error(*_args, **_kwargs):
+            raise http_error(429, b'{"error":{"message":"slow down"}}', {"Retry-After": "2"})
+
+        with mock.patch.object(
+            llm.urllib.request, "urlopen", side_effect=raise_rate_error,
+        ) as opened, mock.patch.object(llm.time, "sleep") as slept:
+            with self.assertRaises(llm.LLMError) as caught:
+                llm.complete([{"role": "user", "content": "hi"}], attempts=2)
+            self.assertEqual(opened.call_count, 2)
+            slept.assert_called_once_with(2.0)
+            err = caught.exception
+            self.assertEqual(err.status, 429)
+            self.assertTrue(err.rate_limited)
+            self.assertFalse(err.quota)
+            self.assertEqual(err.retry_after, 2.0)
+            self.assertIn("rate limited", err.user_message())
+
+    def test_telegram_429_retry_after_is_exposed(self):
+        channel = channels.TelegramChannel.__new__(channels.TelegramChannel)
+        error = urllib.error.HTTPError(
+            "https://api.telegram.org/botx/getUpdates", 429, "Too Many Requests",
+            {"Retry-After": "7"},
+            io.BytesIO(b'{"ok":false,"error_code":429,"parameters":{"retry_after":5}}'),
+        )
+
+        def fail(*_args, **_kwargs):
+            raise error
+
+        channel._call = fail
+        with self.assertRaises(channels.TelegramRateLimited) as caught:
+            channel.poll_once(lambda **_kwargs: None, threading.Event())
+        self.assertEqual(caught.exception.retry_after, 7.0)
+        self.assertIsInstance(caught.exception, RuntimeError)
+
+        body_error = urllib.error.HTTPError(
+            "https://api.telegram.org/botx/getUpdates", 429, "Too Many Requests",
+            {},
+            io.BytesIO(b'{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 12","parameters":{"retry_after":12}}'),
+        )
+
+        def fail_body(*_args, **_kwargs):
+            raise body_error
+
+        channel._call = fail_body
+        with self.assertRaises(channels.TelegramRateLimited) as caught:
+            channel.poll_once(lambda **_kwargs: None, threading.Event())
+        self.assertEqual(caught.exception.retry_after, 12.0)
+
+        send_error = urllib.error.HTTPError(
+            "https://api.telegram.org/botx/sendMessage", 429, "Too Many Requests",
+            {},
+            io.BytesIO(b'{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 4","parameters":{"retry_after":4}}'),
+        )
+
+        def fail_send(*_args, **_kwargs):
+            raise send_error
+
+        channel._call = fail_send
+        with self.assertRaises(channels.TelegramRateLimited) as caught:
+            channel.send("telegram:1", "hi")
+        self.assertEqual(caught.exception.retry_after, 4.0)
+        self.assertNotIsInstance(caught.exception, channels.DeliveryUncertain)
+
+    def test_rollback_working_tree_restores_moves_and_symlinks(self):
+        repo = self._init_unit_repo("unit-rollback", {"README.md": "# sample\n", "keep.md": "keep\n"})
+        (repo / "keep.md").unlink()
+        (repo / "outside.txt").write_text("keep\n")
+        os.symlink("README.md", repo / "escape")
+        coding._rollback_working_tree(repo)
+        self.assertTrue((repo / "keep.md").exists())
+        self.assertEqual((repo / "keep.md").read_text(), "keep\n")
+        self.assertFalse((repo / "outside.txt").exists())
+        self.assertFalse((repo / "escape").exists())
+        self.assertEqual((repo / "README.md").read_text(), "# sample\n")
+        self.assertEqual(coding._status_paths(repo), [])
+        (repo / "keep.md").write_text("keep 2\n")
+        coding._checkpoint_worktree(repo, "first pass")
+        self.assertEqual(coding._status_paths(repo), [])
+        self.assertEqual((repo / "keep.md").read_text(), "keep 2\n")
 
     def test_approval_hash_and_expiry(self):
         approval = db.create_approval(None, None, "dispatch_send_dm", {"thread_id": "t", "text": "hi"}, "R2", "send", 30)

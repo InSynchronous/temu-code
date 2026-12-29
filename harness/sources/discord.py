@@ -7,7 +7,9 @@ import logging
 import os
 import re
 import time
+import urllib.error
 import urllib.request
+from urllib.parse import quote
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -18,6 +20,12 @@ from store import ai_ids, complete_goal, get_state, hot_thread, paused_source, s
 log = logging.getLogger("harness.discord")
 MEDIA = Path(__file__).resolve().parent.parent / "media"
 CALL_GOAL_RE = re.compile(r"\b(call|phone|facetime|ring|dial|pick up)\b", re.I)
+DISCORD_UA = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/142.0.0.0 Safari/537.36"
+)
+TYPING_TIMEOUT = 2.0
 
 
 RASTER_IMAGE_TYPES = {"image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"}
@@ -228,24 +236,6 @@ async (args) => {
   }
 }
 """
-
-
-TYPING_JS = """
-async (args) => {
-  const token = args.token || "";
-  if (!token) return { ok: false };
-  try {
-    const r = await fetch(`/api/v9/channels/${args.channel}/typing`, {
-      method: "POST",
-      headers: { Authorization: token }
-    });
-    return { ok: r.ok, status: r.status };
-  } catch (e) {
-    return { ok: false, error: String(e) };
-  }
-}
-"""
-
 
 
 PRESENCE_JS = r"""
@@ -513,6 +503,7 @@ class DiscordSource:
         self._token = None
         self._me = None
         self._channels = {}
+        self._typing_error = ""
 
     def auth(self):
         """Return a user token for the logged-in session.
@@ -609,19 +600,59 @@ class DiscordSource:
                 raise BrowserSessionLost(str(exc)) from exc
             return False
 
+    def _warn_typing(self, channel, status, error):
+        message = f"status={status} error={str(error)[:160]}"
+        if message == self._typing_error:
+            return
+        self._typing_error = message
+        log.warning("typing ping failed channel=%s %s", channel, message)
+
     def typing(self, thread_id):
+        """Ping Discord's typing endpoint without touching the Playwright page.
+
+        Called from a worker thread while the model generates, so it uses the
+        captured token over plain HTTPS. Playwright sync calls are thread-bound
+        and fail from another thread.
+        """
         token = self._token
         if not token:
-            return
+            return {"ok": False, "error": "no token"}
+        channel = str(thread_id or "").split(":", 1)[-1].strip()
+        if not channel:
+            return {"ok": False, "error": "no channel"}
+        req = urllib.request.Request(
+            f"https://discord.com/api/v9/channels/{quote(channel, safe='')}/typing",
+            data=b"",
+            method="POST",
+            headers={
+                "Authorization": token,
+                "User-Agent": DISCORD_UA,
+                "Accept": "*/*",
+                "Origin": "https://discord.com",
+                "Referer": "https://discord.com/channels/@me",
+            },
+        )
         try:
-            require_open_page(self)
-        except BrowserSessionLost:
-            return
-        channel = thread_id.split(":", 1)[-1]
-        try:
-            self.page.evaluate(TYPING_JS, {"channel": channel, "token": token})
-        except Exception:  # noqa: BLE001
-            pass
+            with urllib.request.urlopen(req, timeout=TYPING_TIMEOUT) as response:
+                status = int(getattr(response, "status", 0) or 0)
+        except urllib.error.HTTPError as exc:
+            status = int(getattr(exc, "code", 0) or 0)
+            if status == 401:
+                self._token = None
+            reason = str(getattr(exc, "reason", "") or exc)
+            try:
+                exc.close()
+            except Exception:  # noqa: BLE001
+                pass
+            self._warn_typing(channel, status, reason)
+            return {"ok": False, "status": status, "error": reason}
+        except Exception as exc:  # noqa: BLE001
+            self._warn_typing(channel, 0, f"{type(exc).__name__}: {exc}")
+            return {"ok": False, "error": str(exc)}
+        if self._typing_error:
+            log.info("typing ping recovered channel=%s", channel)
+            self._typing_error = ""
+        return {"ok": True, "status": status}
 
     def send(self, thread_id, text, reply_to=None):
         if not self.start():

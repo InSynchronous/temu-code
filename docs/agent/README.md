@@ -29,8 +29,17 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
   "checking <topic>" fallback and the system prompt no longer asks the main
   model to write progress lines. Direct commands execute without re-asking for
   confirmation already given. Main model HTTP calls retry transient transport
-  resets, HTTPException/RemoteDisconnected, TLS/timeout and 5xx/429 errors once
-  before surfacing an error.
+  resets, HTTPException/RemoteDisconnected, TLS/timeout, 5xx and 429 errors with
+  `DISPATCH_MODEL_ATTEMPTS` (default 4). A 429 honors `Retry-After` or body
+  `retry_after` and otherwise backs off exponentially with jitter; free-usage
+  or quota 429s fail immediately with a clean owner message. If a main turn is
+  still transiently rate limited after HTTP retries, it is requeued with
+  `lease_until` up to `DISPATCH_MODEL_RUN_RETRIES` times (default 2) using
+  `DISPATCH_MODEL_RUN_RETRY_SECONDS` (default 15 or server retry-after).
+  Telegram poll and outbox 429s also honor `retry_after`. Tool-call markup that
+  leaks into plain content is recovered: well-formed DeepSeek DSML invokes are
+  parsed into tool calls, and malformed raw tags (`<tool_calls>`, `<|DSML|...>`,
+  `<invoke>`) trigger a continuation nudge and are never sent as a final message.
 - `agent/media.py` validates raster image attachments (PNG/JPEG/GIF/WebP by
   magic bytes, 10 MB max, 4 per message), stores them under
   `$DISPATCH_HOME/agent/uploads/`, and serves authenticated media.
@@ -55,15 +64,58 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
   replaying a decided approval fails. Anything that needs approval after a tool
   returned untrusted content is flagged.
 - `agent/coding.py` keeps one active worktree and OpenCode session per repo
-  under `~/.dispatch/workspaces/` and continues the session on follow-up jobs
-  by passing `--session <id>` (each job gets a fresh branch from the repo's
-  current HEAD). `fresh_session=true` starts a new session and worktree. It runs
-  OpenCode CLI with a scrubbed environment, checks the complete branch diff from
-  the base commit against allowed roots and `allowed_paths` (including worker
-  self-commits and both sides of renames), commits any remaining changes, and
-  wakes the parent conversation when the job finishes. Merging re-validates the
-  diff and branch tip and is a separate approval. Pausing requeues running jobs
-  and stops their workers.
+  under `~/.dispatch/workspaces/` and continues the session on follow-up work
+  by passing `--session <id>` (each task gets a fresh branch from the repo's
+  current HEAD). A supervisor loop streams worker events, reviews turns with
+  the main model, sends follow-up instructions, interrupts on scope or drift,
+  and records exchanges in `coding_messages`. `fresh_session=true` starts a new
+  session and worktree. It runs OpenCode CLI with a scrubbed environment,
+  checks the complete branch diff from the base commit against allowed roots
+  and `allowed_paths` (including worker self-commits and both sides of renames),
+  commits any remaining changes, and wakes the parent conversation when the
+  work finishes. Merging re-validates the diff and branch tip and is a separate
+  approval. Pausing requeues running work and stops active workers.
+- `agent/shell.py` gives TemuBot local shell access through `run_shell`: read
+  or write files, inspect folders, run scripts, start local servers, and launch
+  tunnels such as ngrok or bore. Shell commands use zsh and require an exact
+  approval card (`R2`). Foreground commands return exit code, stdout, and
+  stderr and kill their process group on timeout (`timeout_seconds`, max 600).
+  Long-running commands use `background=true` and return a `process_id`; their
+  logs live under `$DISPATCH_HOME/agent/processes/` and `processes` in
+  `agent.db`. `list_processes` and `process_output` (with optional
+  `wait_seconds`) are read-only; `stop_process` kills the process group and runs
+  directly. Working directory defaults to `$HOME` (override with
+  `DISPATCH_SHELL_CWD`). `$DISPATCH_HOME/bin`, `~/.local/bin`, and Homebrew
+  paths are prepended to `PATH`.
+- `agent/watches.py` sends immediate owner alerts for new important Gmail
+  messages and new held dispatch needs. Email uses the active Composio Gmail
+  connection (`GMAIL_FETCH_EMAILS`, metadata query plus optional triage model)
+  and excludes promotional/social noise; needs come from `GET /api/needs`.
+  Both dedupe by message id and seed a silent baseline on first successful poll
+  (`state["email:initialized"]`, `state["needs:initialized"]`), so existing
+  items are not replayed. They skip while paused and are disabled with
+  `DISPATCH_EMAIL_ALERTS_ENABLED=0` or `DISPATCH_NEEDS_ALERTS_ENABLED=0`.
+  Alerts use the current owner channel; metadata `kind` is `email_alert` or
+  `needs_alert`; events are `email_alert_sent` / `needs_alert_sent`.
+- `agent/news.py` provides live news access. `news_search` is an R0 tool that
+  queries Google News RSS for a topic (or top stories when empty) and returns
+  title, source, link, published time, and snippet. The breaking-news watcher
+  in `agent/watches.py` polls Google News US/world, NPR, and BBC World RSS feeds
+  every `DISPATCH_NEWS_POLL_SECONDS` (default 180), plus any semicolon-separated
+  `DISPATCH_NEWS_QUERIES` Google News searches. New headlines from the last
+  `DISPATCH_NEWS_MAX_AGE_MINUTES` (default 360) go to the triage model, which
+  alerts only on genuinely world-stopping breaking events (major-power wars or
+  strikes, mass-casualty attacks or disasters, coups or assassinations or
+  attacks on major leaders, US presidential or major national election
+  results, deaths of globally iconic figures, systemic financial or
+  infrastructure collapse, or historic AI/tech shifts) and ignores routine
+  news. DMs are `breaking: <title>` plus a short summary and link, max 1 per
+  poll and 3 per day by default, deduped against recent alerts for 48 hours
+  (`news:recent_alerts`). The first poll seeds current
+  headlines silently (`news:initialized`, `news:baseline_at`). Override feeds
+  with `DISPATCH_NEWS_FEEDS=label=url,...`, model with `DISPATCH_NEWS_MODEL`
+  (defaults to the main model or `/model` override), and extra topics with
+  `DISPATCH_NEWS_INTERESTS`.
 - `agent/mcp_registry.py` connects stdio and Streamable HTTP MCP servers, sends
   optional HTTP headers for remote servers, stores discovered tools with schema
   hashes, disables a tool if its schema changes, and calls tools through the
@@ -79,6 +131,37 @@ same outbound queue, global pause, exact-payload approvals, and per-thread check
 - `agent/scheduler.py` fires reminders, runs routines (`every 10m`, `hourly`,
   `daily HH:MM`, `weekdays HH:MM`, `weekly mon HH:MM`, or five-field cron like
   `0 9 * * 1`), and expires approvals.
+- `agent/proactive.py` lets TemuBot DM the owner first after the chat has been
+  quiet for `DISPATCH_PROACTIVE_MIN_IDLE_MINUTES` (default 180), inside
+  `DISPATCH_PROACTIVE_HOURS_START`-`DISPATCH_PROACTIVE_HOURS_END` local hours
+  (default 9-23). It skips paused state, active runs, open approvals, running
+  jobs, a 12-hour gap since the last proactive text, and more than one proactive
+  text per day. Every `DISPATCH_PROACTIVE_CHECK_INTERVAL_MINUTES` (default 60)
+  it gives the proactive model the recent owner chat, saved memories, pending
+  reminders, and held DM needs, then sends one short message only when there is
+  a concrete reason; otherwise the model returns `SKIP`. Use `/proactive` to
+  toggle it or `/proactive status` to check. Override the model with
+  `DISPATCH_PROACTIVE_MODEL` (default the progress model).
+- `agent/watches.py` runs two immediate alert loops. The email watcher polls
+  unread Gmail through the connected Composio CLI
+  (`composio execute GMAIL_FETCH_EMAILS`) every `DISPATCH_EMAIL_POLL_SECONDS`
+  (default 300), sends new messages to the triage model, and DMs only those
+  that need attention: real people, school/team/work, deadlines, money,
+  accounts, security, opportunities, or travel/delivery changes. Newsletters,
+  promotions, receipts, and routine notifications stay silent. The first poll
+  records existing unread mail as a baseline so old mail is not replayed.
+  Important alerts include sender, subject, a short summary, and the Gmail
+  link, and are deduped by message id. Settings live under
+  `DISPATCH_EMAIL_*` and `DISPATCH_COMPOSIO_BIN`. The needs watcher polls
+  `GET /api/needs` every `DISPATCH_NEEDS_POLL_SECONDS` (default 30) and DMs
+  each new held message with its thread, sender, and text as soon as it
+  appears, deduped by message id; the first poll seeds current needs. `GET
+  /api/needs` excludes items when Ahsan sent a human message after them or
+  within `HARNESS_REPLY_HANDS_OFF` seconds, so live conversations do not
+  trigger dispatch alerts. Both
+  loops skip while the agent is paused and are controlled by
+  `DISPATCH_EMAIL_ALERTS_ENABLED` and `DISPATCH_NEEDS_ALERTS_ENABLED`. The news
+  watcher is controlled by `DISPATCH_NEWS_ALERTS_ENABLED`.
 
 ## runtime data
 
@@ -125,8 +208,10 @@ advice, log, outbound list, send DM, set/complete goal, chat AI/pause, hyper,
 advice, handle needs, clear pauses. `dispatch_presence` reads Discord online,
 idle, dnd, and offline status plus activities; pass an optional `recipient` to
 filter by friend name, username, lane, or thread. Presence is read-only and
-never changes Discord state. Web: `web_search` searches the live web (Bing RSS
-by default; `DISPATCH_WEB_SEARCH_URL` overrides the template) and `web_fetch`
+never changes Discord state. Web: `news_search` searches live Google News RSS
+headlines and links for current events (empty query returns top stories);
+`web_search` searches the live web (Bing RSS by default;
+`DISPATCH_WEB_SEARCH_URL` overrides the template) and `web_fetch`
 reads a public http/https page as text (private/local hosts blocked unless
 `DISPATCH_WEB_ALLOW_PRIVATE=1`). Images: the agent sees attached images from
 WebChat (`images` data URLs on `POST /api/agent/message` or the composer attach
@@ -142,7 +227,11 @@ media_id with an optional caption to a known owner Telegram chat (defaults to
 the current Telegram chat, or the owner's Telegram chat from WebChat); it
 requires exact approval and delivers through the outbox. Memory:
 remember, search, forget.
-Reminders: add, list, cancel. Coding: list projects, start/status/diff/cancel/
+Reminders: add, list, cancel. Shell: `run_shell` (command, optional cwd,
+timeout_seconds, background), `list_processes`, `process_output`,
+`stop_process`. Use `run_shell` for local files, scripts, servers, and tunnel
+commands instead of claiming no shell access; `list_projects` only covers
+coding roots. Coding: list projects, start/status/diff/cancel/
 merge/merge+push/push. `coding_start` accepts an existing `repo_path` or a
 GitHub `repo_url` to clone into the allowed root first, and continues the repo's
 active OpenCode session/worktree by default (`fresh_session=true` starts new).
@@ -230,11 +319,13 @@ instead of being resent.
 3. Rerun `./deploy/install.sh` or restart `python -m agent`.
 4. Text the bot from an allowed account. Replies go back to the same chat
    through the agent outbox. Owner commands `/clear` (reset the conversation
-   context buffer), `/context` (show estimated context tokens vs the 100k
+   context buffer and cancel queued or in-flight runs for that conversation so
+   stale replies cannot land after the clear), `/context` (show estimated context tokens vs the 100k
    limit, message count, and percent), and `/yolo` (toggle YOLO mode; also
-   `/yolo on`, `/yolo off`, `/yolo status`), and `/model` (show, switch, or
-   reset the main model; `deepseek` selects `deepseek-v4.1-flash`) reply
-   without calling the model.
+   `/yolo on`, `/yolo off`, `/yolo status`), `/proactive` (toggle proactive
+   owner DMs; also `/proactive on`, `/proactive off`, `/proactive status`), and
+   `/model` (show, switch, or reset the main model; `deepseek` selects
+   `deepseek-v4.1-flash`) reply without calling the model.
 
 ## YOLO mode
 
@@ -308,9 +399,32 @@ the branch, and leaves the main checkout untouched until an owner merge. While
 the OpenCode worker runs, the job row gets a heartbeat (`updated_at` every
 `DISPATCH_JOB_HEARTBEAT_SECONDS`, default 5); daemon shutdown requeues and
 terminates active workers instead of orphaning them.
-Job results expose `engine: "opencode-cli"`, `session_id`, and
-`session_reused`. The wrapper is not a second coding engine; it is the safe
-harness around the CLI.
+Job results expose `engine: "opencode-cli"`, `session_id`, `session_reused`,
+and `supervisor: {"enabled": true, "turns": int, "interrupts": int,
+"messages": [{"role", "kind", "text", "turn", "created_at"}]}`. The wrapper is
+not a second coding engine; it is the safe harness around the CLI plus the
+supervisor loop.
+
+The supervisor is on by default (`DISPATCH_SUPERVISOR=1`). It runs the worker
+with streamed JSON output, stores director prompts, worker replies, scope fixes
+and interrupts in `coding_messages`, and checks for out-of-scope edits while
+the process runs. An out-of-scope working-tree edit is reverted once, followed
+by a correction prompt in the same OpenCode session; a repeated violation or a
+committed out-of-scope change fails the task. Every
+`DISPATCH_SUPERVISOR_CHECK_SECONDS` (default 20) of new activity, it asks the
+main model for a live `{"action":"continue"|"interrupt"|"stop"}` review so it
+can interrupt a drifting worker and resume with a correction. After each worker
+turn it asks for `{"action":"done"|"continue"|"stop"}`; a continue instruction
+becomes the next prompt in the same worktree/session, and clean in-scope working
+changes are checkpoint-committed first so a later rollback keeps earlier turns.
+Budgets are
+`DISPATCH_SUPERVISOR_MAX_TURNS` (default 6),
+`DISPATCH_SUPERVISOR_MAX_INTERRUPTS` (default 4), and the overall
+`DISPATCH_JOB_TIMEOUT` (default 900 seconds). Invalid or unavailable model
+decisions fall back to accepting a clean exit or failing on a non-zero exit.
+Owner-facing replies keep the work in first person: the agent instructions and
+wake-up context tell the model not to mention jobs, job ids, workers, prompts,
+or supervisors to Ahsan.
 
 Allowed roots come from `DISPATCH_ALLOWED_ROOTS` (default
 `~/.dispatch/projects`; the deployed plist sets

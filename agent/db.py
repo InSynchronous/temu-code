@@ -88,6 +88,17 @@ create table if not exists runs (
   started_at text,
   finished_at text
 );
+create table if not exists processes (
+  id integer primary key autoincrement,
+  command text not null,
+  cwd text not null,
+  pid integer,
+  status text not null default 'running',
+  exit_code integer,
+  log_path text not null default '',
+  created_at text not null,
+  finished_at text
+);
 create table if not exists jobs (
   id integer primary key autoincrement,
   run_id integer,
@@ -111,6 +122,16 @@ create table if not exists agent_events (
   data text not null default '{}',
   created_at text not null
 );
+create table if not exists coding_messages (
+  id integer primary key autoincrement,
+  job_id integer not null,
+  role text not null,
+  kind text not null default 'note',
+  text text not null default '',
+  turn integer not null default 0,
+  created_at text not null
+);
+create index if not exists idx_coding_messages_job on coding_messages(job_id, id);
 create table if not exists approvals (
   id text primary key,
   code text not null,
@@ -593,6 +614,15 @@ def latest_message_id(conversation_id):
     return int(row[0] or 0)
 
 
+def latest_run_id(conversation_id):
+    with conn() as db:
+        row = db.execute(
+            "select max(id) from runs where source_conversation_id = ?",
+            (str(conversation_id),),
+        ).fetchone()
+    return int(row[0] or 0)
+
+
 def run_has_agent_message(run_id):
     with conn() as db:
         row = db.execute(
@@ -692,7 +722,11 @@ def claim_run():
     stamp = iso()
     with conn() as db:
         row = db.execute(
-            "select * from runs where status = 'queued' order by id asc limit 1"
+            """select * from runs
+               where status = 'queued'
+                 and (lease_until is null or lease_until = '' or lease_until <= ?)
+               order by id asc limit 1""",
+            (stamp,),
         ).fetchone()
         if not row:
             return None
@@ -705,8 +739,10 @@ def claim_run():
             return None
         cur = db.execute(
             """update runs set status = 'running', started_at = coalesce(started_at, ?),
-                      attempts = attempts + 1, error = '' where id = ? and status = 'queued'""",
-            (stamp, row["id"]),
+                      attempts = attempts + 1, error = '', lease_until = null
+               where id = ? and status = 'queued'
+                 and (lease_until is null or lease_until = '' or lease_until <= ?)""",
+            (stamp, row["id"], stamp),
         )
         if not cur.rowcount:
             return None
@@ -734,6 +770,41 @@ def update_run(run_id, **fields):
 def request_stop_run(run_id):
     with conn() as db:
         db.execute("update runs set stop_requested = 1 where id = ?", (run_id,))
+
+
+def cancel_conversation_runs(conversation_id, reason="context cleared"):
+    """Cancel queued/running/waiting runs and deny their pending approvals."""
+    stamp = iso()
+    with conn() as db:
+        rows = db.execute(
+            """select id from runs
+               where source_conversation_id = ?
+                 and status in ('queued', 'running', 'waiting_approval')""",
+            (str(conversation_id),),
+        ).fetchall()
+        run_ids = [int(row["id"]) for row in rows]
+        if not run_ids:
+            return {"runs": 0, "approvals": 0, "run_ids": []}
+        placeholders = ",".join("?" for _ in run_ids)
+        db.execute(
+            f"""update runs set status = 'cancelled', stop_requested = 1,
+                       finished_at = ?, error = ?
+                where id in ({placeholders})""",
+            [stamp, str(reason)[:200], *run_ids],
+        )
+        approvals = db.execute(
+            f"""update approvals set status = 'denied', decision = ?, resolved_at = ?
+                where status = 'pending' and run_id in ({placeholders})""",
+            [str(reason)[:40], stamp, *run_ids],
+        ).rowcount
+        for run_id in run_ids:
+            db.execute(
+                """insert into agent_events (run_id, kind, text, data, created_at)
+                   values (?,?,?,?,?)""",
+                (run_id, "run_cancelled", f"run {run_id} cancelled: {reason}",
+                 json_dump({"reason": reason, "conversation_id": str(conversation_id)}), stamp),
+            )
+    return {"runs": len(run_ids), "approvals": int(approvals), "run_ids": run_ids}
 
 
 def request_stop_all():
@@ -1053,6 +1124,59 @@ def update_routine(item_id, **fields):
         db.execute(f"update routines set {', '.join(sets)} where id = ?", args)
 
 
+# ---- local shell processes -------------------------------------------------
+
+def process_public(row):
+    return {
+        "id": row["id"],
+        "command": row["command"],
+        "cwd": row["cwd"],
+        "pid": row["pid"],
+        "status": row["status"],
+        "exit_code": row["exit_code"],
+        "log_path": row["log_path"] or "",
+        "created_at": row["created_at"],
+        "finished_at": row["finished_at"],
+    }
+
+
+def add_process(command, cwd, pid, log_path):
+    with conn() as db:
+        cur = db.execute(
+            """insert into processes (command, cwd, pid, status, log_path, created_at)
+               values (?,?,?,'running',?,?)""",
+            (command[:4000], cwd, int(pid), log_path, iso()),
+        )
+        row = db.execute("select * from processes where id = ?", (cur.lastrowid,)).fetchone()
+    return process_public(row)
+
+
+def get_process(item_id):
+    with conn() as db:
+        row = db.execute("select * from processes where id = ?", (int(item_id),)).fetchone()
+    return process_public(row) if row else None
+
+
+def list_processes(limit=20):
+    with conn() as db:
+        rows = db.execute(
+            "select * from processes order by id desc limit ?",
+            (max(1, min(int(limit or 20), 100)),),
+        ).fetchall()
+    return [process_public(row) for row in rows]
+
+
+def finish_process(item_id, exit_code=None, status="exited"):
+    with conn() as db:
+        db.execute(
+            """update processes set status = ?, exit_code = ?, finished_at = ?
+               where id = ? and status = 'running'""",
+            (status, exit_code, iso(), int(item_id)),
+        )
+        row = db.execute("select * from processes where id = ?", (int(item_id),)).fetchone()
+    return process_public(row) if row else None
+
+
 # ---- jobs ------------------------------------------------------------------
 
 def job_public(row):
@@ -1133,6 +1257,42 @@ def update_job(job_id, **fields):
     args.append(int(job_id))
     with conn() as db:
         db.execute(f"update jobs set {', '.join(sets)} where id = ?", args)
+
+
+# ---- coding messages -------------------------------------------------------
+
+def coding_message_public(row):
+    return {
+        "id": row["id"],
+        "job_id": row["job_id"],
+        "role": row["role"],
+        "kind": row["kind"] or "note",
+        "text": row["text"] or "",
+        "turn": int(row["turn"] or 0),
+        "created_at": row["created_at"],
+    }
+
+
+def add_coding_message(job_id, role, kind, text, turn=0):
+    with conn() as db:
+        cur = db.execute(
+            """insert into coding_messages (job_id, role, kind, text, turn, created_at)
+               values (?,?,?,?,?,?)""",
+            (int(job_id), str(role or "note"), str(kind or "note"),
+             (text or "")[:4000], int(turn or 0), iso()),
+        )
+        row = db.execute("select * from coding_messages where id = ?", (cur.lastrowid,)).fetchone()
+    return coding_message_public(row)
+
+
+def list_coding_messages(job_id, limit=100):
+    limit = max(1, min(int(limit or 100), 200))
+    with conn() as db:
+        rows = db.execute(
+            "select * from coding_messages where job_id = ? order by id asc limit ?",
+            (int(job_id), limit),
+        ).fetchall()
+    return [coding_message_public(row) for row in rows]
 
 
 # ---- audit -----------------------------------------------------------------

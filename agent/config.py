@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import re
 import secrets
@@ -292,6 +293,265 @@ def job_heartbeat_seconds():
         return max(0.1, min(60.0, float(raw)))
     except ValueError:
         return 5.0
+
+
+def _bounded_float(name, default, low, high):
+    raw = os.environ.get(name)
+    if raw is None or not str(raw).strip():
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    if not math.isfinite(value):
+        return default
+    return max(low, min(high, value))
+
+
+def supervisor_enabled():
+    raw = (os.environ.get("DISPATCH_SUPERVISOR") or "1").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
+def supervisor_check_seconds():
+    return _bounded_float("DISPATCH_SUPERVISOR_CHECK_SECONDS", 20.0, 0.02, 600.0)
+
+
+def supervisor_poll_seconds():
+    return _bounded_float("DISPATCH_SUPERVISOR_POLL_SECONDS", 0.25, 0.02, 5.0)
+
+
+def supervisor_scope_seconds():
+    return _bounded_float("DISPATCH_SUPERVISOR_SCOPE_SECONDS", 1.0, 0.02, 30.0)
+
+
+def supervisor_max_turns():
+    try:
+        return max(1, min(20, int(os.environ.get("DISPATCH_SUPERVISOR_MAX_TURNS") or 6)))
+    except ValueError:
+        return 6
+
+
+def supervisor_max_interrupts():
+    try:
+        return max(0, min(20, int(os.environ.get("DISPATCH_SUPERVISOR_MAX_INTERRUPTS") or 4)))
+    except ValueError:
+        return 4
+
+
+def supervisor_timeout_seconds():
+    return _bounded_float("DISPATCH_SUPERVISOR_TIMEOUT_SECONDS", 20.0, 2.0, 90.0)
+
+
+def job_timeout_seconds():
+    return _bounded_float("DISPATCH_JOB_TIMEOUT", 900.0, 0.1, 86400.0)
+
+
+def model_attempts():
+    raw = os.environ.get("DISPATCH_MODEL_ATTEMPTS")
+    if raw is None or not str(raw).strip():
+        return 4
+    try:
+        return max(1, min(8, int(raw)))
+    except ValueError:
+        return 4
+
+
+def model_retry_base_seconds():
+    return _bounded_float("DISPATCH_MODEL_RETRY_BASE_SECONDS", 1.0, 0.05, 10.0)
+
+
+def model_retry_max_seconds():
+    return _bounded_float("DISPATCH_MODEL_RETRY_MAX_SECONDS", 30.0, 0.5, 120.0)
+
+
+def model_run_retries():
+    raw = os.environ.get("DISPATCH_MODEL_RUN_RETRIES")
+    if raw is None or not str(raw).strip():
+        return 2
+    try:
+        return max(0, min(10, int(raw)))
+    except ValueError:
+        return 2
+
+
+def model_run_retry_seconds():
+    return _bounded_float("DISPATCH_MODEL_RUN_RETRY_SECONDS", 15.0, 1.0, 300.0)
+
+
+def proactive_enabled():
+    raw = (os.environ.get("DISPATCH_PROACTIVE_ENABLED") or "1").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
+def proactive_tick_seconds():
+    return _bounded_float("DISPATCH_PROACTIVE_TICK_SECONDS", 30.0, 0.05, 3600.0)
+
+
+def proactive_check_interval_minutes():
+    return _bounded_float("DISPATCH_PROACTIVE_CHECK_INTERVAL_MINUTES", 60.0, 0.0, 1440.0)
+
+
+def proactive_min_idle_minutes():
+    return _bounded_float("DISPATCH_PROACTIVE_MIN_IDLE_MINUTES", 180.0, 0.0, 10080.0)
+
+
+def proactive_min_gap_hours():
+    return _bounded_float("DISPATCH_PROACTIVE_MIN_GAP_HOURS", 12.0, 0.0, 720.0)
+
+
+def proactive_max_per_day():
+    try:
+        return max(1, min(10, int(os.environ.get("DISPATCH_PROACTIVE_MAX_PER_DAY") or 1)))
+    except ValueError:
+        return 1
+
+
+def proactive_hours_start():
+    return int(_bounded_float("DISPATCH_PROACTIVE_HOURS_START", 9.0, 0.0, 24.0))
+
+
+def proactive_hours_end():
+    return int(_bounded_float("DISPATCH_PROACTIVE_HOURS_END", 23.0, 0.0, 24.0))
+
+
+def proactive_model():
+    raw = (os.environ.get("DISPATCH_PROACTIVE_MODEL") or progress_model()).strip()
+    return raw or progress_model()
+
+
+def proactive_timeout_seconds():
+    return _bounded_float("DISPATCH_PROACTIVE_TIMEOUT_SECONDS", 20.0, 2.0, 90.0)
+
+
+def email_alerts_enabled():
+    raw = (os.environ.get("DISPATCH_EMAIL_ALERTS_ENABLED") or "1").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
+def email_poll_seconds():
+    return _bounded_float("DISPATCH_EMAIL_POLL_SECONDS", 300.0, 1.0, 3600.0)
+
+
+def email_query():
+    raw = os.environ.get("DISPATCH_EMAIL_QUERY")
+    if raw is None or not str(raw).strip():
+        return "is:unread in:inbox newer_than:2d -category:promotions -category:social"
+    return str(raw).strip()
+
+
+def email_max_results():
+    try:
+        return max(1, min(50, int(os.environ.get("DISPATCH_EMAIL_MAX_RESULTS") or 20)))
+    except ValueError:
+        return 20
+
+
+def email_max_alerts_per_poll():
+    try:
+        return max(1, min(10, int(os.environ.get("DISPATCH_EMAIL_MAX_ALERTS") or 3)))
+    except ValueError:
+        return 3
+
+
+def email_timeout_seconds():
+    return _bounded_float("DISPATCH_EMAIL_TIMEOUT_SECONDS", 60.0, 5.0, 180.0)
+
+
+def email_model():
+    raw = (os.environ.get("DISPATCH_EMAIL_MODEL") or model_name()).strip()
+    return raw or model_name()
+
+
+def composio_bin():
+    raw = (os.environ.get("DISPATCH_COMPOSIO_BIN") or "").strip()
+    if raw:
+        return raw
+    found = shutil.which("composio")
+    if found:
+        return found
+    candidate = Path.home() / ".composio" / "composio"
+    return str(candidate) if candidate.is_file() else ""
+
+
+def needs_alerts_enabled():
+    raw = (os.environ.get("DISPATCH_NEEDS_ALERTS_ENABLED") or "1").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
+def needs_poll_seconds():
+    return _bounded_float("DISPATCH_NEEDS_POLL_SECONDS", 30.0, 0.2, 3600.0)
+
+
+def needs_max_alerts_per_poll():
+    try:
+        return max(1, min(20, int(os.environ.get("DISPATCH_NEEDS_MAX_ALERTS") or 5)))
+    except ValueError:
+        return 5
+
+
+def news_alerts_enabled():
+    raw = (os.environ.get("DISPATCH_NEWS_ALERTS_ENABLED") or "1").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
+def news_poll_seconds():
+    return _bounded_float("DISPATCH_NEWS_POLL_SECONDS", 180.0, 0.2, 3600.0)
+
+
+def news_max_age_minutes():
+    return _bounded_float("DISPATCH_NEWS_MAX_AGE_MINUTES", 360.0, 5.0, 10080.0)
+
+
+def news_max_per_poll():
+    try:
+        return max(1, min(10, int(os.environ.get("DISPATCH_NEWS_MAX_PER_POLL") or 1)))
+    except ValueError:
+        return 1
+
+
+def news_max_per_day():
+    try:
+        return max(1, min(50, int(os.environ.get("DISPATCH_NEWS_MAX_PER_DAY") or 3)))
+    except ValueError:
+        return 3
+
+
+def news_timeout_seconds():
+    return _bounded_float("DISPATCH_NEWS_TIMEOUT_SECONDS", 12.0, 3.0, 60.0)
+
+
+def news_model():
+    raw = (os.environ.get("DISPATCH_NEWS_MODEL") or model_name()).strip()
+    return raw or model_name()
+
+
+def news_interests():
+    return (os.environ.get("DISPATCH_NEWS_INTERESTS") or "").strip()
+
+
+def news_queries():
+    raw = (os.environ.get("DISPATCH_NEWS_QUERIES") or "").strip()
+    if not raw:
+        return []
+    return [" ".join(part.split()) for part in raw.split(";") if part.strip()]
+
+
+def news_feeds():
+    raw = (os.environ.get("DISPATCH_NEWS_FEEDS") or "").strip()
+    if not raw:
+        return []
+    feeds = []
+    for part in raw.split(","):
+        url = part.strip()
+        if not url:
+            continue
+        label = "feed"
+        if "=" in url and not url.startswith(("http://", "https://")):
+            label, url = url.split("=", 1)
+            label = label.strip() or "feed"
+        feeds.append((label, url.strip()))
+    return feeds
 
 
 def self_repo_path():

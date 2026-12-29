@@ -1575,6 +1575,16 @@ def latest_message_ts(thread_id):
         return row[0] if row else None
 
 
+def latest_human_message_ts(thread_id):
+    with conn() as db:
+        row = db.execute(
+            """select max(ts) from thread_messages
+               where thread_id = ? and is_me = 1 and is_ai = 0""",
+            (thread_id,),
+        ).fetchone()
+        return row[0] if row else None
+
+
 def add_sent_message(thread_id, thread_name, message_id, text):
     if not message_id:
         return

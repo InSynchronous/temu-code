@@ -13,7 +13,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import __version__, channels, coding, config, db, identity, mcp_registry, media, orchestrator, policy, scheduler, secretary, tools
+from . import __version__, channels, coding, config, db, identity, mcp_registry, media, orchestrator, policy, proactive, scheduler, secretary, tools, watches
 from .util import iso, json_load, now, parse_when
 
 log = logging.getLogger("agent.daemon")
@@ -45,7 +45,7 @@ def _command_name(text):
     if not raw.startswith("/"):
         return ""
     token = raw.split(None, 1)[0].lower().split("@", 1)[0]
-    if token in ("/clear", "/context", "/yolo", "/model"):
+    if token in ("/clear", "/context", "/yolo", "/model", "/proactive"):
         return token[1:]
     return ""
 
@@ -89,6 +89,20 @@ def _model_request(text):
         return "reset"
     slug = config.resolve_model_alias("-".join(parts[1:]))
     return slug or "invalid"
+
+
+def _proactive_request(text):
+    parts = (text or "").strip().split()
+    arg = parts[1].lower() if len(parts) > 1 else ""
+    if arg in ("on", "enable", "true", "1"):
+        return True
+    if arg in ("off", "disable", "false", "0"):
+        return False
+    if arg in ("status", "?"):
+        return None
+    if arg in ("", "toggle"):
+        return not proactive.is_enabled()
+    return "invalid"
 
 
 def _set_yolo(enabled):
@@ -174,6 +188,7 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
     if not text:
         return {"message_id": message_id, "run_id": None, "approval_resolved": False, "ignored": True}
     if command == "clear":
+        cancelled = db.cancel_conversation_runs(conversation_id, reason="context cleared")
         channels.send_to_owner(
             "context cleared.",
             run_id=None,
@@ -183,6 +198,11 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
             meta={"kind": "command_reply", "command": "clear"},
         )
         marker = orchestrator.clear_context(conversation_id)
+        if cancelled.get("approvals"):
+            try:
+                channels.refresh_approval_batch()
+            except Exception:  # noqa: BLE001
+                pass
         return {
             "message_id": message_id,
             "run_id": None,
@@ -190,6 +210,7 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
             "ignored": True,
             "command": "clear",
             "cleared_after_id": marker,
+            "cancelled_runs": cancelled.get("runs", 0),
         }
     if command == "context":
         report = orchestrator.context_report(conversation_id)
@@ -292,6 +313,43 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
             "model": slug,
             "changed": changed,
         }
+    if command == "proactive":
+        action = _proactive_request(text)
+        if action == "invalid":
+            reply = "usage: /proactive [on|off|status]"
+            enabled = proactive.is_enabled()
+            changed = False
+        elif action is None:
+            enabled = proactive.is_enabled()
+            changed = False
+            if enabled:
+                reply = (
+                    f"proactive dms on. {config.proactive_max_per_day()}/day, "
+                    f"{config.proactive_hours_start()}-{config.proactive_hours_end()}."
+                )
+            else:
+                reply = "proactive dms off."
+        else:
+            enabled = proactive.set_enabled(action)
+            changed = True
+            reply = "proactive dms on." if enabled else "proactive dms off."
+        channels.send_to_owner(
+            reply,
+            run_id=None,
+            channel=channel,
+            conversation_id=conversation_id,
+            idempotency_key=f"command:{message_id}:proactive",
+            meta={"kind": "command_reply", "command": "proactive"},
+        )
+        return {
+            "message_id": message_id,
+            "run_id": None,
+            "approval_resolved": False,
+            "ignored": True,
+            "command": "proactive",
+            "enabled": enabled,
+            "changed": changed,
+        }
     if db.get_state("paused") == "1":
         db.add_event(kind="message_ignored", text="message received while agent is paused")
         return {"message_id": message_id, "run_id": None, "approval_resolved": False, "ignored": True}
@@ -361,6 +419,10 @@ class Service:
             threading.Thread(target=orchestrator.coordinator_loop, args=(self.stop_event,), name="coordinator", daemon=True),
             threading.Thread(target=coding.job_worker_loop, args=(self.stop_event,), name="jobs", daemon=True),
             threading.Thread(target=scheduler.scheduler_loop, args=(self.stop_event,), name="scheduler", daemon=True),
+            threading.Thread(target=proactive.loop, args=(self.stop_event,), name="proactive", daemon=True),
+            threading.Thread(target=watches.needs_loop, args=(self.stop_event,), name="needs-watch", daemon=True),
+            threading.Thread(target=watches.email_loop, args=(self.stop_event,), name="email-watch", daemon=True),
+            threading.Thread(target=watches.news_loop, args=(self.stop_event,), name="news-watch", daemon=True),
             threading.Thread(target=channels.outbox_worker_loop, args=(self.stop_event,), name="outbox", daemon=True),
         ]
         for thread in self.threads:
@@ -417,6 +479,13 @@ class Service:
                 "new_peers_per_day": config.secretary_new_peers_per_day(),
                 "context_limit": config.context_limit_tokens(),
             },
+            "proactive": {
+                "enabled": proactive.is_enabled(),
+                "last_sent_at": db.get_state("proactive:last_sent_at") or "",
+                "max_per_day": config.proactive_max_per_day(),
+                "hours": [config.proactive_hours_start(), config.proactive_hours_end()],
+            },
+            "watches": watches.status(),
             "counts": db.count_state(),
             "identity": {"name": "TemuBot"},
             "last_message_at": (db.list_messages(conversation_id=None, session_limit=1) or [{}])[-1].get("created_at"),

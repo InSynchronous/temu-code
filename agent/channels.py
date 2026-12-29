@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import email.utils
 import hashlib
 import json
 import logging
+import math
 import re
 import socket
 import threading
@@ -13,6 +15,7 @@ import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 
 from . import config, db, media
 from .util import iso
@@ -438,6 +441,75 @@ class DeliveryUncertain(RuntimeError):
     pass
 
 
+class TelegramRateLimited(RuntimeError):
+    def __init__(self, message="telegram rate limited", retry_after=None):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+def _read_http_error(exc, limit=500):
+    try:
+        raw = exc.read() if hasattr(exc, "read") else b""
+        return (raw or b"").decode("utf-8", errors="replace")[:limit]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _telegram_retry_after(exc, detail=""):
+    headers = getattr(exc, "headers", None)
+    raw = ""
+    if headers is not None:
+        for key in ("Retry-After", "retry-after"):
+            try:
+                value = headers.get(key)
+            except Exception:  # noqa: BLE001
+                value = None
+            if value not in (None, ""):
+                raw = str(value).strip()
+                break
+    if raw:
+        try:
+            value = float(raw)
+            if math.isfinite(value):
+                return max(0.0, value)
+        except ValueError:
+            try:
+                parsed = email.utils.parsedate_to_datetime(raw)
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                return max(0.0, (parsed - datetime.now(timezone.utc)).total_seconds())
+            except (TypeError, ValueError, OverflowError):
+                pass
+    if detail:
+        try:
+            payload = json.loads(detail)
+        except ValueError:
+            payload = None
+        if isinstance(payload, dict):
+            params = payload.get("parameters") if isinstance(payload.get("parameters"), dict) else {}
+            error = payload.get("error") if isinstance(payload.get("error"), dict) else {}
+            for value in (
+                params.get("retry_after"),
+                payload.get("retry_after"),
+                error.get("retry_after"),
+            ):
+                if value is None:
+                    continue
+                try:
+                    number = float(value)
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(number):
+                    return max(0.0, number)
+        match = re.search(r"retry after\s+(\d+(?:\.\d+)?)", detail, re.I)
+        if match:
+            try:
+                return max(0.0, float(match.group(1)))
+            except ValueError:
+                pass
+    return None
+
+
 class TelegramChannel:
     name = "telegram"
 
@@ -473,7 +545,14 @@ class TelegramChannel:
         try:
             result = self._call("sendMessage", payload)
         except urllib.error.HTTPError as exc:
-            if exc.code in (400, 401, 403, 404, 429):
+            detail = _read_http_error(exc)
+            if exc.code == 429:
+                retry_after = _telegram_retry_after(exc, detail)
+                raise TelegramRateLimited(
+                    f"telegram rate limited: http 429 retry after {retry_after if retry_after is not None else '?'}s",
+                    retry_after=retry_after,
+                ) from exc
+            if exc.code in (400, 401, 403, 404):
                 raise RuntimeError(f"telegram rejected message: http {exc.code}") from exc
             raise DeliveryUncertain(f"telegram http {exc.code}") from exc
         except urllib.error.URLError as exc:
@@ -531,13 +610,20 @@ class TelegramChannel:
             with urllib.request.urlopen(request, timeout=30) as response:
                 result = json.loads(response.read() or b"{}")
         except urllib.error.HTTPError as exc:
+            raw_detail = _read_http_error(exc)
             detail = ""
             try:
-                parsed = json.loads(exc.read() or b"{}")
+                parsed = json.loads(raw_detail or "{}")
                 detail = str(parsed.get("description") or "")
             except Exception:  # noqa: BLE001
-                detail = ""
-            if exc.code in (400, 401, 403, 404, 429):
+                detail = raw_detail[:300]
+            if exc.code == 429:
+                retry_after = _telegram_retry_after(exc, raw_detail)
+                raise TelegramRateLimited(
+                    f"telegram photo rate limited: http 429 retry after {retry_after if retry_after is not None else '?'}s",
+                    retry_after=retry_after,
+                ) from exc
+            if exc.code in (400, 401, 403, 404):
                 raise RuntimeError(f"telegram rejected photo: {detail or f'http {exc.code}'}") from exc
             raise DeliveryUncertain(f"telegram photo http {exc.code}") from exc
         except urllib.error.URLError as exc:
@@ -722,7 +808,17 @@ class TelegramChannel:
         query = {"timeout": 1}
         if offset:
             query["offset"] = offset
-        data = self._call("getUpdates", query=query, timeout=12)
+        try:
+            data = self._call("getUpdates", query=query, timeout=12)
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429:
+                raise
+            detail = _read_http_error(exc)
+            retry_after = _telegram_retry_after(exc, detail)
+            raise TelegramRateLimited(
+                f"telegram getUpdates rate limited: http 429 retry after {retry_after if retry_after is not None else '?'}s",
+                retry_after=retry_after,
+            ) from exc
         if not data.get("ok"):
             return
         for update in data.get("result") or []:
@@ -813,6 +909,11 @@ class TelegramChannel:
                     ingest, stop_event, resolve_approval=resolve_approval,
                     secretary_ingest=secretary_ingest,
                 )
+            except TelegramRateLimited as exc:
+                wait = max(1.0, min(300.0, float(exc.retry_after or 3.0))) + 0.5
+                log.warning("telegram poll rate limited, waiting %.1fs", wait)
+                stop_event.wait(wait)
+                continue
             except Exception as exc:  # noqa: BLE001
                 log.warning("telegram poll failed: %s", str(exc)[:200])
                 stop_event.wait(2)
@@ -888,6 +989,22 @@ def outbox_worker_loop(stop_event):
                         db.update_outbox(row["id"], status="sent", external_id=ext, error="")
                         db.add_event(kind="outbox_sent", text=f"telegram message sent to {row['conversation_id']}",
                                      data={"id": row["id"], "external_id": ext})
+                except TelegramRateLimited as exc:
+                    attempts = int(row.get("attempts") or 0) + 1
+                    wait = max(1.0, min(300.0, float(exc.retry_after or 5.0)))
+                    if attempts >= 6:
+                        db.update_outbox(row["id"], status="error", error=str(exc)[:300], attempts=attempts)
+                        db.add_event(kind="outbox_failed", text=f"telegram send rate limited: {str(exc)[:150]}",
+                                     data={"id": row["id"], "attempts": attempts})
+                    else:
+                        db.update_outbox(row["id"], status="queued", error=str(exc)[:300], attempts=attempts)
+                        db.add_event(
+                            kind="outbox_rate_limited",
+                            text=f"telegram send rate limited; retry in {int(round(wait))}s",
+                            data={"id": row["id"], "retry_after": wait, "attempts": attempts},
+                        )
+                    stop_event.wait(wait)
+                    break
                 except DeliveryUncertain as exc:
                     attempts = int(row.get("attempts") or 0) + 1
                     message = f"uncertain: {str(exc)[:280]}"

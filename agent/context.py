@@ -54,6 +54,10 @@ def clear_key(conversation_id):
     return f"context:clear:{conversation_id}"
 
 
+def clear_runs_key(conversation_id):
+    return f"context:clear_runs:{conversation_id}"
+
+
 def context_clear_after(conversation_id):
     raw = db.get_state(clear_key(conversation_id), "0")
     try:
@@ -62,13 +66,27 @@ def context_clear_after(conversation_id):
         return 0
 
 
+def context_clear_run_cutoff(conversation_id):
+    raw = db.get_state(clear_runs_key(conversation_id), "0")
+    try:
+        return max(0, int(raw or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
 def clear_context(conversation_id):
     marker = db.latest_message_id(conversation_id)
+    run_cutoff = db.latest_run_id(conversation_id)
     db.set_state(clear_key(conversation_id), str(marker))
+    db.set_state(clear_runs_key(conversation_id), str(run_cutoff))
     db.add_event(
         kind="context_cleared",
         text=f"context cleared for {conversation_id}",
-        data={"conversation_id": str(conversation_id), "after_message_id": marker},
+        data={
+            "conversation_id": str(conversation_id),
+            "after_message_id": marker,
+            "before_run_id": run_cutoff,
+        },
     )
     return marker
 

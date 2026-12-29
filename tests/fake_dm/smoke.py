@@ -436,7 +436,12 @@ def scenario_direct_reply(ctx, reporter):
         what="direct reply metadata",
     )
     assert stored["reply_to_me"] == 1, stored
-    decision, notified, logs = assert_notified(ctx, message["id"], text)
+    decision = wait_decision(ctx, message["id"])
+    assert decision["priority"] == "casual", decision
+    assert decision.get("model") == "preflight", decision
+    assert "you're in the thread" in (decision.get("reason") or ""), decision
+    notified = db_one(ctx, "select * from notifications where message_id = ?", (f"fake:{message['id']}",))
+    assert not notified, notified
     time.sleep(2)
     assert not ai_outbox(ctx, thread), "direct reply got an auto-reply"
     replied = db_one(ctx, "select * from replies where incoming_id = ?", (f"fake:{message['id']}",))
@@ -827,7 +832,7 @@ SCENARIOS = [
     ("casual friend message gets a reply", scenario_casual),
     ("direct question gets a reply when AI is on", scenario_question),
     ("important question is triaged and held", scenario_important),
-    ("direct reply in a paused thread is triaged and held", scenario_direct_reply),
+    ("active human thread suppresses triage and notify", scenario_direct_reply),
     ("important message in a lane-off thread is triaged and held", scenario_important_lane_off),
     ("lane arm/disarm gates replies", scenario_lane_gate),
     ("human message pauses AI and stops hyper", scenario_human_pause),

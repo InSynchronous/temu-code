@@ -21,9 +21,21 @@ updating every consumer and test.
   uses `DISPATCH_PROGRESS_MODEL` (default `muse-ember-1.1`, single
   attempt, `max_tokens=512` so its reasoning tokens do not starve the visible
   line, timeout `DISPATCH_PROGRESS_TIMEOUT_SECONDS` default 6.0, clamped
-  0.2-15). Main model calls retry once after 1.2s for HTTP 5xx/429 and transient
-  transport errors including `ConnectionResetError`, `RemoteDisconnected`,
-  TLS/SSL and timeout errors (default timeout 60s per attempt).
+  0.2-15). Main model calls use `DISPATCH_MODEL_ATTEMPTS` (default 4) and
+  `DISPATCH_MODEL_RETRY_BASE_SECONDS` / `DISPATCH_MODEL_RETRY_MAX_SECONDS`
+  (defaults 1 and 30) for HTTP 429/5xx and transient transport errors including
+  `ConnectionResetError`, `RemoteDisconnected`, TLS/SSL and timeout errors
+  (default timeout 60s per attempt). HTTP 429 honors a `Retry-After` header or
+  body `retry_after` and otherwise backs off exponentially with jitter;
+  free-usage/quota 429 bodies fail immediately with `LLMError.quota=true` and
+  a clean `user_message()`. If a main turn is still transiently rate limited
+  after HTTP retries, the orchestrator requeues it with `lease_until` up to
+  `DISPATCH_MODEL_RUN_RETRIES` (default 2) times using
+  `DISPATCH_MODEL_RUN_RETRY_SECONDS` (default 15, or server retry-after),
+  emits `rate limited, trying again in Ns`, and logs `run_rate_limited`.
+  `claim_run` skips queued runs until `lease_until` is due. Quota errors and
+  exhausted retries fail the run with a short clean owner message instead of
+  raw provider JSON.
 - TemuBot dashboard API base: `DISPATCH_URL` default `http://127.0.0.1:8789`.
 
 ## Agent daemon HTTP API
@@ -39,6 +51,14 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
                  "telegram": {"enabled": bool}},
     "secretary": {"enabled": bool, "model": str,
                   "new_peers_per_day": int, "context_limit": int},
+    "proactive": {"enabled": bool, "last_sent_at": str,
+                  "max_per_day": int, "hours": [int, int]},
+    "watches": {"email": {"enabled": bool, "last_poll_at": str,
+                          "last_alert_at": str, "last_error": str},
+                "needs": {"enabled": bool, "last_poll_at": str,
+                          "last_alert_at": str, "last_error": str},
+                "news": {"enabled": bool, "last_poll_at": str,
+                         "last_alert_at": str, "last_error": str}},
     "counts": {"runs_active": int, "runs_waiting_approval": int,
                "approvals_pending": int, "jobs_active": int,
                "memories": int, "reminders": int, "routines": int,
@@ -55,9 +75,12 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   rejected with 400. A message with images and empty text stores
   `[image attached]`. Owner messages starting with `/clear`, `/context`,
   `/yolo`, or `/model` are handled synchronously as commands and do not create runs:
-  `/clear` replies `context cleared.` and stores
-  `state["context:clear:<conv>"]` as the latest message id so older messages
-  leave model context; `/context` replies with
+  `/clear` cancels queued/running/waiting runs for that conversation, denies
+  their pending approvals, replies `context cleared.`, stores
+  `state["context:clear:<conv>"]` as the latest message id, and stores the
+  conversation's latest run id in `state["context:clear_runs:<conv>"]` so
+  late messages from runs created before the clear cannot leak into the next
+  context; `/context` replies with
   `context: N msgs, ~T / 100k tokens (P%)`; `/yolo` toggles YOLO mode
   (`state["yolo"]`), `/yolo on` / `/yolo off` set it, and `/yolo status`
   reports it. `/model` reports the effective main model;
@@ -172,15 +195,24 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   schemas are trimmed from the oldest side to stay within the budget.
   `orchestrator.context_report()` returns `{"messages", "chars", "tokens",
   "limit", "percent", "trimmed_messages", "cleared_after_id"}`.
+- `run_shell` (`command`, optional `cwd`, `timeout_seconds`, `background`) is
+  R2 and requires exact owner approval. Foreground commands return
+  `{"ok", "command", "cwd", "exit_code", "timed_out", "stdout", "stderr",
+  "truncated", "duration_ms"}` and kill their process group on timeout.
+  Background commands return `{"ok": true, "id", "pid", "status", "command",
+  "cwd", "log_path", "created_at", ...}` from the `processes` table.
+  `list_processes` and `process_output` (`process_id`, optional `wait_seconds`,
+  `lines`) are R0 read-only; `stop_process` (`process_id`) is an R1 safe local
+  control that kills the process group. Logs are capped tails.
 - R1 safe local controls that always run directly (even after untrusted output):
-  `coding_start`, `coding_cancel`, `take_screenshot`, `chat_send_image`,
+  `coding_start`, `coding_cancel`, `stop_process`, `take_screenshot`, `chat_send_image`,
   `dispatch_set_chat_paused`, `dispatch_set_chat_ai`, `dispatch_set_hyper`,
   `dispatch_clear_pauses`, `dispatch_mark_handled`. R1 contextual local tools
   that require approval after untrusted output: `remember`, `forget_memory`,
   `add_reminder`, `cancel_reminder`. External sends (`dispatch_send_dm`,
   `telegram_send_photo`),
   goal/queue/advice/lane changes, `coding_merge`, `coding_push`, `deploy_self`,
-  and non-read MCP tools still require exact-payload approval. In YOLO mode,
+  `run_shell`, and non-read MCP tools still require exact-payload approval. In YOLO mode,
   actions that would require approval instead create the exact approval row,
   auto-approve it, execute immediately, log an `approval_auto_approved` event,
   and record `decision="yolo"` in the audit log. The approval row still exists
@@ -504,6 +536,10 @@ Harness consumer in `harness/run.py`:
   pivonka or Nimish, requires a matching approved `dispatch_send_dm` payload;
   there is no separate lane blocklist. Requests still need the owner's exact
   recipient/text approval before this consumer calls `source.send`.
+- Telegram HTTP 429 honors `retry_after` from `Retry-After` or the Telegram
+  `parameters.retry_after` body. Polling waits the reported delay before the
+  next `getUpdates`; outbox sends requeue the row up to 5 attempts and wait the
+  reported delay before continuing.
 - Group threads are marked `error` `"group thread"`.
 - `thread_name` is always resolved from `store.thread_name_for(thread_id)`;
   unknown threads error `"unknown thread"` and caller-supplied row names cannot
@@ -523,7 +559,35 @@ Harness consumer in `harness/run.py`:
 ## Coding jobs
 
 - A job result stores `base_commit` (the branch base), `commit` (branch tip),
-  `changed_files`, `diff_stat`, `diff`, `session_id`, and `session_reused`.
+  `changed_files`, `diff_stat`, `diff`, `session_id`, `session_reused`, and
+  when supervision is enabled `supervisor: {"enabled": true, "turns": int,
+  "interrupts": int, "messages": [{"role", "kind", "text", "turn",
+  "created_at"}]}`. Director/worker exchanges are also stored in the
+  `coding_messages` table (`job_id`, `role`, `kind`, `text`, `turn`,
+  `created_at`).
+- `DISPATCH_SUPERVISOR` defaults to `1`. Supervised runs stream the worker's
+  JSON stdout instead of waiting for exit: parse `sessionID`, text, and tool
+  activity; persist director prompts, worker replies and corrections; and watch
+  working-tree and committed paths for `allowed_paths` violations. A single
+  working-tree scope violation is reverted and followed by a correction prompt
+  in the same session; a repeated or committed violation fails with
+  `changed path outside allowed paths`. When new activity is present after
+  `DISPATCH_SUPERVISOR_CHECK_SECONDS` (default 20), the supervisor asks the
+  configured agent model for strict JSON
+  `{"action":"continue"|"interrupt"|"stop","message":str}` and can terminate
+  the process group and resume the session with its correction. When a worker
+  turn exits, it asks for `{"action":"done"|"continue"|"stop","message":str}`;
+  continue instructions become the next prompt with `--session <session_id>`
+  in the same worktree after checkpoint-committing clean in-scope working
+  changes so a later correction rollback preserves earlier turns. A working
+  tree rollback runs `git reset --hard HEAD` and `git clean -fd` and never
+  follows symlinks outside the worktree. `DISPATCH_SUPERVISOR_MAX_TURNS` (default 6),
+  `DISPATCH_SUPERVISOR_MAX_INTERRUPTS` (default 4), and
+  `DISPATCH_JOB_TIMEOUT` (default 900) bound the loop; an unavailable or
+  malformed decision falls back to accepting exit 0 or failing a non-zero exit.
+  Active workers are registered in `ACTIVE`, so cancel, pause, and shutdown
+  terminate them; cancelled or paused runs leave job status handling to the
+  job worker loop as before.
 - One active OpenCode session and worktree per repo is stored in the `state`
   table under `coding:session:<sha1(repo)[:16]>` as JSON
   `{"session_id": str, "worktree": str, "last_job_id": int, "updated_at": iso}`.
@@ -558,4 +622,5 @@ Harness consumer in `harness/run.py`:
 External MCP tools are exposed to the model as `mcp__<server>__<tool>`. Built-in
 TemuBot tools use `dispatch_*`; coding tools `coding_*`; memory
 `remember`/`search_memory`/`forget_memory`; reminders `add_reminder`/
-`list_reminders`/`cancel_reminder`; `tool_search`.
+`list_reminders`/`cancel_reminder`; shell `run_shell`/`list_processes`/
+`process_output`/`stop_process`; news `news_search`; `tool_search`.

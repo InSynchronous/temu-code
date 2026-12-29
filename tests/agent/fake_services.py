@@ -177,6 +177,7 @@ class FakeTemuBot:
         ]
         self.outbound = {}
         self.outbound_order = []
+        self.needs = []
         self.posts = []
         self.presence = {
             "ok": True,
@@ -251,7 +252,8 @@ class FakeTemuBot:
                     self.end_headers()
                     self.wfile.write(body)
                 elif path == "/api/needs":
-                    json_reply(self, {"items": []})
+                    with parent.lock:
+                        json_reply(self, {"items": list(parent.needs)})
                 elif path == "/api/lanes":
                     json_reply(self, {"items": []})
                 elif path == "/api/standing":
@@ -618,6 +620,63 @@ print("committed outside file")
 import subprocess
 subprocess.run(["git", "mv", "-f", "secret.txt", "README.md"], check=True)
 print("renamed secret over readme")
+"""
+    elif mode == "scope_retry":
+        body = """#!/usr/bin/env python3
+import json, sys
+from pathlib import Path
+args = sys.argv[1:]
+with Path(__file__).with_suffix(".log").open("a") as fh:
+    fh.write(json.dumps(args) + "\\n")
+state = Path(__file__).with_suffix(".count")
+count = int(state.read_text()) + 1 if state.exists() else 1
+state.write_text(str(count))
+session = args[args.index("--session") + 1] if "--session" in args else "ses_scope_retry_1"
+print(json.dumps({"type": "text", "sessionID": session, "text": "working"}), flush=True)
+if count == 1:
+    Path("outside.txt").write_text("oops\\n")
+    print(json.dumps({"type": "text", "sessionID": session, "text": "wrote outside by mistake"}), flush=True)
+else:
+    Path("README.md").write_text("# sample\\n\\nfixed inside scope\\n")
+    print(json.dumps({"type": "text", "sessionID": session, "text": "fixed readme inside scope"}), flush=True)
+"""
+    elif mode == "two_turn_readme":
+        body = """#!/usr/bin/env python3
+import json, sys
+from pathlib import Path
+args = sys.argv[1:]
+with Path(__file__).with_suffix(".log").open("a") as fh:
+    fh.write(json.dumps(args) + "\\n")
+state = Path(__file__).with_suffix(".count")
+count = int(state.read_text()) + 1 if state.exists() else 1
+state.write_text(str(count))
+session = args[args.index("--session") + 1] if "--session" in args else "ses_two_turn_1"
+if count == 1:
+    Path("README.md").write_text("# sample\\n\\nfirst draft\\n")
+    print(json.dumps({"type": "text", "sessionID": session, "text": "first pass done"}), flush=True)
+else:
+    Path("README.md").write_text("# sample\\n\\nfinal readme after followup\\n")
+    print(json.dumps({"type": "text", "sessionID": session, "text": "finished after follow-up"}), flush=True)
+"""
+    elif mode == "live_interrupt":
+        body = """#!/usr/bin/env python3
+import json, sys, time
+from pathlib import Path
+args = sys.argv[1:]
+with Path(__file__).with_suffix(".log").open("a") as fh:
+    fh.write(json.dumps(args) + "\\n")
+state = Path(__file__).with_suffix(".count")
+count = int(state.read_text()) + 1 if state.exists() else 1
+state.write_text(str(count))
+session = args[args.index("--session") + 1] if "--session" in args else "ses_live_interrupt_1"
+print(json.dumps({"type": "text", "sessionID": session, "text": "starting work"}), flush=True)
+if count == 1:
+    Path("README.md").write_text("# sample\\n\\npartial edit\\n")
+    print(json.dumps({"type": "text", "sessionID": session, "text": "rewriting the whole readme and unrelated stuff"}), flush=True)
+    time.sleep(30)
+else:
+    Path("README.md").write_text("# sample\\n\\nfixed after redirect\\n")
+    print(json.dumps({"type": "text", "sessionID": session, "text": "fixed the readme after redirect"}), flush=True)
 """
     elif mode == "sleep":
         body = """#!/usr/bin/env python3

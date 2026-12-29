@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import os
+import queue
 import re
 import shutil
 import signal
@@ -14,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import config, db
+from . import config, db, llm
 from .util import iso
 
 log = logging.getLogger("agent.coding")
@@ -452,24 +453,695 @@ def _scrubbed_env():
     return env
 
 
+def _worker_cmd(prompt, session_id=""):
+    cmd = [
+        config.opencode_bin(), "run", "--format", "json", "--auto", "--archived",
+        "--model", config.coding_model(),
+    ]
+    if session_id:
+        cmd += ["--session", session_id]
+    cmd.append(prompt)
+    return cmd
+
+
 def _extract_session_id(output):
-    match = re.search(r'"sessionID"\s*:\s*"(ses_[A-Za-z0-9_-]+)"', output or "")
+    match = re.search(r'"(?:sessionID|session_id)"\s*:\s*"(ses_[A-Za-z0-9_-]+)"', output or "")
     return match.group(1) if match else ""
+
+
+SUPERVISOR_SYSTEM = (
+    "You are TemuBot acting as a senior software engineer. A coding engine runs the edits "
+    "under your direction while you own the result. Stay on the request, respect file scope, "
+    "and verify the work before accepting it. Reply with one JSON object only, no prose, no code fences."
+)
+
+
+def _supervisor_model():
+    override = (db.get_state("model:override") or "").strip()
+    if override:
+        resolved = config.resolve_model_alias(override)
+        if resolved:
+            return resolved
+    return config.model_name()
+
+
+def _parse_event_line(line):
+    raw = (line or "").strip()
+    if not raw or raw[0] not in "{[":
+        return None
+    try:
+        event = json.loads(raw)
+    except ValueError:
+        return None
+    return event if isinstance(event, dict) else None
+
+
+def _event_session(event):
+    if not isinstance(event, dict):
+        return ""
+    for key in ("id", "sessionID", "session_id"):
+        value = event.get(key)
+        if isinstance(value, str) and value.strip().startswith("ses_"):
+            return value.strip()
+    for key in ("part", "message", "info", "session", "properties"):
+        value = event.get(key)
+        if isinstance(value, dict):
+            found = _event_session(value)
+            if found:
+                return found
+    return ""
+
+
+def _event_text(event):
+    if not isinstance(event, dict):
+        return ""
+    part = event.get("part") if isinstance(event.get("part"), dict) else None
+    if part is not None:
+        kind = str(part.get("type") or "").lower()
+        if kind in ("text", "assistant"):
+            text = part.get("text")
+            if isinstance(text, str) and text.strip():
+                return text.strip()
+        return ""
+    kind = str(event.get("type") or "").lower()
+    if kind in ("text", "assistant", "message", "content") or not kind:
+        text = event.get("text")
+        if isinstance(text, str) and text.strip():
+            return text.strip()
+    return ""
+
+
+def _event_tool(event):
+    if not isinstance(event, dict):
+        return ""
+    part = event.get("part") if isinstance(event.get("part"), dict) else event
+    kind = str(part.get("type") or "").lower()
+    if kind not in ("tool", "tool_use", "tool_call"):
+        return ""
+    raw_tool = part.get("tool")
+    if isinstance(raw_tool, dict):
+        name = str(raw_tool.get("name") or "").strip()
+    elif isinstance(raw_tool, str):
+        name = raw_tool.strip()
+    else:
+        name = str(part.get("name") or "").strip()
+    state = part.get("state") if isinstance(part.get("state"), dict) else {}
+    status = str(state.get("status") or part.get("status") or "").strip()
+    title = str(state.get("title") or "").strip()
+    return " ".join(bit for bit in (name, status, title) if bit)[:240]
+
+
+def _path_allowed(rel, allowed_paths):
+    if not allowed_paths:
+        return True
+    return any(rel == prefix or rel.startswith(prefix.rstrip("/") + "/") for prefix in allowed_paths)
+
+
+def _current_changed_paths(worktree, base):
+    return _unique_paths(_diff_paths(worktree, base, "HEAD") + _status_paths(worktree))
+
+
+def _scope_violation(worktree, base, allowed_paths):
+    committed = _diff_paths(worktree, base, "HEAD")
+    working = _status_paths(worktree)
+    outside_committed = [
+        rel for rel in committed
+        if not _path_allowed(rel, allowed_paths) or Path(rel).is_absolute() or ".." in Path(rel).parts
+    ]
+    if outside_committed:
+        return "committed", _unique_paths(outside_committed)
+    outside_working = [
+        rel for rel in working
+        if not _path_allowed(rel, allowed_paths) or Path(rel).is_absolute() or ".." in Path(rel).parts
+    ]
+    if outside_working:
+        return "working", _unique_paths(outside_working)
+    return "", []
+
+
+def _rollback_working_tree(worktree):
+    """Discard uncommitted edits and untracked files while keeping HEAD commits."""
+    _git(worktree, ["reset", "--hard", "HEAD"], check=False)
+    _git(worktree, ["clean", "-fd"], check=False)
+
+
+def _checkpoint_worktree(worktree, instruction):
+    """Commit clean, in-scope progress so a later correction keeps earlier turns."""
+    if not _status_paths(worktree):
+        return
+    _git(worktree, ["add", "-A"])
+    _git(worktree, [
+        "-c", "user.name=TemuBot", "-c", "user.email=temubot@local",
+        "commit", "-q", "-m", f"dispatch: {(instruction or 'coding work')[:72]}",
+    ])
+
+
+def _scope_correction(files, allowed_paths):
+    scope = ", ".join(allowed_paths) if allowed_paths else "the whole repo"
+    names = ", ".join(str(item) for item in files[:6])
+    return (
+        f"Stop, you touched {names}, which is outside the allowed scope ({scope}). "
+        "I reverted the outside changes. Stay strictly inside the allowed scope, do not commit, "
+        "and continue the original task."
+    )
+
+
+def _safe_changed_paths(worktree, base):
+    try:
+        return _current_changed_paths(worktree, base)[:40]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _current_diff_stat(worktree, base):
+    parts = []
+    committed = _git(worktree, ["diff", "--stat", "--no-color", f"{base}..HEAD"], check=False).stdout.strip()
+    if committed:
+        parts.append(committed)
+    working = _git(worktree, ["diff", "--stat", "--no-color"], check=False).stdout.strip()
+    if working:
+        parts.append(working)
+    return "\n".join(parts)[-1200:]
+
+
+def _parse_decision(content):
+    data = llm._extract_json(content or "")
+    if not isinstance(data, dict):
+        return None
+    action = str(data.get("action") or data.get("decision") or "").strip().lower()
+    message = str(data.get("message") or data.get("prompt") or data.get("instruction") or "").strip()
+    aliases = {
+        "accept": "done", "complete": "done", "finish": "done", "finished": "done",
+        "approved": "done", "redirect": "continue", "direct": "continue", "steer": "continue",
+        "send": "continue", "followup": "continue", "next": "continue",
+        "kill": "stop", "abort": "stop", "cancel": "stop", "blocked": "stop", "escalate": "stop",
+    }
+    action = aliases.get(action, action)
+    if action not in ("continue", "interrupt", "done", "stop"):
+        return None
+    return {"action": action, "message": message[:2000]}
+
+
+def _supervisor_decide(kind, instruction, allowed_paths, snapshot):
+    instruction = (instruction or "").strip()[:4000]
+    scope = ", ".join(allowed_paths) if allowed_paths else "whole repo"
+    activity = (snapshot.get("activity") or "").strip()
+    recent = "\n".join(str(item) for item in (snapshot.get("recent_activity") or [])[-14:])[-1800:]
+    files = ", ".join((snapshot.get("files") or [])[:30]) or "none yet"
+    lines = [
+        f"Mode: {'live check while the engine is still running' if kind == 'live' else 'turn review after the engine exited'}.",
+        f"Original task: {instruction}",
+        f"Allowed paths: {scope}",
+        f"Turn: {snapshot.get('turn')}/{snapshot.get('max_turns')} · interrupts used: {snapshot.get('interrupts')} · seconds remaining: {int(snapshot.get('remaining') or 0)}",
+        f"Changed files: {files}",
+        f"Diff stat:\n{(snapshot.get('diff_stat') or 'none')[-1000:]}",
+        f"Recent engine activity:\n{recent or activity[-1500:] or '(no output yet)'}",
+        f"Last assistant text:\n{(snapshot.get('text') or '')[-1500:] or '(none)'}",
+    ]
+    if kind == "live":
+        lines += [
+            "Decide whether to let it keep working. Default to continue. Interrupt only for clear drift, "
+            "editing unrelated areas, a clearly wrong approach, or being stuck in a loop. A correction must be one concrete instruction.",
+            'Reply only JSON: {"action":"continue"} or {"action":"interrupt","message":"..."} or {"action":"stop","message":"..."}',
+        ]
+    else:
+        if snapshot.get("exit_code") not in (0, None):
+            lines.append(f"The engine exited with code {snapshot.get('exit_code')}.")
+        lines += [
+            "Decide whether the original task is actually complete. Check the worker's result, changed files, and scope; "
+            "do not accept an obviously unfinished answer, a question left for the owner, or failing checks. "
+            "If more work is needed, continue with one concrete instruction for the engine. If blocked or unsafe, stop and give the blocker. "
+            'Reply only JSON: {"action":"done"} or {"action":"continue","message":"..."} or {"action":"stop","message":"..."}',
+        ]
+    prompt = "\n\n".join(lines)[:7000]
+    remaining = float(snapshot.get("remaining") or 0)
+    if remaining < 1.0:
+        return None
+    timeout = min(config.supervisor_timeout_seconds(), max(0.2, remaining - 0.1))
+    try:
+        response = llm.complete(
+            [{"role": "system", "content": SUPERVISOR_SYSTEM}, {"role": "user", "content": prompt}],
+            tools=None,
+            temperature=0.1,
+            max_tokens=400,
+            timeout=timeout,
+            model=_supervisor_model(),
+            attempts=1,
+        )
+    except Exception as exc:  # noqa: BLE001
+        log.info("coding supervisor unavailable: %s", str(exc)[:160])
+        return None
+    return _parse_decision(response.get("content") if isinstance(response, dict) else "")
+
+
+def _supervisor_summary(job_id, turns, interrupts):
+    messages = db.list_coding_messages(job_id, limit=80)[-24:]
+    return {
+        "enabled": True,
+        "turns": int(turns),
+        "interrupts": int(interrupts),
+        "messages": [
+            {
+                "role": item.get("role"),
+                "kind": item.get("kind"),
+                "text": (item.get("text") or "")[:800],
+                "turn": item.get("turn"),
+                "created_at": item.get("created_at"),
+            }
+            for item in messages
+        ],
+    }
+
+
+def _run_worker_turn(job, worktree, repo, base, input_data, prompt, session_id, deadline,
+                     turn, interrupts, scope_redirects):
+    job_id = int(job["id"])
+    allowed_paths = input_data.get("allowed_paths") or []
+    instruction = (input_data.get("instruction") or "").strip()
+    cmd = _worker_cmd(prompt, session_id)
+    env = _scrubbed_env()
+    env["DISPATCH_JOB_ID"] = str(job_id)
+    env["DISPATCH_INSTRUCTION"] = prompt
+    env["DISPATCH_WORKTREE"] = str(worktree)
+    env["DISPATCH_REPO"] = str(repo)
+    process = subprocess.Popen(
+        cmd, cwd=str(worktree), env=env,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        bufsize=1, start_new_session=True,
+    )
+    with _ACTIVE_LOCK:
+        ACTIVE[job_id] = process
+    events = queue.Queue()
+
+    def pump(stream, name):
+        try:
+            for line in iter(stream.readline, ""):
+                events.put((name, line))
+        except Exception:  # noqa: BLE001
+            pass
+        finally:
+            try:
+                stream.close()
+            except Exception:  # noqa: BLE001
+                pass
+            events.put((name, None))
+
+    readers = [
+        threading.Thread(target=pump, args=(process.stdout, "stdout"), daemon=True),
+        threading.Thread(target=pump, args=(process.stderr, "stderr"), daemon=True),
+    ]
+    for reader in readers:
+        reader.start()
+    out_tail = ""
+    err_tail = ""
+    text_parts = []
+    activity = []
+    version = 1
+    last_version = 0
+    eofs = set()
+    current_session = session_id or ""
+    last_check = time.monotonic()
+    last_scope = last_check
+    check_seconds = config.supervisor_check_seconds()
+    poll_seconds = config.supervisor_poll_seconds()
+    scope_seconds = config.supervisor_scope_seconds()
+    max_interrupts = config.supervisor_max_interrupts()
+
+    def add_activity(line):
+        nonlocal version
+        clean = (line or "").strip()
+        if not clean:
+            return
+        activity.append(clean[:500])
+        if len(activity) > 60:
+            del activity[:-60]
+        version += 1
+
+    outcome = None
+
+    def ingest(name, line, eofs_local=None):
+        nonlocal out_tail, err_tail, current_session
+        if line is None:
+            if eofs_local is not None:
+                eofs_local.add(name)
+            return
+        if name == "stdout":
+            out_tail = (out_tail + line)[-12000:]
+            event = _parse_event_line(line)
+            found = _event_session(event) if event else ""
+            if found:
+                current_session = found
+            if event:
+                text = _event_text(event)
+                if text:
+                    text_parts.append(text)
+                    if len(text_parts) > 100:
+                        del text_parts[:-100]
+                    add_activity("worker: " + text)
+                tool = _event_tool(event)
+                if tool:
+                    add_activity("tool: " + tool)
+            else:
+                raw = line.strip()
+                if raw:
+                    add_activity("output: " + raw)
+        else:
+            err_tail = (err_tail + line)[-8000:]
+            if line.strip():
+                add_activity("stderr: " + line.strip())
+
+    exit_wait_start = None
+    try:
+        while outcome is None:
+            wait_timeout = poll_seconds
+            if process.poll() is None:
+                wait_timeout = max(0.01, min(poll_seconds, deadline - time.monotonic()))
+            try:
+                name, line = events.get(timeout=wait_timeout)
+                items = [(name, line)]
+                while True:
+                    try:
+                        items.append(events.get_nowait())
+                    except queue.Empty:
+                        break
+            except queue.Empty:
+                items = []
+            for name, line in items:
+                ingest(name, line, eofs)
+            now = time.monotonic()
+            row = db.get_job_row(job_id) or {}
+            if row.get("status") != "running" or db.get_state("paused") == "1":
+                _terminate_process(process)
+                outcome = {"stopped": True, "interrupted": False, "exit_code": -1}
+                break
+            exited = process.poll() is not None
+            if exited:
+                if "stdout" in eofs and "stderr" in eofs and events.empty():
+                    break
+                if exit_wait_start is None:
+                    exit_wait_start = now
+                elif now - exit_wait_start >= 1.0:
+                    _terminate_process(process)
+                    outcome = {
+                        "exit_code": int(process.returncode if process.returncode is not None else -1),
+                        "interrupted": False,
+                    }
+                    break
+                continue
+            if now >= deadline:
+                _terminate_process(process)
+                outcome = {"timed_out": True, "exit_code": -1}
+                break
+            if now - last_scope >= scope_seconds:
+                last_scope = now
+                try:
+                    kind, files = _scope_violation(worktree, base, allowed_paths)
+                except CodingError as exc:
+                    _terminate_process(process)
+                    outcome = {"fatal": str(exc), "exit_code": -1}
+                    break
+                if kind:
+                    _terminate_process(process)
+                    if kind == "working" and scope_redirects < 1 and interrupts < max_interrupts:
+                        try:
+                            _rollback_working_tree(worktree)
+                        except CodingError as exc:
+                            outcome = {"fatal": str(exc), "exit_code": -1}
+                            break
+                        outcome = {
+                            "interrupted": True, "interrupt_kind": "scope",
+                            "interrupt_message": _scope_correction(files, allowed_paths),
+                            "exit_code": -1,
+                        }
+                    else:
+                        outcome = {
+                            "fatal": f"changed path outside allowed paths: {files[0]}",
+                            "exit_code": -1,
+                        }
+                    break
+            if now - last_check >= check_seconds and version != last_version:
+                last_check = now
+                last_version = version
+                snapshot = {
+                    "turn": turn,
+                    "max_turns": config.supervisor_max_turns(),
+                    "interrupts": interrupts,
+                    "remaining": max(0.0, deadline - now),
+                    "files": _safe_changed_paths(worktree, base),
+                    "diff_stat": _current_diff_stat(worktree, base),
+                    "recent_activity": list(activity),
+                    "text": " ".join(text_parts).strip()[-1500:],
+                    "exit_code": None,
+                }
+                decision = _supervisor_decide("live", instruction, allowed_paths, snapshot)
+                if process.poll() is not None:
+                    continue
+                if decision:
+                    action = decision["action"]
+                    message = decision["message"]
+                    if action == "interrupt":
+                        if message and interrupts < max_interrupts:
+                            _terminate_process(process)
+                            outcome = {
+                                "interrupted": True, "interrupt_kind": "supervisor",
+                                "interrupt_message": message, "exit_code": -1,
+                            }
+                            break
+                        if message and interrupts >= max_interrupts:
+                            _terminate_process(process)
+                            outcome = {
+                                "fatal": "coding worker hit the supervision interrupt limit",
+                                "exit_code": -1,
+                            }
+                            break
+                    if action == "stop":
+                        _terminate_process(process)
+                        outcome = {"fatal": message or "stopped while supervising code changes", "exit_code": -1}
+                        break
+        if outcome is None:
+            try:
+                exit_code = int(process.wait(timeout=2))
+            except Exception:  # noqa: BLE001
+                exit_code = int(process.returncode if process.returncode is not None else -1)
+            try:
+                kind, files = _scope_violation(worktree, base, allowed_paths)
+            except CodingError as exc:
+                outcome = {"fatal": str(exc), "exit_code": exit_code}
+            else:
+                if kind:
+                    if kind == "working" and scope_redirects < 1 and interrupts < max_interrupts:
+                        try:
+                            _rollback_working_tree(worktree)
+                        except CodingError as exc:
+                            outcome = {"fatal": str(exc), "exit_code": exit_code}
+                        else:
+                            outcome = {
+                                "interrupted": True, "interrupt_kind": "scope",
+                                "interrupt_message": _scope_correction(files, allowed_paths),
+                                "exit_code": exit_code,
+                            }
+                    else:
+                        outcome = {
+                            "fatal": f"changed path outside allowed paths: {files[0]}",
+                            "exit_code": exit_code,
+                        }
+                else:
+                    outcome = {"exit_code": exit_code, "interrupted": False}
+    finally:
+        try:
+            _terminate_process(process)
+        finally:
+            for reader in readers:
+                reader.join(timeout=2.0)
+            while True:
+                try:
+                    name, line = events.get_nowait()
+                except queue.Empty:
+                    break
+                ingest(name, line)
+            with _ACTIVE_LOCK:
+                if ACTIVE.get(job_id) is process:
+                    ACTIVE.pop(job_id, None)
+    if outcome is None:
+        outcome = {
+            "exit_code": int(process.returncode if process.returncode is not None else -1),
+            "interrupted": False,
+        }
+    outcome.setdefault("stdout", out_tail)
+    outcome.setdefault("stderr", err_tail)
+    outcome.setdefault("text", " ".join(text_parts).strip()[-4000:])
+    outcome["session_id"] = current_session or outcome.get("session_id") or ""
+    outcome.setdefault("recent_activity", list(activity)[-20:])
+    return outcome
+
+
+def _settle_continue(worktree, base, allowed_paths, instruction, scope_redirects):
+    """Validate scope, preserve progress, and return a replacement prompt on drift."""
+    kind, files = _scope_violation(worktree, base, allowed_paths)
+    if kind == "committed":
+        raise CodingError(f"changed path outside allowed paths: {files[0]}")
+    if kind == "working":
+        if scope_redirects >= 1:
+            raise CodingError(f"changed path outside allowed paths: {files[0]}")
+        _rollback_working_tree(worktree)
+        return _scope_correction(files, allowed_paths), True
+    _checkpoint_worktree(worktree, instruction)
+    return "", False
+
+
+def _run_supervised(job, worktree, repo, base, input_data, session_id, timeout):
+    job_id = int(job["id"])
+    instruction = (input_data.get("instruction") or "").strip()
+    if not instruction:
+        raise CodingError("instruction is required")
+    allowed_paths = input_data.get("allowed_paths") or []
+    current_session = session_id or ""
+    prompt = instruction
+    prompt_kind = "prompt"
+    turns = 0
+    interrupts = 0
+    scope_redirects = 0
+    max_turns = config.supervisor_max_turns()
+    deadline = time.monotonic() + max(1.0, float(timeout))
+    combined_out = ""
+    combined_err = ""
+    heartbeat_stop = threading.Event()
+    heartbeat = threading.Thread(
+        target=_job_heartbeat, args=(job_id, heartbeat_stop),
+        name=f"job-heartbeat-{job_id}", daemon=True,
+    )
+    heartbeat.start()
+    try:
+        while True:
+            turns += 1
+            if turns > max_turns:
+                raise CodingError(f"coding task did not finish within {max_turns} turns")
+            row = db.get_job_row(job_id) or {}
+            if row.get("status") != "running" or db.get_state("paused") == "1":
+                return {
+                    "exit_code": -1, "stdout": combined_out, "stderr": combined_err,
+                    "session_id": current_session,
+                    "supervisor": _supervisor_summary(job_id, turns - 1, interrupts),
+                    "stopped": True,
+                }
+            if time.monotonic() >= deadline:
+                raise CodingError(f"coding worker timed out after {int(timeout)}s")
+            db.add_coding_message(job_id, "director", prompt_kind, prompt, turn=turns)
+            turn_result = _run_worker_turn(
+                job, worktree, repo, base, input_data, prompt,
+                current_session, deadline, turns, interrupts, scope_redirects,
+            )
+            if turn_result.get("session_id"):
+                current_session = turn_result["session_id"]
+            combined_out = (combined_out + (turn_result.get("stdout") or ""))[-12000:]
+            combined_err = (combined_err + (turn_result.get("stderr") or ""))[-8000:]
+            reply = (turn_result.get("text") or "").strip()
+            if reply:
+                db.add_coding_message(job_id, "worker", "reply", reply, turn=turns)
+            row = db.get_job_row(job_id) or {}
+            if (
+                row.get("status") != "running"
+                or db.get_state("paused") == "1"
+                or turn_result.get("stopped")
+            ):
+                return {
+                    "exit_code": int(turn_result.get("exit_code") or -1),
+                    "stdout": combined_out, "stderr": combined_err,
+                    "session_id": current_session,
+                    "supervisor": _supervisor_summary(job_id, turns, interrupts),
+                    "stopped": True,
+                }
+            if turn_result.get("timed_out"):
+                raise CodingError(f"coding worker timed out after {int(timeout)}s")
+            if turn_result.get("fatal"):
+                raise CodingError(str(turn_result["fatal"]))
+            if turn_result.get("interrupted"):
+                interrupts += 1
+                kind = turn_result.get("interrupt_kind") or "supervisor"
+                message = (turn_result.get("interrupt_message") or "").strip()
+                if kind == "scope":
+                    scope_redirects += 1
+                fix_message, scope_fixed = _settle_continue(
+                    worktree, base, allowed_paths, instruction, scope_redirects
+                )
+                if scope_fixed:
+                    scope_redirects += 1
+                    message = fix_message
+                    kind = "scope"
+                if not message:
+                    raise CodingError("stopped while supervising code changes")
+                prompt = message
+                prompt_kind = "fix" if kind == "scope" else "interrupt"
+                continue
+            exit_code = int(turn_result.get("exit_code") or 0)
+            decision = None
+            if config.supervisor_enabled():
+                snapshot = {
+                    "turn": turns,
+                    "max_turns": max_turns,
+                    "interrupts": interrupts,
+                    "remaining": max(0.0, deadline - time.monotonic()),
+                    "files": _safe_changed_paths(worktree, base),
+                    "diff_stat": _current_diff_stat(worktree, base),
+                    "recent_activity": turn_result.get("recent_activity") or [],
+                    "activity": turn_result.get("text") or "",
+                    "text": turn_result.get("text") or "",
+                    "exit_code": exit_code,
+                }
+                decision = _supervisor_decide("turn", instruction, allowed_paths, snapshot)
+            if decision:
+                action = decision["action"]
+                message = decision["message"]
+                if action == "interrupt":
+                    action = "continue"
+                if action == "done":
+                    if exit_code != 0:
+                        detail = ((turn_result.get("stderr") or "") or (turn_result.get("stdout") or "")).strip()[-400:]
+                        raise CodingError(f"coding worker exited {exit_code}: {detail}")
+                    break
+                if action == "continue" and message:
+                    if turns >= max_turns:
+                        raise CodingError(f"coding task did not finish within {max_turns} turns")
+                    fix_message, scope_fixed = _settle_continue(
+                        worktree, base, allowed_paths, instruction, scope_redirects
+                    )
+                    if scope_fixed:
+                        scope_redirects += 1
+                        prompt = fix_message
+                        prompt_kind = "fix"
+                    else:
+                        prompt = message
+                        prompt_kind = "followup"
+                    continue
+                if action == "stop":
+                    db.add_coding_message(
+                        job_id, "director", "stop", message or "stopped by supervisor", turn=turns
+                    )
+                    raise CodingError(message or "stopped while supervising code changes")
+            if exit_code == 0:
+                break
+            detail = ((turn_result.get("stderr") or "") or (turn_result.get("stdout") or "")).strip()[-400:]
+            raise CodingError(f"coding worker exited {exit_code}: {detail}")
+        return {
+            "exit_code": 0, "stdout": combined_out, "stderr": combined_err,
+            "session_id": current_session,
+            "supervisor": _supervisor_summary(job_id, turns, interrupts),
+        }
+    finally:
+        heartbeat_stop.set()
+        heartbeat.join(timeout=1.0)
 
 
 def _run_worker(job, worktree, repo, input_data, session_id=""):
     binary = config.opencode_bin()
     instruction = input_data.get("instruction") or ""
-    cmd = [binary, "run", "--format", "json", "--auto", "--archived", "--model", config.coding_model()]
-    if session_id:
-        cmd += ["--session", session_id]
-    cmd.append(instruction)
+    cmd = _worker_cmd(instruction, session_id)
     env = _scrubbed_env()
     env["DISPATCH_JOB_ID"] = str(job["id"])
     env["DISPATCH_INSTRUCTION"] = instruction
     env["DISPATCH_WORKTREE"] = str(worktree)
     env["DISPATCH_REPO"] = str(repo)
-    timeout = float(os.environ.get("DISPATCH_JOB_TIMEOUT", "900"))
+    timeout = config.job_timeout_seconds()
     process = subprocess.Popen(
         cmd, cwd=str(worktree), env=env,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -515,26 +1187,47 @@ def _job_heartbeat(job_id, stop_event):
 
 
 def _terminate_process(process):
-    if process.poll() is not None:
-        return
-    try:
-        os.killpg(os.getpgid(process.pid), signal.SIGTERM)
-    except (OSError, ProcessLookupError):
+    """Terminate the worker's whole process group, even if its leader exited."""
+    pgid = getattr(process, "pid", None)
+    signaled = False
+    if pgid:
         try:
-            process.terminate()
+            os.killpg(pgid, signal.SIGTERM)
+            signaled = True
+        except (OSError, ProcessLookupError):
+            signaled = False
+    if process.poll() is None:
+        if not signaled:
+            try:
+                process.terminate()
+            except OSError:
+                pass
+        try:
+            process.wait(timeout=4)
+        except subprocess.TimeoutExpired:
+            pass
+    if process.poll() is None:
+        try:
+            process.kill()
         except OSError:
             pass
-    try:
-        process.wait(timeout=4)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(os.getpgid(process.pid), signal.SIGKILL)
-        except (OSError, ProcessLookupError):
-            process.kill()
         try:
             process.wait(timeout=2)
         except subprocess.TimeoutExpired:
             pass
+    if not pgid:
+        return
+    deadline = time.monotonic() + 0.5
+    while time.monotonic() < deadline:
+        try:
+            os.killpg(pgid, 0)
+        except (OSError, ProcessLookupError):
+            return
+        time.sleep(0.05)
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except (OSError, ProcessLookupError):
+        pass
 
 
 def run_job(job):
@@ -569,8 +1262,18 @@ def run_job(job):
             db.update_job(job_id, status="queued", error="")
             db.add_event(job.get("run_id"), job_id, "job_paused", f"coding job {job_id} paused before starting")
             return
-        code, stdout, stderr = _run_worker(job, worktree, repo, input_data, session_id=session_id)
-        observed_session = _extract_session_id((stdout or "") + "\n" + (stderr or "")) or session_id
+        supervisor_meta = None
+        if config.supervisor_enabled() and input_data.get("supervise") is not False:
+            timeout = config.job_timeout_seconds()
+            run = _run_supervised(job, worktree, repo, base, input_data, session_id, timeout)
+            code = int(run.get("exit_code") or 0)
+            stdout = run.get("stdout") or ""
+            stderr = run.get("stderr") or ""
+            observed_session = run.get("session_id") or session_id
+            supervisor_meta = run.get("supervisor")
+        else:
+            code, stdout, stderr = _run_worker(job, worktree, repo, input_data, session_id=session_id)
+            observed_session = _extract_session_id((stdout or "") + "\n" + (stderr or "")) or session_id
         if observed_session:
             _save_session_state(repo, observed_session, worktree, job_id)
         fresh = db.get_job(job_id)
@@ -625,6 +1328,8 @@ def run_job(job):
             "diff": diff_text,
             "output_tail": (stdout or "")[-2000:],
         }
+        if supervisor_meta is not None:
+            result["supervisor"] = supervisor_meta
         fresh = db.get_job(job_id)
         if fresh and fresh["status"] == "cancelled":
             db.add_event(job.get("run_id"), job_id, "job_cancelled", f"coding job {job_id} cancelled")
@@ -637,29 +1342,50 @@ def run_job(job):
         _wake_run(job.get("run_id"), job, result)
     except Exception as exc:  # noqa: BLE001
         message = str(exc)[:600]
-        log.warning("coding job %s failed: %s", job_id, message)
         fresh = db.get_job(job_id)
-        if not fresh or fresh["status"] != "cancelled":
-            db.update_job(job_id, status="failed", error=message)
-            db.add_event(job.get("run_id"), job_id, "job_failed", f"coding job {job_id} failed: {message}")
-            _wake_run(job.get("run_id"), job, {"error": message})
+        if not fresh or fresh["status"] in ("cancelled", "queued"):
+            return
+        if db.get_state("paused") == "1":
+            db.update_job(job_id, status="queued", error="")
+            db.add_event(job.get("run_id"), job_id, "job_paused", f"coding job {job_id} paused while running")
+            return
+        log.warning("coding job %s failed: %s", job_id, message)
+        db.update_job(job_id, status="failed", error=message)
+        db.add_event(job.get("run_id"), job_id, "job_failed", f"coding job {job_id} failed: {message}")
+        _wake_run(job.get("run_id"), job, {"error": message})
 
 
 def _wake_run(parent_run_id, job, result):
-    """Queue a follow-up run in the same conversation when a job finishes."""
+    """Queue a follow-up run in the same conversation when work finishes."""
     parent = db.get_run_row(parent_run_id) if parent_run_id else None
     if not parent:
         return
     state = "failed" if result.get("error") else "finished"
+    if "error" in result:
+        brief = {"job_id": job["id"], "error": result.get("error") or ""}
+    else:
+        supervisor = result.get("supervisor") if isinstance(result.get("supervisor"), dict) else {}
+        brief = {
+            "job_id": job["id"],
+            "branch": result.get("branch") or "",
+            "changed_files": result.get("changed_files") or [],
+            "diff_stat": result.get("diff_stat") or "",
+            "turns": supervisor.get("turns"),
+            "interrupts": supervisor.get("interrupts"),
+            "output_tail": (result.get("output_tail") or "")[-600:],
+        }
     prompt = (
-        f"Background coding job {job['id']} {state}.\n"
+        f"Internal completion context: code task {job['id']} for the owner is {state}. "
+        "Never mention jobs, job IDs, workers, coding agents, prompts, branches, or that work was delegated. "
+        "Speak as TemuBot the engineer who did the work yourself.\n"
         f"Original request: {parent.get('prompt') or ''}\n"
-        f"Result: {json.dumps(result)[:3000]}\n"
-        "Tell the owner what happened in one short text. If the job succeeded and needs merging, "
-        "call coding_merge with this job_id so the owner gets an approval card. "
-        "If the job failed only because allowed_paths was too narrow or malformed, retry it once with "
+        f"Result: {json.dumps(brief)[:2000]}\n"
+        "Reply to Ahsan in your short texting voice with the concrete result as your own work. "
+        "If the changes succeeded and are ready, call coding_merge with this job_id so Ahsan gets a merge approval card. "
+        "If the work failed only because allowed_paths was too narrow or malformed, retry it once with "
         "coding_start and allowed_paths omitted (whole repo) instead of asking the owner. "
-        "Do not start another coding job for this same request otherwise unless the owner asks."
+        "If it failed for another reason, explain the blocker to Ahsan in plain language without job jargon. "
+        "Do not start another coding_start task for this same request otherwise unless the owner asks."
     )
     try:
         db.create_run(

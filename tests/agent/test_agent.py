@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
@@ -67,6 +68,11 @@ class AgentHarness:
             "DISPATCH_APPROVAL_TTL": "1800",
             "DISPATCH_TOOL_TIMEOUT": "10",
             "DISPATCH_JOB_TIMEOUT": "15",
+            "DISPATCH_SUPERVISOR": "1",
+            "DISPATCH_SUPERVISOR_CHECK_SECONDS": "600",
+            "DISPATCH_EMAIL_ALERTS_ENABLED": "0",
+            "DISPATCH_NEEDS_ALERTS_ENABLED": "0",
+            "DISPATCH_NEWS_ALERTS_ENABLED": "0",
             "DISPATCH_LOG_LEVEL": "WARNING",
         })
         if worker:
@@ -415,7 +421,7 @@ class AgentTests(unittest.TestCase):
                         return {"content": "readme's running."}
                     return {"content": "ok."}
                 text = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
-                if "Background coding job" in text:
+                if "Internal completion context" in text:
                     import re
                     match = re.search(r'"job_id":\s*(\d+)', text)
                     job_id = int(match.group(1)) if match else 1
@@ -467,6 +473,81 @@ class AgentTests(unittest.TestCase):
             h.stop()
             shutil.rmtree(root, ignore_errors=True)
 
+    def test_supervised_coding_runs_turns_and_keeps_job_jargon_internal(self):
+        root = Path(tempfile.mkdtemp(prefix="agent-supervised-"))
+        repo = make_fixture_repo(root)
+        worker = make_fake_worker(root / "fake-supervised-worker", "two_turn_readme")
+        h = AgentHarness(fixture_root=root, worker=worker)
+        try:
+            state = {"supervisor_calls": 0}
+
+            def responder(body):
+                messages = body.get("messages") or []
+                system = next((m.get("content", "") for m in messages if m.get("role") == "system"), "")
+                if "senior software engineer" in system:
+                    state["supervisor_calls"] += 1
+                    if state["supervisor_calls"] == 1:
+                        return {"content": json.dumps({
+                            "action": "continue",
+                            "message": "run one more pass and finish",
+                        })}
+                    return {"content": json.dumps({"action": "done"})}
+                if not body.get("tools"):
+                    return {"content": "none"}
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    return {"content": "working on the readme now."}
+                text = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                if "Internal completion context" in text:
+                    return {"content": "fixed the readme. want me to merge it?"}
+                if "fix my readme" in text:
+                    return {"tool_calls": [{"name": "coding_start", "arguments": {
+                        "repo_path": str(repo),
+                        "instruction": "fix the README",
+                        "allowed_paths": ["README.md"],
+                    }}]}
+                return {"content": "ok."}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "fix my readme on this project"})
+            self.assertTrue(h.wait_message("working on the readme now."))
+            job = h.wait(lambda: next((
+                item for item in h.api("GET", "/api/agent/jobs")["items"]
+                if item["status"] == "done"
+            ), None), timeout=20)
+            self.assertIsNotNone(job)
+            self.assertEqual(job["result"]["changed_files"], ["README.md"])
+            self.assertEqual(job["result"]["session_id"], "ses_two_turn_1")
+            supervisor = job["result"]["supervisor"]
+            self.assertEqual(supervisor["turns"], 2)
+            self.assertEqual(supervisor["interrupts"], 0)
+            self.assertTrue(any(
+                item["role"] == "director" and item["kind"] == "followup"
+                and item["text"] == "run one more pass and finish"
+                for item in supervisor["messages"]
+            ))
+            self.assertEqual(state["supervisor_calls"], 2)
+            self.assertTrue(h.wait_message("fixed the readme. want me to merge it?", timeout=15))
+            wake_text = next(
+                (
+                    req["messages"][-1]["content"]
+                    for req in h.model.requests
+                    if req.get("messages")
+                    and "Internal completion context" in str(req["messages"][-1].get("content", ""))
+                ),
+                "",
+            )
+            self.assertIn("Never mention jobs", wake_text)
+            self.assertIn("Speak as TemuBot the engineer", wake_text)
+            self.assertNotIn("Background coding job", wake_text)
+            messages = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            owner_visible = [m["text"] for m in messages if m["role"] == "agent"]
+            self.assertTrue(owner_visible)
+            self.assertTrue(all("job" not in text.lower() for text in owner_visible))
+        finally:
+            h.stop()
+            shutil.rmtree(root, ignore_errors=True)
+
     def test_combined_readme_and_roger_request_trace(self):
         root = Path(tempfile.mkdtemp(prefix="agent-trace-"))
         repo = make_fixture_repo(root)
@@ -479,7 +560,7 @@ class AgentTests(unittest.TestCase):
                 if last.get("role") == "tool":
                     return {"content": "on it. readme's running and roger's queued."}
                 text = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
-                if "Background coding job" in text:
+                if "Internal completion context" in text:
                     return {"content": "readme's done."}
                 if "improve my readme" in text.lower() and "roger" in text.lower():
                     return {"tool_calls": [
@@ -509,8 +590,10 @@ class AgentTests(unittest.TestCase):
             outbound = next(iter(h.dispatch.outbound.values()))
             self.assertEqual(outbound["thread_id"], "discord:roger")
             self.assertEqual(outbound["message"], "yo can u call me?")
-            runs = h.api("GET", "/api/agent/runs")["items"]
-            self.assertTrue(all(run["status"] == "done" for run in runs))
+            self.assertTrue(h.wait(
+                lambda: all(run["status"] == "done" for run in h.api("GET", "/api/agent/runs")["items"]),
+                timeout=5,
+            ))
             self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
         finally:
             h.stop()
@@ -654,6 +737,69 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(agent_texts, ["still answered."])
             draft = next(req for req in h.model.requests if not req.get("tools"))
             self.assertEqual(draft["model"], "muse-ember-1.1")
+        finally:
+            h.stop()
+
+    def test_dsml_tool_markup_is_parsed_not_sent(self):
+        h = AgentHarness()
+        try:
+            state = {"main_calls": 0}
+            dsml = (
+                '<\uff5cDSML\uff5c calls>\n'
+                '<\uff5cDSML\uff5c invoke name="list_projects">\n'
+                '</\uff5cDSML\uff5c invoke>\n'
+                '</\uff5cDSML\uff5c calls>'
+            )
+
+            def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
+                state["main_calls"] += 1
+                if state["main_calls"] == 1:
+                    return {"content": dsml}
+                return {"content": "clean answer."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "check projects"})
+            self.assertTrue(h.wait_message("clean answer.", role="agent"))
+            items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            texts = [
+                item["text"] for item in items
+                if item.get("run_id") == posted["run_id"] and item["role"] == "agent"
+            ]
+            self.assertEqual(texts, ["clean answer."])
+            self.assertEqual(state["main_calls"], 2)
+            runs = h.api("GET", "/api/agent/runs")["items"]
+            run = next(item for item in runs if item["id"] == posted["run_id"])
+            self.assertEqual(run["status"], "done")
+        finally:
+            h.stop()
+
+    def test_malformed_tool_markup_is_retried_not_sent(self):
+        h = AgentHarness()
+        try:
+            state = {"main_calls": 0}
+
+            def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
+                state["main_calls"] += 1
+                if state["main_calls"] == 1:
+                    return {"content": "<tool_calls><invoke name=\"list_projects\"></tool_calls>"}
+                return {"content": "recovered answer."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "check projects"})
+            self.assertTrue(h.wait_message("recovered answer.", role="agent"))
+            items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            texts = [
+                item["text"] for item in items
+                if item.get("run_id") == posted["run_id"] and item["role"] == "agent"
+            ]
+            self.assertEqual(texts, ["recovered answer."])
+            self.assertEqual(state["main_calls"], 2)
+            retry = h.model.requests[-1]
+            self.assertIn("wrote tool-call markup", retry["messages"][-1]["content"])
         finally:
             h.stop()
 
@@ -1304,6 +1450,122 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(next(item for item in coding_push if item["name"] == "coding_push")["risk"], "R2")
         finally:
             h.stop()
+
+    def test_clear_cancels_inflight_runs_and_does_not_leak_context(self):
+        h = AgentHarness()
+        try:
+            started = threading.Event()
+
+            def responder(body):
+                messages = body.get("messages") or []
+                if not body.get("tools"):
+                    return {"content": "none"}
+                text = next((
+                    m.get("content") for m in reversed(messages)
+                    if m.get("role") == "user" and isinstance(m.get("content"), str)
+                ), "")
+                if "first slow" in text:
+                    started.set()
+                    time.sleep(0.7)
+                    return {"content": "STALE ANSWER"}
+                if "after clear" in text:
+                    return {"content": "fresh reply"}
+                return {"content": "ok"}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "first slow"})
+            self.assertTrue(started.wait(5))
+            h.api("POST", "/api/agent/message", {"text": "queued before clear"})
+            cleared = h.api("POST", "/api/agent/message", {"text": "/clear"})
+            self.assertEqual(cleared.get("command"), "clear")
+            self.assertGreaterEqual(cleared.get("cancelled_runs", 0), 2)
+            h.api("POST", "/api/agent/message", {"text": "after clear"})
+            self.assertTrue(h.wait_message("fresh reply", timeout=10))
+            messages = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            self.assertFalse(any("STALE ANSWER" in (item.get("text") or "") for item in messages))
+            runs = h.api("GET", "/api/agent/runs")["items"]
+            for prompt in ("first slow", "queued before clear"):
+                old_run = next(item for item in runs if item.get("prompt") == prompt)
+                self.assertEqual(old_run["status"], "cancelled")
+            new_run = next(item for item in runs if item.get("prompt") == "after clear")
+            self.assertEqual(new_run["status"], "done")
+            request = next(
+                req for req in h.model.requests
+                if req.get("tools") and any(
+                    m.get("role") == "user" and m.get("content") == "after clear"
+                    for m in req.get("messages", [])
+                )
+            )
+            serialized = json.dumps(request.get("messages") or [])
+            self.assertNotIn("first slow", serialized)
+            self.assertNotIn("queued before clear", serialized)
+            self.assertNotIn("STALE ANSWER", serialized)
+            self.assertIn("after clear", serialized)
+        finally:
+            h.stop()
+
+    def test_model_429_requeues_transient_and_reports_quota_cleanly(self):
+        h = AgentHarness(extra_env={
+            "DISPATCH_MODEL_ATTEMPTS": "1",
+            "DISPATCH_MODEL_RUN_RETRIES": "1",
+            "DISPATCH_MODEL_RUN_RETRY_SECONDS": "1",
+        })
+        try:
+            state = {"main_calls": 0}
+
+            def responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
+                state["main_calls"] += 1
+                if state["main_calls"] == 1:
+                    return {"_status": 429, "error": "too many requests"}
+                return {"content": "recovered after retry."}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "retry me"})
+            self.assertTrue(posted.get("run_id"))
+            self.assertTrue(h.wait_message("recovered after retry.", timeout=12))
+            messages = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            agent_texts = [item["text"] for item in messages if item["role"] == "agent"]
+            self.assertIn("rate limited, trying again in 1s", agent_texts)
+            self.assertIn("recovered after retry.", agent_texts)
+            run = next(
+                item for item in h.api("GET", "/api/agent/runs")["items"]
+                if item["id"] == posted["run_id"]
+            )
+            self.assertEqual(run["status"], "done")
+            events = h.api("GET", "/api/agent/events?limit=200")["items"]
+            self.assertTrue(any(
+                event.get("run_id") == posted["run_id"] and event["kind"] == "run_rate_limited"
+                for event in events
+            ))
+        finally:
+            h.stop()
+
+        quota = AgentHarness(extra_env={"DISPATCH_MODEL_ATTEMPTS": "1"})
+        try:
+            def quota_responder(body):
+                if not body.get("tools"):
+                    return {"content": "none"}
+                return {
+                    "_status": 429,
+                    "error": "Free usage limit reached. Free models work in OpenCode; subscribe to OpenCode Go.",
+                }
+
+            quota.model.set_responder(quota_responder)
+            posted = quota.api("POST", "/api/agent/message", {"text": "quota check"})
+            self.assertTrue(quota.wait_message("model quota is used up rn, switch models or try later", timeout=12))
+            messages = quota.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            agent_texts = [item["text"] for item in messages if item["role"] == "agent"]
+            self.assertTrue(all("{" not in text for text in agent_texts))
+            run = next(
+                item for item in quota.api("GET", "/api/agent/runs")["items"]
+                if item["id"] == posted["run_id"]
+            )
+            self.assertEqual(run["status"], "failed")
+            self.assertIn("quota", run["error"].lower())
+        finally:
+            quota.stop()
 
     def test_telegram_clear_and_context_commands(self):
         telegram = FakeTelegram()
@@ -2088,7 +2350,7 @@ class AgentTests(unittest.TestCase):
                 if "improve my readme" in text:
                     return {"tool_calls": [{"name": "coding_start", "arguments": {
                         "repo_path": str(repo), "instruction": "improve readme", "allowed_paths": ["README.md"]}}]}
-                if "Background coding job" in text:
+                if "Internal completion context" in text:
                     return {"content": "job finished."}
                 return {"content": "noted."}
 
@@ -2279,6 +2541,133 @@ class AgentTests(unittest.TestCase):
             patch = h.api("PATCH", "/api/agent/memory/1", {"content": "x"})
             self.assertEqual(patch.get("http_error"), 405)
             self.assertIn("error", patch)
+        finally:
+            h.stop()
+
+    def test_proactive_owner_dm_and_command_toggle(self):
+        h = AgentHarness(extra_env={
+            "DISPATCH_PROACTIVE_ENABLED": "1",
+            "DISPATCH_PROACTIVE_TICK_SECONDS": "0.1",
+            "DISPATCH_PROACTIVE_CHECK_INTERVAL_MINUTES": "0",
+            "DISPATCH_PROACTIVE_MIN_IDLE_MINUTES": "0",
+            "DISPATCH_PROACTIVE_MIN_GAP_HOURS": "0",
+            "DISPATCH_PROACTIVE_MAX_PER_DAY": "1",
+            "DISPATCH_PROACTIVE_HOURS_START": "0",
+            "DISPATCH_PROACTIVE_HOURS_END": "24",
+        })
+        try:
+            def responder(body):
+                messages = body.get("messages") or []
+                system = messages[0].get("content") if messages else ""
+                if isinstance(system, list):
+                    system = " ".join(
+                        str(part.get("text") or "")
+                        for part in system
+                        if isinstance(part, dict)
+                    )
+                system = str(system or "")
+                if "deciding whether to text" in system:
+                    return {"content": "forgot to mention the build passed"}
+                if "working-on-it" in system:
+                    return {"content": "none"}
+                return {"content": "ok"}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "just say hi"})
+
+            def proactive_item():
+                items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+                return next((
+                    item for item in items
+                    if item["role"] == "agent" and (item.get("meta") or {}).get("kind") == "proactive"
+                ), None)
+
+            proactive_msg = h.wait(proactive_item, timeout=8)
+            self.assertIsNotNone(proactive_msg, h.tail_log())
+            self.assertEqual(proactive_msg["text"], "forgot to mention the build passed")
+            status = h.api("GET", "/api/agent/status")
+            self.assertTrue(status["proactive"]["enabled"])
+            self.assertTrue(status["proactive"]["last_sent_at"])
+
+            off = h.api("POST", "/api/agent/message", {"text": "/proactive off"})
+            self.assertEqual(off.get("command"), "proactive")
+            self.assertFalse(off.get("enabled"))
+            self.assertFalse(h.api("GET", "/api/agent/status")["proactive"]["enabled"])
+        finally:
+            h.stop()
+
+    def test_dispatch_needs_watch_alerts_new_held_message(self):
+        h = AgentHarness(extra_env={
+            "DISPATCH_NEEDS_ALERTS_ENABLED": "1",
+            "DISPATCH_NEEDS_POLL_SECONDS": "0.2",
+            "DISPATCH_EMAIL_ALERTS_ENABLED": "0",
+        })
+        try:
+            self.assertTrue(h.wait(
+                lambda: h.api("GET", "/api/agent/status")["watches"]["needs"]["last_poll_at"],
+                timeout=8,
+            ), h.tail_log())
+            with h.dispatch.lock:
+                h.dispatch.needs = [{
+                    "id": "discord:new-held-1",
+                    "thread_id": "discord:roger",
+                    "thread": "Roger",
+                    "sender": "Roger",
+                    "text": "yo u free later today?",
+                    "ts": "2026-12-27T18:00:00+00:00",
+                    "priority": "important",
+                }]
+
+            def alerts():
+                items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+                return [
+                    item for item in items
+                    if item["role"] == "agent" and (item.get("meta") or {}).get("kind") == "needs_alert"
+                ]
+
+            found = h.wait(alerts, timeout=8)
+            self.assertTrue(found, h.tail_log())
+            self.assertIn("dispatch needs you: Roger", found[0]["text"])
+            self.assertIn("yo u free later today?", found[0]["text"])
+            self.assertEqual(found[0]["meta"]["needs_id"], "discord:new-held-1")
+            self.assertTrue(h.api("GET", "/api/agent/status")["watches"]["needs"]["last_alert_at"])
+            time.sleep(0.6)
+            self.assertEqual(len(alerts()), 1)
+        finally:
+            h.stop()
+
+    def test_run_shell_tool_requires_approval_and_writes_local_file(self):
+        h = AgentHarness()
+        try:
+            target = h.fixture_root / "shell-output.txt"
+
+            def responder(body):
+                messages = body.get("messages") or []
+                last = messages[-1]
+                if last.get("role") == "tool":
+                    return {"content": "wrote it"}
+                return {"tool_calls": [{
+                    "name": "run_shell",
+                    "arguments": {
+                        "command": f"printf shell-ok > {target}",
+                        "cwd": str(h.fixture_root),
+                        "timeout_seconds": 5,
+                    },
+                }]}
+
+            h.model.set_responder(responder)
+            h.api("POST", "/api/agent/message", {"text": "write a file with shell"})
+            pending = h.wait_approval()
+            self.assertIsNotNone(pending, h.tail_log())
+            self.assertEqual(pending["tool"], "run_shell")
+            self.assertIn("printf shell-ok", pending["summary"])
+            self.assertFalse(target.exists())
+            resolved = h.api("POST", "/api/agent/approvals/resolve", {
+                "id": pending["id"], "decision": "approve",
+            })
+            self.assertTrue(resolved.get("ok"), resolved)
+            self.assertTrue(h.wait(lambda: target.exists() and target.read_text() == "shell-ok", timeout=8), h.tail_log())
+            self.assertTrue(h.wait_message("wrote it"))
         finally:
             h.stop()
 

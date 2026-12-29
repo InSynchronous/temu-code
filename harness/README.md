@@ -91,6 +91,12 @@ notification. With `--send`, `reply.py` can answer in the friend's lane.
 
 Ignore: bots, spam, system messages.
 
+A message that arrives while Ahsan himself sent a human message in that same
+thread within the last 10 minutes (`HARNESS_REPLY_HANDS_OFF`) is skipped in
+preflight as `you're in the thread`: no triage, notification, held need, or
+auto-reply. `GET /api/needs` also omits important items when Ahsan replied
+after them or is active in the thread inside the same window.
+
 The first poll looks back 30 minutes. After that, per-thread state means only
 newer messages are considered. Messages are never marked read.
 

@@ -404,6 +404,21 @@ PLAN_RE = re.compile(
 )
 
 
+def human_active_in_thread(thread_id, recent=None):
+    """True when Ahsan sent a human message in this thread inside the hands-off window."""
+    window = float(setting("HARNESS_REPLY_HANDS_OFF", "600"))
+    latest = store.latest_human_message_ts(thread_id)
+    when = parse_time(latest) if latest else None
+    if when and time.time() - when < window:
+        return True
+    for item in reversed(recent or []):
+        if item.get("who") != "me" or item.get("ai"):
+            continue
+        when = parse_time(item.get("ts"))
+        return bool(when and time.time() - when < window)
+    return False
+
+
 def block_reason(row, recent, hyper=False, override=False):
     ai_parent = bool(row.get("reply_to_ai"))
     if not ai_parent and len(recent) >= 2 and recent[-2].get("ai"):
@@ -412,15 +427,8 @@ def block_reason(row, recent, hyper=False, override=False):
     explicit = bool(hyper or override)
     if row.get("reply_to_me") and not ai_parent and not explicit:
         return "reply to you"
-    if not explicit:
-        window = float(setting("HARNESS_REPLY_HANDS_OFF", "600"))
-        for item in reversed(recent):
-            if item.get("who") != "me" or item.get("ai"):
-                continue
-            when = parse_time(item.get("ts"))
-            if when and time.time() - when < window:
-                return "you're in the thread"
-            break
+    if not explicit and human_active_in_thread(row["thread_id"], recent):
+        return "you're in the thread"
     text = (row.get("text") or "").strip()
     if (
         not ai_parent
@@ -455,6 +463,32 @@ def skip_reply(row, reason, note=""):
     log.info("reply skip: %s%s (%s)", reason, detail, row["id"])
     logsetup.event("reply_skip", message_id=row["id"], reason=reason)
     store.save_skip(row["id"], row.get("thread_id"), reason)
+
+
+@contextmanager
+def typing_indicator(source, thread_id, enabled=True, interval=7.0):
+    """Show the DM typing indicator while a reply is generated."""
+    typing = getattr(source, "typing", None)
+    if not enabled or not callable(typing):
+        yield
+        return
+    stop = threading.Event()
+
+    def keep_typing():
+        while not stop.is_set():
+            try:
+                typing(thread_id)
+            except Exception as exc:  # noqa: BLE001
+                log.debug("typing ping failed: %s", str(exc)[:120])
+            stop.wait(interval)
+
+    worker = threading.Thread(target=keep_typing, daemon=True)
+    worker.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        worker.join(timeout=3)
 
 
 def maybe_reply(row, source, send, force=False):
@@ -544,89 +578,65 @@ def maybe_reply(row, source, send, force=False):
         skip_reply(row, "hourly cap")
         return
 
-    stop_typing = threading.Event()
-    typing_thread = None
-    if send:
-        def keep_typing():
-            while not stop_typing.is_set():
-                source.typing(row["thread_id"])
-                stop_typing.wait(7)
+    with typing_indicator(source, row["thread_id"], enabled=send):
+        clear_declined_goal(row)
+        goal_ctx = store.goal_context(row["thread_id"])
+        try:
+            messages = replygen.generate(
+                row,
+                goal=goal_ctx,
+                hyper=hyper_on,
+            )
+        except Exception as exc:  # noqa: BLE001
+            log.error("reply generation failed for %s: %s",
+                      row.get("thread_name"), str(exc)[:160])
+            logsetup.event("reply_error", message_id=row["id"],
+                           platform=row["platform"], thread=row.get("thread_name"),
+                           error=str(exc)[:200])
+            store.save_skip(row["id"], row["thread_id"], "model error")
+            return False
+        if not messages:
+            return False
+        if send:
+            if paused():
+                logsetup.event("reply_cancelled", message_id=row["id"],
+                               thread=row.get("thread_name"), reason="paused")
+                return
+            if store.thread_paused(row["thread_id"]) or store.thread_paused(episode):
+                logsetup.event("reply_cancelled", message_id=row["id"],
+                               thread=row.get("thread_name"), reason="paused")
+                return
+            if not (
+                replygen.reply_enabled(row.get("thread_name"))
+                or store.thread_ai_enabled(row["thread_id"])
+                or store.thread_ai_enabled(episode)
+                or store.thread_hyper(row["thread_id"]).get("enabled")
+            ):
+                logsetup.event("reply_cancelled", message_id=row["id"],
+                               thread=row.get("thread_name"), reason="ai off")
+                return
+            latest = store.latest_thread_message(row["thread_id"])
+            if latest and parse_time(latest.get("ts")) > parse_time(row.get("ts")):
+                logsetup.event("reply_cancelled", message_id=row["id"],
+                               thread=row.get("thread_name"), reason="newer message")
+                skip_reply(row, "superseded")
+                return
+            if store.already_replied(row["id"]):
+                return
+        joined = "\n".join(messages)
+        log.info("DRAFT %s: %s", row["thread_name"], joined)
+        logsetup.event("draft", message_id=row["id"], platform=row["platform"],
+                       thread=row["thread_name"], text=joined)
+        if not send:
+            return
 
-        typing_thread = threading.Thread(target=keep_typing, daemon=True)
-        typing_thread.start()
-
-    def end_typing():
-        stop_typing.set()
-        if typing_thread:
-            typing_thread.join(timeout=3)
-
-    clear_declined_goal(row)
-    goal_ctx = store.goal_context(row["thread_id"])
-    try:
-        messages = replygen.generate(
-            row,
-            goal=goal_ctx,
-            hyper=hyper_on,
-        )
-    except Exception as exc:  # noqa: BLE001
-        end_typing()
-        log.error("reply generation failed for %s: %s",
-                  row.get("thread_name"), str(exc)[:160])
-        logsetup.event("reply_error", message_id=row["id"],
-                       platform=row["platform"], thread=row.get("thread_name"),
-                       error=str(exc)[:200])
-        store.save_skip(row["id"], row["thread_id"], "model error")
-        return False
-    if not messages:
-        end_typing()
-        return False
-    if send:
-        if paused():
-            end_typing()
-            logsetup.event("reply_cancelled", message_id=row["id"],
-                           thread=row.get("thread_name"), reason="paused")
-            return
-        if store.thread_paused(row["thread_id"]) or store.thread_paused(episode):
-            end_typing()
-            logsetup.event("reply_cancelled", message_id=row["id"],
-                           thread=row.get("thread_name"), reason="paused")
-            return
-        if not (
-            replygen.reply_enabled(row.get("thread_name"))
-            or store.thread_ai_enabled(row["thread_id"])
-            or store.thread_ai_enabled(episode)
-            or store.thread_hyper(row["thread_id"]).get("enabled")
-        ):
-            end_typing()
-            logsetup.event("reply_cancelled", message_id=row["id"],
-                           thread=row.get("thread_name"), reason="ai off")
-            return
-        latest = store.latest_thread_message(row["thread_id"])
-        if latest and parse_time(latest.get("ts")) > parse_time(row.get("ts")):
-            end_typing()
-            logsetup.event("reply_cancelled", message_id=row["id"],
-                           thread=row.get("thread_name"), reason="newer message")
-            skip_reply(row, "superseded")
-            return
-        if store.already_replied(row["id"]):
-            end_typing()
-            return
-    joined = "\n".join(messages)
-    log.info("DRAFT %s: %s", row["thread_name"], joined)
-    logsetup.event("draft", message_id=row["id"], platform=row["platform"],
-                   thread=row["thread_name"], text=joined)
-    if not send:
-        end_typing()
-        return
-
-    if hyper_on:
-        delay_min = float(setting("HARNESS_HYPER_DELAY_MIN", "0.8"))
-        delay_max = float(setting("HARNESS_HYPER_DELAY_MAX", "1.8"))
-    else:
-        delay_min = float(setting("HARNESS_REPLY_DELAY_MIN", "1"))
-        delay_max = float(setting("HARNESS_REPLY_DELAY_MAX", "4"))
-    time.sleep(random.uniform(delay_min, delay_max))
-    end_typing()
+        if hyper_on:
+            delay_min = float(setting("HARNESS_HYPER_DELAY_MIN", "0.8"))
+            delay_max = float(setting("HARNESS_HYPER_DELAY_MAX", "1.8"))
+        else:
+            delay_min = float(setting("HARNESS_REPLY_DELAY_MIN", "1"))
+            delay_max = float(setting("HARNESS_REPLY_DELAY_MAX", "4"))
+        time.sleep(random.uniform(delay_min, delay_max))
 
     if paused():
         logsetup.event("reply_cancelled", message_id=row["id"],
@@ -657,7 +667,7 @@ def maybe_reply(row, source, send, force=False):
             reply_to = str(row["id"]).split(":", 1)[-1]
 
     sent = []
-    for text in messages:
+    for index, text in enumerate(messages):
         try:
             result = source.send(row["thread_id"], text, reply_to=reply_to)
         except BrowserSessionLost as exc:
@@ -675,8 +685,15 @@ def maybe_reply(row, source, send, force=False):
             return False
         sent.append(str(result.get("id") or ""))
         store.add_sent_message(row["thread_id"], row.get("thread_name"), result.get("id"), text)
-        pause = (0.45, 1.1) if hyper_on else (0.9, 2.2)
-        time.sleep(random.uniform(*pause))
+        if index + 1 < len(messages):
+            try:
+                typ = getattr(source, "typing", None)
+                if callable(typ):
+                    typ(row["thread_id"])
+            except Exception:  # noqa: BLE001
+                pass
+            pause = (0.45, 1.1) if hyper_on else (0.9, 2.2)
+            time.sleep(random.uniform(*pause))
     store.save_reply(row["id"], row["thread_id"], joined, "sent", ",".join(sent))
     log.info("SENT %s: %s", row["thread_name"], joined)
     logsetup.event("sent", message_id=row["id"], platform=row["platform"],
@@ -748,6 +765,8 @@ def preflight(row):
         return "user replied"
     if recent and (recent[-1].get("text") or "").strip() != (row.get("text") or "").strip():
         return "superseded"
+    if human_active_in_thread(row["thread_id"], recent):
+        return "you're in the thread"
     if replygen.is_closer(row.get("text") or ""):
         hyper = store.thread_hyper(row["thread_id"])
         if hyper.get("enabled"):
@@ -904,22 +923,18 @@ def hyper_followup(sources, send):
         "recent": json.dumps(recent),
     }
     goal_ctx = store.goal_context(thread)
-    try:
-        messages = replygen.generate(
-            row, goal=goal_ctx, hyper=True, followup=True
-        )
-    except Exception as exc:  # noqa: BLE001
-        log.warning("hyper follow-up generation failed: %s", str(exc)[:160])
-        return 0
-    text = (messages or [""])[0].strip()
-    if not text:
-        return 0
-
-    try:
-        source.typing(thread)
-    except Exception:  # noqa: BLE001
-        pass
-    time.sleep(random.uniform(0.6, 1.4))
+    with typing_indicator(source, thread):
+        try:
+            messages = replygen.generate(
+                row, goal=goal_ctx, hyper=True, followup=True
+            )
+        except Exception as exc:  # noqa: BLE001
+            log.warning("hyper follow-up generation failed: %s", str(exc)[:160])
+            return 0
+        text = (messages or [""])[0].strip()
+        if not text:
+            return 0
+        time.sleep(random.uniform(0.6, 1.4))
     result = source.send(thread, text)
     if not result.get("ok"):
         log.error("hyper follow-up send failed: %s %s",

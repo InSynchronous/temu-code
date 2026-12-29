@@ -17,6 +17,7 @@ READ_TOOLS = {
     "dispatch_log",
     "dispatch_outbound_list",
     "web_search",
+    "news_search",
     "web_fetch",
     "search_memory",
     "list_reminders",
@@ -25,6 +26,8 @@ READ_TOOLS = {
     "coding_diff",
     "list_projects",
     "list_mcp",
+    "list_processes",
+    "process_output",
     "tool_search",
 }
 LOCAL_TOOLS = {
@@ -39,6 +42,7 @@ LOCAL_TOOLS = {
 SAFE_LOCAL_TOOLS = {
     "coding_start",
     "coding_cancel",
+    "stop_process",
     "take_screenshot",
     "dispatch_set_chat_paused",
     "dispatch_set_chat_ai",
@@ -49,6 +53,7 @@ SAFE_LOCAL_TOOLS = {
     "set_model",
 }
 APPROVE_TOOLS = {
+    "run_shell",
     "dispatch_send_dm",
     "telegram_send_photo",
     "browser_task",
@@ -71,6 +76,11 @@ R3_TOOLS = set()
 
 def summarize(tool, args):
     args = args or {}
+    if tool == "run_shell":
+        command = " ".join(str(args.get("command") or "").split())
+        cwd = args.get("cwd") or "~"
+        suffix = " (background)" if args.get("background") else ""
+        return f"run shell command in {cwd}: {command[:300]}{suffix}"
     if tool == "dispatch_send_dm":
         who = args.get("thread_name") or args.get("recipient") or args.get("thread_id") or "someone"
         text = args.get("text") or args.get("message") or ""
@@ -105,7 +115,18 @@ def summarize(tool, args):
         suffix = " and push to origin" if args.get("push") else ""
         if args.get("deploy"):
             suffix += " and deploy the live TemuBot app"
-        return f"merge coding job {args.get('job_id')} branch into its project{suffix}"
+        repo_name = ""
+        try:
+            job = db.get_job(int(args.get("job_id"))) if args.get("job_id") is not None else None
+            if job:
+                result = job.get("result") if isinstance(job.get("result"), dict) else {}
+                input_data = job.get("input") if isinstance(job.get("input"), dict) else {}
+                repo = str(result.get("repo") or input_data.get("repo") or "").rstrip("/")
+                repo_name = repo.rsplit("/", 1)[-1]
+        except Exception:  # noqa: BLE001
+            repo_name = ""
+        label = f"merge the {repo_name} changes into its project" if repo_name else "merge the changes into the project"
+        return f"{label}{suffix}"
     if tool == "coding_push":
         return f"push {args.get('repo_path')} {args.get('branch') or 'current branch'} to origin"
     if tool == "deploy_self":
@@ -136,6 +157,10 @@ def evaluate(tool, args, ctx=None):
         if ctx.get("untrusted_tool_results"):
             return {"action": "approve", "risk": "R1", "reason": "local action after untrusted tool output"}
         return {"action": "allow", "risk": "R1", "reason": "local reversible action"}
+    if tool == "run_shell":
+        if not str(args.get("command") or "").strip():
+            return {"action": "deny", "risk": "R2", "reason": "command is required"}
+        return {"action": "approve", "risk": "R2", "reason": "local shell command; exact owner approval required"}
     if tool == "dispatch_send_dm":
         if not args.get("thread_id") or not (args.get("text") or "").strip():
             return {"action": "deny", "risk": "R2", "reason": "thread_id and text are required"}
