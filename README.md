@@ -1,22 +1,19 @@
+<p align="center">
+  <img src="docs/images/banner.png" alt="TemuBot: grokbot for the poors" width="720">
+</p>
+
 # TemuBot
 
-TemuBot is my personal agent. It lives on my Mac, talks over Telegram and a local web dashboard, and handles the middle of my projects: reading threads, running coding jobs, sending approved messages, keeping notes.
+![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.x-3776AB?style=flat-square&logo=python&logoColor=white)
+![Telegram](https://img.shields.io/badge/Telegram-bot-229ED9?style=flat-square&logo=telegram&logoColor=white)
+![Discord](https://img.shields.io/badge/Discord-DM_harness-5865F2?style=flat-square&logo=discord&logoColor=white)
+![OpenCode](https://img.shields.io/badge/coding_jobs-OpenCode_CLI-000000?style=flat-square&logo=opencode&logoColor=white)
 
-The name is a joke about the pricing tier. The default model is the free one, and the bot still finds the failing test at 2am.
+TemuBot is my personal agent. It currently lives on my Mac (can run on anything), running a web dashboard and a telegram bot which I can use to prompt it from anywhere in the world. I can task it with fixing bugs, making new websites, and doing research for me.
 
-## screenshots
 
-Telegram is where I actually talk to it:
-
-<img src="docs/images/telegram.png" alt="TemuBot answering a chat on Telegram" width="320">
-
-The dashboard shows chat, approvals, jobs, memory, and routines in one window:
-
-<img src="docs/images/dashboard.png" alt="TemuBot dashboard with chat, approvals, and jobs" width="720">
-
-Coding jobs run in the background and report back when the branch is ready:
-
-<img src="docs/images/coding-job.png" alt="A finished TemuBot coding job in the dashboard" width="720">
+**TemuBot can also talk to your friends for you. It features a custom Discord selfbot harness that acts on your behalf and replies back to the useless reels your friends send you.**
 
 ## what it does
 
@@ -28,6 +25,24 @@ Coding jobs run in the background and report back when the branch is ready:
 - calls MCP servers from the dashboard, including Composio backed Gmail, Docs, and Sheets tools if you connect them
 - runs a guest secretary on Telegram for other people, with rate limits and no access to owner tools
 - keeps a Discord DM harness that can draft replies in my voice, with outbound sends held for approval
+
+## Screenshots
+
+I DM it on Telegram to do my daily tasks:
+
+<img src="docs/images/telegram.png" alt="TemuBot answering a chat on Telegram" width="720">
+
+The dashboard shows chat, approvals, jobs, memory, and routines in one window:
+
+<img src="docs/images/dashboard.png" alt="TemuBot dashboard with chat, approvals, and jobs" width="720">
+
+Coding jobs run in the background and report back when the branch is ready:
+
+<img src="docs/images/coding-job.png" alt="A finished TemuBot coding job in the dashboard" width="720">
+
+The Discord DM harness triages DMs into lanes, drafts replies, and holds sends for approval (names redacted):
+
+<img src="docs/images/dm-harness.png" alt="TemuBot Discord DM harness inbox and threads, with names redacted" width="720">
 
 ## setup
 
