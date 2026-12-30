@@ -63,45 +63,50 @@ def item_id(link="", guid="", title="", source=""):
     return hashlib.sha1(basis.encode("utf-8", errors="replace")).hexdigest()[:20]
 
 
-def _item_from_element(element, feed_label):
-    def child_text(*names):
-        for name in names:
-            node = element.find(name)
-            if node is not None:
-                if node.text and node.text.strip():
-                    return node.text
-                href = node.attrib.get("href")
-                if href:
-                    return href
-        return ""
+def _local_tag(tag):
+    text = str(tag or "")
+    if "}" in text:
+        return text.rsplit("}", 1)[1]
+    return text
 
-    title = _clean(child_text("title"), 320)
+
+def _find_child(element, *names):
+    wanted = set(names)
+    for child in element:
+        if _local_tag(child.tag) in wanted:
+            return child
+    return None
+
+
+def _child_text(element, *names):
+    for name in names:
+        node = _find_child(element, name)
+        if node is not None:
+            if node.text and node.text.strip():
+                return node.text
+            href = node.attrib.get("href")
+            if href:
+                return href
+    return ""
+
+
+def _item_from_element(element, feed_label):
+    title = _clean(_child_text(element, "title"), 320)
     if not title:
         return None
     link = ""
-    link_node = element.find("link")
+    link_node = _find_child(element, "link")
     if link_node is not None:
         link = (link_node.attrib.get("href") or link_node.text or "").strip()
     if not link:
-        guid_node = element.find("guid")
+        guid_node = _find_child(element, "guid", "id")
         if guid_node is not None and str(guid_node.text or "").startswith("http"):
             link = str(guid_node.text).strip()
-    guid = (element.findtext("guid") or element.findtext("id") or "").strip()
-    published_raw = (
-        element.findtext("pubDate")
-        or element.findtext("published")
-        or element.findtext("updated")
-        or ""
-    ).strip()
+    guid = _child_text(element, "guid", "id").strip()
+    published_raw = _child_text(element, "pubDate", "published", "updated").strip()
     published = _parse_time(published_raw)
-    snippet = _clean(
-        element.findtext("description")
-        or element.findtext("summary")
-        or element.findtext("content")
-        or "",
-        500,
-    )
-    source = _clean(element.findtext("source") or "", 80) or feed_label
+    snippet = _clean(_child_text(element, "description", "summary", "content"), 500)
+    source = _clean(_child_text(element, "source"), 80) or feed_label
     return {
         "id": item_id(link=link, guid=guid, title=title, source=source),
         "title": title,
@@ -121,10 +126,11 @@ def parse_feed(raw, feed_label=""):
     except ET.ParseError as exc:
         raise NewsError(f"bad feed xml: {str(exc)[:120]}") from exc
     items = []
-    for element in root.findall(".//item") + root.findall(".//entry"):
-        item = _item_from_element(element, feed_label)
-        if item:
-            items.append(item)
+    for element in root.iter():
+        if _local_tag(element.tag) in ("item", "entry"):
+            item = _item_from_element(element, feed_label)
+            if item:
+                items.append(item)
     return items
 
 

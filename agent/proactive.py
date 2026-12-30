@@ -175,7 +175,13 @@ def maybe_check_in():
     local = current.astimezone()
     start = config.proactive_hours_start()
     end = config.proactive_hours_end()
-    if start == end or not (start <= local.hour < end):
+    if start == end:
+        return {"action": "skip", "reason": "quiet hours"}
+    if start < end:
+        in_window = start <= local.hour < end
+    else:
+        in_window = local.hour >= start or local.hour < end
+    if not in_window:
         return {"action": "skip", "reason": "quiet hours"}
 
     channel, conversation_id = channels.owner_target()
@@ -246,7 +252,7 @@ def maybe_check_in():
         message,
         channel=channel,
         conversation_id=conversation_id,
-        idempotency_key=f"proactive:{local.strftime('%Y-%m-%d')}",
+        idempotency_key=f"proactive:{local.strftime('%Y-%m-%d')}:{sent_today + 1}",
         meta={"kind": "proactive"},
     )
     if not sent:

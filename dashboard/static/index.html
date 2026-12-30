@@ -2,19 +2,17 @@
 <html lang="en" data-theme="dark">
 <head>
   <!--
-  direction: dark tool
-  who:     Ahsan, daily on Mac desktop plus phone over LAN
-  job:     talk to TemuBot, approve actions, and check work without UI noise
-  surface: workspace: quiet session rail, readable conversation, optional context sheet
-  limits:  vanilla HTML/CSS/JS, no build step, LAN, 390 to 1440, live polling
-  principles: OpenCode/Cursor dense tool calm, Claude readable thread, T3 Code low chrome,
-              Herdr clear working/blocked/done states. One accent, hairlines over cards.
+  direction: obsidian
+  who:     Ahsan, daily on Mac desktop and phone over LAN
+  job:     talk to TemuBot, approve actions fast, and inspect work without clutter
+  surface: full-width top pill tabbar, dedicated sessions-only rail on Chat, full-width secondary views
+  limits:  vanilla HTML/CSS/JS, no build step, LAN, 390 to 1440, live polling, full WCAG AA contrast
   -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0e0f11">
-  <title>TemuBot · Agent harness</title>
+  <meta name="theme-color" content="#08090a">
+  <title>TemuBot</title>
   <script>
     (() => {
       try {
@@ -25,83 +23,64 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="/ui.css?v=11">
+  <link rel="stylesheet" href="/ui.css?v=23">
 </head>
 <body>
   <a class="skip" href="#main-content">Skip to main content</a>
 
   <div id="boot-screen" class="boot-screen" role="status" aria-live="polite">
-    <span class="brand-mark" aria-hidden="true">D</span>
-    <span>Connecting to TemuBot…</span>
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14"/><path d="M12 7v11"/><circle cx="12" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg>
+    </span>
+    <span>Connecting to TemuBot...</span>
   </div>
 
   <section id="auth-screen" class="auth-screen" hidden aria-labelledby="auth-title">
+    <div class="auth-glow" aria-hidden="true"></div>
     <div class="auth-card">
       <div class="auth-brand">
-        <span class="brand-mark" aria-hidden="true">D</span>
+        <span class="brand-mark brand-mark-lg" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14"/><path d="M12 7v11"/><circle cx="12" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg>
+        </span>
         <span class="wordmark">TemuBot</span>
       </div>
       <h1 id="auth-title">Connect to your agent</h1>
-      <p class="auth-copy">Paste the local token to open sessions, runs, approvals, coding jobs, tools, and memory.</p>
+      <p class="auth-copy">Enter your local agent token to open chat, approvals, runs, coding jobs, tools, and memory.</p>
       <form id="auth-form" class="auth-form">
         <label for="auth-token">Agent token</label>
         <div class="auth-input-row">
-          <input id="auth-token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="paste token" required>
+          <input id="auth-token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token" required>
           <button class="btn btn-primary" id="auth-submit" type="submit">Connect</button>
         </div>
       </form>
       <div class="auth-path-row">
         <code>~/.dispatch/agent/agent.token</code>
-        <button class="btn btn-quiet" id="auth-copy-path" type="button">copy path</button>
+        <button class="btn btn-quiet" id="auth-copy-path" type="button">Copy path</button>
       </div>
       <p class="form-error" id="auth-error" role="alert" hidden></p>
       <p class="auth-status" id="auth-status" role="status"></p>
-      <p class="auth-note">The token stays in this browser's localStorage and goes only in the Authorization header. It is never logged.</p>
+      <p class="auth-note">Stored only in this browser's localStorage and sent via the Authorization header.</p>
     </div>
   </section>
 
-  <div id="app-shell" class="shell" hidden>
+  <div id="app-shell" class="shell" data-view="chat" hidden>
     <div id="shell-backdrop" class="shell-backdrop" hidden></div>
 
-    <aside id="sidebar" class="sidebar" aria-label="Workspace">
-      <header class="sidebar-head">
+    <!-- Full-width top navigation bar -->
+    <header class="app-header">
+      <div class="app-header-left">
+        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open navigation">
+          <span data-icon="menu"></span>
+        </button>
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">D</span>
-          <span class="brand-text">
-            <span class="wordmark">TemuBot</span>
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14"/><path d="M12 7v11"/><circle cx="12" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg>
           </span>
+          <span class="wordmark">TemuBot</span>
         </div>
-        <button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Close navigation">
-          <span data-icon="close"></span>
-        </button>
-      </header>
-
-      <div class="sidebar-new">
-        <button class="btn btn-primary btn-wide" id="new-session" type="button">
-          <span data-icon="plus"></span>
-          <span>New session</span>
-          <kbd>N</kbd>
-        </button>
       </div>
 
-      <label class="sidebar-search" for="session-search">
-        <span data-icon="search"></span>
-        <span class="visually-hidden">Search sessions</span>
-        <input id="session-search" type="search" placeholder="Search sessions" autocomplete="off" spellcheck="false">
-        <kbd>/</kbd>
-      </label>
-
-      <nav class="sidebar-section sessions-section" aria-label="Sessions">
-        <div class="section-label">
-          <span>Sessions</span>
-          <span class="count" id="session-count"></span>
-        </div>
-        <div id="session-list" class="session-list" role="list"></div>
-        <button class="text-btn" id="toggle-archived" type="button" aria-pressed="false">Show archived</button>
-      </nav>
-
-      <nav class="sidebar-section primary-nav" id="primary-nav" aria-label="Workspace views">
-        <div class="section-label"><span>Workspace</span></div>
+      <nav class="tabbar" id="primary-nav" aria-label="Workspace views">
         <button class="nav-row" type="button" data-view="chat">
           <span data-icon="chat"></span>
           <span class="nav-label">Chat</span>
@@ -118,12 +97,12 @@
         </button>
         <button class="nav-row" type="button" data-view="jobs">
           <span data-icon="branch"></span>
-          <span class="nav-label">Coding jobs</span>
+          <span class="nav-label">Jobs</span>
           <span class="nav-badge" id="nav-jobs-count" hidden></span>
         </button>
         <button class="nav-row" type="button" data-view="tools">
           <span data-icon="wrench"></span>
-          <span class="nav-label">Tools &amp; MCP</span>
+          <span class="nav-label">Tools</span>
           <span class="nav-badge" id="nav-tools-count" hidden></span>
         </button>
         <button class="nav-row" type="button" data-view="memory">
@@ -138,10 +117,67 @@
         </button>
         <a class="nav-row nav-link" href="/harness.html" target="_blank" rel="noopener">
           <span data-icon="inbox"></span>
-          <span class="nav-label">DM harness</span>
+          <span class="nav-label">DMs</span>
           <span data-icon="external"></span>
         </a>
       </nav>
+
+      <div class="app-header-right">
+        <span class="state-pill" id="agent-state-pill" data-state="loading">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="agent-state-text">connecting</span>
+        </span>
+        <span class="meta-chip" id="model-chip">model</span>
+        <button class="btn btn-warn" id="approval-jump" type="button" hidden>
+          <span data-icon="shield"></span>
+          <span id="approval-jump-text">approvals</span>
+        </button>
+        <button class="btn btn-danger-quiet" id="stop-all" type="button" title="Cancel all active runs and jobs">
+          <span data-icon="stop"></span>
+          <span>Stop all</span>
+        </button>
+        <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
+          <span data-icon="sun"></span>
+        </button>
+        <button class="icon-btn" id="shortcuts-btn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
+          <span data-icon="command"></span>
+        </button>
+        <button class="icon-btn" id="inspector-toggle" type="button" aria-label="Toggle inspector" aria-pressed="false" title="Context inspector">
+          <span data-icon="panel"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dedicated sessions-only sidebar (full height on Chat, collapses on secondary views) -->
+    <aside id="sidebar" class="sidebar" aria-label="Sessions">
+      <div class="sidebar-top">
+        <button class="btn btn-primary btn-wide new-session-btn" id="new-session" type="button">
+          <span data-icon="plus"></span>
+          <span>New session</span>
+          <kbd>N</kbd>
+        </button>
+        <button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Close navigation">
+          <span data-icon="close"></span>
+        </button>
+      </div>
+
+      <div class="sidebar-search-wrap">
+        <label class="sidebar-search" for="session-search">
+          <span data-icon="search"></span>
+          <span class="visually-hidden">Search sessions</span>
+          <input id="session-search" type="search" placeholder="Search sessions" autocomplete="off" spellcheck="false">
+          <kbd>/</kbd>
+        </label>
+      </div>
+
+      <div class="sessions-section">
+        <div class="section-label">
+          <span>Conversations</span>
+          <span class="count" id="session-count"></span>
+        </div>
+        <div id="session-list" class="session-list" role="list"></div>
+        <button class="text-btn archived-toggle" id="toggle-archived" type="button" aria-pressed="false">Show archived</button>
+      </div>
 
       <footer class="sidebar-foot">
         <div class="agent-mini" id="agent-mini">
@@ -153,56 +189,25 @@
           <span class="sync-time" id="sync-time" title="Last sync"></span>
         </div>
         <div class="sidebar-foot-actions">
-          <button class="btn btn-quiet" id="pause-toggle" type="button" aria-pressed="false">pause</button>
-          <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
-            <span data-icon="sun"></span>
-          </button>
-          <button class="icon-btn" id="shortcuts-btn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
-            <span data-icon="command"></span>
-          </button>
-          <button class="btn btn-quiet" id="logout-btn" type="button" title="Remove token from this browser">forget token</button>
+          <button class="btn btn-quiet foot-pill" id="pause-toggle" type="button" aria-pressed="false">pause</button>
+          <button class="btn btn-quiet foot-pill" id="logout-btn" type="button" title="Remove token from this browser">forget token</button>
         </div>
       </footer>
     </aside>
 
+    <!-- Main workspace column -->
     <div class="main-col">
-      <header class="topbar">
-        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open navigation">
-          <span data-icon="menu"></span>
-        </button>
-        <div class="topbar-title">
-          <button class="crumb-current" id="topbar-title" type="button" title="Rename session">Agent</button>
-          <span class="topbar-sub" id="topbar-sub"></span>
-        </div>
-        <div class="topbar-spacer"></div>
-        <div class="topbar-status">
-          <span class="state-pill" id="agent-state-pill" data-state="loading">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span id="agent-state-text">connecting</span>
-          </span>
-          <span class="meta-chip" id="model-chip">model</span>
-          <button class="btn btn-warn" id="approval-jump" type="button" hidden>
-            <span data-icon="shield"></span>
-            <span id="approval-jump-text">approvals</span>
-          </button>
-        </div>
-        <div class="topbar-actions">
-          <button class="btn btn-danger-quiet" id="stop-all" type="button" title="Cancel all active runs and jobs">
-            <span data-icon="stop"></span>
-            <span>Stop all</span>
-          </button>
-          <button class="icon-btn" id="inspector-toggle" type="button" aria-label="Toggle inspector" aria-pressed="false" title="Context inspector">
-            <span data-icon="panel"></span>
-          </button>
-        </div>
-      </header>
+      <div class="context-bar" id="context-bar">
+        <button class="crumb-current" id="topbar-title" type="button" title="Rename session">Agent</button>
+        <span class="topbar-sub" id="topbar-sub"></span>
+      </div>
 
       <div class="global-banner" id="global-banner" hidden role="alert">
         <span data-icon="alert"></span>
         <span id="global-banner-text"></span>
         <button class="text-btn" id="global-banner-retry" type="button">retry</button>
       </div>
-      <div class="offline-banner" id="offline-banner" hidden role="status">Connection lost. Showing the last data. Retrying…</div>
+      <div class="offline-banner" id="offline-banner" hidden role="status">Connection lost. Showing cached data and retrying...</div>
 
       <main id="main-content" class="main-content" tabindex="-1">
         <section id="view-chat" class="view view-chat" aria-label="Agent conversation" hidden>
@@ -219,11 +224,11 @@
             <form id="composer" class="composer">
               <div id="attachment-preview" class="attachment-preview" hidden></div>
               <label class="visually-hidden" for="prompt">Message TemuBot</label>
-              <textarea id="prompt" name="text" rows="1" placeholder="Message TemuBot…" autocomplete="off" spellcheck="false"></textarea>
+              <textarea id="prompt" name="text" rows="1" placeholder="Message TemuBot..." autocomplete="off" spellcheck="false"></textarea>
               <div class="composer-bar">
                 <div class="composer-meta">
                   <span class="meta-chip" id="composer-model">model</span>
-                  <span class="composer-hint">Enter sends · Shift+Enter newline · <kbd>⌘K</kbd> commands</span>
+                  <span class="composer-hint">Enter sends · Shift+Enter newline · <kbd>Cmd+K</kbd></span>
                 </div>
                 <div class="composer-actions">
                   <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
@@ -234,7 +239,7 @@
                     <span data-icon="stop"></span>
                     <span>Stop all</span>
                   </button>
-                  <button class="btn btn-primary" id="send-btn" type="submit">
+                  <button class="btn btn-primary send-btn" id="send-btn" type="submit">
                     <span data-icon="send"></span>
                     <span>Send</span>
                   </button>
@@ -312,7 +317,7 @@
           <header class="view-head">
             <div>
               <h2 id="tools-title">Tools &amp; MCP</h2>
-              <p class="view-sub">Built-in tools and MCP servers.</p>
+              <p class="view-sub">Built-in tools and configured MCP servers.</p>
             </div>
             <div class="view-head-actions">
               <button class="btn btn-primary" id="open-mcp-dialog" type="button">
@@ -353,7 +358,7 @@
           <header class="view-head">
             <div>
               <h2 id="memory-title">Memory</h2>
-              <p class="view-sub">Facts TemuBot keeps between runs.</p>
+              <p class="view-sub">Facts TemuBot keeps between conversations.</p>
             </div>
             <div class="view-head-actions">
               <label class="search-field" for="memory-search">
@@ -367,7 +372,7 @@
           <div class="panel-scroll">
             <form id="memory-form" class="inline-form">
               <label class="field field-grow">New memory
-                <input name="content" placeholder="Prefers short answers after 1am" autocomplete="off" required>
+                <input name="content" placeholder="Prefers concise explanations with code examples" autocomplete="off" required>
               </label>
               <label class="field field-narrow">Scope
                 <input name="scope" placeholder="owner" autocomplete="off">
@@ -387,53 +392,55 @@
               <p class="view-sub">Reminders and scheduled routines.</p>
             </div>
           </header>
-          <div class="panel-scroll automations-grid">
-            <section class="automation-column" aria-labelledby="reminders-title">
-              <div class="section-head">
-                <h3 id="reminders-title">Reminders</h3>
-                <span class="count" id="reminders-count"></span>
-              </div>
-              <form id="reminder-form" class="stack-form">
-                <label class="field">Reminder
-                  <input name="text" placeholder="Ask Tomatofu about the build" autocomplete="off" required>
-                </label>
-                <div class="field-row">
-                  <label class="field field-grow">In minutes
-                    <input name="minutes" type="number" min="1" step="1" value="30" required>
-                  </label>
-                  <button class="btn btn-primary" type="submit">Add reminder</button>
+          <div class="panel-scroll automations-scroll">
+            <div class="automations-grid">
+              <section class="automation-column" aria-labelledby="reminders-title">
+                <div class="section-head">
+                  <h3 id="reminders-title">Reminders</h3>
+                  <span class="count" id="reminders-count"></span>
                 </div>
-              </form>
-              <p class="form-note" id="reminder-status" role="status"></p>
-              <p class="form-error" id="reminder-error" role="alert" hidden></p>
-              <div id="reminders-list" class="card-list"></div>
-            </section>
-            <section class="automation-column" aria-labelledby="routines-title">
-              <div class="section-head">
-                <h3 id="routines-title">Routines</h3>
-                <span class="count" id="routines-count"></span>
-              </div>
-              <form id="routine-form" class="stack-form">
-                <div class="field-row">
-                  <label class="field field-grow">Name
-                    <input name="name" placeholder="Monday inbox check" autocomplete="off" required>
+                <form id="reminder-form" class="stack-form">
+                  <label class="field">Reminder
+                    <input name="text" placeholder="Ask Tomatofu about the build" autocomplete="off" required>
                   </label>
-                  <label class="field field-grow">Schedule
-                    <input name="schedule" placeholder="0 9 * * 1" autocomplete="off" required>
+                  <div class="field-row">
+                    <label class="field field-grow">In minutes
+                      <input name="minutes" type="number" min="1" step="1" value="30" required>
+                    </label>
+                    <button class="btn btn-primary" type="submit">Add reminder</button>
+                  </div>
+                </form>
+                <p class="form-note" id="reminder-status" role="status"></p>
+                <p class="form-error" id="reminder-error" role="alert" hidden></p>
+                <div id="reminders-list" class="card-list"></div>
+              </section>
+              <section class="automation-column" aria-labelledby="routines-title">
+                <div class="section-head">
+                  <h3 id="routines-title">Routines</h3>
+                  <span class="count" id="routines-count"></span>
+                </div>
+                <form id="routine-form" class="stack-form">
+                  <div class="field-row">
+                    <label class="field field-grow">Name
+                      <input name="name" placeholder="Monday inbox check" autocomplete="off" required>
+                    </label>
+                    <label class="field field-grow">Schedule
+                      <input name="schedule" placeholder="0 9 * * 1" autocomplete="off" required>
+                    </label>
+                  </div>
+                  <label class="field">Prompt
+                    <textarea name="prompt" rows="2" placeholder="Summarize unread DMs and list what needs a reply." required></textarea>
                   </label>
-                </div>
-                <label class="field">Prompt
-                  <textarea name="prompt" rows="2" placeholder="Summarize unread DMs and list what needs a reply." required></textarea>
-                </label>
-                <div class="form-actions">
-                  <button class="btn btn-primary" type="submit">Add routine</button>
-                  <span class="form-hint">every 10m · hourly · daily 09:00 · weekdays 08:30 · weekly mon 09:00 · cron</span>
-                </div>
-              </form>
-              <p class="form-note" id="routine-status" role="status"></p>
-              <p class="form-error" id="routine-error" role="alert" hidden></p>
-              <div id="routines-list" class="card-list"></div>
-            </section>
+                  <div class="form-actions">
+                    <button class="btn btn-primary" type="submit">Add routine</button>
+                    <span class="form-hint">every 10m · hourly · daily 09:00 · weekdays 08:30 · weekly mon 09:00 · cron</span>
+                  </div>
+                </form>
+                <p class="form-note" id="routine-status" role="status"></p>
+                <p class="form-error" id="routine-error" role="alert" hidden></p>
+                <div id="routines-list" class="card-list"></div>
+              </section>
+            </div>
           </div>
         </section>
       </main>
@@ -462,11 +469,11 @@
     <div class="palette-head">
       <span data-icon="command"></span>
       <label class="visually-hidden" id="palette-title" for="palette-input">Command palette</label>
-      <input id="palette-input" type="text" placeholder="Type a command or session…" autocomplete="off" spellcheck="false">
+      <input id="palette-input" type="text" placeholder="Type a command or session..." autocomplete="off" spellcheck="false">
       <kbd>Esc</kbd>
     </div>
     <div id="palette-results" class="palette-results" role="listbox" aria-label="Commands and sessions"></div>
-    <p class="palette-foot">↑↓ move · Enter run · Esc close</p>
+    <p class="palette-foot">Up/Down move · Enter run · Esc close</p>
   </dialog>
 
   <dialog id="rename-dialog" class="modal-dialog" aria-labelledby="rename-title">
@@ -538,9 +545,9 @@
       <dl class="shortcut-list">
         <div><dt><kbd>N</kbd></dt><dd>New session</dd></div>
         <div><dt><kbd>/</kbd></dt><dd>Search sessions</dd></div>
-        <div><dt><kbd>⌘K</kbd> / <kbd>Ctrl K</kbd></dt><dd>Command palette</dd></div>
+        <div><dt><kbd>Cmd+K</kbd> / <kbd>Ctrl+K</kbd></dt><dd>Command palette</dd></div>
         <div><dt><kbd>Enter</kbd></dt><dd>Send message</dd></div>
-        <div><dt><kbd>Shift Enter</kbd></dt><dd>New line</dd></div>
+        <div><dt><kbd>Shift+Enter</kbd></dt><dd>New line</dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd>Close dialog, drawer, or palette</dd></div>
       </dl>
       <div class="modal-actions">
@@ -551,6 +558,6 @@
 
   <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=10"></script>
+  <script src="/app.js?v=23"></script>
 </body>
 </html>

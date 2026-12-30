@@ -28,9 +28,11 @@ class LLMError(RuntimeError):
         self.rate_limited = bool(rate_limited)
         self.quota = bool(quota)
 
-    def user_message(self):
+    def user_message(self, model=None):
         if self.quota:
-            return "model quota is used up rn, switch models or try later"
+            if model and str(model).lower().endswith("-free"):
+                return f"model quota is used up rn for {model} (free endpoint). run /model deepseek or /model muse to switch"
+            return "model quota is used up rn, run /model deepseek or /model muse or try later"
         if self.rate_limited:
             if self.retry_after is not None and self.retry_after >= 5:
                 return f"model is rate limited rn, try again in {int(round(self.retry_after))}s"
@@ -406,29 +408,44 @@ def parse_response(payload, allow_content_tools=True):
         fn = call.get("function") or {}
         name = str(fn.get("name") or call.get("name") or "").strip()
         raw_args = fn.get("arguments", call.get("arguments", {}))
+        arg_parse_error = ""
         if isinstance(raw_args, str):
-            parsed = _extract_json(raw_args)
-            args = parsed if parsed is not None else {}
+            stripped_args = raw_args.strip()
+            if not stripped_args:
+                args = {}
+            else:
+                parsed = _extract_json(stripped_args)
+                if parsed is None:
+                    args = {}
+                    arg_parse_error = f"invalid JSON arguments for {name}: {stripped_args[:160]}"
+                else:
+                    args = parsed
         elif isinstance(raw_args, dict):
             args = raw_args
         else:
             args = {}
         if name:
-            tool_calls.append({
+            entry = {
                 "id": str(call.get("id") or f"call_{uuid.uuid4().hex[:12]}"),
                 "name": name,
                 "arguments": args,
                 "_parsed": False,
-            })
+            }
+            if arg_parse_error:
+                entry["_arg_parse_error"] = arg_parse_error
+            tool_calls.append(entry)
     if allow_content_tools and not tool_calls and content:
         parsed_calls = _parse_content_tool(content) or _parse_dsml_tool_calls(content)
         if parsed_calls:
             tool_calls = parsed_calls
             content = ""
+    finish_reason = choices[0].get("finish_reason")
+    has_reasoning = bool(message.get("reasoning_content") or message.get("reasoning"))
     return {
         "content": content,
         "tool_calls": tool_calls,
-        "finish_reason": choices[0].get("finish_reason"),
+        "finish_reason": finish_reason,
+        "reasoning_truncated": bool(not content and not tool_calls and finish_reason == "length" and has_reasoning),
     }
 
 

@@ -603,7 +603,7 @@ class UnitTests(unittest.TestCase):
             )
             self.assertEqual(line, "looking at that now")
             kwargs = comp.call_args.kwargs
-            self.assertEqual(kwargs["model"], "muse-ember-1.1")
+            self.assertEqual(kwargs["model"], "deepseek-v4.1-flash-free")
             self.assertEqual(kwargs["timeout"], 6.0)
             self.assertEqual(kwargs["max_tokens"], 512)
             self.assertEqual(kwargs["attempts"], 1)
@@ -642,7 +642,7 @@ class UnitTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_MODEL": "fast-custom"}):
             self.assertEqual(config.progress_model(), "fast-custom")
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_MODEL": ""}):
-            self.assertEqual(config.progress_model(), "muse-ember-1.1")
+            self.assertEqual(config.progress_model(), "deepseek-v4.1-flash-free")
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_TIMEOUT_SECONDS": "0.5"}):
             self.assertEqual(config.progress_timeout_seconds(), 0.5)
         with mock.patch.dict(os.environ, {"DISPATCH_PROGRESS_TIMEOUT_SECONDS": "bogus"}):
@@ -653,7 +653,7 @@ class UnitTests(unittest.TestCase):
             self.assertEqual(config.job_heartbeat_seconds(), 0.5)
         with mock.patch.dict(os.environ, {"DISPATCH_JOB_HEARTBEAT_SECONDS": "bogus"}):
             self.assertEqual(config.job_heartbeat_seconds(), 5.0)
-        self.assertEqual(config.coding_model(), "opencode-go/muse-ember-1.1")
+        self.assertEqual(config.coding_model(), "opencode/deepseek-v4.1-flash-free")
         with mock.patch.dict(os.environ, {"DISPATCH_MODEL": "muse-ember-1.1", "OPENCODE_API_KEY": "test-go-key"}):
             self.assertEqual(config.model_url(), "https://opencode.ai/inference/go/openai/v1/chat/completions")
             self.assertEqual(config.model_key(), "test-go-key")
@@ -1653,6 +1653,110 @@ class UnitTests(unittest.TestCase):
         blocked = db.resolve_approval(tampered["id"], "approve")
         self.assertEqual(blocked["status"], "denied")
         self.assertEqual(blocked["decision"], "payload changed")
+
+    def test_bugfixes_memory_fts_and_ai_flow(self):
+        from agent import daemon, news, orchestrator, scheduler
+
+        # Natural-language FTS query with punctuation should retrieve matching memories.
+        db.add_memory("Roger likes competitive programming and robotics")
+        hits = db.list_memories("hey what's Roger's hobby?")
+        self.assertTrue(any("competitive programming" in item["content"].lower() for item in hits))
+
+        # Malformed JSON tool arguments should surface _arg_parse_error instead of silent {}.
+        bad_args = llm.parse_response({
+            "choices": [{
+                "finish_reason": "tool_calls",
+                "message": {
+                    "content": "",
+                    "tool_calls": [{
+                        "id": "c1",
+                        "function": {"name": "dispatch_send_dm", "arguments": "{bad json"},
+                    }],
+                },
+            }]
+        })
+        self.assertIn("_arg_parse_error", bad_args["tool_calls"][0])
+
+        # Reasoning-only length truncation is flagged.
+        trunc = llm.parse_response({
+            "choices": [{
+                "finish_reason": "length",
+                "message": {"content": "", "reasoning_content": "thinking hard"},
+            }]
+        })
+        self.assertTrue(trunc["reasoning_truncated"])
+
+        # Quota error message mentions -free endpoint and recovery commands.
+        err = llm.LLMError("quota", status=429, rate_limited=True, quota=True)
+        self.assertIn("/model deepseek", err.user_message(model="deepseek-v4.1-flash-free"))
+
+        # Approval regex accepts 'go' and does not treat casual 'ok'/'sure' as approval.
+        self.assertEqual(daemon._decision("go"), "approve")
+        self.assertEqual(daemon._decision("yea ABCD"), "approve")
+        self.assertIsNone(daemon._decision("ok"))
+        self.assertIsNone(daemon._decision("okay"))
+        self.assertIsNone(daemon._decision("sure"))
+        self.assertEqual(daemon._model_request("/model list"), "list")
+
+        # Live state block exposes pending approvals and duplicate DM helper catches repeats.
+        ap = db.create_approval(
+            None, None, "dispatch_send_dm",
+            {"thread_id": "discord:999", "recipient": "Nimish", "text": "yo"},
+            "R2", 'send Nimish: "yo"', 60,
+        )
+        block = orchestrator._live_state_block()
+        self.assertIn(ap["code"], block)
+        self.assertIn("NOT sent/executed yet", block)
+        self.assertEqual(
+            orchestrator._duplicate_pending_dm({"thread_id": "discord:999", "text": "yo"})["id"],
+            ap["id"],
+        )
+        db.resolve_approval(ap["id"], "deny")
+
+        # Weekly schedule rejects invalid hour/minute cleanly.
+        with self.assertRaises(ValueError):
+            scheduler.next_run("weekly mon 25:00")
+
+        # Atom namespaced XML feeds parse cleanly.
+        atom = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<feed xmlns="http://www.w3.org/2005/Atom">'
+            '<entry><id>tag:1</id><title>Test Atom Headline</title>'
+            '<link href="https://example.com/atom-1"/>'
+            '<updated>2026-12-29T12:00:00Z</updated>'
+            '<summary>Atom summary</summary></entry></feed>'
+        )
+        parsed_atom = news.parse_feed(atom, "atom-test")
+        self.assertEqual(len(parsed_atom), 1)
+        self.assertEqual(parsed_atom[0]["title"], "Test Atom Headline")
+        self.assertEqual(parsed_atom[0]["link"], "https://example.com/atom-1")
+
+        # Harness reply.is_closer preserves numeric/time answers.
+        harness_dir = str(ROOT / "harness")
+        if harness_dir not in sys.path:
+            sys.path.insert(0, harness_dir)
+        import reply as hreply  # noqa: PLC0415
+
+        self.assertFalse(hreply.is_closer("5"))
+        self.assertFalse(hreply.is_closer("3:30"))
+        self.assertFalse(hreply.is_closer("100%"))
+        self.assertTrue(hreply.is_closer("ok"))
+
+        # MCP queue_opener signature accepts force parameter without NameError.
+        import importlib.util
+        import inspect
+        mcp_spec = importlib.util.spec_from_file_location("mcp_server_mod", str(ROOT / "mcp_server" / "server.py"))
+        mcp_srv = importlib.util.module_from_spec(mcp_spec)
+        mcp_spec.loader.exec_module(mcp_srv)
+        self.assertIn("force", inspect.signature(mcp_srv.queue_opener).parameters)
+
+        # Dashboard _read_tail_lines returns tail lines accurately.
+        dash_spec = importlib.util.spec_from_file_location("dashboard_server_mod", str(ROOT / "dashboard" / "server.py"))
+        dash_srv = importlib.util.module_from_spec(dash_spec)
+        dash_spec.loader.exec_module(dash_srv)
+        tail_file = config.agent_home() / "events-test.jsonl"
+        tail_file.write_text("\n".join(f"line-{i}" for i in range(100)) + "\n")
+        self.assertEqual(dash_srv._read_tail_lines(tail_file, limit=3), ["line-97", "line-98", "line-99"])
 
 
 if __name__ == "__main__":

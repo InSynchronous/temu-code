@@ -142,9 +142,9 @@ function kindOf(item) {
 }
 
 function ago(iso) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const then = new Date(iso).getTime();
-  if (!Number.isFinite(then)) return "—";
+  if (!Number.isFinite(then)) return "-";
   const seconds = Math.max(0, Math.round((Date.now() - then) / 1000));
   if (seconds < 10) return "just now";
   if (seconds < 60) return `${seconds}s ago`;
@@ -186,9 +186,9 @@ function rangeLabel(start, end) {
   const short = (date) => date.toLocaleDateString([], { month: "short", day: "numeric" });
   if (dayKey(start) === dayKey(end)) {
     const today = dayKey(new Date().toISOString());
-    return `${dayKey(start) === today ? "" : short(s) + " "}${time(s)}–${time(e)}`;
+    return `${dayKey(start) === today ? "" : short(s) + " "}${time(s)}-${time(e)}`;
   }
-  return `${short(s)}–${short(e)}`;
+  return `${short(s)}-${short(e)}`;
 }
 
 function displayThread(item) {
@@ -272,10 +272,10 @@ function renderStatus() {
     return;
   }
 
-  const pollText = status.last_poll ? `last poll ${ago(status.last_poll)}` : "last poll —";
-  const modeText = status.missing ? "—" : status.send ? "send ready" : "dry run";
+  const pollText = status.last_poll ? `last poll ${ago(status.last_poll)}` : "last poll -";
+  const modeText = status.missing ? "-" : status.send ? "send ready" : "dry run";
   $("#last-poll").textContent = pollText;
-  $("#platforms").textContent = (status.platforms || []).join(", ") || "—";
+  $("#platforms").textContent = (status.platforms || []).join(", ") || "-";
   $("#mode").textContent = modeText;
   const enabled = (status.reply_lanes || []).map((key) => laneName(key)).filter(Boolean);
   $("#lane-note").textContent = enabled.length
@@ -329,12 +329,12 @@ function renderStatus() {
     const heartbeat = status.heartbeat;
     if (typeof heartbeat === "string") {
       const age = ago(heartbeat);
-      titleBits.push(`heartbeat ${age === "—" ? heartbeat : age}`);
+      titleBits.push(`heartbeat ${age === "-" ? heartbeat : age}`);
     } else if (typeof heartbeat === "object") {
       const heartbeatAt = heartbeat.last_seen || heartbeat.time || heartbeat.ts || heartbeat.at || null;
       if (heartbeatAt) {
         const age = ago(heartbeatAt);
-        titleBits.push(`heartbeat ${age === "—" ? heartbeatAt : age}`);
+        titleBits.push(`heartbeat ${age === "-" ? heartbeatAt : age}`);
       } else if (heartbeat.ok === false) {
         titleBits.push("heartbeat failing");
       }
@@ -376,7 +376,7 @@ function renderLanes() {
       const goal = goals.some((g) => g.status !== "done") ? "goal" : goals.length ? "done" : "";
       const button = `<button class="lane" type="button" data-lane="${esc(lane.key)}" data-replies="${off ? "off" : "on"}" aria-pressed="${pressed}">
         <span class="lane-name">${esc(lane.name)}</span>
-        ${goal ? `<span class="lane-goal" data-state="${goal}">${goal === "done" ? "done" : "🎭 manipulate mode"}</span>` : ""}
+        ${goal ? `<span class="lane-goal" data-state="${goal}">${goal === "done" ? "done" : "goal"}</span>` : ""}
         ${off ? '<span class="lane-off">off</span>' : ""}
         <span class="lane-count">${lane.count}</span>
       </button>`;
@@ -1801,7 +1801,7 @@ function renderPersonaDetail(force = false) {
   const form = $("#persona-form");
   const note = $("#persona-self-note");
   if (!item) {
-    $("#persona-name").textContent = "—";
+    $("#persona-name").textContent = "-";
     $("#persona-meta").textContent = "Pick a voice.";
     form.hidden = true;
     note.hidden = true;
@@ -2396,7 +2396,7 @@ function renderSettings(force = false) {
   const lane = laneByKey(state.settingsLane);
   const form = $("#profile-form");
   if (!lane) {
-    $("#profile-name").textContent = "—";
+    $("#profile-name").textContent = "-";
     $("#profile-status").textContent = "Pick a lane.";
     form.hidden = true;
     return;
@@ -3547,9 +3547,9 @@ function agentExpiryText(iso) {
 }
 
 function agentDateTime(iso) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "-";
   return date.toLocaleString([], {
     month: "short",
     day: "numeric",

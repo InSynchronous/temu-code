@@ -16,10 +16,10 @@ IDENTITY_DIR = AGENT_DIR / "identity"
 SKILLS_DIR = AGENT_DIR / "skills"
 DEFAULT_MODEL_API = "https://opencode.ai/inference/go/openai/v1/chat/completions"
 FREE_MODEL_API = "https://opencode.ai/inference/openai/v1/chat/completions"
-DEFAULT_MODEL = "muse-ember-1.1"
-DEFAULT_PROGRESS_MODEL = "muse-ember-1.1"
-DEFAULT_CODING_MODEL = "opencode-go/muse-ember-1.1"
-DEFAULT_SECRETARY_MODEL = "muse-ember-1.1"
+DEFAULT_MODEL = "deepseek-v4.1-flash-free"
+DEFAULT_PROGRESS_MODEL = "deepseek-v4.1-flash-free"
+DEFAULT_CODING_MODEL = "opencode/deepseek-v4.1-flash-free"
+DEFAULT_SECRETARY_MODEL = "deepseek-v4.1-flash-free"
 # Served via the Go endpoint with the account key, not the public free
 # endpoint. The old -free slug here was deprecated by the gateway.
 GO_FREE_MODELS = {"muse-ember-1.1"}
@@ -137,9 +137,14 @@ MODEL_ALIASES = {
     "deepseek-4.1-flash": "deepseek-v4.1-flash",
     "deepseek-v4.1": "deepseek-v4.1-flash",
     "deepseek-v4.1-flash": "deepseek-v4.1-flash",
+    "deepseek-free": "deepseek-v4.1-flash-free",
+    "deepseek-4.1-flash-free": "deepseek-v4.1-flash-free",
+    "deepseek4.1flashfree": "deepseek-v4.1-flash-free",
+    "deepseek-v4.1-flash-free": "deepseek-v4.1-flash-free",
     "muse": "muse-ember-1.1",
     "muse-ember": "muse-ember-1.1",
     "muse-ember-1.1": "muse-ember-1.1",
+    "muse-free": "muse-ember-1.1-free",
 }
 
 

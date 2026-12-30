@@ -144,6 +144,8 @@ def next_run(schedule, after=None):
         if weekday is None:
             raise ValueError("invalid weekday")
         hour, minute = int(match.group(2)), int(match.group(3))
+        if not (0 <= hour < 24 and 0 <= minute < 60):
+            raise ValueError("invalid time in schedule")
         local = after.astimezone()
         days = (weekday - local.weekday()) % 7
         target = local.replace(hour=hour, minute=minute, second=0, microsecond=0) + timedelta(days=days)

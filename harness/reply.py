@@ -142,6 +142,8 @@ def is_closer(text):
     raw = (text or "").strip()
     if not raw or "?" in raw:
         return False
+    if re.search(r"\d", raw):
+        return False
     if not re.search(r"[A-Za-z]", raw):
         return True
     clean = re.sub(r"[^a-z0-9' ]+", " ", raw.lower())
@@ -356,9 +358,12 @@ def generate(message, goal=None, voice=None, hyper=False, followup=False):
     urls = link_urls(message)
     if urls and os.environ.get("HARNESS_REPLY_LINKS", "1") not in ("0", "false", "no"):
         links = read_many(urls, limit=2)
-        if not any(link.get("ok") for link in links):
-            return []
-        link_block = "\n" + format_links(links) + "\n"
+        if any(link.get("ok") for link in links):
+            link_block = "\n" + format_links(links) + "\n"
+        else:
+            without_urls = re.sub(r"https?://\S+", "", message.get("text") or "").strip()
+            if not without_urls:
+                return []
 
     audio_block = media_block(message)
     display = display_for(friend) or message.get("thread_name") or "them"
@@ -435,7 +440,7 @@ def generate(message, goal=None, voice=None, hyper=False, followup=False):
             parts.append({"type": "image_url", "image_url": {"url": data}})
     content = parts if len(parts) > 1 else prompt
     body = {
-        "model": triage.MODEL,
+        "model": triage.model_name(),
         "messages": [
             {"role": "system", "content": "Output only the requested chat message or messages."},
             {"role": "user", "content": content},
@@ -465,7 +470,7 @@ def generate(message, goal=None, voice=None, hyper=False, followup=False):
                     f"{last_text!r}. Answer it directly. One line. No filler."
                 )
             simple_body = {
-                "model": triage.MODEL,
+                "model": triage.model_name(),
                 "messages": [
                     {"role": "system", "content": "Output one short chat message only."},
                     {"role": "user", "content": simple_prompt},

@@ -16,7 +16,7 @@ import urllib.request
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -324,7 +324,7 @@ def touch_dashboard(thread_id=None):
 
 
 def db():
-    conn = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=5)
+    conn = sqlite3.connect(f"file:{quote(str(DB), safe='/')}?mode=ro", uri=True, timeout=5)
     conn.row_factory = sqlite3.Row
     try:
         conn.execute("pragma busy_timeout=5000")
@@ -333,19 +333,38 @@ def db():
     return conn
 
 
+def _read_tail_lines(path, limit=4000, chunk_size=65536):
+    lines = []
+    with path.open("rb") as handle:
+        handle.seek(0, os.SEEK_END)
+        pos = handle.tell()
+        buffer = b""
+        while pos > 0 and len(lines) <= limit:
+            step = min(chunk_size, pos)
+            pos -= step
+            handle.seek(pos)
+            buffer = handle.read(step) + buffer
+            split = buffer.split(b"\n")
+            buffer = split[0]
+            lines = split[1:] + lines
+        if buffer:
+            lines = [buffer] + lines
+    decoded = [line.decode("utf-8", errors="replace") for line in lines if line]
+    return decoded[-limit:]
+
+
 def events(limit=4000):
     if not EVENTS.exists():
         return []
     rows = []
-    with EVENTS.open("r", errors="replace") as handle:
-        for line in handle:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                rows.append(json.loads(line))
-            except ValueError:
-                continue
+    for line in _read_tail_lines(EVENTS, limit=max(1, int(limit or 4000))):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            continue
     return rows[-limit:]
 
 
@@ -1586,13 +1605,15 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, OSError):
             return None, None
 
-    def send_raw_json(self, code, body, content_type="application/json; charset=utf-8"):
+    def send_raw_json(self, code, body, content_type="application/json; charset=utf-8", extra_headers=None):
         if isinstance(body, str):
             body = body.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        for header_name, header_value in (extra_headers or {}).items():
+            self.send_header(header_name, header_value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -1611,6 +1632,7 @@ class Handler(SimpleHTTPRequestHandler):
         request = urllib.request.Request(target, data=body, headers=headers, method=method)
         timeout = float(os.environ.get("AGENT_TIMEOUT", "60"))
         content_type = "application/json; charset=utf-8"
+        extra_headers = {}
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 payload = response.read()
@@ -1618,6 +1640,10 @@ class Handler(SimpleHTTPRequestHandler):
                 content_type = response.headers.get("Content-Type") or content_type
                 if content_type.lower().startswith("application/json"):
                     content_type = "application/json; charset=utf-8"
+                for hdr in ("X-Content-Type-Options", "Content-Security-Policy"):
+                    val = response.headers.get(hdr)
+                    if val:
+                        extra_headers[hdr] = val
         except urllib.error.HTTPError as exc:
             try:
                 payload = exc.read()
@@ -1627,7 +1653,7 @@ class Handler(SimpleHTTPRequestHandler):
         except (urllib.error.URLError, TimeoutError, OSError, ValueError):
             self.send_json({"error": "agent daemon unreachable"}, 502)
             return
-        self.send_raw_json(code, payload, content_type=content_type)
+        self.send_raw_json(code, payload, content_type=content_type, extra_headers=extra_headers)
 
     def handle_agent_write(self, method, parsed):
         if not self.origin_ok():

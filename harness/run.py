@@ -681,7 +681,8 @@ def maybe_reply(row, source, send, force=False):
             log.error("send failed: %s %s", result.get("status"), result.get("error"))
             logsetup.event("send_failed", message_id=row["id"], status=result.get("status"),
                            error=result.get("error"))
-            store.save_reply(row["id"], row["thread_id"], joined, "error", ",".join(sent))
+            status = "sent" if sent else "error"
+            store.save_reply(row["id"], row["thread_id"], joined, status, ",".join(sent))
             return False
         sent.append(str(result.get("id") or ""))
         store.add_sent_message(row["thread_id"], row.get("thread_name"), result.get("id"), text)

@@ -20,7 +20,7 @@ log = logging.getLogger("agent.daemon")
 
 
 APPROVE_RE = re.compile(
-    r"^(?:yes|y|yea|yeah|yep|yup|ya|ok|okay|approve|approved|do it|go ahead|sure|send|send it)"
+    r"^(?:yes|y|yea|yeah|yep|yup|ya|approve|approved|do it|go|go ahead|send|send it)"
     r"(?:\s+(?:please|thanks|do it|[a-z0-9]{4}))*[.!]*$",
     re.I,
 )
@@ -87,6 +87,8 @@ def _model_request(text):
     arg = parts[1].lower()
     if arg in ("reset", "default", "off"):
         return "reset"
+    if arg in ("list", "help", "aliases"):
+        return "list"
     slug = config.resolve_model_alias("-".join(parts[1:]))
     return slug or "invalid"
 
@@ -284,9 +286,17 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
     if command == "model":
         action = _model_request(text)
         if action == "invalid":
-            reply = "usage: /model [deepseek|muse|<slug>|reset]"
+            reply = "usage: /model [deepseek|muse|list|<slug>|reset]"
             slug = orchestrator.effective_model()
             changed = False
+        elif action == "list":
+            slug = orchestrator.effective_model()
+            changed = False
+            reply = (
+                f"active model: {slug} (default {config.model_name()})\n"
+                "aliases: deepseek -> deepseek-v4.1-flash, muse -> muse-ember-1.1\n"
+                "note: -free slugs hit the public free endpoint and hit quota limits easily."
+            )
         elif action is None:
             slug = orchestrator.effective_model()
             changed = False
@@ -302,6 +312,8 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
             slug = action
             changed = True
             reply = f"model set to {slug}. applies from the next reply on."
+            if config.is_free_model(slug) and not config.is_go_model(slug):
+                reply += " note: -free slugs use the public free endpoint and often hit quota limits; use /model deepseek or /model muse if it fails."
         channels.send_to_owner(
             reply,
             run_id=None,
@@ -359,7 +371,7 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
     if db.get_state("paused") == "1":
         db.add_event(kind="message_ignored", text="message received while agent is paused")
         return {"message_id": message_id, "run_id": None, "approval_resolved": False, "ignored": True}
-    if lower in ("stop", "/stop", "stop everything", "cancel everything"):
+    if lower.rstrip(".! ") in ("stop", "/stop", "stop everything", "cancel everything"):
         runs, jobs = db.request_stop_all()
         coding.terminate_all()
         channels.refresh_approval_batch()
@@ -374,7 +386,10 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
         pending = db.pending_approvals()
         if pending:
             upper = text.upper()
-            chosen = next((item for item in pending if item["code"].upper() in upper), None)
+            chosen = next(
+                (item for item in pending if re.search(rf"\b{re.escape(item['code'].upper())}\b", upper)),
+                None,
+            )
             if not chosen and len(pending) == 1:
                 chosen = pending[0]
             if chosen:

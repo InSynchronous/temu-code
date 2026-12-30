@@ -378,7 +378,7 @@ def clear_goal(thread_id: str) -> dict:
 
 
 @mcp.tool()
-def queue_opener(draft_id: int, confirm: bool = False) -> dict:
+def queue_opener(draft_id: int, confirm: bool = False, force: bool = False) -> dict:
     """Queue a draft for the harness to send as Ahsan.
 
     This is the only send path. Set confirm=true explicitly. The harness sends

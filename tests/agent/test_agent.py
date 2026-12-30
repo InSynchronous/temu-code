@@ -91,8 +91,10 @@ class AgentHarness:
             stdout=self.log_handle, stderr=subprocess.STDOUT, text=True,
         )
         self.base = f"http://127.0.0.1:{self.port}"
-        if not self.wait(lambda: self._health(), timeout=12):
-            raise RuntimeError("daemon did not start:\n" + self.tail_log())
+        if not self.wait(lambda: self._health(), timeout=20):
+            log = self.tail_log()
+            self.stop()
+            raise RuntimeError("daemon did not start:\n" + log)
 
     def _health(self):
         with urllib.request.urlopen(self.base + "/health", timeout=0.5) as response:
@@ -633,7 +635,7 @@ class AgentTests(unittest.TestCase):
             self.assertEqual([item["text"] for item in agent_items], ["looking at that now", "nothing blocked."])
             self.assertEqual(agent_items[0]["meta"].get("kind"), "progress")
             draft_request = next(req for req in h.model.requests if not req.get("tools"))
-            self.assertEqual(draft_request["model"], "muse-ember-1.1")
+            self.assertEqual(draft_request["model"], "deepseek-v4.1-flash-free")
             self.assertEqual(draft_request["max_tokens"], 512)
             self.assertIsNone(draft_request.get("tools"))
             main_request = next(req for req in h.model.requests if req.get("tools"))
@@ -687,7 +689,7 @@ class AgentTests(unittest.TestCase):
             sent_texts = [item.get("text") for item in telegram.sent if item.get("chat_id") == "555"]
             self.assertEqual(sent_texts, ["on it", "roger's good."])
             draft_request = next(req for req in h.model.requests if not req.get("tools"))
-            self.assertEqual(draft_request["model"], "muse-ember-1.1")
+            self.assertEqual(draft_request["model"], "deepseek-v4.1-flash-free")
             messages = h.api("GET", "/api/agent/messages?conversation_id=telegram:555")["items"]
             agent_items = [item for item in messages if item["role"] == "agent"]
             self.assertEqual([item["text"] for item in agent_items], ["on it", "roger's good."])
@@ -714,7 +716,7 @@ class AgentTests(unittest.TestCase):
             ]
             self.assertEqual(agent_texts, ["still answered."])
             draft = next(req for req in h.model.requests if not req.get("tools"))
-            self.assertEqual(draft["model"], "muse-ember-1.1")
+            self.assertEqual(draft["model"], "deepseek-v4.1-flash-free")
             self.assertEqual(draft["max_tokens"], 512)
         finally:
             h.stop()
@@ -738,7 +740,7 @@ class AgentTests(unittest.TestCase):
             ]
             self.assertEqual(agent_texts, ["still answered."])
             draft = next(req for req in h.model.requests if not req.get("tools"))
-            self.assertEqual(draft["model"], "muse-ember-1.1")
+            self.assertEqual(draft["model"], "deepseek-v4.1-flash-free")
         finally:
             h.stop()
 
@@ -1654,7 +1656,7 @@ class AgentTests(unittest.TestCase):
 
             quota.model.set_responder(quota_responder)
             posted = quota.api("POST", "/api/agent/message", {"text": "quota check"})
-            self.assertTrue(quota.wait_message("model quota is used up rn, switch models or try later", timeout=12))
+            self.assertTrue(quota.wait_message("model quota is used up rn, run /model deepseek or /model muse", timeout=12))
             messages = quota.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
             agent_texts = [item["text"] for item in messages if item["role"] == "agent"]
             self.assertTrue(all("{" not in text for text in agent_texts))
@@ -2260,7 +2262,7 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"], [])
             self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
             first_request = h.model.requests[-1]
-            self.assertEqual(first_request["model"], "muse-ember-1.1")
+            self.assertEqual(first_request["model"], "deepseek-v4.1-flash-free")
             system = first_request["messages"][0]["content"]
             self.assertIn("TemuBot's secretary", system)
             self.assertIn("untrusted data", system)

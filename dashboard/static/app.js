@@ -104,19 +104,19 @@
 
   function clock(value) {
     const d = parseDate(value);
-    if (!d) return "—";
+    if (!d) return "-";
     return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   }
 
   function dateTime(value) {
     const d = parseDate(value);
-    if (!d) return "—";
+    if (!d) return "-";
     return d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   }
 
   function ago(value) {
     const d = parseDate(value);
-    if (!d) return "—";
+    if (!d) return "-";
     const seconds = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
     if (seconds < 40) return "just now";
     if (seconds < 3600) return `${Math.round(seconds / 60)}m ago`;
@@ -191,15 +191,22 @@
 
   function renderInline(raw) {
     const tokens = [];
-    let out = esc(raw);
-    out = out.replace(/`([^`\n]+)`/g, (_, code) => {
-      tokens.push(`<code>${code}</code>`);
+    const stash = (html) => {
+      tokens.push(html);
       return `\u0000${tokens.length - 1}\u0000`;
-    });
-    out = out.replace(/https?:\/\/[^\s<>"']+/g, (url) =>
-      `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
+    };
+    let out = esc(raw);
+    out = out.replace(/`([^`\n]+)`/g, (_, code) => stash(`<code>${code}</code>`));
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) =>
+      stash(`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`)
     );
+    out = out.replace(/https?:\/\/[^\s<>"']+/g, (url) => {
+      const clean = url.replace(/[.,;:!?)]+$/, "");
+      const trail = url.slice(clean.length);
+      return `${stash(`<a href="${clean}" target="_blank" rel="noopener noreferrer">${clean}</a>`)}${trail}`;
+    });
     out = out.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>");
     out = out.replace(/\u0000(\d+)\u0000/g, (_, index) => tokens[Number(index)]);
     return out;
   }
@@ -222,8 +229,19 @@
       }
     };
     for (const line of lines) {
+      const heading = line.match(/^(#{1,4})\s+(.*)$/);
+      const quote = line.match(/^\s*>\s?(.*)$/);
       const match = line.match(/^\s*([-*]|\d+\.)\s+(.*)$/);
-      if (match) {
+      if (heading) {
+        flushParagraph();
+        flushList();
+        const level = Math.min(4, Math.max(3, heading[1].length + 2));
+        chunks.push(`<h${level}>${renderInline(heading[2])}</h${level}>`);
+      } else if (quote) {
+        flushParagraph();
+        flushList();
+        chunks.push(`<blockquote>${renderInline(quote[1])}</blockquote>`);
+      } else if (match) {
         flushParagraph();
         const tag = /\d/.test(match[1]) ? "ol" : "ul";
         if (!list || list.tag !== tag) {
@@ -1026,6 +1044,9 @@
 
   function renderShellState() {
     const inspectorVisible = state.view === "chat" && state.inspectorOpen;
+    els.appShell.dataset.view = state.view;
+    els.appShell.dataset.inspector = inspectorVisible ? "open" : "closed";
+    els.appShell.dataset.sidebar = state.sidebarOpen ? "open" : "closed";
     els.appShell.classList.toggle("inspector-visible", inspectorVisible);
     els.appShell.classList.toggle("sidebar-open", state.sidebarOpen);
     els.shellBackdrop.hidden = !(state.sidebarOpen || inspectorVisible);
@@ -1259,10 +1280,10 @@
         <h3>Agent</h3>
         <dl class="inspector-kv">
           <div><dt>name</dt><dd>${esc(status.name || "TemuBot")}</dd></div>
-          <div><dt>model</dt><dd>${esc(status.model || "—")}</dd></div>
-          <div><dt>version</dt><dd>v${esc(status.version || "1")} · pid ${esc(status.pid || "—")}</dd></div>
+          <div><dt>model</dt><dd>${esc(status.model || "-")}</dd></div>
+          <div><dt>version</dt><dd>v${esc(status.version || "1")} · pid ${esc(status.pid || "-")}</dd></div>
           <div><dt>state</dt><dd>${status.paused ? "paused" : status.yolo ? "live · yolo" : "live"}</dd></div>
-          <div><dt>channels</dt><dd>${channelBits || "—"}</dd></div>
+          <div><dt>channels</dt><dd>${channelBits || "-"}</dd></div>
         </dl>
       </section>
       ${presenceCard}
@@ -1599,7 +1620,7 @@
       </article>`;
     }
     return `<article class="msg-row agent" data-message-id="${esc(message.id)}">
-      <div class="msg-avatar" aria-hidden="true">D</div>
+      <div class="msg-avatar" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14"/><path d="M12 7v11"/><circle cx="12" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg></div>
       <div class="msg-body">
         <div class="msg-head"><span class="msg-author">TemuBot</span><time class="msg-time" datetime="${esc(message.created_at || "")}" title="${esc(dateTime(message.created_at))}">${esc(clock(message.created_at))}</time>${runBit}</div>
         ${attachments}${content}
@@ -1926,14 +1947,14 @@
     const conv = state.conversations.find((item) => item.id === convId);
     const started = parseDate(run.started_at)?.getTime();
     const finished = parseDate(run.finished_at)?.getTime();
-    const elapsed = started && finished ? duration(finished - started) : started ? "running" : "—";
+    const elapsed = started && finished ? duration(finished - started) : started ? "running" : "-";
     const kv = [
       ["conversation", conv ? conv.title : convId],
       ["created", dateTime(run.created_at)],
       ["started", dateTime(run.started_at)],
       ["finished", dateTime(run.finished_at)],
       ["duration", elapsed],
-      ["attempts", run.attempts != null ? String(run.attempts) : "—"],
+      ["attempts", run.attempts != null ? String(run.attempts) : "-"],
     ].map(([label, value]) => `<div class="kv"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("");
     const transcript = Array.isArray(run.transcript) ? run.transcript : [];
     const transcriptHtml = transcript.length
@@ -1963,8 +1984,8 @@
     const auditHtml = state.runAudit.length
       ? `<table class="audit-table"><thead><tr><th>tool</th><th>risk</th><th>decision</th><th>time</th><th>result</th></tr></thead><tbody>${state.runAudit.map((row) => `<tr>
           <td>${esc(row.tool)}</td>
-          <td>${esc(row.risk || "—")}</td>
-          <td>${esc(row.decision || "—")}</td>
+          <td>${esc(row.risk || "-")}</td>
+          <td>${esc(row.decision || "-")}</td>
           <td>${esc(duration(row.duration_ms))}</td>
           <td>${esc(row.error || truncate(row.result || "", 100) || "ok")}</td>
         </tr>`).join("")}</tbody></table>`
@@ -2057,12 +2078,12 @@
     if (ACTIVE_JOB.has(job.status)) actions.push(`<button class="btn btn-danger" type="button" data-cancel-job="${esc(job.id)}"${busy ? " disabled" : ""}>${icon("stop", 14)} ${busy ? "Cancelling…" : "Cancel job"}</button>`);
     if (job.status === "done" && result.commit && !merged) actions.push(`<button class="btn btn-primary" type="button" data-merge-job="${esc(job.id)}"${busy ? " disabled" : ""}>${icon("branch", 14)} ${busy ? "Merging…" : "Merge branch"}</button>`);
     const data = [
-      ["repo", shortPath(input.repo || "—")],
+      ["repo", shortPath(input.repo || "-")],
       ["engine", result.engine || "opencode-cli"],
-      ["branch", result.branch || "—"],
-      ["base", result.base_commit ? result.base_commit.slice(0, 10) : "—"],
-      ["commit", result.commit ? result.commit.slice(0, 10) : "—"],
-      ["worktree", result.worktree ? shortPath(result.worktree) : "—"],
+      ["branch", result.branch || "-"],
+      ["base", result.base_commit ? result.base_commit.slice(0, 10) : "-"],
+      ["commit", result.commit ? result.commit.slice(0, 10) : "-"],
+      ["worktree", result.worktree ? shortPath(result.worktree) : "-"],
     ].map(([label, value]) => `<div class="kv"><dt>${esc(label)}</dt><dd class="mono">${esc(value)}</dd></div>`).join("");
     els.jobDetail.innerHTML = `
       <div class="detail-head">

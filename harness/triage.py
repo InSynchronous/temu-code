@@ -6,6 +6,7 @@ browser. The API key comes from OPENCODE_API_KEY, with a local credential-store
 fallback for this machine.
 """
 
+import contextlib
 import json
 import logging
 import os
@@ -21,6 +22,10 @@ API = "https://opencode.ai/inference/go/openai/v1/chat/completions"
 MODEL = "deepseek-v4.1-flash"
 UA = "ahsan-harness/1.0"
 log = logging.getLogger("harness.triage")
+
+
+def model_name():
+    return (os.environ.get("HARNESS_MODEL") or MODEL).strip() or MODEL
 
 
 def api_url():
@@ -86,9 +91,10 @@ def api_key():
     db = Path.home() / ".local/share/opencode/opencode.db"
     if not db.exists():
         raise RuntimeError("Set OPENCODE_API_KEY in .env")
-    row = sqlite3.connect(db).execute(
-        "select value from credential where integration_id='opencode-go' and active=1 limit 1"
-    ).fetchone()
+    with contextlib.closing(sqlite3.connect(db)) as conn:
+        row = conn.execute(
+            "select value from credential where integration_id='opencode-go' and active=1 limit 1"
+        ).fetchone()
     if not row:
         raise RuntimeError("Set OPENCODE_API_KEY in .env")
     return json.loads(row[0])["key"]
@@ -186,7 +192,7 @@ def normalize(data, message):
 
 def classify(message):
     body = {
-        "model": MODEL,
+        "model": model_name(),
         "messages": [
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": prompt(message)},

@@ -192,7 +192,10 @@ def fetch(url):
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/html, text/plain;q=0.9, application/xhtml+xml;q=0.8"})
     try:
         with opener.open(request, timeout=15) as response:
-            content_type = (response.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            raw_ct = response.headers.get("Content-Type") or ""
+            content_type = raw_ct.split(";", 1)[0].strip().lower()
+            charset_match = re.search(r"charset=([A-Za-z0-9._-]+)", raw_ct, re.I)
+            charset = charset_match.group(1) if charset_match else "utf-8"
             final_url = response.geturl()
             raw = response.read(MAX_FETCH_BYTES + 1)
     except urllib.error.HTTPError as exc:
@@ -203,8 +206,10 @@ def fetch(url):
         raise WebError(f"unsupported content type: {content_type}")
     truncated = len(raw) > MAX_FETCH_BYTES
     raw = raw[:MAX_FETCH_BYTES]
-    charset = "utf-8"
-    text = raw.decode(charset, "replace")
+    try:
+        text = raw.decode(charset, "replace")
+    except LookupError:
+        text = raw.decode("utf-8", "replace")
     title = ""
     if content_type in ("", "text/html", "application/xhtml+xml") and "<" in text[:2000]:
         parser = _TextExtractor()

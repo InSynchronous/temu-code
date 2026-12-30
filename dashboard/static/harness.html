@@ -1,11 +1,18 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <!--
+  direction: obsidian
+  who:     Ahsan, daily on Mac desktop and phone over LAN
+  job:     triage Discord DMs, set per-lane goals, manage voices, and jump into live threads
+  surface: full-width Obsidian top header, dedicated lane rail (scroll strip on mobile), full-viewport thread pane
+  limits:  vanilla HTML/CSS/JS, no build step, LAN, 390 to 1440, WCAG AA dark/light, keep all test hooks intact
+  -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0f1013">
-  <title>TemuBot · DM harness</title>
+  <title>TemuBot · DMs</title>
   <script>
     (() => {
       try {
@@ -16,7 +23,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="/harness.css?v=7">
+  <link rel="stylesheet" href="/harness.css?v=10">
 </head>
 <body>
   <h1 class="visually-hidden">TemuBot</h1>
@@ -24,19 +31,27 @@
 
   <header class="statusbar">
     <div class="bar-inner">
-      <button class="brand" id="home" type="button" aria-label="TemuBot, all lanes">
-        <span class="brand-mark" aria-hidden="true">D</span>
-        <span class="wordmark">TemuBot</span>
-        <span class="brand-sub">DM harness</span>
-      </button>
+      <div class="bar-left">
+        <button class="brand" id="home" type="button" aria-label="TemuBot, all lanes">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14"/><path d="M12 7v11"/><circle cx="12" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg>
+          </span>
+          <span class="wordmark">TemuBot</span>
+          <span class="brand-sub">DMs</span>
+        </button>
+        <a class="workspace-link" href="/" aria-label="Open TemuBot workspace">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          <span>Workspace</span>
+        </a>
+      </div>
       <div class="statusline">
         <span class="state" id="state" aria-live="polite">
           <span class="mark" aria-hidden="true"></span>
           <span id="state-text">connecting</span>
         </span>
-        <span class="meta" id="last-poll">last poll &mdash;</span>
-        <span class="meta" id="platforms">&mdash;</span>
-        <span class="meta" id="mode">&mdash;</span>
+        <span class="meta" id="last-poll">last poll -</span>
+        <span class="meta" id="platforms">-</span>
+        <span class="meta" id="mode">-</span>
         <button id="voice-pill" class="button voice-pill" type="button" aria-label="Change active voice">voice: Ahsan</button>
         <button id="theme" class="button" type="button" aria-label="Switch to dark theme">dark</button>
         <button id="pause" class="button" type="button" disabled>pause</button>
@@ -173,7 +188,7 @@
         <div class="profile-card" id="profile-card">
           <div class="profile-head">
             <div>
-              <h3 id="profile-name">—</h3>
+              <h3 id="profile-name">-</h3>
               <div class="profile-status-row">
                 <p id="profile-status">Pick a lane.</p>
                 <button id="profile-switch" class="lane-switch" type="button" role="switch" aria-checked="false">off</button>
@@ -359,7 +374,7 @@
             <div class="persona-detail-head">
               <div>
                 <p class="label">Voice</p>
-                <h3 id="persona-name">—</h3>
+                <h3 id="persona-name">-</h3>
                 <p id="persona-meta">Pick a voice.</p>
               </div>
               <div class="persona-actions">
@@ -453,7 +468,9 @@
         <div id="agent-app" hidden>
           <header class="agent-head" id="agent-head">
             <div class="agent-identity">
-              <span class="agent-avatar" aria-hidden="true">D</span>
+              <span class="agent-avatar" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14"/><path d="M12 7v11"/><circle cx="12" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg>
+              </span>
               <div class="agent-title-block">
                 <div class="agent-name-row">
                   <h2 id="agent-name">TemuBot</h2>
@@ -713,6 +730,6 @@
     <p class="foot-note">The dashboard queues DMs and the harness sends them. Pause stops polling; the LAN has no login.</p>
   </footer>
 
-  <script src="/harness.js?v=6"></script>
+  <script src="/harness.js?v=8"></script>
 </body>
 </html>

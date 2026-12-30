@@ -965,21 +965,65 @@ def add_memory(content, scope="owner", source=""):
     return memory_public(row)
 
 
+def _fts_tokens(query, max_tokens=10):
+    import re as _re
+    stop = {
+        "the", "and", "for", "with", "that", "this", "from", "have", "what",
+        "when", "where", "your", "about", "just", "like", "know", "can", "you",
+        "are", "was", "were", "will", "would", "could", "should", "into", "not",
+        "but", "his", "her", "him", "she", "they", "them", "been", "being",
+    }
+    raw = _re.findall(r"[A-Za-z0-9_]{2,}", str(query or "").lower())
+    seen = set()
+    out = []
+    for token in raw:
+        if token in stop or token in seen:
+            continue
+        seen.add(token)
+        out.append(token)
+        if len(out) >= max_tokens:
+            break
+    return out
+
+
 def list_memories(query="", limit=50):
     limit = max(1, min(int(limit or 50), 200))
     with conn() as db:
-        if query and query.strip():
-            try:
+        cleaned = (query or "").strip()
+        if cleaned:
+            tokens = _fts_tokens(cleaned)
+            fts_query = " OR ".join(f'"{tok}"' for tok in tokens) if tokens else ""
+            rows = []
+            if fts_query:
+                try:
+                    rows = db.execute(
+                        """select m.* from memories m
+                           join memories_fts f on f.rowid = m.id
+                           where memories_fts match ? order by rank limit ?""",
+                        (fts_query, limit),
+                    ).fetchall()
+                except sqlite3.Error:
+                    rows = []
+            if not rows:
+                try:
+                    rows = db.execute(
+                        """select m.* from memories m
+                           join memories_fts f on f.rowid = m.id
+                           where memories_fts match ? order by rank limit ?""",
+                        (cleaned, limit),
+                    ).fetchall()
+                except sqlite3.Error:
+                    rows = []
+            if not rows and tokens:
+                clauses = " or ".join("content like ?" for _ in tokens)
                 rows = db.execute(
-                    """select m.* from memories m
-                       join memories_fts f on f.rowid = m.id
-                       where memories_fts match ? order by rank limit ?""",
-                    (query.strip(), limit),
+                    f"select * from memories where {clauses} order by id desc limit ?",
+                    [*(f"%{tok}%" for tok in tokens), limit],
                 ).fetchall()
-            except sqlite3.Error:
+            elif not rows:
                 rows = db.execute(
                     "select * from memories where content like ? order by id desc limit ?",
-                    (f"%{query.strip()}%", limit),
+                    (f"%{cleaned}%", limit),
                 ).fetchall()
         else:
             rows = db.execute("select * from memories order by id desc limit ?", (limit,)).fetchall()

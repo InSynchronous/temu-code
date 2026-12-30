@@ -182,7 +182,7 @@ def run_task(raw_steps, url=""):
                     final_url = str(page.url or clean_url)
                     title = str(page.title() or "")[:200]
                     try:
-                        text = str(page.locator("body").inner_text(timeout=3000) or "")[:2000]
+                        text = str(page.locator("body").inner_text(timeout=3000) or "")[:6000]
                     except Exception:  # noqa: BLE001
                         text = ""
                     raw = page.screenshot(type="png")

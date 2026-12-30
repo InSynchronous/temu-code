@@ -2206,7 +2206,7 @@ def test_agent_chat_inline_image_message(d: Dashboard):
     except Exception as exc:
         raise Failure(f"agent image attachment never rendered: {exc}") from exc
     contains(text(page, "#agent-messages .agent-msg-attachment"), "shot.png", "image name shown")
-    contains(text(page, '#agent-messages .agent-msg[data-role="agent"]'), "here it is", "image caption shown")
+    contains(text(page, '#agent-messages .agent-msg[data-role="agent"]:has(.agent-msg-attachment)'), "here it is", "image caption shown")
 
 
 @ui_test("agent approvals show readable args and approve or deny via resolve")

@@ -900,7 +900,7 @@ def test_agent_harness_contrast(d: Dashboard):
     page = login(d, theme="dark")
     specs = [
         ("body text", "body"),
-        ("brand wordmark", "#sidebar .wordmark"),
+        ("brand wordmark", ".app-header .wordmark"),
         ("active session title", ".session-row[data-active='true'] .session-title"),
         ("session meta", ".session-row[data-active='true'] .session-meta"),
         ("nav label", "#primary-nav .nav-label"),
