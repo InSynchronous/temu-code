@@ -252,14 +252,16 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   job wake-up runs do not draft progress. Assistant `content` that accompanies
   tool calls stays in the transcript only and is not sent to the owner; owners
   see the draft line (when valid) and the final answer. Main-turn model calls
-  use `max_tokens=4096`. An empty model reply, or a filler-only reply after
-  tools already ran, is retried with a continuation nudge (max 2) after large
-  tool results are compacted; after that the run fails visibly instead of
-  completing silently. At most 10 tool calls run in one turn segment; the next
-  model call then runs without tools and must produce the final answer. Long
-  runs with no owner-visible message emit a `still working on that` heartbeat
-  every `DISPATCH_HEARTBEAT_SECONDS` (default 75). Em dashes are stripped
-  from model text before it is stored or sent.
+  use `max_tokens=4096`. An empty model reply, a filler-only reply after
+  tools already ran, or raw tool-call markup is retried with a continuation
+  nudge (max 2) after large tool results are compacted; after that the run
+  fails visibly instead of completing silently. At most 20 tool calls run in
+  one turn segment; once the budget is reached, the transcript gets a budget
+  notice, tools are disabled, content-level tool-call fallback parsing is off,
+  and the model must produce a plain-text final answer. Long runs with no
+  owner-visible message emit a `still working on that` heartbeat every
+  `DISPATCH_HEARTBEAT_SECONDS` (default 75). Em dashes are stripped from model
+  text before it is stored or sent.
 - `GET /api/agent/approvals?status=pending` -> `{"items": [{"id": str,
   "code": str, "status": "pending"|"approved"|"denied"|"expired",
   "tool": str, "summary": str, "args": object, "risk": str,

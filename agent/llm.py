@@ -320,7 +320,7 @@ def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=60,
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 payload = json.load(response)
-            return parse_response(payload)
+            return parse_response(payload, allow_content_tools=bool(tools))
         except urllib.error.HTTPError as exc:
             detail = ""
             try:
@@ -386,7 +386,7 @@ def complete(messages, tools=None, temperature=0.2, max_tokens=1600, timeout=60,
     raise LLMError(last_error or "model request failed")
 
 
-def parse_response(payload):
+def parse_response(payload, allow_content_tools=True):
     choices = payload.get("choices") or []
     if not choices:
         raise LLMError("model returned no choices")
@@ -420,7 +420,7 @@ def parse_response(payload):
                 "arguments": args,
                 "_parsed": False,
             })
-    if not tool_calls and content:
+    if allow_content_tools and not tool_calls and content:
         parsed_calls = _parse_content_tool(content) or _parse_dsml_tool_calls(content)
         if parsed_calls:
             tool_calls = parsed_calls

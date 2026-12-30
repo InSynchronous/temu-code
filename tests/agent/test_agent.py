@@ -1013,11 +1013,65 @@ class AgentTests(unittest.TestCase):
 
             h.model.set_responder(responder)
             posted = h.api("POST", "/api/agent/message", {"text": "keep checking the jobs"})
-            self.assertTrue(h.wait_message("wrapped up with what i found.", role="agent"))
-            self.assertEqual(state["calls"], 10)
+            self.assertTrue(h.wait_message("wrapped up with what i found.", role="agent", timeout=20))
+            self.assertEqual(state["calls"], 20)
             runs = h.api("GET", "/api/agent/runs")["items"]
             run = next(item for item in runs if item["id"] == posted["run_id"])
             self.assertEqual(run["status"], "done")
+            branch_requests = [
+                req for req in h.model.requests
+                if req.get("model") == "fake-model" and not req.get("tools")
+            ]
+            self.assertTrue(any(
+                "tool call budget reached" in str((req.get("messages") or [{}])[-1].get("content") or "")
+                for req in branch_requests
+            ))
+        finally:
+            h.stop()
+
+    def test_tool_budget_survives_raw_markup_without_empty_error(self):
+        h = AgentHarness()
+        try:
+            state = {"calls": 0, "no_tool_calls": 0}
+            markup = (
+                '<\uff5cDSML\uff5c calls>\n'
+                '<\uff5cDSML\uff5c invoke name="list_jobs">\n'
+                '</\uff5cDSML\uff5c invoke>\n'
+                '</\uff5cDSML\uff5c calls>'
+            )
+
+            def responder(body):
+                if not body.get("tools"):
+                    if body.get("model") != "fake-model":
+                        return {"content": "none"}
+                    state["no_tool_calls"] += 1
+                    if state["no_tool_calls"] == 1:
+                        return {"content": markup}
+                    return {"content": "final after budget."}
+                state["calls"] += 1
+                return {"tool_calls": [{"name": "list_jobs", "arguments": {"limit": 2}}]}
+
+            h.model.set_responder(responder)
+            posted = h.api("POST", "/api/agent/message", {"text": "keep checking the jobs forever"})
+            self.assertTrue(h.wait_message("final after budget.", role="agent", timeout=20))
+            items = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
+            texts = [
+                item["text"] for item in items
+                if item.get("run_id") == posted["run_id"] and item["role"] == "agent"
+            ]
+            self.assertIn("final after budget.", texts)
+            self.assertFalse(any("empty response" in text for text in texts))
+            self.assertEqual(state["calls"], 20)
+            runs = h.api("GET", "/api/agent/runs")["items"]
+            run = next(item for item in runs if item["id"] == posted["run_id"])
+            self.assertEqual(run["status"], "done")
+            no_tool_requests = [
+                req for req in h.model.requests
+                if req.get("model") == "fake-model" and not req.get("tools")
+            ]
+            self.assertGreaterEqual(len(no_tool_requests), 2)
+            last_text = str((no_tool_requests[-1].get("messages") or [{}])[-1].get("content") or "")
+            self.assertIn("Do not write tool-call markup", last_text)
         finally:
             h.stop()
 

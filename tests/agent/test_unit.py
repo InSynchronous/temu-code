@@ -572,6 +572,9 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(parsed["content"], "")
         self.assertEqual(parsed["tool_calls"][0]["name"], "run_shell")
         self.assertEqual(parsed["tool_calls"][0]["arguments"]["command"], "printf hi")
+        no_tools = llm.parse_response(payload, allow_content_tools=False)
+        self.assertEqual(no_tools["tool_calls"], [])
+        self.assertIn("DSML", no_tools["content"])
         self.assertIsNone(llm._parse_dsml_tool_calls("normal text, not markup"))
 
     def test_orchestrator_raw_tool_markup_guard(self):

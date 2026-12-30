@@ -203,7 +203,7 @@ PROGRESS_DRAFT_PROMPT = (
 )
 
 
-MAX_TOOL_CALLS_PER_TURN = 10
+MAX_TOOL_CALLS_PER_TURN = 20
 
 
 _RAW_TOOL_MARKUP_RE = re.compile(
@@ -695,6 +695,7 @@ def execute_run(run_id):
     used_tools = False
     continuations = 0
     tool_calls_made = 0
+    budget_notice_sent = False
     last_visible = time.monotonic()
     heartbeats = 0
 
@@ -769,13 +770,23 @@ def execute_run(run_id):
                     text=f"context trimmed to {len(transcript)} messages",
                     data={"trimmed_messages": trimmed_messages, "limit": config.context_limit_tokens()},
                 )
+            budget_reached = tool_calls_made >= MAX_TOOL_CALLS_PER_TURN
+            if budget_reached and not budget_notice_sent:
+                budget_notice_sent = True
+                transcript.append({
+                    "role": "user",
+                    "content": "(system: tool call budget reached. Do not call or write any tools now. "
+                               "Give Ahsan your best final answer in plain text from what you already "
+                               "found, including what failed or what is still missing.)",
+                })
+                db.update_run(run_id, transcript=transcript)
             try:
                 response = llm.complete(
                     [
                         {"role": "system", "content": system_prompt},
                         *_hydrate_messages(transcript),
                     ],
-                    tools=None if tool_calls_made >= MAX_TOOL_CALLS_PER_TURN else tools.openai_tools(),
+                    tools=None if budget_reached else tools.openai_tools(),
                     max_tokens=4096,
                     model=effective_model(),
                 )
@@ -817,19 +828,23 @@ def execute_run(run_id):
                 return
             content = _strip_em_dashes((response.get("content") or "").strip())
             calls = response.get("tool_calls") or []
-            if tool_calls_made >= MAX_TOOL_CALLS_PER_TURN:
+            if budget_reached:
                 calls = []
             if not calls:
                 if not content:
                     if continuations < 2:
                         continuations += 1
                         transcript = _compact_tool_results(transcript)
-                        transcript.append({
-                            "role": "user",
-                            "content": "(system: your last reply was empty, with no answer and no tool call. "
-                                       "Continue now: answer the owner from what you already have, or make the "
-                                       "next tool call the task needs.)",
-                        })
+                        nudge = (
+                            "(system: your last reply was empty, with no answer and no tool call. "
+                            "Give Ahsan your best final answer now in plain text from what you "
+                            "already have. Do not call tools.)"
+                            if budget_reached
+                            else "(system: your last reply was empty, with no answer and no tool call. "
+                                 "Continue now: answer the owner from what you already have, or make the "
+                                 "next tool call the task needs.)"
+                        )
+                        transcript.append({"role": "user", "content": nudge})
                         db.update_run(run_id, transcript=transcript)
                         continue
                     db.update_run(run_id, status="failed", transcript=transcript, pending="", finished_at=iso(),
@@ -840,25 +855,33 @@ def execute_run(run_id):
                 if used_tools and _is_filler_final(content) and continuations < 2:
                     continuations += 1
                     transcript = _compact_tool_results(transcript)
-                    transcript.append({
-                        "role": "user",
-                        "content": "(system: that reply was only a progress line, not a finished answer. "
-                                   "Continue now: give the owner the actual result from your tool calls, or "
-                                   "make the next tool call the task needs. Do not repeat the progress line.)",
-                    })
+                    nudge = (
+                        "(system: that reply was only a progress line, not a finished answer. "
+                        "Give Ahsan the final answer now in plain text from what you already have. "
+                        "Do not call tools.)"
+                        if budget_reached
+                        else "(system: that reply was only a progress line, not a finished answer. "
+                             "Continue now: give the owner the actual result from your tool calls, or "
+                             "make the next tool call the task needs. Do not repeat the progress line.)"
+                    )
+                    transcript.append({"role": "user", "content": nudge})
                     db.update_run(run_id, transcript=transcript)
                     continue
                 if _looks_like_raw_tool_calls(content):
                     if continuations < 2:
                         continuations += 1
                         transcript = _compact_tool_results(transcript)
-                        transcript.append({
-                            "role": "user",
-                            "content": "(system: your last reply wrote tool-call markup as plain text "
-                                       "instead of making a real tool call. Do not write tags like "
-                                       "<|DSML|...>, <tool_calls>, or <invoke> in a message. Either make "
-                                       "a native tool call now or give the owner the final answer in plain text.)",
-                        })
+                        nudge = (
+                            "(system: tool call budget reached. Do not write tool-call markup or "
+                            "call tools. Give Ahsan your best final answer now in plain text from "
+                            "what you already have.)"
+                            if budget_reached
+                            else "(system: your last reply wrote tool-call markup as plain text "
+                                 "instead of making a real tool call. Do not write tags like "
+                                 "<|DSML|...>, <tool_calls>, or <invoke> in a message. Either make "
+                                 "a native tool call now or give the owner the final answer in plain text.)"
+                        )
+                        transcript.append({"role": "user", "content": nudge})
                         db.update_run(run_id, transcript=transcript)
                         continue
                     message = "the model returned malformed tool markup"
