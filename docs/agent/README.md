@@ -254,8 +254,10 @@ the normal background cadence.
 Approvals are batched into one owner message. On Telegram the message carries
 inline Approve/Deny buttons for every pending approval, and the same message is
 edited as approvals are added or resolved. The dashboard shows the same pending
-payloads inline. WebChat still accepts `yes CODE` or `no CODE`, and multiple
-pending approvals require the 4-character code there. `stop` cancels active runs
+payloads inline. Owner chat and WebChat accept `yea CODE` or `nay CODE` (`yes`
+/ `no` aliases still work), and multiple pending approvals require the
+4-character code. A lone DM send approval asks only for `yea` or `nay` after
+showing the recipient and exact message text. `stop` cancels active runs
 and coding jobs. The pause switch stops new runs, tools, reminders, and outbox
 sends.
 
@@ -335,9 +337,12 @@ dashboard banner's Turn off button / `POST /api/agent/yolo`). While on, every
 approval-gated tool still gets its exact approval row with payload hash, but
 the row is resolved immediately and the tool runs; the audit log records
 `decision="yolo"` and the timeline shows an `approval_auto_approved` event.
-External sends still pass the approved `approval_id` to the harness outbox. Turning
-YOLO on also resolves pending approvals so their runs resume. The pause kill
-switch still stops all runs, tools, jobs, and outbox sends while on.
+External sends (`dispatch_send_dm`, `telegram_send_photo`) are the exception:
+they stay pending and wait for an explicit `yea`/`nay` even while YOLO is on,
+and approved sends still pass the approved `approval_id` to the harness outbox.
+Turning YOLO on resolves pending local approvals so their runs resume while
+pending sends stay pending. The pause kill switch still stops all runs, tools,
+jobs, and outbox sends while on.
 
 No token means WebChat only. Allowlisted owner senders get the full owner agent,
 which keeps up to 500 recent non-command messages after the last `/clear` and

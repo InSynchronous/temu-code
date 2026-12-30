@@ -161,6 +161,17 @@ def _approval_line(item, multi=False):
     return f"approval needed [{code}]: {summary}"
 
 
+def _send_preview(item):
+    if item.get("tool") != "dispatch_send_dm":
+        return ""
+    args = item.get("args") if isinstance(item.get("args"), dict) else {}
+    who = str(args.get("thread_name") or args.get("recipient") or args.get("thread_id") or "").strip()
+    text = str(args.get("text") or "").strip()
+    if not who or not text:
+        return ""
+    return f'send to {who}:\n"{text}"'
+
+
 def approval_batch_text(approvals, telegram=False):
     items = list(approvals or [])
     if not items:
@@ -170,6 +181,13 @@ def approval_batch_text(approvals, telegram=False):
         if str(item.get("status") or "pending").lower() == "pending"
     ]
     lines = []
+    if len(items) == 1 and pending:
+        preview = _send_preview(items[0])
+        if preview:
+            lines.append(preview)
+            lines.append("")
+            lines.append("reply yea to send or nay to drop.")
+            return "\n".join(lines)
     if len(items) == 1:
         lines.append(_approval_line(items[0]))
     else:
@@ -188,9 +206,9 @@ def approval_batch_text(approvals, telegram=False):
         lines.append("")
         if len(pending) == 1:
             code = pending[0].get("code") or pending[0].get("id")
-            lines.append(f"reply yes {code} to approve or no {code} to deny.")
+            lines.append(f"reply yea {code} to send or nay {code} to drop.")
         else:
-            lines.append("reply yes CODE or no CODE.")
+            lines.append("reply yea CODE or nay CODE.")
     return "\n".join(lines)
 
 

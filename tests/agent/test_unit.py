@@ -1125,6 +1125,16 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(channels.approval_batch_keyboard([approved, denied]), {"inline_keyboard": []})
         single = channels.approval_batch_text([approved], telegram=True)
         self.assertEqual(single, "✓ Approved [bbbb]: send Roger bye")
+        preview = {
+            "id": "ap_4", "code": "dddd", "status": "pending",
+            "tool": "dispatch_send_dm",
+            "args": {"thread_name": "Nimish", "text": "ur dad's fork is outdated lol"},
+        }
+        text = channels.approval_batch_text([preview], telegram=True)
+        self.assertEqual(
+            text,
+            'send to Nimish:\n"ur dad\'s fork is outdated lol"\n\nreply yea to send or nay to drop.',
+        )
 
     def test_split_text_and_telegram_uncertainty(self):
         long_text = ("word " * 900).strip()

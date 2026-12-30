@@ -1408,7 +1408,7 @@
     }
     if (status.yolo) {
       if (!bannerTone) bannerTone = "warn";
-      bannerBits.push(`<span>YOLO mode on. Approvals auto-approve.</span>`);
+      bannerBits.push(`<span>YOLO mode on. Local approvals auto-approve; sends still ask.</span>`);
       bannerBits.push(`<button class="btn btn-warn" type="button" data-yolo-off>Turn off</button>`);
     }
     if (activeRun) {
@@ -2572,7 +2572,7 @@
       const result = await api("/api/agent/yolo", { method: "POST", body: { yolo: enabled } });
       const autoApproved = Number(result && result.auto_approved ? result.auto_approved : 0);
       if (enabled) {
-        toast(autoApproved ? `YOLO mode on. Auto-approved ${autoApproved} waiting.` : "YOLO mode on. Approvals auto-approve.", "info");
+        toast(autoApproved ? `YOLO mode on. Auto-approved ${autoApproved} waiting; sends still ask.` : "YOLO mode on. Local approvals auto-approve; sends still ask.", "info");
       } else {
         toast("YOLO mode off. Approvals gated again.", "ok");
       }
@@ -3250,7 +3250,7 @@
       { group: "Actions", label: "New session", hint: "N", icon: "plus", run: () => newSession() },
       { group: "Actions", label: "Focus composer", hint: "chat", icon: "chat", run: () => { if (state.view !== "chat") setView("chat"); setTimeout(() => els.prompt.focus(), 30); } },
       { group: "Actions", label: paused ? "Resume agent" : "Pause agent", hint: "kill switch", icon: paused ? "play" : "pause", run: () => togglePause() },
-      { group: "Actions", label: yolo ? "Turn yolo mode off" : "Turn yolo mode on", hint: yolo ? "auto-approve on" : "/yolo", icon: "shield", run: () => setYolo(!yolo) },
+      { group: "Actions", label: yolo ? "Turn yolo mode off" : "Turn yolo mode on", hint: yolo ? "local auto-approve on" : "/yolo", icon: "shield", run: () => setYolo(!yolo) },
       { group: "Actions", label: "Stop all work", hint: "cancel runs + jobs", icon: "stop", run: () => stopAll({ confirm: true }) },
       { group: "Actions", label: "Toggle theme", hint: "dark / light", icon: "sun", run: () => toggleTheme() },
       { group: "Actions", label: "Copy token path", hint: "~/.dispatch/agent/agent.token", icon: "copy", run: () => copyText("~/.dispatch/agent/agent.token") },

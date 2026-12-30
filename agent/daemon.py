@@ -20,12 +20,12 @@ log = logging.getLogger("agent.daemon")
 
 
 APPROVE_RE = re.compile(
-    r"^(?:yes|y|yeah|yep|ok|okay|approve|approved|do it|go ahead|sure)"
+    r"^(?:yes|y|yea|yeah|yep|yup|ya|ok|okay|approve|approved|do it|go ahead|sure|send|send it)"
     r"(?:\s+(?:please|thanks|do it|[a-z0-9]{4}))*[.!]*$",
     re.I,
 )
 DENY_RE = re.compile(
-    r"^(?:no|n|nope|deny|denied|cancel|don't|dont)"
+    r"^(?:no|n|nay|nah|nope|deny|denied|cancel|don't|dont|drop|drop it)"
     r"(?:\s+(?:thanks|please|way|[a-z0-9]{4}))*[.!]*$",
     re.I,
 )
@@ -112,6 +112,8 @@ def _set_yolo(enabled):
     auto_approved = 0
     if enabled:
         for item in db.pending_approvals():
+            if item.get("tool") in policy.EXTERNAL_SEND_TOOLS:
+                continue
             updated = resolve_approval(ident=item["id"], decision="approve", refresh=False)
             if updated and updated.get("status") == "approved":
                 auto_approved += 1
@@ -243,7 +245,11 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
             enabled = db.get_state("yolo") == "1"
             changed = False
             auto_approved = 0
-            reply = "yolo is on. approvals auto-approve." if enabled else "yolo is off."
+            reply = (
+                "yolo is on. local approvals auto-approve; sends still ask."
+                if enabled
+                else "yolo is off."
+            )
         else:
             result = _set_yolo(action)
             enabled = result["yolo"]
@@ -251,9 +257,9 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
             auto_approved = result["auto_approved"]
             if enabled:
                 reply = (
-                    f"yolo on. auto-approved {auto_approved} waiting."
+                    f"yolo on. auto-approved {auto_approved} waiting; sends still ask."
                     if auto_approved
-                    else "yolo on. approvals auto-approve."
+                    else "yolo on. local approvals auto-approve; sends still ask."
                 )
             else:
                 reply = "yolo off. approvals gated again."
@@ -384,7 +390,9 @@ def ingest_owner_message(channel, conversation_id, sender, text, external_id, at
                 return {"message_id": message_id, "run_id": updated.get("run_id"), "approval_resolved": True, "ignored": False}
             if len(pending) > 1:
                 channels.send_to_owner(
-                    "multiple approvals are waiting. reply with the code, like yes "
+                    "multiple approvals are waiting. reply with the code, like yea "
+                    + pending[0]["code"]
+                    + " or nay "
                     + pending[0]["code"]
                     + ".",
                     channel=channel, conversation_id=conversation_id,

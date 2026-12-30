@@ -250,7 +250,8 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(pending["tool"], "dispatch_send_dm")
             self.assertIn("Roger", pending["summary"])
             self.assertEqual(h.api("GET", "/api/agent/runs")["items"][0]["status"], "waiting_approval")
-            self.assertTrue(h.wait_message("approval needed"))
+            self.assertTrue(h.wait_message("send to Roger:"))
+            self.assertTrue(h.wait_message("reply yea to send or nay to drop."))
 
             denied = h.api("POST", "/api/agent/message", {"text": f"no {pending['code']}"})
             self.assertTrue(denied["approval_resolved"])
@@ -577,7 +578,8 @@ class AgentTests(unittest.TestCase):
             approval = h.wait_approval(timeout=12)
             self.assertIsNotNone(approval)
             self.assertEqual(approval["tool"], "dispatch_send_dm")
-            self.assertTrue(h.wait_message("approval needed"))
+            self.assertTrue(h.wait_message("send to Roger:"))
+            self.assertTrue(h.wait_message("reply yea to send or nay to drop."))
             # The coding branch started even though the DM branch is waiting.
             job = h.wait(lambda: next((j for j in h.api("GET", "/api/agent/jobs")["items"] if j["status"] == "done"), None), timeout=15)
             self.assertIsNotNone(job)
@@ -959,12 +961,23 @@ class AgentTests(unittest.TestCase):
 
             h.model.set_responder(photo_responder)
             telegram.push_message("send that pic back to me")
+            pending = h.wait_approval(timeout=12)
+            self.assertIsNotNone(pending)
+            self.assertEqual(pending["tool"], "telegram_send_photo")
+            self.assertEqual(len(telegram.photos), 0)
+            self.assertTrue(h.wait(lambda: any(
+                item.get("chat_id") == "555" and pending["code"] in item.get("text", "")
+                for item in list(telegram.sent)
+            ), timeout=10))
+            yea = h.api("POST", "/api/agent/message", {"text": f"yea {pending['code']}"})
+            self.assertTrue(yea["approval_resolved"])
             self.assertTrue(h.wait(lambda: len(telegram.photos) >= 1, timeout=15))
             self.assertEqual(telegram.photos[0]["chat_id"], "555")
             self.assertEqual(telegram.photos[0]["caption"], "here you go")
             self.assertEqual(telegram.photos[0]["bytes"], TINY_PNG)
-            sent = telegram.wait_sent(2, timeout=10)
-            self.assertEqual(sent[-1]["text"], "photo sent.")
+            self.assertTrue(h.wait(lambda: any(
+                item.get("text") == "photo sent." for item in list(telegram.sent)
+            ), timeout=10))
             webchat = h.api("GET", "/api/agent/messages?conversation_id=webchat:main")["items"]
             self.assertFalse(any(
                 (item.get("meta") or {}).get("kind") == "chat_image" for item in webchat
@@ -1122,14 +1135,23 @@ class AgentTests(unittest.TestCase):
                 messages = body.get("messages") or []
                 last = messages[-1]
                 if last.get("role") == "tool":
-                    return {"content": "sent."}
-                user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+                    content = str(last.get("content") or "")
+                    if "error" in content:
+                        return {"content": "didn't send it."}
+                    return {"content": "done."}
+                user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "").lower()
+                if "set roger goal" in user:
+                    return {"tool_calls": [{"name": "dispatch_set_goal", "arguments": {
+                        "thread_id": "discord:roger", "goal": "ask roger to call"}}]}
                 if "tell roger hi" in user:
                     return {"tool_calls": [{"name": "dispatch_send_dm", "arguments": {
                         "recipient": "Roger", "text": "yo can u call me?"}}]}
                 if "tell roger bye" in user:
                     return {"tool_calls": [{"name": "dispatch_send_dm", "arguments": {
                         "recipient": "Roger", "text": "bye"}}]}
+                if "tell roger wait" in user:
+                    return {"tool_calls": [{"name": "dispatch_send_dm", "arguments": {
+                        "recipient": "Roger", "text": "wait up"}}]}
                 return {"content": "ok."}
 
             h.model.set_responder(responder)
@@ -1140,46 +1162,73 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(toggled["command"], "yolo")
             self.assertTrue(toggled["yolo"])
             self.assertTrue(toggled["changed"])
-            self.assertTrue(h.wait_message("yolo on. approvals auto-approve.", role="agent"))
+            self.assertTrue(h.wait_message("yolo on. local approvals auto-approve; sends still ask.", role="agent"))
             self.assertEqual(len(h.model.requests), before_requests)
             self.assertTrue(h.api("GET", "/api/agent/status")["yolo"])
 
             status_cmd = h.api("POST", "/api/agent/message", {"text": "/yolo status"})
             self.assertTrue(status_cmd["yolo"])
             self.assertFalse(status_cmd["changed"])
-            self.assertTrue(h.wait_message("yolo is on. approvals auto-approve.", role="agent"))
+            self.assertTrue(h.wait_message("yolo is on. local approvals auto-approve; sends still ask.", role="agent"))
             self.assertEqual(len(h.model.requests), before_requests)
 
-            h.api("POST", "/api/agent/message", {"text": "tell roger hi"})
-            self.assertTrue(h.wait_message("sent.", role="agent"))
-            self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
+            # YOLO still auto-approves local actions.
+            h.api("POST", "/api/agent/message", {"text": "set roger goal"})
+            self.assertTrue(h.wait_message("done.", role="agent"))
             approvals = h.api("GET", "/api/agent/approvals")["items"]
+            goal_approval = next(item for item in approvals if item["tool"] == "dispatch_set_goal")
+            self.assertEqual(goal_approval["status"], "approved")
+            goal_run = next(r for r in h.api("GET", "/api/agent/runs")["items"] if r["prompt"] == "set roger goal")
+            goal_audit = h.api("GET", f"/api/agent/audit?run_id={goal_run['id']}")["items"]
+            self.assertTrue(any(
+                row["tool"] == "dispatch_set_goal" and row["decision"] == "yolo" and row["risk"] == "R2"
+                for row in goal_audit
+            ))
+            events = h.api("GET", "/api/agent/events?limit=200")["items"]
+            self.assertTrue(any(
+                event.get("run_id") == goal_run["id"] and event["kind"] == "approval_auto_approved"
+                for event in events
+            ))
+
+            # External sends stay gated under YOLO and the prompt is just the text plus yea/nay.
+            h.api("POST", "/api/agent/message", {"text": "tell roger hi"})
+            pending = h.wait_approval()
+            self.assertIsNotNone(pending)
+            self.assertEqual(pending["tool"], "dispatch_send_dm")
+            self.assertEqual(pending["status"], "pending")
+            self.assertEqual(len(h.dispatch.outbound), 0)
+            self.assertTrue(h.wait_message('send to Roger:\n"yo can u call me?"'))
+            yea = h.api("POST", "/api/agent/message", {"text": f"yea {pending['code']}"})
+            self.assertTrue(yea["approval_resolved"])
+            self.assertTrue(h.wait(lambda: len(h.dispatch.outbound) == 1, timeout=12))
+            self.assertTrue(h.wait(lambda: next((
+                item for item in h.api("GET", "/api/agent/runs")["items"]
+                if item["prompt"] == "tell roger hi"
+            ), {}).get("status") == "done", timeout=12))
+            self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
             sent_approval = next(
-                item for item in approvals
-                if item["tool"] == "dispatch_send_dm" and '"yo can u call me?"' in item["summary"]
+                item for item in h.api("GET", "/api/agent/approvals")["items"]
+                if item["id"] == pending["id"]
             )
             self.assertEqual(sent_approval["status"], "approved")
-            self.assertEqual(len(h.dispatch.outbound), 1)
             outbound = next(iter(h.dispatch.outbound.values()))
             self.assertEqual(outbound["message"], "yo can u call me?")
             self.assertEqual(outbound["approval_id"], sent_approval["id"])
             run = next(r for r in h.api("GET", "/api/agent/runs")["items"] if r["prompt"] == "tell roger hi")
             audit = h.api("GET", f"/api/agent/audit?run_id={run['id']}")["items"]
             self.assertTrue(any(
-                row["tool"] == "dispatch_send_dm" and row["decision"] == "yolo" and row["risk"] == "R2"
+                row["tool"] == "dispatch_send_dm" and row["decision"] == "approved" and row["risk"] == "R2"
                 for row in audit
             ))
-            events = h.api("GET", "/api/agent/events?limit=200")["items"]
-            self.assertTrue(any(
-                event.get("run_id") == run["id"] and event["kind"] == "approval_auto_approved"
-                for event in events
-            ))
-            latest = h.model.requests[-1]
-            history_text = [
-                msg.get("content") for msg in latest.get("messages", [])
-                if isinstance(msg.get("content"), str)
-            ]
-            self.assertFalse(any("/yolo" in text or "yolo on." in text for text in history_text))
+
+            # nay denies a pending send, and toggling YOLO on does not auto-approve sends.
+            h.api("POST", "/api/agent/message", {"text": "tell roger bye"})
+            pending = h.wait_approval()
+            self.assertIsNotNone(pending)
+            nay = h.api("POST", "/api/agent/message", {"text": f"nay {pending['code']}"})
+            self.assertTrue(nay["approval_resolved"])
+            self.assertTrue(h.wait_message("didn't send it.", role="agent"))
+            self.assertEqual(len(h.dispatch.outbound), 1)
 
             off = h.api("POST", "/api/agent/message", {"text": "/yolo off"})
             self.assertFalse(off["yolo"])
@@ -1187,23 +1236,20 @@ class AgentTests(unittest.TestCase):
             self.assertTrue(h.wait_message("yolo off. approvals gated again.", role="agent"))
             self.assertFalse(h.api("GET", "/api/agent/status")["yolo"])
 
-            h.api("POST", "/api/agent/message", {"text": "tell roger bye"})
+            h.api("POST", "/api/agent/message", {"text": "tell roger wait"})
             pending = h.wait_approval()
             self.assertIsNotNone(pending)
-            self.assertEqual(pending["tool"], "dispatch_send_dm")
-            self.assertEqual(len(h.dispatch.outbound), 1)
-
             bad = h.api("POST", "/api/agent/yolo", {"yolo": "yes"})
             self.assertEqual(bad.get("http_error"), 400)
             enabled = h.api("POST", "/api/agent/yolo", {"yolo": True})
             self.assertTrue(enabled["ok"])
             self.assertTrue(enabled["yolo"])
-            self.assertGreaterEqual(enabled["auto_approved"], 1)
+            self.assertEqual(enabled["auto_approved"], 0)
+            still = h.api("GET", "/api/agent/approvals?status=pending")["items"]
+            self.assertTrue(any(item["id"] == pending["id"] for item in still))
+            yea = h.api("POST", "/api/agent/message", {"text": f"yea {pending['code']}"})
+            self.assertTrue(yea["approval_resolved"])
             self.assertTrue(h.wait(lambda: len(h.dispatch.outbound) == 2, timeout=12))
-            self.assertTrue(h.wait(lambda: next((
-                item for item in h.api("GET", "/api/agent/runs")["items"]
-                if item["prompt"] == "tell roger bye"
-            ), {}).get("status") == "done", timeout=12))
             self.assertEqual(h.api("GET", "/api/agent/approvals?status=pending")["items"], [])
         finally:
             h.stop()
@@ -1677,7 +1723,7 @@ class AgentTests(unittest.TestCase):
             before_requests = len(h.model.requests)
             telegram.push_message("/yolo", chat_id=555, user_id=42)
             self.assertTrue(h.wait(lambda: any(
-                item.get("chat_id") == "555" and item.get("text") == "yolo on. approvals auto-approve."
+                item.get("chat_id") == "555" and item.get("text") == "yolo on. local approvals auto-approve; sends still ask."
                 for item in list(telegram.sent)
             ), timeout=12))
             self.assertTrue(h.api("GET", "/api/agent/status")["yolo"])
@@ -2018,7 +2064,8 @@ class AgentTests(unittest.TestCase):
             self.assertTrue(h.wait(lambda: any(item.get("reply_markup") for item in telegram.sent)))
             sent = [item for item in telegram.sent if item.get("reply_markup")]
             self.assertEqual(len(sent), 1)
-            self.assertIn(first["code"], sent[0]["text"])
+            self.assertIn("first button message", sent[0]["text"])
+            self.assertIn("reply yea to send or nay to drop.", sent[0]["text"])
             self.assertNotIn("reply yes", sent[0]["text"].lower())
 
             h.api("POST", "/api/agent/message", {
@@ -2095,7 +2142,8 @@ class AgentTests(unittest.TestCase):
                 item for item in telegram.sent if item.get("reply_markup")
             ]) == 2, timeout=10))
             batch_sends = [item for item in telegram.sent if item.get("reply_markup")]
-            self.assertIn(third["code"], batch_sends[-1]["text"])
+            self.assertIn("third button message", batch_sends[-1]["text"])
+            self.assertIn("reply yea to send or nay to drop.", batch_sends[-1]["text"])
             self.assertTrue(batch_sends[-1]["reply_markup"].get("inline_keyboard"))
         finally:
             h.stop()

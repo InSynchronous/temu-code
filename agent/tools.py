@@ -106,7 +106,7 @@ BUILTIN_SPECS = [
     tool_spec("dispatch_log", "Read the recent harness log tail.", {"lines": {"type": "integer"}}, []),
     tool_spec("dispatch_outbound_list", "List recent approved outbound messages and their delivery status.",
               {"limit": {"type": "integer"}}, []),
-    tool_spec("dispatch_send_dm", "Queue a Discord DM from Ahsan to a contact. Requires owner approval; the harness sends it through the normal guards. Use thread_id or recipient.",
+    tool_spec("dispatch_send_dm", "Queue a Discord DM from Ahsan to a contact. Requires owner approval; once approved the harness sends it automatically. A queued result is already approved, so never ask for another yes. Use thread_id or recipient.",
               {"thread_id": {"type": "string"}, "recipient": {"type": "string"}, "text": {"type": "string"}},
               ["text"]),
     tool_spec("dispatch_set_goal", "Set a standing goal on a DM thread and queue its opener. Requires approval.",
@@ -114,12 +114,12 @@ BUILTIN_SPECS = [
               ["thread_id", "goal"]),
     tool_spec("dispatch_complete_goal", "Mark a standing goal done or clear it. Requires approval.",
               {"thread_id": {"type": "string"}}, ["thread_id"]),
-    tool_spec("dispatch_set_chat_ai", "Turn AI takeover on or off for one DM thread. Requires approval.",
+    tool_spec("dispatch_set_chat_ai", "Turn AI takeover on or off for one DM thread. Turning it on unpauses the thread, clears stale episode overrides, and queues a reply to the newest message. Runs directly.",
               {"thread_id": {"type": "string"}, "ai": {"type": "boolean"}}, ["thread_id", "ai"]),
-    tool_spec("dispatch_set_chat_paused", "Pause or resume AI in one DM thread. Requires approval.",
+    tool_spec("dispatch_set_chat_paused", "Pause or resume AI replies in one DM thread. Resuming unpauses the thread, turns AI takeover on, and queues a reply to the newest message. Use this when the owner asks you to take over, talk to, or ragebait someone. Runs directly.",
               {"thread_id": {"type": "string"}, "paused": {"type": "boolean"}}, ["thread_id", "paused"]),
-    tool_spec("dispatch_set_hyper", "Start or stop hyper mode on one DM thread. Requires approval.",
-              {"thread_id": {"type": "string"}, "enabled": {"type": "boolean"}, "max_turns": {"type": "integer"}},
+    tool_spec("dispatch_set_hyper", "Start or stop fast back-and-forth hyper mode on one DM thread. Start it after resuming a paused thread. Optional max_turns and max_minutes bound the session. Runs directly.",
+              {"thread_id": {"type": "string"}, "enabled": {"type": "boolean"}, "max_turns": {"type": "integer"}, "max_minutes": {"type": "integer"}},
               ["thread_id", "enabled"]),
     tool_spec("dispatch_add_advice", "Save a persistent advice note for a lane or thread. Requires approval.",
               {"text": {"type": "string"}, "lane": {"type": "string"}, "thread_id": {"type": "string"}}, ["text"]),
@@ -718,7 +718,14 @@ def execute_tool(name, args, ctx=None):
             "idempotency_key": f"approval:{approval_id}",
         }
         result = dispatch_request("POST", "/api/outbound", body)
-        return result.get("item") or result
+        item = result.get("item") or result
+        if isinstance(item, dict) and item.get("status") in ("queued", "sent"):
+            item = {
+                **item,
+                "note": "Already approved and queued in the harness outbound queue. "
+                        "The harness sends it automatically. Do not ask the owner to approve or send it again.",
+            }
+        return item
     if name == "dispatch_set_goal":
         body = {
             "thread_id": str(args.get("thread_id") or ""),
@@ -738,8 +745,12 @@ def execute_tool(name, args, ctx=None):
         return dispatch_request("POST", "/api/thread", {"thread_id": str(args.get("thread_id") or ""), "paused": bool(args.get("paused"))})
     if name == "dispatch_set_hyper":
         body = {"thread_id": str(args.get("thread_id") or ""), "enabled": bool(args.get("enabled"))}
-        if args.get("max_turns"):
-            body["max_turns"] = int(args["max_turns"])
+        for key in ("max_turns", "max_minutes"):
+            if args.get(key) is not None:
+                try:
+                    body[key] = int(args[key])
+                except (TypeError, ValueError) as exc:
+                    raise ToolError(f"{key} must be an integer") from exc
         return dispatch_request("POST", "/api/hyper", body)
     if name == "dispatch_add_advice":
         return dispatch_request("POST", "/api/advice", {

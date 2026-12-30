@@ -72,6 +72,7 @@ APPROVE_TOOLS = {
     "deploy_self",
 }
 R3_TOOLS = set()
+EXTERNAL_SEND_TOOLS = {"dispatch_send_dm", "telegram_send_photo"}
 
 
 def summarize(tool, args):

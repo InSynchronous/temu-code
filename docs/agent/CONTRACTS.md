@@ -213,10 +213,12 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   `telegram_send_photo`),
   goal/queue/advice/lane changes, `coding_merge`, `coding_push`, `deploy_self`,
   `run_shell`, and non-read MCP tools still require exact-payload approval. In YOLO mode,
-  actions that would require approval instead create the exact approval row,
+  local approval-gated actions instead create the exact approval row,
   auto-approve it, execute immediately, log an `approval_auto_approved` event,
-  and record `decision="yolo"` in the audit log. The approval row still exists
-  as approved for external-send verification; `/yolo off` restores gating.
+  and record `decision="yolo"` in the audit log. External sends
+  (`dispatch_send_dm`, `telegram_send_photo`) stay gated under YOLO: they keep
+  the pending approval row and wait for explicit `yea`/`nay`, and turning YOLO
+  on skips pending external sends. `/yolo off` restores gating for everything.
 - `GET /api/agent/projects` -> `{"allowed_roots": [str], "projects":
   [{"name": str, "path": str}]}` from the coding workspace scanner.
 - Message-read tools `dispatch_threads`, `dispatch_conversation`, and
@@ -281,8 +283,9 @@ Unsupported methods return JSON 405 instead of the stdlib HTML 501.
   terminated.
 - `POST /api/agent/yolo` body `{"yolo": bool}` ->
   `{"ok": true, "yolo": bool, "changed": bool, "auto_approved": int}`. Sets
-  `state["yolo"]` and logs `yolo_toggled`. Turning YOLO on resolves all pending
-  approvals as approved so their runs resume.
+  `state["yolo"]` and logs `yolo_toggled`. Turning YOLO on resolves pending
+  local approvals as approved so their runs resume; pending external sends
+  stay pending.
 - `GET /api/agent/memory?q=&limit=50` -> `{"items": [{"id": int, "content": str,
   "scope": str, "source": str, "created_at": iso, "updated_at": iso}]}`
 - `POST /api/agent/memory` body `{"content": str, "scope": str optional,
@@ -406,7 +409,10 @@ owner-only.
 ## Telegram approval buttons
 
 - Pending approvals are sent as one batched owner message per owner channel.
-- Telegram sends `sendMessage` with `reply_markup.inline_keyboard`; each row has
+- A lone pending `dispatch_send_dm` approval renders as a short preview with
+  only the recipient and exact text, followed by
+  `reply yea to send or nay to drop.` instead of the generic approval line.
+- Telegram also sends `sendMessage` with `reply_markup.inline_keyboard`; each row has
   `Approve <code>` and `Deny <code>` buttons with callback data
   `a:<approval id>:1` / `a:<approval id>:0`. While a batch is open, the same
   Telegram message is edited as approvals arrive or resolve; resolved rows stay
@@ -421,8 +427,9 @@ owner-only.
   numeric IDs or usernames. The callback resolves the approval through the same
   daemon resolver as the HTTP API, answers the callback with the resulting
   status, and refreshes the batch message.
-- WebChat keeps the text fallback (`yes CODE` / `no CODE`) because it has no
-  editable message surface.
+- Owner chat and WebChat keep the text fallback: `yea`, `nay`, or `yea CODE` /
+  `nay CODE` (`yes`/`no` and similar aliases still work). Multiple pending
+  approvals require the 4-character code.
 
 ## Dashboard proxy
 

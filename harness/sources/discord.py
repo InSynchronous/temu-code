@@ -80,6 +80,15 @@ async (args) => {
   const token = args.token || "";
   if (!token) return { login: false, error: "no token" };
   const headers = { Authorization: token };
+  const fetchT = async (url, opts = {}, ms = 12000) => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms);
+    try {
+      return await fetch(url, { ...opts, signal: ctl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   const mapMsg = (m) => ({
     id: m.id,
     ts: m.timestamp,
@@ -121,7 +130,7 @@ async (args) => {
     if (args.me && ids.length) {
       const out = [];
       for (const id of ids) {
-        const messages = await fetch(`/api/v9/channels/${id}/messages?limit=${args.limit}`, { headers }).then(r => r.json());
+        const messages = await fetchT(`/api/v9/channels/${id}/messages?limit=${args.limit}`, { headers }).then(r => r.json());
         if (!Array.isArray(messages)) {
           const error = JSON.stringify(messages).slice(0, 200);
           if (/401|unauthor/i.test(error)) return { login: false, error };
@@ -143,16 +152,16 @@ async (args) => {
       }
       return { login: true, me: { id: args.me }, channels: out };
     }
-    const me = await fetch("/api/v9/users/@me", { headers }).then(r => r.json());
+    const me = await fetchT("/api/v9/users/@me", { headers }).then(r => r.json());
     if (!me || !me.id) return { login: false, error: "bad token" };
-    let channels = await fetch("/api/v9/users/@me/channels", { headers }).then(r => r.json());
+    let channels = await fetchT("/api/v9/users/@me/channels", { headers }).then(r => r.json());
     if (!Array.isArray(channels)) return { login: false, error: "channels failed" };
     channels = channels.filter(c => c.type === 1 || c.type === 3);
     channels.sort((a, b) => String(b.last_message_id || "").localeCompare(String(a.last_message_id || "")));
     const slice = channels.slice(0, args.max);
     const out = [];
     for (const c of slice) {
-      const rawMessages = await fetch(`/api/v9/channels/${c.id}/messages?limit=${args.limit}`, { headers }).then(r => r.json()).catch(e => ({ message: String(e) }));
+      const rawMessages = await fetchT(`/api/v9/channels/${c.id}/messages?limit=${args.limit}`, { headers }).then(r => r.json()).catch(e => ({ message: String(e) }));
       const messages = Array.isArray(rawMessages) ? rawMessages : [];
       const channelError = Array.isArray(rawMessages) ? "" : JSON.stringify(rawMessages).slice(0, 200);
       if (channelError && /401|unauthor/i.test(channelError)) return { login: false, error: channelError };
@@ -213,9 +222,12 @@ async (args) => {
   const token = args.token || "";
   if (!token) return { ok: false, error: "no token" };
   try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15000);
     const r = await fetch(`/api/v9/channels/${args.channel}/messages`, {
       method: "POST",
       headers: { Authorization: token, "Content-Type": "application/json" },
+      signal: ctl.signal,
       body: JSON.stringify({
         content: args.text.slice(0, 2000),
         tts: false,
@@ -228,7 +240,7 @@ async (args) => {
           }
         } : {})
       })
-    });
+    }).finally(() => clearTimeout(timer));
     const body = await r.json().catch(() => null);
     return { ok: r.ok, status: r.status, id: body && body.id, error: body && body.message };
   } catch (e) {
