@@ -309,7 +309,7 @@ def test_agent_harness_agent_image_message(d: Dashboard):
         label="agent image attachment rendered",
     )
     contains(text(page, ".msg-row.agent .msg-attachment"), "shot.png", "image name shown")
-    contains(text(page, ".msg-row.agent"), "here it is", "image caption shown")
+    contains(text(page, f'.msg-row.agent[data-message-id="{next_id}"]'), "here it is", "image caption shown")
 
 
 @ui_test("agent harness chat sends, escapes HTML, renders markdown, and handles approvals", entry="/")
